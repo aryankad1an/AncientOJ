@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { BarButton } from "./BarButton";
+import { Popover } from "./Popover";
+
+/**
+ * A destructive action, asked where it was pressed.
+ *
+ * The question opens against the button with an arrow pointing back at it, so
+ * what is about to go is never in doubt and the answer is one press away. A
+ * modal for this stopped the whole page to ask about one row. Escape, a click
+ * outside and `keep it` all keep the thing.
+ */
+export function ConfirmButton({
+  onConfirm,
+  children = "remove",
+  title,
+  question,
+  detail,
+  confirm = "remove",
+  disabled,
+  align = "end",
+}: {
+  onConfirm: () => void;
+  /** what the button says */
+  children?: string;
+  title?: string;
+  /** the question, above the two answers; defaults to the button's words */
+  question?: string;
+  /** one line naming what is about to go */
+  detail?: ReactNode;
+  /** what the confirming button says */
+  confirm?: string;
+  disabled?: boolean;
+  /** which edge of the button the panel hangs from */
+  align?: "start" | "end";
+}) {
+  return (
+    <Popover
+      arrow
+      align={align}
+      width={300}
+      trigger={({ open, toggle }) => (
+        <BarButton disabled={disabled} title={title} expanded={open} onClick={toggle}>
+          {children}
+        </BarButton>
+      )}
+    >
+      {(close) => (
+        <Ask
+          question={question ?? children}
+          detail={detail}
+          confirm={confirm}
+          onKeep={close}
+          onConfirm={() => {
+            close();
+            onConfirm();
+          }}
+        />
+      )}
+    </Popover>
+  );
+}
+
+function Ask({
+  question,
+  detail,
+  confirm,
+  onKeep,
+  onConfirm,
+}: {
+  question: string;
+  detail?: ReactNode;
+  confirm: string;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  const keep = useRef<HTMLDivElement>(null);
+
+  /* the answer that keeps the thing takes the focus, so a stray Enter is safe */
+  useEffect(() => {
+    keep.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className="cfm">
+      <p className="mono cfm__q">{question}?</p>
+      {detail && <p className="mono dim plain cfm__what">{detail}</p>}
+      <div className="cfm__acts">
+        <span ref={keep}>
+          <BarButton onClick={onKeep}>keep it</BarButton>
+        </span>
+        <BarButton on onClick={onConfirm}>
+          {confirm}
+        </BarButton>
+      </div>
+    </div>
+  );
+}

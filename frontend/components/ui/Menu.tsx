@@ -1,0 +1,201 @@
+"use client";
+
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { BarButton } from "./BarButton";
+import { Popover } from "./Popover";
+
+export type MenuOption = {
+  value: string;
+  label: string;
+  /** optional right-hand note, e.g. how many entries an author has */
+  meta?: string;
+  /** a second line, for a choice whose name does not explain it */
+  desc?: string;
+};
+
+/** Options given as bare strings are their own label. */
+export const toOptions = (
+  options: readonly string[],
+  labels?: Record<string, string>,
+): MenuOption[] => options.map((v) => ({ value: v, label: labels?.[v] ?? v }));
+
+/** The one dropdown. A native `select` cannot hold a search field or match the bar. */
+export type MenuProps = {
+  value: string;
+  options: readonly MenuOption[];
+  onChange: (v: string) => void;
+  noneLabel?: string;
+  /** false when the field must always hold something, e.g. a language */
+  allowNone?: boolean;
+  /** show the filter field; defaults to on once the list is long enough to need it */
+  searchable?: boolean;
+  searchLabel?: string;
+  width?: number;
+  /** stored values, not words: the mono label style would uppercase `a[i]` into something the project does not hold */
+  verbatim?: boolean;
+};
+
+export function Menu({
+  value,
+  options,
+  onChange,
+  noneLabel = "any",
+  allowNone = true,
+  searchable,
+  searchLabel = "search",
+  width = 240,
+  verbatim = false,
+}: MenuProps) {
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+
+  /* the panel takes focus when there is no search field to take it */
+  const grabFocus = useCallback(
+    // `preventScroll`, or opening a menu near the foot of the page scrolled the
+    // page under it to bring the panel into view — the whole document lurching
+    // as the answer to a click on a field
+    (el: HTMLDivElement | null) => el?.focus({ preventScroll: true }),
+    [],
+  );
+
+  const all: MenuOption[] = useMemo(
+    () => (allowNone ? [{ value: "", label: noneLabel }, ...options] : [...options]),
+    [allowNone, noneLabel, options],
+  );
+
+  const withSearch = searchable ?? options.length > 7;
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return all;
+    return all.filter((o) => o.label.toLowerCase().includes(needle));
+  }, [all, q]);
+
+  const current = all.find((o) => o.value === value);
+
+  const choose = (v: string, close: () => void) => {
+    onChange(v);
+    setQ("");
+    close();
+  };
+
+  const reveal = (i: number) => {
+    listRef.current?.querySelectorAll<HTMLElement>(".menu__opt")[i]?.scrollIntoView({
+      block: "nearest",
+    });
+    return i;
+  };
+
+  /** Arrows move the highlight, enter takes it — no option ever holds focus. */
+  const onKeyDown = (e: KeyboardEvent, close: () => void) => {
+    const last = shown.length - 1;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => {
+        const next = e.key === "ArrowDown" ? i + 1 : i - 1;
+        return reveal((next + shown.length) % Math.max(shown.length, 1));
+      });
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setActive(reveal(0));
+    } else if (e.key === "End" && last >= 0) {
+      e.preventDefault();
+      setActive(reveal(last));
+    } else if ((e.key === "Enter" || e.key === " ") && shown[active]) {
+      // space only picks where it is not being typed into the filter
+      if (e.key === " " && withSearch) return;
+      e.preventDefault();
+      choose(shown[active].value, close);
+    }
+  };
+
+  return (
+    <Popover
+      width={width}
+      trigger={({ open, toggle }) => (
+        <BarButton
+          on={value !== ""}
+          expanded={open}
+          onClick={() => {
+            // opening clears the filter, so the highlight is found in the full
+            // list — `shown` still reflects the previous query at this point
+            setQ("");
+            setActive(Math.max(all.findIndex((o) => o.value === value), 0));
+            toggle();
+          }}
+        >
+          {/* the mark is its own element so a menu used as a form field can
+              hold it at the right edge rather than trailing the label */}
+          <span className="menu__now" data-verbatim={verbatim || undefined}>
+            {current?.label ?? noneLabel}
+          </span>
+          <span className="menu__caret" data-open={open || undefined} aria-hidden>
+            ▾
+          </span>
+        </BarButton>
+      )}
+    >
+      {(close) => (
+        <div
+          className="menu"
+          /* the panel is the keyboard's home while it is open, whether or not
+             it holds a field — the handler is here so both paths share it */
+          tabIndex={-1}
+          ref={withSearch ? undefined : grabFocus}
+          /* whichever of the two holds focus owns the pointer into the list,
+             so the highlighted option is announced and not merely painted */
+          aria-controls={withSearch ? undefined : listId}
+          aria-activedescendant={
+            withSearch || !shown[active] ? undefined : `${listId}-${active}`
+          }
+          onKeyDown={(e) => onKeyDown(e, close)}
+        >
+          {withSearch && (
+            <input
+              className="menu__search mono"
+              // the panel only exists while open, so this focuses on every open
+              autoFocus
+              value={q}
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+              aria-controls={listId}
+              aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setActive(0);
+              }}
+            />
+          )}
+
+          <div className="menu__list" id={listId} ref={listRef} role="listbox">
+            {shown.map((o, i) => (
+              <button
+                key={o.value}
+                id={`${listId}-${i}`}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={o.value === value}
+                className="menu__opt mono"
+                data-on={o.value === value}
+                data-active={i === active}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(o.value, close)}
+              >
+                <span className="menu__label" data-verbatim={verbatim || undefined}>
+                  {o.label}
+                  {o.desc && <span className="menu__desc plain">{o.desc}</span>}
+                </span>
+                {o.meta && <span className="menu__meta dim">{o.meta}</span>}
+              </button>
+            ))}
+
+            {shown.length === 0 && <p className="menu__empty mono dim">no match</p>}
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}

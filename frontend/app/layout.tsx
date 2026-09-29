@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { Archivo, Playfair_Display, Space_Mono } from "next/font/google";
+import "./globals.css";
+import { Masthead } from "@/components/Masthead";
+import { Footer } from "@/components/Footer";
+import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
+import { SITE } from "@/lib/content";
+
+const sans = Archivo({
+  subsets: ["latin"],
+  weight: ["400", "500", "700", "800"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+/** one display serif, used by the wordmark and by entry titles */
+const brand = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-brand",
+  display: "swap",
+});
+
+const mono = Space_Mono({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: SITE.name,
+  description: SITE.description,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${sans.variable} ${brand.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
+      <body>
+        <ThemeProvider>
+          <div className="wrap">
+            <Masthead />
+            {children}
+            <Footer />
+          </div>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
