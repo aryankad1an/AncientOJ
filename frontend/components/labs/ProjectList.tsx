@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { NewProject } from "./NewProject";
-import { BarButton, ConfirmButton, Feed, FeedRow, SectionBar } from "../ui";
+import { BarButton, ConfirmButton, Feed, FeedRow, SectionBar, When } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
 import {
   duplicateProject,
@@ -12,7 +12,7 @@ import {
   type Project,
 } from "@/lib/projects";
 import { PROJECT_TYPES } from "@/lib/labs";
-import { ago, fmt } from "@/lib/content";
+import { fmt } from "@/lib/content";
 
 /** The shelf. Removing is undoable rather than confirmed. */
 export function ProjectList() {
@@ -113,7 +113,7 @@ function ProjectRow({
       sub={
         <>
           {done} of {of} sections done · started {fmt(project.created)} · saved{" "}
-          {ago(project.updated)}
+          <When iso={project.updated} />
         </>
       }
       right={
@@ -123,7 +123,7 @@ function ProjectRow({
           </BarButton>
           <ConfirmButton
             onConfirm={onRemove}
-            question="Remove this project"
+            question="Remove this project?"
             detail={project.name}
           />
         </span>

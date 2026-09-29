@@ -1,22 +1,13 @@
-import Link from "next/link";
 import { Art } from "./Art";
 import { Math } from "./Math";
+import { TextLink } from "./TextLink";
 import { UserLink } from "./UserLink";
 import { personByHandle, type Align, type Block, type Span } from "@/lib/content";
 
 function Inline({ s }: { s: Span }) {
   // a handle nobody holds is only text: a link to a missing page is worse than none
   if (s.m) return personByHandle(s.m) ? <UserLink className="mention" handle={s.m} at /> : <>@{s.m}</>;
-  if (s.a)
-    return s.a.startsWith("/") ? (
-      <Link className="link-u" href={s.a}>
-        {s.t}
-      </Link>
-    ) : (
-      <a className="link-u" href={s.a} target="_blank" rel="noreferrer">
-        {s.t}
-      </a>
-    );
+  if (s.a) return <TextLink href={s.a}>{s.t}</TextLink>;
 
   let node: React.ReactNode = s.t;
   if (s.x) node = <Math src={s.t} />;

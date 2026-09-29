@@ -9,10 +9,10 @@ import {
   orgHref,
   problemsInOrg,
   type Org,
-  type OrgAccess,
 } from "@/lib/content";
 import { setMembership, useOrgState, useOrgs, type Membership } from "@/lib/orgs";
 import { useUrlState } from "@/lib/urlstate";
+import { JoinControl } from "./JoinControl";
 import {
   BarButton,
   BarLink,
@@ -25,18 +25,12 @@ import {
   SectionBar,
   Segmented,
   SelectField,
+  SubBar,
   TextField,
   ToggleChip,
 } from "./ui";
 
 const SORTS = ["largest", "a→z", "newest"] as const;
-
-/** What the button says, per access rule, when you are not in yet. */
-const JOIN_VERB: Record<OrgAccess, string> = {
-  open: "join",
-  request: "ask to join",
-  invite: "invite only",
-};
 
 /** The organisation directory. Every row states how you get in and offers the control for it. */
 export function OrgDirectory() {
@@ -71,7 +65,7 @@ export function OrgDirectory() {
 
   return (
     <>
-      <div className="subbar">
+      <SubBar>
         <FilterBar
           onReset={reset}
           fold
@@ -110,7 +104,7 @@ export function OrgDirectory() {
             mine only
           </ToggleChip>
         </FilterBar>
-      </div>
+      </SubBar>
 
       <SectionBar
         label="Organisations"
@@ -168,69 +162,6 @@ function OrgRow({ org, standing }: { org: Org; standing?: Membership }) {
         </span>
       }
     />
-  );
-}
-
-/** Membership in one cell: in, waiting, or the way in. Leaving asks first — an invite-only org cannot be rejoined. */
-export function JoinControl({ org, standing }: { org: Org; standing?: Membership }) {
-  const [confirming, setConfirming] = useState(false);
-
-  if (standing === "member") {
-    return confirming ? (
-      <>
-        <span className="mono dim">leave {org.name}?</span>
-        <span className="org__act">
-          <BarButton onClick={() => setConfirming(false)}>keep</BarButton>
-          <BarButton
-            on
-            onClick={() => {
-              setMembership(org.slug, null);
-              setConfirming(false);
-            }}
-          >
-            leave
-          </BarButton>
-        </span>
-      </>
-    ) : (
-      <>
-        <span className="mono stand" data-in>
-          member
-        </span>
-        <BarButton onClick={() => setConfirming(true)}>leave</BarButton>
-      </>
-    );
-  }
-
-  if (standing === "pending") {
-    return (
-      <>
-        <span className="mono stand">requested</span>
-        <BarButton
-          onClick={() => setMembership(org.slug, null)}
-          title="withdraw the request"
-        >
-          withdraw
-        </BarButton>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <span className="mono stand">{org.access}</span>
-      {org.access === "invite" ? (
-        <span className="mono dim">code needed</span>
-      ) : (
-        <BarButton
-          onClick={() =>
-            setMembership(org.slug, org.access === "open" ? "member" : "pending")
-          }
-        >
-          {JOIN_VERB[org.access]}
-        </BarButton>
-      )}
-    </>
   );
 }
 

@@ -13,7 +13,7 @@ const LANG_LABELS = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
 /** What is written stays with the language it was written in, and with the project. */
 const cacheKey = (slot: string, lang: string) => `aoj:labs:code:${slot}:${lang}`;
 
-export type CodePatch = { lang?: string; code?: string };
+type CodePatch = { lang?: string; code?: string };
 
 /** A program kept with the project: one editor, and the language it is written in. */
 export function CodeField({
@@ -84,7 +84,7 @@ export function CodeField({
         <ConfirmButton
           disabled={untouched}
           onConfirm={() => write({ code: starter })}
-          question="Start again"
+          question="Start again?"
           detail="What is written here goes back to the starting point."
           confirm="reset"
         >
@@ -118,7 +118,7 @@ export function CodeField({
           <span className="mono acc">{file.error}</span>
         </div>
       )}
-      <input {...file.inputProps} />
+      {file.input}
     </section>
   );
 }

@@ -15,9 +15,10 @@ import {
   ProfileCard,
   SectionBar,
   Stats,
+  TextLink,
+  When,
 } from "./ui";
 import {
-  ago,
   fmt,
   orgHref,
   orgName,
@@ -77,14 +78,25 @@ function ProfileSections({ profile: p, handle }: { profile: Profile; handle: str
 
   return (
     <>
-      <SectionBar label="Activity" meta={`last visit ${ago(p.lastVisit)}`} />
+      <SectionBar
+        label="Activity"
+        meta={
+          <>
+            last visit <When iso={p.lastVisit} />
+          </>
+        }
+      />
       <Block>
         <Stats
           items={[
             {
               label: "blog entries",
               value: entries.length,
-              note: entries[0] ? `latest ${ago(entries[0].date)}` : undefined,
+              note: entries[0] ? (
+                <>
+                  latest <When iso={entries[0].date} />
+                </>
+              ) : undefined,
             },
             { label: "problems authored", value: problems.length },
             { label: "submissions", value: sent.length, note: "recent" },
@@ -103,9 +115,9 @@ function ProfileSections({ profile: p, handle }: { profile: Profile; handle: str
         <Block>
           <DefList
             rows={p.orgs.map((o) => [
-              <Link key={o.org} className="link-u" href={orgHref(o.org)}>
+              <TextLink key={o.org} href={orgHref(o.org)}>
                 {orgName(o.org)}
-              </Link>,
+              </TextLink>,
               `member since ${o.since}`,
             ])}
           />

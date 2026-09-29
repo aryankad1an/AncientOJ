@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { JoinControl } from "./OrgDirectory";
+import { JoinControl } from "./JoinControl";
 import { ProblemRow } from "./ProblemRow";
 import {
   Block,
   CodePane,
   DefList,
   FeedEmpty,
+  PageBar,
   SectionBar,
   UserList,
 } from "./ui";
@@ -22,17 +22,12 @@ export function OrgView({ org }: { org: Org }) {
 
   return (
     <article>
-      <div className="subbar">
-        <div className="bar">
-          <Link className="mono dim backlink" href="/orgs">
-            ← organisations
-          </Link>
-          <span className="mono dim">{org.kind}</span>
-          <span className="bar__end">
-            <JoinControl org={org} standing={standing} />
-          </span>
-        </div>
-      </div>
+      <PageBar
+        back={{ href: "/orgs", label: "organisations" }}
+        end={<JoinControl org={org} standing={standing} />}
+      >
+        <span className="mono dim">{org.kind}</span>
+      </PageBar>
 
       <header className="art-head">
         <span className="mono art-head__kicker">

@@ -5,7 +5,7 @@
  * through `lib/textarea`, which keeps the browser's undo stack intact.
  */
 
-export type Sel = { value: string; start: number; end: number };
+type Sel = { value: string; start: number; end: number };
 
 export type Edit = {
   /** the range replaced */

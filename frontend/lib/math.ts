@@ -31,7 +31,7 @@ export const MACROS: Record<string, string> = {
 };
 
 /** Set upright, the way an operator name is, and never in the variable italic. */
-export const NAMES = new Set([
+const NAMES = new Set([
   "log", "ln", "lg", "exp", "max", "min", "gcd", "lcm", "deg", "det", "dim",
   "sin", "cos", "tan", "arg", "bmod", "pmod", "mod", "lim", "sup", "inf",
 ]);
@@ -59,7 +59,7 @@ const PUNC = new Set(",;");
 /** An ellipsis stands between two things and needs air on both sides. */
 const DOTS = new Set("…⋯⋮⋱");
 
-export type Spacing = "rel" | "bin" | "punc" | "dots";
+type Spacing = "rel" | "bin" | "punc" | "dots";
 
 export type MathNode =
   | { k: "var"; t: string }
@@ -331,7 +331,7 @@ function flat(n: MathNode): string {
 }
 
 /** A parsed run as one line of text. Relations keep the space around them. */
-export function plain(nodes: MathNode[]): string {
+function plain(nodes: MathNode[]): string {
   return nodes
     .map((n, i) => {
       const t = flat(n);

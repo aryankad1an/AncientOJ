@@ -5,11 +5,14 @@ import { ResultsSheet } from "./ResultsSheet";
 import {
   BarButton,
   CodeEditor,
+  ConfirmButton,
   DropZone,
   DropZones,
   Field,
   FilterBar,
+  FormRow,
   SelectField,
+  TextArea,
   ToggleChip,
   VerdictMark,
   useFileSource,
@@ -39,7 +42,6 @@ export function Workbench({
 }) {
   const [useCustom, setUseCustom] = useState(false);
   const [custom, setCustom] = useState("");
-  const [confirmReset, setConfirmReset] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [sheetH, setSheetH] = useState(48);
 
@@ -74,18 +76,14 @@ export function Workbench({
     onLoad: ({ name, text, intent }) => {
       const guessed = languageForFile(name);
       solution.load(name, text, guessed.id);
-      setConfirmReset(false);
       onFileLoaded?.();
       // straight from disk to the judge; the source is on screen either way
       if (intent === "submit") send("submit", text, guessed.id);
     },
   });
 
-  /** Two presses: the first asks, the second discards. Nothing is lost silently. */
   const reset = () => {
-    if (solution.dirty && !confirmReset) return setConfirmReset(true);
     solution.toTemplate();
-    setConfirmReset(false);
     judge.clearError();
   };
 
@@ -117,10 +115,7 @@ export function Workbench({
             value={language.id}
             options={LANGUAGES.map((l) => l.id)}
             labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))}
-            onChange={(id) => {
-              solution.chooseLanguage(id);
-              setConfirmReset(false);
-            }}
+            onChange={solution.chooseLanguage}
             allowNone={false}
           />
         </Field>
@@ -134,24 +129,31 @@ export function Workbench({
         >
           submit file
         </BarButton>
-        <BarButton on={confirmReset} onClick={reset}>
-          {confirmReset ? "discard changes?" : "template"}
-        </BarButton>
+        {/* what was written is asked about first; an untouched template just resets */}
+        {solution.dirty ? (
+          <ConfirmButton
+            onConfirm={reset}
+            question="Start again from the template?"
+            detail="The code in the editor goes. This cannot be undone."
+            confirm="discard"
+          >
+            template
+          </ConfirmButton>
+        ) : (
+          <BarButton onClick={reset}>template</BarButton>
+        )}
         <ToggleChip on={useCustom} onChange={setUseCustom}>
           {useCustom ? "hide custom input" : "custom input"}
         </ToggleChip>
         {solution.filename && <span className="mono dim wb__file">{solution.filename}</span>}
       </FilterBar>
 
-      <input {...file.inputProps} />
+      {file.input}
 
       <div className="wb__edit">
         <CodeEditor
           value={source}
-          onChange={(v) => {
-            solution.setSource(v);
-            setConfirmReset(false);
-          }}
+          onChange={solution.setSource}
           language={language}
           onRun={() => send("run", source, language.id)}
           onSubmit={() => send("submit", source, language.id)}
@@ -161,17 +163,15 @@ export function Workbench({
 
       {useCustom && (
         <div className="wb__custom">
-          <label className="mono dim" htmlFor="custom-input">
-            custom input
-          </label>
-          <textarea
-            id="custom-input"
-            className="wb__custom-t"
-            value={custom}
-            spellCheck={false}
-            placeholder={problem.samples[0]?.input ?? ""}
-            onChange={(e) => setCustom(e.target.value)}
-          />
+          <FormRow label="custom input">
+            <TextArea
+              variant="mono"
+              rows={3}
+              value={custom}
+              placeholder={problem.samples[0]?.input ?? ""}
+              onChange={setCustom}
+            />
+          </FormRow>
         </div>
       )}
 

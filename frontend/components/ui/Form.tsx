@@ -54,12 +54,25 @@ type TextProps = {
   maxLength?: number;
 };
 
-export function TextField({ value, onChange, variant = "text", ...rest }: TextProps) {
+export function TextField({
+  value,
+  onChange,
+  onEnter,
+  variant = "text",
+  ...rest
+}: TextProps & {
+  /** what Enter does in a field that is finished by it, like a rename */
+  onEnter?: () => void;
+}) {
   return (
     <input
       className={cx("frm__in", variant === "mono" && "frm__in--mono")}
+      spellCheck={variant !== "mono"}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (onEnter && e.key === "Enter" && !e.nativeEvent.isComposing) onEnter();
+      }}
       {...rest}
     />
   );
@@ -75,6 +88,7 @@ export function TextArea({
   return (
     <textarea
       className={cx("frm__in frm__in--area", variant === "mono" && "frm__in--mono")}
+      spellCheck={variant !== "mono"}
       rows={rows}
       value={value}
       onChange={(e) => onChange(e.target.value)}

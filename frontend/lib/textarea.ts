@@ -1,6 +1,6 @@
 /** Editing a textarea's text through the DOM. Not pure, and not component logic either. */
 
-export const PAIRS: Record<string, string> = {
+const PAIRS: Record<string, string> = {
   "(": ")",
   "[": "]",
   "{": "}",
@@ -8,7 +8,7 @@ export const PAIRS: Record<string, string> = {
   "'": "'",
 };
 
-export const CLOSERS = new Set(Object.values(PAIRS));
+const CLOSERS = new Set(Object.values(PAIRS));
 
 /** React installs its own `value` setter; this is the one underneath it. */
 const nativeValue =

@@ -79,7 +79,7 @@ const typeset = (t: string) =>
   t.replace(/---/g, "—").replace(/--/g, "–").replace(/``/g, "“").replace(/''/g, "”");
 
 /** One line of LaTeX text as marked-up spans. Maths keeps its source. */
-export function latexSpans(text: string, mark: Partial<Span> = {}): Span[] {
+function latexSpans(text: string, mark: Partial<Span> = {}): Span[] {
   const out: Span[] = [];
   let buf = "";
   const flush = () => {

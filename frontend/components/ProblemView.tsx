@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ProblemStatement } from "./ProblemStatement";
 import { Workbench, type Status } from "./Workbench";
-import { FilterBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
+import { PageBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 /** The problem page. The editor is a pane beside the statement, and can be sent away. */
@@ -37,31 +36,27 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
 
   return (
     <div className="pv">
-      <div className="subbar">
-        <FilterBar
-          end={
-            <>
-              {status.busy && <span className="mono dim pv__wait">judging…</span>}
-              {!status.busy && status.verdict && (
-                <span className="pv__verdict">
-                  <VerdictMark code={status.verdict} full />
-                </span>
-              )}
-              <ToggleChip on={solving} onChange={setSolving}>
-                {solving ? "hide editor" : "solve"}
-              </ToggleChip>
-            </>
-          }
-        >
-          <Link className="mono dim backlink" href="/problemset">
-            ← problemset
-          </Link>
-          <span className="mono dim">{short}</span>
-          <span className="pv__esc mono dim">
-            {solving ? "esc closes the editor" : "or drop a source file anywhere"}
-          </span>
-        </FilterBar>
-      </div>
+      <PageBar
+        back={{ href: "/problemset", label: "problemset" }}
+        end={
+          <>
+            {status.busy && <span className="mono dim pv__wait">judging…</span>}
+            {!status.busy && status.verdict && (
+              <span className="pv__verdict">
+                <VerdictMark code={status.verdict} full />
+              </span>
+            )}
+            <ToggleChip on={solving} onChange={setSolving}>
+              {solving ? "hide editor" : "solve"}
+            </ToggleChip>
+          </>
+        }
+      >
+        <span className="mono dim">{short}</span>
+        <span className="pv__esc mono dim">
+          {solving ? "esc closes the editor" : "or drop a source file anywhere"}
+        </span>
+      </PageBar>
 
       <SplitPane
         open={solving}

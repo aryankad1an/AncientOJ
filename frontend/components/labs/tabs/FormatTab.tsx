@@ -1,6 +1,6 @@
 "use client";
 
-import { BarButton, Block, ConfirmButton, FormRow, SectionBar, Segmented, SelectField, TextField } from "../../ui";
+import { AddRow, BarButton, Block, ConfirmButton, FormRow, SectionBar, Segmented, SelectField, TextField } from "../../ui";
 import { CodeField } from "../CodeField";
 import { Verify } from "../Verify";
 import { patchProject, type Project } from "@/lib/projects";
@@ -201,7 +201,7 @@ export function FormatTab({ project }: { project: Project }) {
                     <ConfirmButton
                       onConfirm={() => setFormat(format.filter((x) => x.id !== f.id))}
                       title={`remove line ${i + 1}`}
-                      question="Remove this line"
+                      question="Remove this line?"
                       detail={`Line ${i + 1} of the input format.`}
                     />
                   </span>
@@ -217,13 +217,9 @@ export function FormatTab({ project }: { project: Project }) {
             </div>
           )}
 
-          <button
-            type="button"
-            className="smp__add mono"
-            onClick={() => setFormat([...format, field()])}
-          >
+          <AddRow onClick={() => setFormat([...format, field()])}>
             {format.length === 0 ? "declare the first line" : "add another line"}
-          </button>
+          </AddRow>
 
           {format.length === 0 ? (
             <p className="mono dim plain dfn__empty">

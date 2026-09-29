@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BarButton, Segmented } from "../ui";
+import { BarButton, PageBar, Segmented, TextField } from "../ui";
 import { SectionSlot } from "./SectionActions";
 import { Overview } from "./tabs/Overview";
 import { StatementTab } from "./tabs/StatementTab";
@@ -47,18 +47,10 @@ export function ProjectView({ project }: { project: Project }) {
 
   return (
     <>
-      <div className="subbar">
-        <div className="bar">
-          <button
-            type="button"
-            className="mono dim backlink"
-            onClick={() => set({ project: null, tab: null, view: null })}
-          >
-            ← projects
-          </button>
-          <span className="mono bar__name" title={project.name}>{project.name}</span>
-          <span className="mono dim plain">saved as you type</span>
-          <span className="bar__end">
+      <PageBar
+        back={{ onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
+        end={
+          <>
             <span className="bar__slot" ref={setSlot} />
             <Segmented
               options={VIEWS}
@@ -68,20 +60,25 @@ export function ProjectView({ project }: { project: Project }) {
             <BarButton onClick={() => setRenaming((r) => !r)} expanded={renaming}>
               rename
             </BarButton>
-          </span>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <span className="mono bar__name" title={project.name}>
+          {project.name}
+        </span>
+        <span className="mono dim plain">saved as you type</span>
+      </PageBar>
 
       {renaming && (
         <div className="strip">
           <label className="mono dim strip__field">
             project name
-            <input
-              className="frm__in frm__in--mono"
+            <TextField
+              variant="mono"
               value={project.name}
               autoFocus
-              onChange={(e) => patchProject(project.id, { name: e.target.value })}
-              onKeyDown={(e) => e.key === "Enter" && setRenaming(false)}
+              onChange={(name) => patchProject(project.id, { name })}
+              onEnter={() => setRenaming(false)}
             />
           </label>
           <BarButton onClick={() => setRenaming(false)}>done</BarButton>

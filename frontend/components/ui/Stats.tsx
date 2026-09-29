@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type Stat = { label: string; value: ReactNode; note?: string };
+type Stat = { label: string; value: ReactNode; note?: ReactNode };
 
 /** A row of counters: the number leads, the label sits under it. */
 export function Stats({ items }: { items: Stat[] }) {

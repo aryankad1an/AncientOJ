@@ -24,6 +24,7 @@ import {
   SearchField,
   SectionBar,
   SelectField,
+  SubBar,
   ToggleChip,
 } from "./ui";
 
@@ -76,7 +77,7 @@ export function EduIndex() {
 
   return (
     <>
-      <div className="subbar">
+      <SubBar>
         <FilterBar onReset={filtered ? reset : undefined}>
           <Field label="Find">
             <SearchField
@@ -99,7 +100,7 @@ export function EduIndex() {
             {onlyWritten ? `notes only · ${WRITTEN}` : "with notes"}
           </ToggleChip>
         </FilterBar>
-      </div>
+      </SubBar>
 
       <div className="cat">
         <aside ref={rail} className="cat__rail" aria-label="Categories">

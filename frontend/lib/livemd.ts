@@ -15,24 +15,19 @@
  * A set formula is a widget outside the text: `contenteditable=false`, marked
  * `data-w`, and never read.
  */
-import { INLINE, safeHref } from "./markdown";
+import { INLINE, MARK, safeHref } from "./markdown";
 import { parseMath, latexToText, type MathNode } from "./math";
 
-export type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence" | "code" | "math" | "table";
+type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence" | "code" | "math" | "table";
 
-const HEAD = /^(#{1,3})\s+/;
-const BULLET = /^\s*[-*+]\s+/;
-const NUMBER = /^\s*\d+[.)]\s+/;
-const QUOTE = /^>\s?/;
-const FENCE = /^\s*```/;
-const TABLE_RULE = /^\s*\|?\s*:?-{2,}/;
+const { heading: HEAD, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE, tableRule: TABLE_RULE } = MARK;
 
 /**
  * What each line of a block is, read the way the page's parser reads it:
  * `#`…`###` then a space is a heading (h2…h4, since the page has its own h1),
  * a fence opens code that runs to the next fence, `$$` opens display maths.
  */
-export function lineKinds(src: string): LineKind[] {
+function lineKinds(src: string): LineKind[] {
   const lines = src.split("\n");
   const table = lines.length > 1 && lines[0].includes("|") && TABLE_RULE.test(lines[1] ?? "");
   const out: LineKind[] = [];
@@ -318,7 +313,7 @@ function before(root: Node, target: Node, offset: number): number | null {
 }
 
 /** A DOM point as a source offset: lines before it, each with its newline, then the characters before it on its line. */
-export function offsetOf(el: HTMLElement, target: Node, offset: number): number {
+function offsetOf(el: HTMLElement, target: Node, offset: number): number {
   const lines = linesOf(el);
   if (target === el) {
     // between lines: the start of the line at `offset`

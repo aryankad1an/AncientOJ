@@ -9,40 +9,13 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import Link from "next/link";
 import { RichText } from "./RichText";
-import { ToolIcon } from "./EditorIcons";
+import { EditorToolbar } from "./EditorToolbar";
 import { parseMarkdown } from "@/lib/markdown";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
 import { enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
-import { helpHref } from "@/lib/help";
-import { useHydrated } from "@/lib/drafts";
-
-type ToolDef = { tool: Tool; label: string; key?: string };
-
-/** Three groups, in the order a writer reaches for them: marks, blocks, inserts. */
-const GROUPS: ToolDef[][] = [
-  [
-    { tool: "bold", label: "Bold", key: "B" },
-    { tool: "italic", label: "Italic", key: "I" },
-    { tool: "code", label: "Inline code", key: "E" },
-    { tool: "link", label: "Link", key: "K" },
-  ],
-  [
-    { tool: "heading", label: "Heading" },
-    { tool: "quote", label: "Quote" },
-    { tool: "bullets", label: "Bulleted list" },
-    { tool: "numbers", label: "Numbered list" },
-  ],
-  [
-    { tool: "block", label: "Code block" },
-    { tool: "maths", label: "Maths" },
-    { tool: "mention", label: "Mention someone" },
-  ],
-];
-
-const TOOLS = GROUPS.flat();
+import { useHistory } from "@/lib/history";
 
 /** The tool that shows as pressed while the caret is in a block of this kind. */
 const PRESSED: Partial<Record<Kind, Tool>> = {
@@ -57,13 +30,6 @@ const PRESSED: Partial<Record<Kind, Tool>> = {
 
 /** A block the caret can simply carry on in; after anything else a new line starts. */
 const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
-
-/** How many steps back undo keeps. */
-const HISTORY = 200;
-
-/** ⌘ on a Mac, ctrl elsewhere — asked only once the browser has taken over, so the server's answer matches. */
-const modKey = (hydrated: boolean) =>
-  hydrated && /Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘" : "ctrl ";
 
 /** Where the selection should be once a newly opened block is drawn. */
 type Want = { at: number; end?: number };
@@ -130,15 +96,10 @@ export function MarkdownEditor({
   const [active, setActive] = useState<number | null>(start[1]);
   /** bumped when the open block must be drawn again from its source by the effect — opening it, undo, redo */
   const [paints, setPaints] = useState(0);
-  /** roving focus: the toolbar is one tab stop, and the arrows move inside it */
-  const [cur, setCur] = useState(0);
   const live = useRef<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
   const want = useRef<Want | null>(start[1] === null ? null : { at: start[0][start[1]].length });
-  const past = useRef<Snap[]>([]);
-  const future = useRef<Snap[]>([]);
-  const mod = modKey(useHydrated());
+  const history = useHistory<Snap>();
 
   // The host changed the text itself — a draft read back, a discard, a comment
   // sent. What this editor emitted comes back equal to its blocks and is kept.
@@ -159,11 +120,8 @@ export function MarkdownEditor({
   const caret = () => (live.current ? selectionOf(live.current)?.start : undefined) ?? 0;
 
   /** Keeps the moment before a change, so undo can come back to it. */
-  const remember = () => {
-    past.current.push({ blocks, active, at: caret() });
-    if (past.current.length > HISTORY) past.current.shift();
-    future.current = [];
-  };
+  const moment = (): Snap => ({ blocks, active, at: caret() });
+  const remember = () => history.keep(moment());
 
   const restore = (s: Snap) => {
     want.current = { at: s.at };
@@ -173,17 +131,13 @@ export function MarkdownEditor({
   };
 
   const undo = () => {
-    const s = past.current.pop();
-    if (!s) return;
-    future.current.push({ blocks, active, at: caret() });
-    restore(s);
+    const s = history.undo(moment());
+    if (s) restore(s);
   };
 
   const redo = () => {
-    const s = future.current.pop();
-    if (!s) return;
-    past.current.push({ blocks, active, at: caret() });
-    restore(s);
+    const s = history.redo(moment());
+    if (s) restore(s);
   };
 
   /** The open block becomes `src`: kept, drawn again at once, and the selection put back at `start`..`end`. */
@@ -452,62 +406,13 @@ export function MarkdownEditor({
     go(blocks, i, at);
   };
 
-  const rove = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    const jump = e.key === "Home" ? 0 : e.key === "End" ? TOOLS.length - 1 : null;
-    if (!step && jump === null) return;
-    e.preventDefault();
-    const next = jump ?? (cur + step + TOOLS.length) % TOOLS.length;
-    setCur(next);
-    bar.current?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-  };
-
   const here = active !== null ? kindOf(blocks[active] ?? "") : null;
   const pressed = here ? PRESSED[here] : undefined;
   const empty = blocks.every((b) => b.trim() === "");
 
   return (
     <div className="mde" data-variant={variant} ref={root} onBlur={blurred}>
-      <div className="mde__bar">
-        <div
-          ref={bar}
-          className="mde__tools"
-          role="toolbar"
-          aria-label={`${label} formatting`}
-          onKeyDown={rove}
-        >
-          {GROUPS.map((group, g) => (
-            <span className="mde__grp" key={g}>
-              {group.map((t) => {
-                const i = TOOLS.indexOf(t);
-                return (
-                  <button
-                    key={t.tool}
-                    type="button"
-                    className="mde__tool"
-                    data-tool={t.tool}
-                    tabIndex={i === cur ? 0 : -1}
-                    aria-label={t.label}
-                    aria-pressed={pressed === t.tool}
-                    title={t.key ? `${t.label} · ${mod}${t.key}` : t.label}
-                    // the caret stays in the text; a click that took focus would lose the selection
-                    onMouseDown={(e) => e.preventDefault()}
-                    onFocus={() => setCur(i)}
-                    onClick={() => runTool(t.tool)}
-                  >
-                    <ToolIcon tool={t.tool} />
-                  </button>
-                );
-              })}
-            </span>
-          ))}
-        </div>
-
-        {/* a new tab, so reading the help never takes the writer away from the text */}
-        <Link className="mono dim mde__help" href={helpHref("writing")} target="_blank">
-          markdown help<span className="sr-only"> (opens in a new tab)</span>
-        </Link>
-      </div>
+      <EditorToolbar label={label} pressed={pressed} onTool={runTool} />
 
       <div
         className="mde__doc"

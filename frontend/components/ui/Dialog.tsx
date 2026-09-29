@@ -9,7 +9,6 @@ export function Dialog({
   onClose,
   children,
   foot,
-  size = "md",
 }: {
   title: string;
   /** one line under the title: what this dialog is for */
@@ -18,8 +17,6 @@ export function Dialog({
   children: ReactNode;
   /** the actions, right aligned; the primary one last */
   foot: ReactNode;
-  /** `lg` for a panel holding a table; `full` for one that takes the window */
-  size?: "md" | "lg" | "full";
 }) {
   const panel = useRef<HTMLDivElement>(null);
 
@@ -65,7 +62,7 @@ export function Dialog({
   return (
     <>
       <div className="dlg__scrim" aria-hidden onClick={onClose} />
-      <div className="dlg" data-size={size} role="dialog" aria-modal aria-label={title} ref={panel}>
+      <div className="dlg" role="dialog" aria-modal aria-label={title} ref={panel}>
         <div className="dlg__head">
           <span className="mono">{title}</span>
           {note && <span className="mono dim plain dlg__note">{note}</span>}

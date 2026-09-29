@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ORG_ACCESS,
   ORG_KINDS,
@@ -21,6 +20,7 @@ import {
   FormFoot,
   FormGrid,
   FormRow,
+  PageBar,
   SectionBar,
   SelectField,
   StaticField,
@@ -111,17 +111,10 @@ export function NewOrg() {
 
   return (
     <>
-      <div className="subbar">
-        <div className="bar">
-          <Link className="mono dim backlink" href="/orgs">
-            ← organisations
-          </Link>
-          <span className="mono dim">new organisation</span>
-          <span className="mono dim">
-            {ready ? "draft saved" : "reading any saved draft…"}
-          </span>
-        </div>
-      </div>
+      <PageBar back={{ href: "/orgs", label: "organisations" }}>
+        <span className="mono dim">new organisation</span>
+        <span className="mono dim">{ready ? "draft saved" : "reading any saved draft…"}</span>
+      </PageBar>
 
       <SectionBar label="Identity" meta={slug ? `/orgs/${slug}` : "unnamed"} />
       <Block>

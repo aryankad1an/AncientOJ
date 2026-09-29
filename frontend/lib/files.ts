@@ -2,6 +2,8 @@
 "use client";
 
 import labsJson from "@/data/labs.json";
+import { today } from "./content";
+import { newId } from "./labs";
 
 export type ProjectFile = {
   id: string;
@@ -43,7 +45,7 @@ function measure(data: string): Promise<{ w: number; h: number }> {
 }
 
 /** A name is a reference, so two files may never answer to the same one. */
-export function freeName(wanted: string, taken: string[]): string {
+function freeName(wanted: string, taken: string[]): string {
   const clean = wanted.trim().replace(/\s+/g, "-").toLowerCase() || "image.png";
   if (!taken.includes(clean)) return clean;
   const dot = clean.lastIndexOf(".");
@@ -55,7 +57,7 @@ export function freeName(wanted: string, taken: string[]): string {
   }
 }
 
-export type Read = { file: ProjectFile } | { error: string };
+type Read = { file: ProjectFile } | { error: string };
 
 /** One picture off disk. Everything refusable is refused here. */
 export async function readImage(file: File, taken: string[], room: number): Promise<Read> {
@@ -71,13 +73,13 @@ export async function readImage(file: File, taken: string[], room: number): Prom
     const { w, h } = await measure(data);
     return {
       file: {
-        id: `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        id: `f${newId()}`,
         name: freeName(file.name, taken),
         type: file.type,
         bytes: file.size,
         w,
         h,
-        added: new Date().toISOString().slice(0, 10),
+        added: today(),
         data,
       },
     };

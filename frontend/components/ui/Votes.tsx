@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 import type { Tally } from "@/lib/content";
 
 /** This reader's vote: up, down, or none. Never sent anywhere. */
-export type Vote = 0 | 1 | -1;
+type Vote = 0 | 1 | -1;
 
 /** A vote, held by the row or comment that shows it. */
 export function useVote() {

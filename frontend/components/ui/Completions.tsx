@@ -5,7 +5,7 @@ import type { Language } from "@/lib/content";
 import { bufferWords, subsequence } from "@/lib/editor";
 import { write } from "@/lib/textarea";
 
-export type Item = { label: string; detail: string; insert: string; snippet: boolean };
+type Item = { label: string; detail: string; insert: string; snippet: boolean };
 
 const WORD_BEFORE = /[A-Za-z_]\w*$/;
 const MAX_ITEMS = 9;

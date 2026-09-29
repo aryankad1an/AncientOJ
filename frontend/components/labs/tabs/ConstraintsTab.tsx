@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ConfirmButton, Constraints, FormRow, Grip, SectionBar, SelectField, TextField, useReorder } from "../../ui";
+import { AddRow, ConfirmButton, Constraints, FormRow, Grip, SectionBar, SelectField, TextField, useReorder } from "../../ui";
 import { Group } from "../Group";
 import { Verify } from "../Verify";
 import { patchProject, type Project } from "@/lib/projects";
@@ -122,7 +121,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
                           ? "a problem declares at least one range"
                           : `remove ${b.name.trim() || `range ${i + 1}`}`
                       }
-                      question="Remove this range"
+                      question="Remove this range?"
                       detail={b.name.trim() || `Range ${i + 1}.`}
                     />
                   </span>
@@ -130,7 +129,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
               ))}
             </div>
 
-            <Add onClick={() => setBounds([...bounds, bound()])}>declare another quantity</Add>
+            <AddRow onClick={() => setBounds([...bounds, bound()])}>declare another quantity</AddRow>
           </Group>
 
           <Group
@@ -159,7 +158,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
                       <ConfirmButton
                         onConfirm={() => setFacts(facts.filter((x) => x.id !== f.id))}
                         title={`remove fact ${i + 1}`}
-                        question="Remove this fact"
+                        question="Remove this fact?"
                         detail={f.text.trim() || `Fact ${i + 1}.`}
                       />
                     </span>
@@ -168,7 +167,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
               </div>
             )}
 
-            <Add onClick={() => setFacts([...facts, fact()])}>state a fact</Add>
+            <AddRow onClick={() => setFacts([...facts, fact()])}>state a fact</AddRow>
 
             {facts.length === 0 && (
               <p className="mono dim plain dfn__empty">
@@ -214,7 +213,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
                       <ConfirmButton
                         onConfirm={() => setSums(sums.filter((x) => x.id !== s.id))}
                         title={`remove the sum of ${s.over.trim() || `rule ${i + 1}`}`}
-                        question="Remove this sum"
+                        question="Remove this sum?"
                         detail={s.over.trim() ? `The sum of ${s.over.trim()}.` : `Sum ${i + 1}.`}
                       />
                     </span>
@@ -223,9 +222,9 @@ export function ConstraintsTab({ project }: { project: Project }) {
               </div>
             )}
 
-            <Add onClick={() => setSums([...sums, sumRule({ over: names[0] ?? "" })])}>
+            <AddRow onClick={() => setSums([...sums, sumRule({ over: names[0] ?? "" })])}>
               add a sum over all test cases
-            </Add>
+            </AddRow>
 
             {sums.length === 0 && (
               <p className="mono dim plain dfn__empty">
@@ -252,13 +251,5 @@ export function ConstraintsTab({ project }: { project: Project }) {
         </aside>
       </div>
     </>
-  );
-}
-
-function Add({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" className="smp__add mono" onClick={onClick}>
-      {children}
-    </button>
   );
 }

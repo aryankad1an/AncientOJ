@@ -1,4 +1,4 @@
-import { OrgPage as OrgResolver } from "@/components/OrgPage";
+import { OrgPage } from "@/components/OrgPage";
 import { ORGANISATIONS, findOrg } from "@/lib/content";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -16,5 +16,5 @@ export async function generateMetadata({ params }: Params) {
 
 export default async function OrgSlugPage({ params }: Params) {
   const { slug } = await params;
-  return <OrgResolver slug={slug} />;
+  return <OrgPage slug={slug} />;
 }

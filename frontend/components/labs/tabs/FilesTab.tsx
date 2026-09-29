@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { BarButton, ConfirmButton, SectionBar } from "../../ui";
+import { useState } from "react";
+import { BarButton, ConfirmButton, SectionBar, useFilePicker } from "../../ui";
 import { SectionActions } from "../SectionActions";
 import {
   attachFile,
@@ -17,7 +17,6 @@ import { proseLabel } from "@/lib/labs";
 
 /** The pictures a project carries. A statement places one by name. */
 export function FilesTab({ project }: { project: Project }) {
-  const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [hot, setHot] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -28,7 +27,7 @@ export function FilesTab({ project }: { project: Project }) {
      the statement is */
   const mode = project.doc.modes.statement;
 
-  const take = async (list: FileList | null) => {
+  const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
     if (!list || list.length === 0) return;
     setError(null);
@@ -47,6 +46,12 @@ export function FilesTab({ project }: { project: Project }) {
       }
     }
   };
+
+  const picker = useFilePicker({
+    accept: FILES.accept.join(","),
+    multiple: true,
+    onFiles: (files) => void take(files),
+  });
 
   const copy = async (name: string) => {
     const text = figureRef(name, mode);
@@ -81,7 +86,7 @@ export function FilesTab({ project }: { project: Project }) {
       )}
 
       <SectionActions>
-        <BarButton on onClick={() => input.current?.click()}>
+        <BarButton on onClick={picker.open}>
           add a picture
         </BarButton>
       </SectionActions>
@@ -101,17 +106,7 @@ export function FilesTab({ project }: { project: Project }) {
           void take(e.dataTransfer.files);
         }}
       >
-        <input
-          ref={input}
-          type="file"
-          accept={FILES.accept.join(",")}
-          multiple
-          hidden
-          onChange={(e) => {
-            void take(e.target.files);
-            e.target.value = ""; // so the same file can be chosen twice running
-          }}
-        />
+        {picker.input}
 
         {project.files.length === 0 ? (
           <p className="mono dim plain fls__empty">
@@ -152,7 +147,7 @@ export function FilesTab({ project }: { project: Project }) {
                     </BarButton>
                     <ConfirmButton
                       onConfirm={() => remove(f)}
-                      question="Remove this picture"
+                      question="Remove this picture?"
                       detail={f.name}
                     />
                   </span>

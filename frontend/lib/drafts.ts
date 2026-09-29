@@ -32,7 +32,7 @@ export function writeStored(key: string, value: string): boolean {
 }
 
 /** Forgets a key outright, so a sent draft leaves nothing behind in storage. */
-export function removeStored(key: string) {
+function removeStored(key: string) {
   try {
     window.localStorage.removeItem(key);
   } catch {

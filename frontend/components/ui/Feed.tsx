@@ -5,11 +5,8 @@ export function Feed({ children }: { children: ReactNode }) {
   return <div className="feed">{children}</div>;
 }
 
-type RowProps = {
-  /** extra class on the row, e.g. a per-list title treatment */
-  className?: string;
-  /** an anchor, so an address can bring the row into view */
-  id?: string;
+/** The three cells every row shares: lead, title block, right-hand meta. */
+type Cells = {
   lead: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
@@ -17,8 +14,12 @@ type RowProps = {
   right?: ReactNode;
 };
 
-/** The three cells every row shares: lead, title block, right-hand meta. */
-function RowInner({ lead, title, sub, body, right }: Omit<RowProps, "id">) {
+type RowProps = Cells & {
+  /** extra class on the row, e.g. a per-list title treatment */
+  className?: string;
+};
+
+function RowInner({ lead, title, sub, body, right }: Cells) {
   return (
     <>
       <span className="mono dim row__lead">{lead}</span>
@@ -37,16 +38,23 @@ const INNER = "a, button, input, textarea, select, label, .row__panel";
 
 /** A row that opens in place. Same cells, plus a panel spanning the full width. */
 export function FeedRowExpandable({
+  id,
+  className,
   open,
   onToggle,
   children,
-  ...rest
-}: RowProps & { open: boolean; onToggle: () => void; children: ReactNode }) {
-  const { id, ...cells } = rest;
+  ...cells
+}: RowProps & {
+  /** an anchor, so an address can bring the row into view */
+  id?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
   return (
     <div
       id={id}
-      className={cx("row row--x", rest.className)}
+      className={cx("row row--x", className)}
       data-open={open || undefined}
       role="button"
       tabIndex={0}
@@ -70,19 +78,19 @@ export function FeedRowExpandable({
 }
 
 /** A plain row: three cells and nothing else. */
-export function FeedRow({ className, ...rest }: RowProps) {
+export function FeedRow({ className, ...cells }: RowProps) {
   return (
     <div className={cx("row row--static", className)}>
-      <RowInner {...rest} />
+      <RowInner {...cells} />
     </div>
   );
 }
 
 /** A row that is always open: same cells, no toggle, nothing to collapse. */
-export function FeedRowPanel({ children, ...rest }: RowProps & { children: ReactNode }) {
+export function FeedRowPanel({ className, children, ...cells }: RowProps & { children: ReactNode }) {
   return (
-    <div className={cx("row row--static", rest.className)}>
-      <RowInner {...rest} />
+    <div className={cx("row row--static", className)}>
+      <RowInner {...cells} />
       <div className="row__panel">{children}</div>
     </div>
   );

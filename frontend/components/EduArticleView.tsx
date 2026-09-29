@@ -1,7 +1,14 @@
-import Link from "next/link";
 import { ArticleRow } from "./ArticleRow";
 import { ProblemRow } from "./ProblemRow";
-import { Block, Feed, FeedEmpty, RichText, SectionBar } from "./ui";
+import {
+  BackLink,
+  Block,
+  Feed,
+  FeedEmpty,
+  PageBar,
+  RichText,
+  SectionBar,
+} from "./ui";
 import {
   ARTICLES,
   EDU_FREQUENCY,
@@ -35,23 +42,22 @@ export function EduArticleView({ article }: { article: EduArticle }) {
 
   return (
     <article>
-      <div className="subbar">
-        <div className="bar">
-          <Link className="mono dim backlink" href="/edu">
-            ← curriculum
-          </Link>
-          {category && (
-            <Link className="mono dim backlink" href={`/edu?cat=${category.id}`}>
-              {category.name}
-            </Link>
-          )}
-          {section && <span className="mono dim plain">{section.name}</span>}
-          <span className="bar__end mono dim plain">
+      <PageBar
+        back={{ href: "/edu", label: "curriculum" }}
+        end={
+          <span className="mono dim plain">
             {article.learners.toLocaleString("en-GB")} people ·{" "}
             {tierName(EDU_FREQUENCY, learnerTier(article.learners))}
           </span>
-        </div>
-      </div>
+        }
+      >
+        {category && (
+          <BackLink href={`/edu?cat=${category.id}`} arrow={false}>
+            {category.name}
+          </BackLink>
+        )}
+        {section && <span className="mono dim plain">{section.name}</span>}
+      </PageBar>
 
       <header className="art-head">
         <span className="mono dim art-head__kicker">entry {article.n} of {ARTICLES.length}</span>
@@ -116,16 +122,16 @@ export function EduArticleView({ article }: { article: EduArticle }) {
 
       <nav className="edu__nav" aria-label="Curriculum order">
         {prev ? (
-          <Link className="mono dim backlink" href={`/edu/${prev.id}`}>
-            ← {prev.n}. {prev.title}
-          </Link>
+          <BackLink href={`/edu/${prev.id}`}>
+            {prev.n}. {prev.title}
+          </BackLink>
         ) : (
           <span />
         )}
         {next && (
-          <Link className="mono dim backlink edu__next" href={`/edu/${next.id}`}>
-            {next.n}. {next.title} →
-          </Link>
+          <BackLink href={`/edu/${next.id}`} dir="on">
+            {next.n}. {next.title}
+          </BackLink>
         )}
       </nav>
     </article>

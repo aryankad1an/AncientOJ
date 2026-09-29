@@ -59,7 +59,7 @@ export function lineOf(starts: number[], index: number) {
   return lo;
 }
 
-export type Row = { line: number; col: number; len: number };
+type Row = { line: number; col: number; len: number };
 
 /** A range as one row per line it covers, ready to be drawn on the grid. */
 export function spanRows(src: string, from: number, to: number, starts: number[]): Row[] {
@@ -90,7 +90,7 @@ const OPEN = "([{";
 const CLOSE = ")]}";
 const PARTNER: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
-export type Brackets = {
+type Brackets = {
   /** each matched bracket offset mapped to its partner, both ways */
   pairs: Map<number, number>;
   /** every bracket that is real code rather than text inside a string */

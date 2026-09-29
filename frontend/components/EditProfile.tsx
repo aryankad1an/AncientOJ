@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Avatar, BarButton, FormFoot, FormGrid, FormRow, TextArea, TextField } from "./ui";
+import { useState } from "react";
+import { Avatar, BarButton, FormFoot, FormGrid, FormRow, TextArea, TextField, useFilePicker } from "./ui";
 import { useProfile, resetProfile, saveProfile } from "@/lib/profile";
 import { initialsOf } from "@/lib/content";
 
@@ -17,7 +17,6 @@ export function EditProfile({ onDone }: { onDone: () => void }) {
   const [bio, setBio] = useState(p.bio);
   const [avatar, setAvatar] = useState(p.avatar);
   const [error, setError] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
 
   const initials = initialsOf({ firstName, lastName, username });
   const problem =
@@ -47,6 +46,7 @@ export function EditProfile({ onDone }: { onDone: () => void }) {
     r.onerror = () => setError(`could not read ${f.name}`);
     r.readAsDataURL(f);
   };
+  const picker = useFilePicker({ accept: "image/*", onFiles: ([f]) => pick(f) });
 
   const save = () => {
     if (problem) return;
@@ -64,19 +64,9 @@ export function EditProfile({ onDone }: { onDone: () => void }) {
     <div className="edit">
       <div className="edit__pic">
         <Avatar initials={initials || "?"} size={92} src={avatar} />
-        <input
-          ref={file}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            pick(e.target.files?.[0]);
-            // the same file twice in a row should still fire a change
-            e.target.value = "";
-          }}
-        />
+        {picker.input}
         <div className="edit__picacts">
-          <BarButton onClick={() => file.current?.click()}>upload picture</BarButton>
+          <BarButton onClick={picker.open}>upload picture</BarButton>
           {avatar && <BarButton onClick={() => setAvatar(null)}>use initials</BarButton>}
         </div>
       </div>

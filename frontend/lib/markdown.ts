@@ -53,10 +53,21 @@ export function spans(text: string): Span[] {
 
 /* ----------------------------------------------------------------- blocks */
 
-const HEADING = /^(#{1,3})\s+(.*)$/;
-const BULLET = /^\s*[-*+]\s+(.*)$/;
-const NUMBER = /^\s*\d+[.)]\s+(.*)$/;
-const QUOTE = /^>\s?(.*)$/;
+/**
+ * The markers a line opens with, as prefixes: what follows the match is the
+ * line's text. The one statement of the block grammar — the live editor and
+ * its block model read lines with these same patterns, so the page and the
+ * editor can never disagree about what a line is.
+ */
+export const MARK = {
+  heading: /^(#{1,3})\s+/,
+  bullet: /^\s*[-*+]\s+/,
+  number: /^\s*\d+[.)]\s+/,
+  quote: /^>\s?/,
+  fence: /^\s*```/,
+  /** the second line of a table, told apart loosely while it is being typed */
+  tableRule: /^\s*\|?\s*:?-{2,}/,
+};
 /** `| --- | :-: | ---: |` — the row that turns the lines above and below it
  *  into a table, and the only place a column's alignment is stated. */
 const RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$|^\s*\|\s*:?-{2,}:?\s*\|\s*$/;
@@ -150,13 +161,13 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
       continue;
     }
 
-    const heading = HEADING.exec(line);
+    const heading = MARK.heading.exec(line);
     if (heading) {
       flushAll();
       /* `#` is the statement's own title and the page already carries one, so
          the levels start at 2 and a `###` lands on 4 — the depth the writer
          asked for, without a second h1 on the page */
-      out.push({ k: "h", t: heading[2].trim(), lvl: heading[1].length + 1 });
+      out.push({ k: "h", t: line.slice(heading[0].length).trim(), lvl: heading[1].length + 1 });
       continue;
     }
 
@@ -173,23 +184,23 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
       continue;
     }
 
-    const numbered = NUMBER.exec(line);
-    const bullet = numbered ?? BULLET.exec(line);
+    const numbered = MARK.number.exec(line);
+    const bullet = numbered ?? MARK.bullet.exec(line);
     if (bullet) {
       flushPara();
       flushQuote();
       // a run that changes from bullets to numerals is two lists, not one
       if (list.length > 0 && ordered !== Boolean(numbered)) flushList();
       ordered = Boolean(numbered);
-      list.push(bullet[1]);
+      list.push(line.slice(bullet[0].length));
       continue;
     }
 
-    const quoted = QUOTE.exec(line);
+    const quoted = MARK.quote.exec(line);
     if (quoted) {
       flushPara();
       flushList();
-      quote.push(quoted[1]);
+      quote.push(line.slice(quoted[0].length));
       continue;
     }
 

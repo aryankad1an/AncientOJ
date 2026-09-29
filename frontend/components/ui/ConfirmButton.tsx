@@ -20,26 +20,23 @@ export function ConfirmButton({
   detail,
   confirm = "remove",
   disabled,
-  align = "end",
 }: {
   onConfirm: () => void;
   /** what the button says */
   children?: string;
   title?: string;
-  /** the question, above the two answers; defaults to the button's words */
+  /** the question, above the two answers, as a sentence; defaults to the button's words, asked */
   question?: string;
   /** one line naming what is about to go */
   detail?: ReactNode;
   /** what the confirming button says */
   confirm?: string;
   disabled?: boolean;
-  /** which edge of the button the panel hangs from */
-  align?: "start" | "end";
 }) {
   return (
     <Popover
       arrow
-      align={align}
+      align="end"
       width={300}
       trigger={({ open, toggle }) => (
         <BarButton disabled={disabled} title={title} expanded={open} onClick={toggle}>
@@ -49,7 +46,7 @@ export function ConfirmButton({
     >
       {(close) => (
         <Ask
-          question={question ?? children}
+          question={question ?? `${children}?`}
           detail={detail}
           confirm={confirm}
           onKeep={close}
@@ -85,7 +82,7 @@ function Ask({
 
   return (
     <div className="cfm">
-      <p className="mono cfm__q">{question}?</p>
+      <p className="mono cfm__q">{question}</p>
       {detail && <p className="mono dim plain cfm__what">{detail}</p>}
       <div className="cfm__acts">
         <span ref={keep}>

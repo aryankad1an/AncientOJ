@@ -223,7 +223,7 @@ export function TestRow({
           <div className="tst__acts">
             <ConfirmButton
               onConfirm={onRemove}
-              question="Remove this test"
+              question="Remove this test?"
               detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
             >
               remove test

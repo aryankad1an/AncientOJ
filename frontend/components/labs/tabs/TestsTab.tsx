@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SectionBar } from "../../ui";
+import { AddRow, SectionBar } from "../../ui";
 import { TestRow } from "../TestRow";
 import {
   LABS,
@@ -81,15 +81,13 @@ export function TestsTab({ project }: { project: Project }) {
 
         {/* the last row of the list, so it stands where a row stands; always
             shown, because an empty plan needs the way to fill it most */}
-        <button
-          type="button"
-          className="smp__add mono"
+        <AddRow
           onClick={add}
           disabled={room === 0}
           title={room === 0 ? `the plan holds ${LABS.maxTests} tests` : undefined}
         >
           add a test
-        </button>
+        </AddRow>
       </div>
     </>
   );

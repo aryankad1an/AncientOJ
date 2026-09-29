@@ -5,13 +5,10 @@
  * inside one, and where in the source a click on the rendered text lands — so
  * the editor component only has to keep focus and state.
  */
+import { INLINE, MARK } from "./markdown";
 import { continueList, type Edit } from "./mdedit";
 
-const HEADING = /^(#{1,3})\s+/;
-const BULLET = /^\s*[-*+]\s+/;
-const NUMBER = /^\s*\d+[.)]\s+/;
-const QUOTE = /^>\s?/;
-const FENCE = /^\s*```/;
+const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
 
 /**
  * Splits a source into the blocks a writer thinks in. Blank lines separate
@@ -79,7 +76,7 @@ export function kindOf(block: string): Kind {
   if (lines.length && lines.every((l) => NUMBER.test(l))) return "olist";
   if (lines.length && lines.every((l) => BULLET.test(l) || NUMBER.test(l))) return "list";
   if (lines.length && lines.every((l) => QUOTE.test(l))) return "quote";
-  if (lines.length > 1 && lines[0].includes("|") && /^\s*\|?\s*:?-{2,}/.test(lines[1])) return "table";
+  if (lines.length > 1 && lines[0].includes("|") && MARK.tableRule.test(lines[1])) return "table";
   return "p";
 }
 
@@ -91,7 +88,7 @@ const closed = (block: string, kind: Kind) => {
   return kind === "code" ? FENCE.test(last) : last.includes("$$");
 };
 
-export type Enter =
+type Enter =
   /** an ordinary newline, inside the block */
   | { k: "newline" }
   /** a change inside the block — the next list marker */
@@ -162,9 +159,6 @@ export function enterAt(block: string, caret: number): Enter {
 
 /* ---------------------------------------------------------- click to caret */
 
-const INLINE =
-  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\]\n]+\]\([^)\s]+\))/g;
-
 /**
  * For each character a reader sees in the rendered block, the offset of the
  * source character that produced it. Markers and marks are not seen; a line
@@ -200,6 +194,9 @@ function visibleOffsets(block: string): number[] {
       if (token.startsWith("[")) {
         const label = token.slice(1, token.indexOf("]"));
         for (let j = 0; j < label.length; j++) out.push(base + idx + 1 + j);
+      } else if (token.startsWith("@")) {
+        // a mention is printed as typed, every character of it
+        for (let j = 0; j < token.length; j++) out.push(base + idx + j);
       } else if (token.startsWith("$")) {
         out.push(base + idx);
       } else {

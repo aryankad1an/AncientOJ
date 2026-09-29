@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ChipGrid } from "./ChipGrid";
 import { useUrlState } from "@/lib/urlstate";
 import { BarButton, Segmented } from "./BarButton";
 import { Menu, toOptions, type MenuOption, type MenuProps } from "./Menu";
@@ -173,19 +174,7 @@ export function TagPicker({
     >
       {() => (
         <>
-          <div className="pop__tags">
-            {options.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className="chip chip--sm mono"
-                data-on={selected.includes(t)}
-                onClick={() => onToggle(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+          <ChipGrid options={options} selected={selected} onToggle={onToggle} />
           <div className="pop__foot">
             <span className="mono dim">match</span>
             <Segmented options={["any", "every"] as const} value={mode} onChange={onMode} />
@@ -207,32 +196,22 @@ function matchTags(itemTags: string[], selected: string[], mode: Mode) {
     : selected.some((t) => itemTags.includes(t));
 }
 
-/** Small hook so every list handles tag selection the same way. */
-export function useTagFilter(key?: string) {
-  const [localTags, setLocalTags] = useState<string[]>([]);
-  const [localMode, setLocalMode] = useState<Mode>("any");
+/**
+ * Tag selection for a list, held in the address under `key` (and
+ * `key-match` for the mode), so a filtered list can be reloaded and sent.
+ */
+export function useTagFilter(key: string) {
   const { get, all, set, setAll } = useUrlState();
-
-  // a list whose filters are in the address can be reloaded and sent to someone
-  const url = key !== undefined;
-  const tags = url ? all(key) : localTags;
-  const mode: Mode = (url ? get(`${key}-match`) : localMode) === "every" ? "every" : "any";
-
-  const write = (next: string[]) => (url ? setAll(key, next) : setLocalTags(next));
+  const tags = all(key);
+  const mode: Mode = get(`${key}-match`) === "every" ? "every" : "any";
+  const write = (next: string[]) => setAll(key, next);
 
   return {
     tags,
     mode,
-    setMode: (m: Mode) =>
-      url ? set({ [`${key}-match`]: m === "every" ? m : null }) : setLocalMode(m),
-    toggle: (t: string) =>
-      write(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]),
+    setMode: (m: Mode) => set({ [`${key}-match`]: m === "every" ? m : null }),
+    toggle: (t: string) => write(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]),
     clear: () => write([]),
-    reset: () => {
-      write([]);
-      if (url) set({ [`${key}-match`]: null });
-      else setLocalMode("any");
-    },
     match: (itemTags: string[]) => matchTags(itemTags, tags, mode),
   };
 }

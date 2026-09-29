@@ -8,6 +8,9 @@ const MAX = 72;
 
 const clamp = (n: number) => clampPct(n, MIN, MAX);
 
+/** The side's opening share of the width, in percent. */
+const INITIAL = 46;
+
 /** Where the panes stop sitting side by side; the same width as `.sp` in globals.css. */
 const STACKED = "(max-width: 1000px)";
 
@@ -16,18 +19,13 @@ export function SplitPane({
   open,
   main,
   side,
-  /** the side's share of the width, in percent */
-  initial = 46,
-  label = "editor",
 }: {
   open: boolean;
   main: ReactNode;
   side: ReactNode;
-  initial?: number;
-  label?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pct, setPct] = useState(initial);
+  const [pct, setPct] = useState(INITIAL);
   const [dragging, setDragging] = useState(false);
   const sideRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
@@ -67,10 +65,10 @@ export function SplitPane({
         <Resizer
           axis="x"
           hidden={!open}
-          label={`Resize ${label}`}
+          label="Resize editor"
           onMove={move}
           onNudge={(step) => setPct((p) => clamp(p - step * 2))}
-          onReset={() => setPct(initial)}
+          onReset={() => setPct(INITIAL)}
         />
       </div>
 

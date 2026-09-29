@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   BarButton,
   BarLink,
@@ -9,9 +8,10 @@ import {
   ConfirmButton,
   FormFoot,
   MarkdownEditor,
+  PageBar,
   SectionBar,
 } from "./ui";
-import { slugify, type Post } from "@/lib/content";
+import { now, slugify, type Post } from "@/lib/content";
 import { excerpt, parseMarkdown, readingMinutes, words } from "@/lib/markdown";
 import { ACCOUNT } from "@/lib/profile";
 import { addPost, draftCode, hasDraft, usePostDraft, usePublished } from "@/lib/posts";
@@ -53,9 +53,7 @@ export function PostEditor() {
       // authorship follows the account, not the display handle — see lib/profile
       author: ACCOUNT,
       // to the second, as the archive's entries are, so it can read "just now"
-      date: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-      minutes,
-      views: 0,
+      date: now(),
       up: 0,
       down: 0,
       featured: false,
@@ -91,15 +89,10 @@ export function PostEditor() {
 
   return (
     <>
-      <div className="subbar">
-        <div className="bar">
-          <Link className="mono dim backlink" href="/blog">
-            ← blog
-          </Link>
-          <span className="mono dim">new entry</span>
-          <span className="mono dim">{ready ? "draft saved as you type" : "reading any saved draft…"}</span>
-        </div>
-      </div>
+      <PageBar back={{ href: "/blog", label: "blog" }}>
+        <span className="mono dim">new entry</span>
+        <span className="mono dim">{ready ? "draft saved as you type" : "reading any saved draft…"}</span>
+      </PageBar>
 
       <Block>
         <div className="desk">

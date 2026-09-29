@@ -1,4 +1,5 @@
 import { Wordmark } from "./Logo";
+import { TextLink } from "./ui";
 import { SITE } from "@/lib/content";
 
 export function Footer() {
@@ -9,9 +10,9 @@ export function Footer() {
         <span className="dim">
           © {new Date().getUTCFullYear()} — {SITE.licence}
         </span>
-        <a className="link-u foot__repo" href={SITE.repo} target="_blank" rel="noreferrer">
+        <TextLink className="foot__repo" href={SITE.repo}>
           GitHub
-        </a>
+        </TextLink>
       </div>
     </footer>
   );

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useFilePicker } from "./FilePicker";
 
 /** What should happen once the file is read. */
-export type Intent = "load" | "submit";
+type Intent = "load" | "submit";
 
-export type LoadedFile = { name: string; text: string; intent: Intent };
+type LoadedFile = { name: string; text: string; intent: Intent };
 
 const hasFiles = (dt: DataTransfer | null) =>
   dt ? Array.from(dt.types).includes("Files") : false;
@@ -37,7 +38,6 @@ export function useFileSource({
   accept: string[];
   global?: boolean;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   const wanted = useRef<Intent>("load");
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,10 +70,18 @@ export function useFileSource({
     [maxBytes, onLoad],
   );
 
-  const pick = useCallback((intent: Intent = "load") => {
+  const picker = useFilePicker({
+    accept: accept.join(","),
+    onFiles: ([f]) => {
+      void take(f, wanted.current);
+      wanted.current = "load";
+    },
+  });
+
+  const pick = (intent: Intent = "load") => {
     wanted.current = intent;
-    input.current?.click();
-  }, []);
+    picker.open();
+  };
 
   useEffect(() => {
     if (!global) return;
@@ -117,18 +125,7 @@ export function useFileSource({
     pick,
     take,
     /** render this once, anywhere; it is invisible */
-    inputProps: {
-      ref: input,
-      type: "file" as const,
-      accept: accept.join(","),
-      hidden: true,
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const f = e.target.files?.[0];
-        if (f) take(f, wanted.current);
-        wanted.current = "load";
-        e.target.value = ""; // so the same file can be chosen twice running
-      },
-    },
+    input: picker.input,
   };
 }
 

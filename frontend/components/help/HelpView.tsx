@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Block, RichLine, SectionBar } from "../ui";
+import { BackLink, Block, RichLine, SectionBar } from "../ui";
 import { Recipes, Spec } from "../labs/Recipes";
 import { SyntaxRows } from "./SyntaxRows";
 import { GUIDES, toolkitOf } from "@/lib/labs";
@@ -14,9 +14,7 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
     <article>
       <Block>
         <header className="phead">
-          <Link className="mono dim backlink" href="/help">
-            ← help
-          </Link>
+          <BackLink href="/help">help</BackLink>
           <h1 className="h2 phead__title">{topic.label}</h1>
           <p className="hlp__blurb">
             <RichLine spans={spans(topic.blurb)} />

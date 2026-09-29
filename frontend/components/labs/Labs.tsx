@@ -15,11 +15,9 @@ export function Labs() {
 
   if (id && !open)
     return (
-      <div className="empty">
-        <FeedEmpty action={<BarButton onClick={() => set({ project: null, tab: null })}>back to projects</BarButton>}>
-          No project with that id.
-        </FeedEmpty>
-      </div>
+      <FeedEmpty action={<BarButton onClick={() => set({ project: null, tab: null })}>back to projects</BarButton>}>
+        No project with that id.
+      </FeedEmpty>
     );
 
   return open ? <ProjectView project={open} /> : <ProjectList />;
