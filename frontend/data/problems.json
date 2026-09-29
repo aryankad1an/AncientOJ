@@ -1,0 +1,1009 @@
+[
+  {
+    "code": "AOJ-P069",
+    "title": "Assignment 4: Autocorrect",
+    "difficulty": "medium",
+    "tags": [
+      "dp",
+      "strings"
+    ],
+    "author": "meera_iyer",
+    "org": "cs-201-algorithms",
+    "added": "2026-09-16",
+    "solved": 21,
+    "acceptance": 41
+  },
+  {
+    "code": "AOJ-P068",
+    "title": "Workers and Shifts",
+    "difficulty": "insane",
+    "tags": [
+      "flows",
+      "graphs"
+    ],
+    "author": "farhan_rahman",
+    "coauthors": [
+      "aryan"
+    ],
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 13,
+    "acceptance": 13
+  },
+  {
+    "code": "AOJ-P067",
+    "title": "Distinct Substrings",
+    "difficulty": "expert",
+    "tags": [
+      "strings",
+      "suffix-structures"
+    ],
+    "author": "yuki_n",
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 43,
+    "acceptance": 25
+  },
+  {
+    "code": "AOJ-P066",
+    "title": "Guess the Array",
+    "difficulty": "hard",
+    "tags": [
+      "interactive",
+      "math",
+      "constructive-algorithms"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 262,
+    "acceptance": 27
+  },
+  {
+    "code": "AOJ-P065",
+    "title": "Shortest Period",
+    "difficulty": "medium",
+    "tags": [
+      "strings",
+      "kmp"
+    ],
+    "author": "yuki_n",
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 700,
+    "acceptance": 40
+  },
+  {
+    "code": "AOJ-P064",
+    "title": "Balanced Team",
+    "difficulty": "easy",
+    "tags": [
+      "sortings",
+      "two-pointers"
+    ],
+    "author": "farhan_rahman",
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 1720,
+    "acceptance": 50
+  },
+  {
+    "code": "AOJ-P063",
+    "title": "Rightmost Occurrences",
+    "difficulty": "trivial",
+    "tags": [
+      "implementation"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-09-06",
+    "solved": 3277,
+    "acceptance": 60
+  },
+  {
+    "code": "AOJ-P062",
+    "title": "Lab 3: Bus Routes",
+    "difficulty": "medium",
+    "tags": [
+      "graphs",
+      "shortest-paths"
+    ],
+    "author": "meera_iyer",
+    "org": "cs-201-algorithms",
+    "added": "2026-08-26",
+    "solved": 47,
+    "acceptance": 35
+  },
+  {
+    "code": "AOJ-P061",
+    "title": "Mountain Ranges",
+    "difficulty": "medium",
+    "tags": [
+      "data-structures",
+      "stack",
+      "trees"
+    ],
+    "author": "sergiu_p",
+    "org": null,
+    "added": "2026-08-20",
+    "solved": 588,
+    "acceptance": 43
+  },
+  {
+    "code": "AOJ-P060",
+    "title": "Lab 2: Room Bookings",
+    "difficulty": "easy",
+    "tags": [
+      "sortings",
+      "greedy"
+    ],
+    "author": "meera_iyer",
+    "org": "cs-201-algorithms",
+    "added": "2026-08-12",
+    "solved": 116,
+    "acceptance": 44
+  },
+  {
+    "code": "AOJ-P059",
+    "title": "Lab 1: Lower Bound",
+    "difficulty": "trivial",
+    "tags": [
+      "binary-search"
+    ],
+    "author": "meera_iyer",
+    "org": "cs-201-algorithms",
+    "added": "2026-08-05",
+    "solved": 124,
+    "acceptance": 62
+  },
+  {
+    "code": "AOJ-P058",
+    "title": "Walks of Length K",
+    "difficulty": "expert",
+    "tags": [
+      "matrices",
+      "math",
+      "graphs"
+    ],
+    "author": "pepe_the_pointer",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 89,
+    "acceptance": 14
+  },
+  {
+    "code": "AOJ-P057",
+    "title": "Grand Tour",
+    "difficulty": "expert",
+    "tags": [
+      "dp",
+      "bitmasks",
+      "graphs"
+    ],
+    "author": "__kaede__",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 86,
+    "acceptance": 25
+  },
+  {
+    "code": "AOJ-P056",
+    "title": "K-th Smallest Distance",
+    "difficulty": "hard",
+    "tags": [
+      "binary-search",
+      "two-pointers",
+      "sortings"
+    ],
+    "author": "uwu_tree",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 390,
+    "acceptance": 22
+  },
+  {
+    "code": "AOJ-P055",
+    "title": "XOR Subarrays",
+    "difficulty": "medium",
+    "tags": [
+      "bitmasks",
+      "prefix-sums",
+      "hashing"
+    ],
+    "author": "pepe_the_pointer",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 1124,
+    "acceptance": 32
+  },
+  {
+    "code": "AOJ-P054",
+    "title": "Musical Chairs",
+    "difficulty": "easy",
+    "tags": [
+      "constructive-algorithms",
+      "greedy"
+    ],
+    "author": "__kaede__",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 3142,
+    "acceptance": 51
+  },
+  {
+    "code": "AOJ-P053",
+    "title": "Last Train",
+    "difficulty": "trivial",
+    "tags": [
+      "math",
+      "implementation"
+    ],
+    "author": "__kaede__",
+    "org": "ancientoj-core",
+    "added": "2026-08-02",
+    "solved": 6050,
+    "acceptance": 57
+  },
+  {
+    "code": "AOJ-P052",
+    "title": "Coprime Pairs",
+    "difficulty": "expert",
+    "tags": [
+      "number-theory",
+      "combinatorics",
+      "math"
+    ],
+    "author": "__kaede__",
+    "org": "kyoto-algo-circle",
+    "added": "2026-07-28",
+    "solved": 2,
+    "acceptance": 22
+  },
+  {
+    "code": "AOJ-P051",
+    "title": "Batch Jobs",
+    "difficulty": "medium",
+    "tags": [
+      "greedy",
+      "sortings",
+      "dsu"
+    ],
+    "author": "kabir_menon",
+    "org": "meridian-systems",
+    "added": "2026-07-17",
+    "solved": 11,
+    "acceptance": 40
+  },
+  {
+    "code": "AOJ-P050",
+    "title": "Lights on a Line",
+    "difficulty": "medium",
+    "tags": [
+      "greedy",
+      "implementation"
+    ],
+    "author": "devansh_b",
+    "org": "div2-ladder",
+    "added": "2026-07-10",
+    "solved": 414,
+    "acceptance": 33
+  },
+  {
+    "code": "AOJ-P049",
+    "title": "Lucky Tickets",
+    "difficulty": "insane",
+    "tags": [
+      "fft",
+      "combinatorics",
+      "math",
+      "divide-and-conquer"
+    ],
+    "author": "ahmed_elsayed",
+    "org": null,
+    "added": "2026-07-05",
+    "solved": 10,
+    "acceptance": 9
+  },
+  {
+    "code": "AOJ-P048",
+    "title": "Remainder Tower",
+    "difficulty": "expert",
+    "tags": [
+      "number-theory",
+      "math",
+      "chinese-remainder-theorem"
+    ],
+    "author": "ahmed_elsayed",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 124,
+    "acceptance": 15
+  },
+  {
+    "code": "AOJ-P047",
+    "title": "Expected Maximum",
+    "difficulty": "hard",
+    "tags": [
+      "probabilities",
+      "math"
+    ],
+    "author": "ishita_n",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 669,
+    "acceptance": 28
+  },
+  {
+    "code": "AOJ-P046",
+    "title": "Tower Stacking",
+    "difficulty": "medium",
+    "tags": [
+      "dp",
+      "binary-search",
+      "data-structures"
+    ],
+    "author": "0x3f3f3f3f",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 1870,
+    "acceptance": 37
+  },
+  {
+    "code": "AOJ-P045",
+    "title": "Change Machine",
+    "difficulty": "medium",
+    "tags": [
+      "dp",
+      "combinatorics"
+    ],
+    "author": "ahmed_elsayed",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 1576,
+    "acceptance": 39
+  },
+  {
+    "code": "AOJ-P044",
+    "title": "Boring Apartments",
+    "difficulty": "easy",
+    "tags": [
+      "brute-force",
+      "math"
+    ],
+    "author": "ahmed_elsayed",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 5139,
+    "acceptance": 51
+  },
+  {
+    "code": "AOJ-P043",
+    "title": "Longest Plateau",
+    "difficulty": "trivial",
+    "tags": [
+      "implementation"
+    ],
+    "author": "0x3f3f3f3f",
+    "org": "ancientoj-core",
+    "added": "2026-06-28",
+    "solved": 8789,
+    "acceptance": 64
+  },
+  {
+    "code": "AOJ-P042",
+    "title": "Fencing the Orchard",
+    "difficulty": "medium",
+    "tags": [
+      "geometry",
+      "sortings"
+    ],
+    "author": "kabir_menon",
+    "org": null,
+    "added": "2026-06-15",
+    "solved": 1268,
+    "acceptance": 38
+  },
+  {
+    "code": "AOJ-P041",
+    "title": "Sum of Floors",
+    "difficulty": "hard",
+    "tags": [
+      "math",
+      "number-theory"
+    ],
+    "author": "__kaede__",
+    "org": "kyoto-algo-circle",
+    "added": "2026-06-09",
+    "solved": 7,
+    "acceptance": 27
+  },
+  {
+    "code": "AOJ-P040",
+    "title": "Village Distances",
+    "difficulty": "medium",
+    "tags": [
+      "trees",
+      "lca",
+      "binary-lifting"
+    ],
+    "author": "lemonchiffon",
+    "coauthors": [
+      "hoanglong"
+    ],
+    "org": "hanoi-oi-prep",
+    "added": "2026-05-30",
+    "solved": 36,
+    "acceptance": 31
+  },
+  {
+    "code": "AOJ-P039",
+    "title": "Roads Under Construction",
+    "difficulty": "insane",
+    "tags": [
+      "data-structures",
+      "dsu",
+      "divide-and-conquer",
+      "graphs"
+    ],
+    "author": "kvantorium",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 33,
+    "acceptance": 7
+  },
+  {
+    "code": "AOJ-P038",
+    "title": "Colourful Segments",
+    "difficulty": "expert",
+    "tags": [
+      "data-structures",
+      "sortings",
+      "offline"
+    ],
+    "author": "mahdi_kh",
+    "coauthors": [
+      "kvantorium"
+    ],
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 116,
+    "acceptance": 15
+  },
+  {
+    "code": "AOJ-P037",
+    "title": "Stock Tracker",
+    "difficulty": "hard",
+    "tags": [
+      "data-structures",
+      "segment-tree"
+    ],
+    "author": "mahdi_kh",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 638,
+    "acceptance": 22
+  },
+  {
+    "code": "AOJ-P036",
+    "title": "Minimum XOR Pair",
+    "difficulty": "medium",
+    "tags": [
+      "bitmasks",
+      "greedy",
+      "sortings",
+      "trie"
+    ],
+    "author": "mahdi_kh",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 1897,
+    "acceptance": 31
+  },
+  {
+    "code": "AOJ-P035",
+    "title": "Pairs Under Budget",
+    "difficulty": "medium",
+    "tags": [
+      "two-pointers",
+      "sortings",
+      "binary-search"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 2302,
+    "acceptance": 27
+  },
+  {
+    "code": "AOJ-P034",
+    "title": "Bracket Cleanup",
+    "difficulty": "easy",
+    "tags": [
+      "greedy",
+      "strings"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 7075,
+    "acceptance": 46
+  },
+  {
+    "code": "AOJ-P033",
+    "title": "Solar Panels",
+    "difficulty": "trivial",
+    "tags": [
+      "implementation"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-05-24",
+    "solved": 10579,
+    "acceptance": 57
+  },
+  {
+    "code": "AOJ-P032",
+    "title": "Geofence",
+    "difficulty": "medium",
+    "tags": [
+      "geometry",
+      "math"
+    ],
+    "author": "kabir_menon",
+    "org": "meridian-systems",
+    "added": "2026-05-14",
+    "solved": 15,
+    "acceptance": 40
+  },
+  {
+    "code": "AOJ-P031",
+    "title": "Fair Substrings",
+    "difficulty": "medium",
+    "tags": [
+      "strings",
+      "prefix-sums",
+      "hashing"
+    ],
+    "author": "tanvir_sust",
+    "org": "div2-ladder",
+    "added": "2026-05-08",
+    "solved": 834,
+    "acceptance": 35
+  },
+  {
+    "code": "AOJ-P030",
+    "title": "The Problem of Points",
+    "difficulty": "hard",
+    "tags": [
+      "probabilities",
+      "combinatorics",
+      "math"
+    ],
+    "author": "ishita_n",
+    "org": null,
+    "added": "2026-05-02",
+    "solved": 353,
+    "acceptance": 28
+  },
+  {
+    "code": "AOJ-P029",
+    "title": "Airports and Roads",
+    "difficulty": "hard",
+    "tags": [
+      "graphs",
+      "dsu",
+      "greedy"
+    ],
+    "author": "orlov_s",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 595,
+    "acceptance": 30
+  },
+  {
+    "code": "AOJ-P028",
+    "title": "Sum of Distances",
+    "difficulty": "hard",
+    "tags": [
+      "trees",
+      "dp",
+      "dfs-and-similar"
+    ],
+    "author": "lemonchiffon",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 790,
+    "acceptance": 32
+  },
+  {
+    "code": "AOJ-P027",
+    "title": "Farthest Friends",
+    "difficulty": "medium",
+    "tags": [
+      "trees",
+      "dfs-and-similar",
+      "graphs"
+    ],
+    "author": "lemonchiffon",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 2198,
+    "acceptance": 35
+  },
+  {
+    "code": "AOJ-P026",
+    "title": "Billboards",
+    "difficulty": "medium",
+    "tags": [
+      "data-structures",
+      "stack",
+      "monotonic"
+    ],
+    "author": "lemonchiffon",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 3071,
+    "acceptance": 34
+  },
+  {
+    "code": "AOJ-P025",
+    "title": "Equalize by Halving",
+    "difficulty": "easy",
+    "tags": [
+      "brute-force",
+      "greedy",
+      "math"
+    ],
+    "author": "orlov_s",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 7174,
+    "acceptance": 45
+  },
+  {
+    "code": "AOJ-P024",
+    "title": "Odd Sum Split",
+    "difficulty": "trivial",
+    "tags": [
+      "math",
+      "greedy"
+    ],
+    "author": "orlov_s",
+    "org": "ancientoj-core",
+    "added": "2026-04-19",
+    "solved": 10782,
+    "acceptance": 60
+  },
+  {
+    "code": "AOJ-P023",
+    "title": "Swap to Maximise",
+    "difficulty": "easy",
+    "tags": [
+      "greedy",
+      "sortings"
+    ],
+    "author": "tanvir_sust",
+    "org": "div2-ladder",
+    "added": "2026-04-03",
+    "solved": 1777,
+    "acceptance": 44
+  },
+  {
+    "code": "AOJ-P022",
+    "title": "Cache Eviction",
+    "difficulty": "hard",
+    "tags": [
+      "greedy",
+      "data-structures"
+    ],
+    "author": "kabir_menon",
+    "org": "meridian-systems",
+    "added": "2026-03-26",
+    "solved": 8,
+    "acceptance": 28
+  },
+  {
+    "code": "AOJ-P021",
+    "title": "Balance Scale",
+    "difficulty": "easy",
+    "tags": [
+      "math",
+      "number-theory",
+      "constructive-algorithms"
+    ],
+    "author": "devansh_b",
+    "org": null,
+    "added": "2026-03-20",
+    "solved": 4406,
+    "acceptance": 46
+  },
+  {
+    "code": "AOJ-P020",
+    "title": "Digit Sum Divisible",
+    "difficulty": "expert",
+    "tags": [
+      "dp",
+      "math"
+    ],
+    "author": "kvantorium",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 170,
+    "acceptance": 14
+  },
+  {
+    "code": "AOJ-P019",
+    "title": "One Free Ticket",
+    "difficulty": "hard",
+    "tags": [
+      "graphs",
+      "shortest-paths"
+    ],
+    "author": "kvantorium",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 1000,
+    "acceptance": 23
+  },
+  {
+    "code": "AOJ-P018",
+    "title": "Subarrays Divisible by K",
+    "difficulty": "medium",
+    "tags": [
+      "prefix-sums",
+      "math",
+      "hashing"
+    ],
+    "author": "0x3f3f3f3f",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 3403,
+    "acceptance": 26
+  },
+  {
+    "code": "AOJ-P017",
+    "title": "Photocopiers",
+    "difficulty": "medium",
+    "tags": [
+      "binary-search",
+      "math"
+    ],
+    "author": "0x3f3f3f3f",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 3318,
+    "acceptance": 34
+  },
+  {
+    "code": "AOJ-P016",
+    "title": "Prefix MEX",
+    "difficulty": "easy",
+    "tags": [
+      "implementation",
+      "math"
+    ],
+    "author": "devansh_b",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 6901,
+    "acceptance": 48
+  },
+  {
+    "code": "AOJ-P015",
+    "title": "Mira's Password",
+    "difficulty": "trivial",
+    "tags": [
+      "implementation",
+      "strings"
+    ],
+    "author": "devansh_b",
+    "org": "ancientoj-core",
+    "added": "2026-03-15",
+    "solved": 17416,
+    "acceptance": 61
+  },
+  {
+    "code": "AOJ-P014",
+    "title": "Stones on the Table",
+    "difficulty": "trivial",
+    "tags": [
+      "implementation",
+      "greedy"
+    ],
+    "author": "devansh_b",
+    "org": "div2-ladder",
+    "added": "2026-03-06",
+    "solved": 1916,
+    "acceptance": 60
+  },
+  {
+    "code": "AOJ-P013",
+    "title": "Campus Network",
+    "difficulty": "hard",
+    "tags": [
+      "dsu",
+      "graphs",
+      "offline"
+    ],
+    "author": "aryan",
+    "org": "iiit-lucknow",
+    "added": "2026-02-22",
+    "solved": 43,
+    "acceptance": 24
+  },
+  {
+    "code": "AOJ-P012",
+    "title": "Library Shelves",
+    "difficulty": "medium",
+    "tags": [
+      "binary-search",
+      "greedy"
+    ],
+    "author": "nikhil_v",
+    "org": "iiit-lucknow",
+    "added": "2026-02-22",
+    "solved": 145,
+    "acceptance": 33
+  },
+  {
+    "code": "AOJ-P011",
+    "title": "Samosa Packs",
+    "difficulty": "trivial",
+    "tags": [
+      "math",
+      "implementation"
+    ],
+    "author": "nikhil_v",
+    "org": "iiit-lucknow",
+    "added": "2026-02-22",
+    "solved": 238,
+    "acceptance": 61
+  },
+  {
+    "code": "AOJ-P010",
+    "title": "Smallest Enclosing Circle",
+    "difficulty": "expert",
+    "tags": [
+      "geometry",
+      "probabilities"
+    ],
+    "author": "kabir_menon",
+    "coauthors": [
+      "tomek_z"
+    ],
+    "org": "vistula-icpc-camp",
+    "added": "2026-02-16",
+    "solved": 4,
+    "acceptance": 23
+  },
+  {
+    "code": "AOJ-P009",
+    "title": "Critical Cables",
+    "difficulty": "hard",
+    "tags": [
+      "graphs",
+      "dfs-and-similar"
+    ],
+    "author": "tomek_z",
+    "org": "vistula-icpc-camp",
+    "added": "2026-02-15",
+    "solved": 16,
+    "acceptance": 26
+  },
+  {
+    "code": "AOJ-P008",
+    "title": "Frog on Stones",
+    "difficulty": "easy",
+    "tags": [
+      "dp"
+    ],
+    "author": "tomek_z",
+    "org": "vistula-icpc-camp",
+    "added": "2026-02-14",
+    "solved": 39,
+    "acceptance": 43
+  },
+  {
+    "code": "AOJ-P007",
+    "title": "Inversions of Rotations",
+    "difficulty": "hard",
+    "tags": [
+      "data-structures",
+      "math",
+      "sortings"
+    ],
+    "author": "nikhil_v",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 716,
+    "acceptance": 25
+  },
+  {
+    "code": "AOJ-P006",
+    "title": "Minimize the Split",
+    "difficulty": "medium",
+    "tags": [
+      "greedy",
+      "sortings"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 2662,
+    "acceptance": 31
+  },
+  {
+    "code": "AOJ-P005",
+    "title": "Alternating Subsequence",
+    "difficulty": "medium",
+    "tags": [
+      "greedy",
+      "two-pointers",
+      "dp"
+    ],
+    "author": "nikhil_v",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 3602,
+    "acceptance": 36
+  },
+  {
+    "code": "AOJ-P004",
+    "title": "Kostya and the Queue",
+    "difficulty": "easy",
+    "tags": [
+      "constructive-algorithms",
+      "sortings",
+      "math"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 8035,
+    "acceptance": 53
+  },
+  {
+    "code": "AOJ-P003",
+    "title": "Sorting the Wall",
+    "difficulty": "easy",
+    "tags": [
+      "greedy",
+      "strings",
+      "math"
+    ],
+    "author": "nikhil_v",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 9882,
+    "acceptance": 31
+  },
+  {
+    "code": "AOJ-P002",
+    "title": "Three Piles",
+    "difficulty": "trivial",
+    "tags": [
+      "math",
+      "implementation"
+    ],
+    "author": "aryan",
+    "org": "ancientoj-core",
+    "added": "2026-02-08",
+    "solved": 12913,
+    "acceptance": 64
+  },
+  {
+    "code": "AOJ-P001",
+    "title": "Primes in Ranges",
+    "difficulty": "easy",
+    "tags": [
+      "math",
+      "number-theory",
+      "prefix-sums"
+    ],
+    "author": "devansh_b",
+    "org": null,
+    "added": "2026-01-20",
+    "solved": 3342,
+    "acceptance": 48
+  }
+]

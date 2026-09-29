@@ -1,0 +1,466 @@
+{
+  "topics": [
+    {
+      "id": "getting-started",
+      "label": "Getting around",
+      "kind": "guide",
+      "group": "site",
+      "blurb": "What each part of the site is for, and the habits that save a click.",
+      "sections": [
+        {
+          "heading": "The sections",
+          "body": "The bar along the top is the whole site. Each part is a list you can narrow and a page for one thing in it.",
+          "list": [
+            "**Problemset** — every published problem, with filters for difficulty, organisation, author and tags",
+            "**Labs** — your problem projects: statement, constraints, tests, checker, and the checks that say whether it is ready",
+            "**Edu** — the curriculum, in the order it is learned, with notes where somebody has written them",
+            "**Blog** — announcements, editorials, questions and write-ups, with threaded comments",
+            "**Orgs** — universities, clubs and companies that publish their own sets",
+            "**Profile** — your account; anybody else's is one click on their handle"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Filters live in the address",
+          "body": "A filter, a sort or a tab you choose is written into the address bar. Reload and it is still there; copy the address and whoever opens it sees the same list. `reset` at the end of a filter bar clears all of them at once.",
+          "example": null
+        },
+        {
+          "heading": "Names are links",
+          "body": "A handle printed anywhere — under an entry, beside a comment, as a problem's author, in an `@mention` — opens that person's profile: what they have written, the problems they set, the organisations they are in and their recent submissions.",
+          "example": null
+        },
+        {
+          "heading": "Nothing you type is lost",
+          "body": "Drafts are kept in this browser as you type: a solution per problem and language, a blog entry, a comment or a reply, a new organisation. Close the box, reload the page, come back tomorrow — the text is where you left it until you send it or discard it.",
+          "example": null
+        },
+        {
+          "heading": "Light and dark",
+          "body": "The switch at the end of the top bar changes the theme. The first visit follows your system setting; after that the site remembers your choice.",
+          "example": null
+        }
+      ]
+    },
+    {
+      "id": "solving",
+      "label": "Solving a problem",
+      "kind": "guide",
+      "group": "site",
+      "blurb": "Reading a statement, running your code against the samples, and what each verdict means.",
+      "sections": [
+        {
+          "heading": "The page",
+          "body": "A problem page is the statement on one side and the workbench on the other. The head states the limits and how an answer is checked; the samples under the statement are the ones `run samples` uses.",
+          "example": null
+        },
+        {
+          "heading": "Run, then submit",
+          "body": "**Run** compiles your code and checks it against the samples, or against your own input if you open `custom input`. Nothing is recorded. **Submit** judges it against every test, and the result is kept on your profile.",
+          "list": [
+            "`⌘↵` runs, `⇧⌘↵` submits (ctrl on Windows and Linux)",
+            "`⌘F` finds and replaces inside the editor",
+            "drop a source file on the editor to load it, or use `submit file` to send one without opening it",
+            "the language menu picks C++20, Python 3, Java 17 or Rust; each keeps its own draft"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Verdicts",
+          "body": "A submission ends in exactly one of these. The first test that fails decides it.",
+          "list": [
+            "**AC** accepted — every test passed",
+            "**WA** wrong answer — the output was read, and it is not an answer to that test",
+            "**TLE** time limit exceeded — the program ran past the limit on the problem's head",
+            "**MLE** memory limit exceeded — it asked for more memory than the limit allows",
+            "**RE** runtime error — it crashed, or exited with a code other than zero",
+            "**CE** compilation error — it never ran; the compiler's message is shown"
+          ],
+          "example": null
+        },
+        {
+          "heading": "When the answer is not unique",
+          "body": "If the output format says several answers are accepted, the problem has a checker that decides it — the head says so under **checker**. Print any valid answer; spacing between tokens is never what fails you.",
+          "example": null
+        }
+      ]
+    },
+    {
+      "id": "writing",
+      "label": "Writing on the blog",
+      "kind": "syntax",
+      "syntax": "markdown",
+      "group": "site",
+      "blurb": "Entries and comments are Markdown. Use the tools above the box, or type it — both write the same text.",
+      "sections": [
+        {
+          "heading": "Two ways in",
+          "body": "Every box you write in — a new entry, a comment, a reply — has the same tools along its top. Each button writes the Markdown you could have typed, so you can start with the buttons and end up typing, and nothing ever disagrees. There is no separate preview: the text is set as readers will see it while you type, the way Obsidian's live preview works. The Markdown marks stay visible but dimmed on the line you are on — type `# ` and the `#` greys out as the line becomes a heading; delete the space and it is plain text again. `**done**` is bold with its stars dimmed, `` `x` `` is code, and `$x^2$` is maths. On every other line the marks step aside and formulas are set. Starting a line with `- ` or `1. ` makes a list, `> ` a quote, and ` ``` ` then Enter a code block (Enter on an empty last line leaves it). Shift+Enter starts a new line inside the same block, and ⌘Z steps back a word at a time.",
+          "example": null
+        },
+        {
+          "heading": "Shortcuts",
+          "body": "With the caret in the text:",
+          "list": [
+            "`⌘B` bold, `⌘I` italic, `⌘E` inline code, `⌘K` link (ctrl on Windows and Linux)",
+            "press a tool again on marked text to take the mark off",
+            "`↵` in a list or a quote carries the marker to the next line; `↵` on an empty item ends the list",
+            "`⌘↵` sends a comment, or publishes an entry once it has a title",
+            "`esc` closes a comment box — the draft stays for when you reopen it"
+          ],
+          "example": null
+        },
+        {
+          "heading": "People and links",
+          "body": "Write `@` and a handle to mention somebody; it becomes a link to their profile. A link is `[the words](https://address)`, or a path on this site such as `[the problemset](/problemset)`. Only web, mail and on-site addresses become links; anything else is printed as you typed it.",
+          "example": {
+            "lang": "markdown",
+            "code": "Thanks to @orlov_s for testing. The full editorial is [on the blog](/blog)."
+          }
+        },
+        {
+          "heading": "Publishing",
+          "body": "An entry needs a title and a body. The draft is kept as you type, so you can close the tab and finish it later; `discard` is the only thing that throws it away, and it asks first.",
+          "example": null
+        }
+      ]
+    },
+    {
+      "id": "organisations",
+      "label": "Organisations",
+      "kind": "guide",
+      "group": "site",
+      "blurb": "Joining one, getting in with a code, and filing your own.",
+      "sections": [
+        {
+          "heading": "Three ways in",
+          "body": "Every organisation says how a stranger gets in, and the directory offers the matching control on its row.",
+          "list": [
+            "**open** — anyone joins straight away",
+            "**request** — you ask, and an admin answers; the request can be withdrawn while it waits",
+            "**invite** — only somebody holding the organisation's code gets in"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Invite codes",
+          "body": "A code looks like `ORGAN-1234`. Type it into the box on the directory and you are in; case and spacing do not matter. Members see their organisation's code on its page, ready to copy and pass on.",
+          "example": null
+        },
+        {
+          "heading": "Filing your own",
+          "body": "`new organisation` on the directory opens the form. The address and the invite code are derived from the name, so they are settled the moment you type it; you become its first admin. The form is kept as a draft until you file it.",
+          "example": null
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "label": "Your profile",
+      "kind": "guide",
+      "group": "site",
+      "blurb": "What your profile shows, what you can change, and what anybody else's shows you.",
+      "sections": [
+        {
+          "heading": "What it shows",
+          "body": "Your handle, your name, when you joined and when you were last here, a line about yourself, and then the record: blog entries, problems you set, organisations you are in and your recent submissions with their verdicts.",
+          "example": null
+        },
+        {
+          "heading": "Editing",
+          "body": "`edit profile` changes the handle shown, your name, the line about you and the picture. A picture is an image of up to 512 kB; without one, your initials stand in. Changing the handle does not move your work — entries and problems stay attached to the account.",
+          "example": null
+        },
+        {
+          "heading": "Other people",
+          "body": "Every handle on the site is a link to that person's profile, with the same sections as yours and nothing to edit. Their submissions link to the problems, and their organisations to the organisation pages.",
+          "example": null
+        }
+      ]
+    },
+    {
+      "id": "markdown",
+      "label": "Markdown",
+      "kind": "syntax",
+      "syntax": "markdown",
+      "blurb": "Everything a statement can be written with, and what the problem page makes of it.",
+      "sections": [
+        {
+          "heading": "How a statement is read",
+          "body": "The statement section holds four pieces — the statement itself, the input format, the output format and the notes. Each is written in the language you pick for it, so a statement in Markdown can sit beside an input format pasted out of a LaTeX source. The preview beside each piece is what the problem page prints: what you see there is what a reader gets.",
+          "list": [
+            "a blank line starts a new paragraph; a single newline does not",
+            "headings, lists, quotes and tables are recognised at the start of a line",
+            "raw HTML is not read — it prints as the text you typed"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Maths",
+          "body": "Maths is written in LaTeX inside dollars, whether the piece is Markdown or LaTeX. `$…$` sets it in the line; `$$…$$` sets it on its own line, centred. Every relation, operator and symbol in the table below is supported in both.",
+          "example": {
+            "lang": "markdown",
+            "code": "The array holds $n$ values, and $1 \\le a_i \\le 10^9$.\n\n$$\\sum_{i=1}^{n} a_i \\le 2 \\cdot 10^5$$"
+          }
+        },
+        {
+          "heading": "Pictures",
+          "body": "A picture is written the way Markdown writes one, and the name in the brackets is a file added on the Files section rather than a URL. The text in the square brackets is what a reader who cannot see the picture is told. A name no file answers to is listed on the Files section, so a broken figure is never a surprise on the page.",
+          "example": {
+            "lang": "markdown",
+            "code": "![the third bar decides it](histogram.png)"
+          }
+        },
+        {
+          "heading": "What belongs where",
+          "body": "The statement says what the problem is. The input and output formats say what a program reads and prints — not what the ranges are: those are declared on the constraints section and printed under the statement on their own. Notes explain a sample.",
+          "list": [
+            "do not restate a bound in prose that you have declared as a range",
+            "do not paste the samples into the statement — a test marked `sample` is printed for you",
+            "say in the output format when several answers are accepted, and write the checker that accepts them"
+          ],
+          "example": null
+        }
+      ],
+      "group": "setting"
+    },
+    {
+      "id": "latex",
+      "label": "LaTeX",
+      "kind": "syntax",
+      "syntax": "latex",
+      "blurb": "A statement pasted in whole from a LaTeX file, and what the problem page makes of it.",
+      "sections": [
+        {
+          "heading": "What it is for",
+          "body": "A problem that already exists as a LaTeX source is pasted in rather than translated. The reader is the same reader and the page is the same page: LaTeX is read into the same blocks Markdown is, so nothing downstream knows which one a piece was written in.",
+          "list": [
+            "paste the body — no preamble, no `\\begin{document}`",
+            "the environments and commands in the table below are the ones that read",
+            "anything else prints as the text you typed, rather than disappearing"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Structure",
+          "body": "`\\section*{…}` and `\\subsection*{…}` set the headings, `\\begin{itemize}` and `\\begin{enumerate}` the lists, and a blank line starts a paragraph exactly as it does in a LaTeX source.",
+          "example": {
+            "lang": "latex",
+            "code": "\\section*{Histogram}\n\nA histogram is a row of rectangles on a common baseline.\n\n\\begin{itemize}\n  \\item every bar has width one\n  \\item heights may repeat\n\\end{itemize}"
+          }
+        },
+        {
+          "heading": "Maths and pictures",
+          "body": "Maths is written as it always is: `$…$` in the line, `$$…$$` or `\\[…\\]` on its own. A picture is `\\includegraphics{name.png}`, and the name is a file added on the Files section rather than a path on your disk.",
+          "example": {
+            "lang": "latex",
+            "code": "The answer fits in $10^{18}$, so it is printed as a 64-bit integer.\n\n\\includegraphics{histogram.png}"
+          }
+        }
+      ],
+      "group": "setting"
+    },
+    {
+      "id": "testgenscript",
+      "label": "Test script",
+      "kind": "program",
+      "program": "generator",
+      "blurb": "A program that prints one test file. The judge runs it and redirects what it prints into the test's input.",
+      "sections": [
+        {
+          "heading": "What it is for",
+          "body": "A corner case is easier to type than to generate. A test with two hundred thousand numbers in it is the other way round. A script is how you write the second kind: you describe the file, the judge runs the script, and whatever the script prints on stdout becomes the input of that test.",
+          "example": null
+        },
+        {
+          "heading": "Writing one",
+          "body": "You finish a function; there is no main to write and nothing to read from stdin. Print the file with whatever your language prints with — the whole of stdout is the test file, so nothing else may go there.",
+          "list": [
+            "one script prints one file — a second test means a second script",
+            "print the file the input format declares, in the order it declares it",
+            "nothing but the file: no timings, no progress, no trailing commentary"
+          ],
+          "example": null
+        },
+        {
+          "heading": "The seed",
+          "body": "Your function is handed a seeded random source. The same seed always produces the same file, so a test that fails today fails the same way tomorrow and the failure can be sent to somebody else. Draw everything you need from that source — a clock, a process id or an unseeded generator makes a test that cannot be replayed.",
+          "example": null
+        },
+        {
+          "heading": "A worked example",
+          "body": "An array of n numbers, in the format `n` on the first line and `a[1] … a[n]` on the second. n is drawn near its upper bound, because a generated test is worth having for its size.",
+          "example": {
+            "lang": "cpp20",
+            "code": "int n = rnd.next(150000, 200000);\nprintf(\"%d\\n\", n);\nfor (int i = 0; i < n; i++)\n    printf(\"%d%c\", rnd.next(1, 1000000000), i + 1 == n ? '\\n' : ' ');"
+          }
+        },
+        {
+          "heading": "Running it here",
+          "body": "`run` fills the test's input so you can see the shape of what you are asking for. There is no judge in the browser to compile your script, so what comes back is a stand-in: a small file of the declared format, drawn inside the declared ranges. The shape is real and the size is not — the judge runs the script itself, at the size the script asks for.",
+          "example": null
+        },
+        {
+          "heading": "Matching the declared format",
+          "body": "What the script prints is read against the input format the same way a typed file is. If the format says the first line holds n and the second holds n integers, print exactly that — the validator rejects a generated file as readily as a written one.",
+          "example": null
+        },
+        {
+          "heading": "Common mistakes",
+          "body": "Most scripts that fail on the judge fail for one of these.",
+          "list": [
+            "drawing from an unseeded generator, so the test is different every run",
+            "printing a trailing space or a missing newline that the format does not allow",
+            "ignoring a sum rule: twenty test cases of the maximum n each breaks `the sum of n`",
+            "generating only the largest case — the interesting failures live at n = 1 and at the bounds"
+          ],
+          "example": null
+        }
+      ],
+      "group": "setting"
+    },
+    {
+      "id": "checker",
+      "label": "Checker",
+      "kind": "program",
+      "program": "checker",
+      "blurb": "A function that decides whether a submitted answer is right, when comparing text is not enough.",
+      "sections": [
+        {
+          "heading": "When you need one",
+          "body": "Most problems have one correct output and the shipped checkers compare it token by token. Write your own when several outputs are correct: any shortest path of the same length, any valid ordering, any pair of indices that sums to x. Without one, a correct submission is rejected for printing a different right answer.",
+          "example": null
+        },
+        {
+          "heading": "What you are handed",
+          "body": "Three files, each as its lines: the test input, the answer you stored with the test, and what the submission printed. Return true to accept, false to reject. Nothing else is read — no exit codes, no messages on stdout.",
+          "list": [
+            "`input` — the test file, so you can check the answer against the question",
+            "`answer` — what the reference solution printed, or what you typed",
+            "`output` — what the submission printed, which you may not trust"
+          ],
+          "example": null
+        },
+        {
+          "heading": "A worked example",
+          "body": "The problem asks for any pair of indices whose values sum to x. The stored answer is one such pair; the submission may print another. The checker reads the input to get the array, then verifies the pair the submission printed.",
+          "example": {
+            "lang": "cpp20",
+            "code": "int n, x;\nsscanf(input[0].c_str(), \"%d %d\", &n, &x);\n\nint i, j;\nif (sscanf(output[0].c_str(), \"%d %d\", &i, &j) != 2) return false;\nif (i < 1 || j > n || i == j) return false;\n\nreturn value[i] + value[j] == x;"
+          }
+        },
+        {
+          "heading": "Judge the output, do not trust it",
+          "body": "The submission's output is the one input to your function that nobody checked. It may be empty, truncated, a hundred megabytes of zeroes, or a number where a word belongs. Read it defensively: check that a parse succeeded before using what it produced, and check every index before you index with it.",
+          "list": [
+            "a checker that crashes rejects a correct submission, and the author never learns why",
+            "compare quality against `answer` — accepting any valid pair is not the same as accepting any pair",
+            "decide the same way twice: no randomness, no clock, no global state kept between tests"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Say so in the statement",
+          "body": "A checker that accepts several answers is invisible to the reader unless the output format says so. Write that sentence on the checker section and it is printed with the output format on the problem page.",
+          "example": null
+        }
+      ],
+      "group": "setting"
+    },
+    {
+      "id": "validator",
+      "label": "Validator",
+      "kind": "program",
+      "program": "validator",
+      "blurb": "A function that says whether a test file is a legal test, beyond what the declared ranges can check.",
+      "sections": [
+        {
+          "heading": "What it adds",
+          "body": "Every range you declare on the constraints section is checked before your function runs — n within its bounds, every element within its own. The validator is for the promises a range cannot make: that the array is a permutation, that the string reads the same backwards, that the edges form a tree rather than a forest.",
+          "example": null
+        },
+        {
+          "heading": "Where each check belongs",
+          "body": "Three places, and putting a check in the wrong one means it is either checked twice or not at all.",
+          "list": [
+            "a range — `1 ≤ n ≤ 2·10^5` — is declared on the constraints section",
+            "a sum over test cases — `the sum of n does not exceed 2·10^5` — is declared there too",
+            "everything else is a fact stated there and enforced here, in code"
+          ],
+          "example": null
+        },
+        {
+          "heading": "What you are handed",
+          "body": "The input, already read into the quantities the format declares. If the format says a line holds n and the next holds n integers, you are given n and the array — not a file to parse a second time. Declare the format first and the signature follows it; with no format declared you are handed the file's lines.",
+          "example": null
+        },
+        {
+          "heading": "A worked example",
+          "body": "The statement promises the array is a permutation of 1 … n. No range can say that, so it is stated as a fact on the constraints section and enforced here.",
+          "example": {
+            "lang": "cpp20",
+            "code": "vector<bool> seen(n + 1, false);\nfor (int v : a) {\n    if (v < 1 || v > n || seen[v]) return false;\n    seen[v] = true;\n}\nreturn true;"
+          }
+        },
+        {
+          "heading": "Common mistakes",
+          "body": "A validator earns its place by rejecting a test you would otherwise have shipped.",
+          "list": [
+            "re-checking the declared ranges, which are checked before your function runs",
+            "accepting a file the statement forbids because the fact was written in prose and never enforced",
+            "returning true early on the first case of a file that holds many"
+          ],
+          "example": null
+        }
+      ],
+      "group": "setting"
+    },
+    {
+      "id": "solution",
+      "label": "Reference solution",
+      "kind": "program",
+      "program": "solution",
+      "blurb": "The program you would submit yourself. Every test that takes its answer from the solution takes it from this.",
+      "sections": [
+        {
+          "heading": "What it is for",
+          "body": "A test can carry an answer you typed, or an answer the reference solution produced. The second is how a large test gets an expected answer at all — nobody works out the answer to a file with two hundred thousand numbers in it by hand.",
+          "example": null
+        },
+        {
+          "heading": "It is a whole program",
+          "body": "Not a function to finish: a program with a main, reading the input on stdin and printing the answer on stdout, exactly as you would submit it. Paste yours straight in, or upload the file you wrote it in — the language switch follows the file's extension.",
+          "list": [
+            "what you write is kept per language, so switching does not lose the other one",
+            "`upload file` reads a source file off disk into the editor",
+            "`reset` puts the starting point back, and asks first"
+          ],
+          "example": null
+        },
+        {
+          "heading": "Where its answers go",
+          "body": "Each test says where its expected answer comes from. A test set to `solution` is run against this program and keeps what it prints; a test set to `custom` keeps what you typed. A problem with no reference solution can still ship, as long as every test carries its own answer.",
+          "example": null
+        },
+        {
+          "heading": "One per problem",
+          "body": "This is the solution the archive trusts. Alternatives, slower approaches and the reasoning behind them belong in the editorial, where a reader can learn from them.",
+          "example": null
+        }
+      ],
+      "group": "setting"
+    }
+  ],
+  "groups": [
+    {
+      "id": "site",
+      "label": "Using the site",
+      "blurb": "How the site works, for everybody."
+    },
+    {
+      "id": "setting",
+      "label": "Setting problems",
+      "blurb": "What a statement can be written with, and what each program you hand the judge is for."
+    }
+  ]
+}

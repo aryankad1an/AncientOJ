@@ -1,0 +1,161 @@
+{
+  "kinds": [
+    "university",
+    "club",
+    "company",
+    "community"
+  ],
+  "access": [
+    "open",
+    "request",
+    "invite"
+  ],
+  "items": [
+    {
+      "slug": "ancientoj-core",
+      "name": "AncientOJ Core",
+      "kind": "community",
+      "access": "invite",
+      "blurb": "Coordinators, setters and testers for the public rounds. If a problem went out with weak pretests, it was reviewed here first.",
+      "region": "distributed",
+      "founded": "2026",
+      "members": 23,
+      "admins": [
+        "aryan",
+        "kvantorium"
+      ],
+      "code": "CORE-2026"
+    },
+    {
+      "slug": "iiit-lucknow",
+      "name": "IIIT Lucknow",
+      "kind": "university",
+      "access": "request",
+      "blurb": "Campus CP society. Weekly ladders on Wednesdays, the Winter Cup in February, and ICPC team selection in September.",
+      "region": "Lucknow, IN",
+      "founded": "2019",
+      "members": 318,
+      "admins": [
+        "nikhil_v",
+        "aryan"
+      ],
+      "code": "IIITL-24"
+    },
+    {
+      "slug": "div2-ladder",
+      "name": "Div 2 Ladder",
+      "kind": "club",
+      "access": "open",
+      "blurb": "A problem set every Friday for the 1300-1900 band, plus a mirror of every AncientOJ round with extra hints. Anyone can join.",
+      "region": "distributed",
+      "founded": "2023",
+      "members": 2614,
+      "admins": [
+        "tanvir_sust",
+        "devansh_b"
+      ],
+      "code": "DIV2-OPEN"
+    },
+    {
+      "slug": "cs-201-algorithms",
+      "name": "CS 201 Algorithms",
+      "kind": "university",
+      "access": "request",
+      "blurb": "Monsoon semester 2026. Lab tests, graded assignments and the practice set for the course. Enrolled students only, please use your college email.",
+      "region": "Pune, IN",
+      "founded": "2026",
+      "members": 187,
+      "admins": [
+        "meera_iyer"
+      ],
+      "code": "CS201-M26"
+    },
+    {
+      "slug": "meridian-systems",
+      "name": "Meridian Systems",
+      "kind": "company",
+      "access": "invite",
+      "blurb": "Internal training set and hiring sprints for the infra team. Problems lean towards scheduling, flows and cache behaviour.",
+      "region": "Bengaluru, IN",
+      "founded": "2025",
+      "members": 41,
+      "admins": [
+        "kabir_menon"
+      ],
+      "code": "MRDN-9"
+    },
+    {
+      "slug": "sust-cp-lab",
+      "name": "SUST CP Lab",
+      "kind": "university",
+      "access": "request",
+      "blurb": "Shahjalal University competitive programming lab. Team practice for ICPC Dhaka Regional, mock contests every Saturday.",
+      "region": "Sylhet, BD",
+      "founded": "2018",
+      "members": 156,
+      "admins": [
+        "tanvir_sust",
+        "farhan_rahman"
+      ],
+      "code": "SUST-ICPC"
+    },
+    {
+      "slug": "hanoi-oi-prep",
+      "name": "Hanoi OI Prep",
+      "kind": "community",
+      "access": "request",
+      "blurb": "Training group for VOI and APIO hopefuls. Vietnamese and English both welcome in discussions.",
+      "region": "Hanoi, VN",
+      "founded": "2022",
+      "members": 92,
+      "admins": [
+        "lemonchiffon",
+        "hoanglong"
+      ],
+      "code": "HN-VOI-26"
+    },
+    {
+      "slug": "kyoto-algo-circle",
+      "name": "Kyoto Algo Circle",
+      "kind": "club",
+      "access": "open",
+      "blurb": "Tuesday evening virtual contests, then ramen. We mostly do AtCoder-style math problems.",
+      "region": "Kyoto, JP",
+      "founded": "2024",
+      "members": 48,
+      "admins": [
+        "__kaede__"
+      ],
+      "code": "KYOTO-AC"
+    },
+    {
+      "slug": "vistula-icpc-camp",
+      "name": "Vistula ICPC Camp",
+      "kind": "community",
+      "access": "invite",
+      "blurb": "Two-week winter camp for Central European ICPC teams. Problems are released here after each camp day.",
+      "region": "Warsaw, PL",
+      "founded": "2021",
+      "members": 64,
+      "admins": [
+        "tomek_z",
+        "pepe_the_pointer"
+      ],
+      "code": "VISTULA-W26"
+    },
+    {
+      "slug": "taocp-reading-group",
+      "name": "TAOCP Reading Group",
+      "kind": "community",
+      "access": "open",
+      "blurb": "One section a fortnight, one implementation to go with it. Currently in volume 3, on sorting. Slowly.",
+      "region": "distributed",
+      "founded": "2025",
+      "members": 73,
+      "admins": [
+        "ishita_n"
+      ],
+      "code": "TAOCP-3"
+    }
+  ]
+}

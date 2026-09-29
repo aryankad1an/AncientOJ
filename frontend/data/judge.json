@@ -1,0 +1,137 @@
+{
+  "defaultLanguage": "cpp20",
+  "maxSourceBytes": 65536,
+  "languages": [
+    {
+      "id": "cpp20",
+      "label": "C++20",
+      "extensions": [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".h"],
+      "lineComment": "//",
+      "indent": "    ",
+      "template": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    return 0;\n}\n",
+      "keywords": [
+        "alignas", "auto", "break", "case", "catch", "class", "constexpr", "const",
+        "continue", "decltype", "default", "delete", "do", "else", "enum", "explicit",
+        "export", "extern", "false", "for", "friend", "goto", "if", "inline",
+        "mutable", "namespace", "new", "noexcept", "nullptr", "operator", "private",
+        "protected", "public", "return", "sizeof", "static_cast", "static", "struct",
+        "switch", "template", "this", "throw", "true", "try", "typedef", "typename",
+        "union", "using", "virtual", "void", "while"
+      ],
+      "types": [
+        "bool", "char", "double", "float", "int", "int64_t", "long", "short",
+        "signed", "size_t", "string", "uint64_t", "unsigned", "vector"
+      ],
+      "builtins": [
+        "accumulate", "array", "back", "begin", "cerr", "cin", "cout", "deque",
+        "emplace_back", "end", "endl", "erase", "find", "front", "insert",
+        "lower_bound", "make_pair", "map", "max_element", "max", "min_element",
+        "min", "pair", "pop_back", "priority_queue", "push_back", "queue", "resize",
+        "reverse", "set", "size", "sort", "stack", "swap", "tuple",
+        "unordered_map", "unordered_set", "upper_bound"
+      ],
+      "snippets": [
+        { "trigger": "fori", "label": "for (int i …)", "body": "for (int i = 0; i < $; i++) {\n    \n}" },
+        { "trigger": "forr", "label": "range for", "body": "for (auto &x : $) {\n    \n}" },
+        { "trigger": "vec", "label": "vector<int>", "body": "vector<int> $(n);" },
+        { "trigger": "readn", "label": "read n ints", "body": "int n;\ncin >> n;\nvector<int> a(n);\nfor (int i = 0; i < n; i++) cin >> a[i];" },
+        { "trigger": "fast", "label": "fast io", "body": "ios::sync_with_stdio(false);\ncin.tie(nullptr);" },
+        { "trigger": "ll", "label": "long long alias", "body": "using ll = long long;" }
+      ]
+    },
+    {
+      "id": "python3",
+      "label": "Python 3",
+      "extensions": [".py"],
+      "lineComment": "#",
+      "indent": "    ",
+      "template": "import sys\n\ndef main() -> None:\n    data = sys.stdin.buffer.read().split()\n\n\nmain()\n",
+      "keywords": [
+        "and", "as", "assert", "async", "await", "break", "class", "continue",
+        "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+        "if", "import", "in", "is", "lambda", "None", "nonlocal", "not", "or",
+        "pass", "raise", "return", "True", "False", "try", "while", "with", "yield"
+      ],
+      "types": ["bool", "bytes", "dict", "float", "int", "list", "set", "str", "tuple"],
+      "builtins": [
+        "abs", "all", "any", "bisect", "deque", "enumerate", "filter", "heapq",
+        "input", "isinstance", "iter", "join", "len", "map", "max", "min", "next",
+        "open", "print", "range", "repr", "reversed", "round", "setrecursionlimit",
+        "sorted", "split", "stdin", "stdout", "sum", "zip"
+      ],
+      "snippets": [
+        { "trigger": "readints", "label": "read ints", "body": "n, *rest = map(int, sys.stdin.buffer.read().split())" },
+        { "trigger": "fori", "label": "for i in range", "body": "for i in range($):\n    " },
+        { "trigger": "main", "label": "main()", "body": "def main() -> None:\n    $\n\n\nmain()" },
+        { "trigger": "reclimit", "label": "raise recursion limit", "body": "sys.setrecursionlimit(300000)" }
+      ]
+    },
+    {
+      "id": "java17",
+      "label": "Java 17",
+      "extensions": [".java"],
+      "lineComment": "//",
+      "indent": "    ",
+      "template": "import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        \n    }\n}\n",
+      "keywords": [
+        "abstract", "break", "case", "catch", "class", "continue", "default", "do",
+        "else", "enum", "extends", "final", "finally", "for", "if", "implements",
+        "import", "instanceof", "interface", "new", "package", "private",
+        "protected", "public", "record", "return", "static", "super", "switch",
+        "this", "throw", "throws", "try", "var", "void", "while"
+      ],
+      "types": [
+        "boolean", "byte", "char", "double", "float", "int", "long", "short",
+        "Integer", "Long", "String", "Double", "Boolean"
+      ],
+      "builtins": [
+        "ArrayList", "Arrays", "BufferedReader", "Collections", "HashMap",
+        "HashSet", "InputStreamReader", "List", "Map", "Math", "PriorityQueue",
+        "Set", "StringBuilder", "StringTokenizer", "System", "TreeMap", "TreeSet"
+      ],
+      "snippets": [
+        { "trigger": "fori", "label": "for (int i …)", "body": "for (int i = 0; i < $; i++) {\n    \n}" },
+        { "trigger": "br", "label": "buffered reader", "body": "BufferedReader br = new BufferedReader(new InputStreamReader(System.in));" },
+        { "trigger": "sout", "label": "println", "body": "System.out.println($);" }
+      ]
+    },
+    {
+      "id": "rust",
+      "label": "Rust",
+      "extensions": [".rs"],
+      "lineComment": "//",
+      "indent": "    ",
+      "template": "use std::io::{self, Read, Write};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    let mut it = input.split_ascii_whitespace();\n}\n",
+      "keywords": [
+        "as", "break", "const", "continue", "crate", "else", "enum", "fn", "for",
+        "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
+        "ref", "return", "self", "static", "struct", "trait", "true", "false",
+        "type", "unsafe", "use", "where", "while"
+      ],
+      "types": [
+        "bool", "char", "f64", "i32", "i64", "String", "u32", "u64", "usize",
+        "Vec", "Option", "Result"
+      ],
+      "builtins": [
+        "collect", "expect", "filter", "fold", "iter", "len", "map", "next",
+        "parse", "print", "println", "push", "sort", "sort_unstable", "sum",
+        "unwrap", "with_capacity", "writeln"
+      ],
+      "snippets": [
+        { "trigger": "fori", "label": "for i in 0..n", "body": "for i in 0..$ {\n    \n}" },
+        { "trigger": "readn", "label": "read one value", "body": "let n: usize = it.next().unwrap().parse().unwrap();" },
+        { "trigger": "out", "label": "buffered stdout", "body": "let stdout = io::stdout();\nlet mut out = io::BufWriter::new(stdout.lock());" }
+      ]
+    }
+  ],
+  "verdicts": {
+    "AC": "Accepted",
+    "WA": "Wrong answer",
+    "TLE": "Time limit exceeded",
+    "MLE": "Memory limit exceeded",
+    "RE": "Runtime error",
+    "CE": "Compilation error",
+    "EX": "Executed",
+    "RUN": "Running"
+  }
+}

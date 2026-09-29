@@ -1,0 +1,52 @@
+{
+  "name": "AncientOJ",
+  "description": "An open archive of algorithms: problems, editorials, and the arguments behind them.",
+  "licence": "open source, MIT",
+  "repo": "https://github.com",
+  "nav": [
+    {
+      "href": "/",
+      "label": "Home"
+    },
+    {
+      "href": "/problemset",
+      "label": "Problemset"
+    },
+    {
+      "href": "/labs",
+      "label": "Labs"
+    },
+    {
+      "href": "/edu",
+      "label": "Edu"
+    },
+    {
+      "href": "/blog",
+      "label": "Blog"
+    },
+    {
+      "href": "/orgs",
+      "label": "Orgs"
+    },
+    {
+      "href": "/profile",
+      "label": "Profile"
+    },
+    {
+      "href": "/help",
+      "label": "Help"
+    }
+  ],
+  "levels": [
+    "trivial",
+    "easy",
+    "medium",
+    "hard",
+    "expert",
+    "insane"
+  ],
+  "home": {
+    "featuredLabel": "Featured",
+    "perPage": 5
+  }
+}

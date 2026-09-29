@@ -1,0 +1,128 @@
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
+
+/**
+ * Where an unsent solution lives between visits. Every access is guarded: a
+ * private window, disabled storage or a full quota all throw.
+ */
+
+/** One draft per problem per language, so switching either never loses work. */
+export const draftKey = (code: string, lang: string) => `aoj:draft:${code}:${lang}`;
+
+/** The language last chosen, remembered across problems. */
+export const LANG_KEY = "aoj:lang";
+
+export function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** True when the value was kept. A picture that cannot be stored has to be reported. */
+export function writeStored(key: string, value: string): boolean {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Forgets a key outright, so a sent draft leaves nothing behind in storage. */
+export function removeStored(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* storage refused; the empty value in memory is what is read back */
+  }
+}
+
+/** Another tab may change the remembered language; this keeps them agreed. */
+export function subscribeStored(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/** True once the browser has taken over: whether what is shown is the stored value yet. */
+const noSubscribe = () => () => {};
+
+export const useHydrated = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+
+/* ------------------------------------------------------------ form drafts */
+
+type Entry = { value: unknown; listeners: Set<() => void> };
+
+/**
+ * One store per key, module-level so a snapshot keeps its identity between
+ * renders — `useSyncExternalStore` compares by identity and would loop on a
+ * fresh object each read. Server rendering answers with `empty`.
+ */
+const entries = new Map<string, Entry>();
+
+function entryFor<T extends object>(key: string, empty: T): Entry {
+  let entry = entries.get(key);
+  if (!entry) {
+    entry = { value: null, listeners: new Set() };
+    entries.set(key, entry);
+  }
+  if (entry.value === null) {
+    const raw = readStored(key);
+    let value = empty;
+    if (raw) {
+      try {
+        value = { ...empty, ...(JSON.parse(raw) as Partial<T>) };
+      } catch {
+        /* a half-written or hand-edited value is not worth an error */
+      }
+    }
+    entry.value = value;
+  }
+  return entry;
+}
+
+function listen(key: string, fn: () => void) {
+  const entry = entries.get(key);
+  entry?.listeners.add(fn);
+  return () => {
+    entry?.listeners.delete(fn);
+  };
+}
+
+function commit<T extends object>(key: string, empty: T, next: T) {
+  const entry = entryFor(key, empty);
+  entry.value = next;
+  writeStored(key, JSON.stringify(next));
+  entry.listeners.forEach((l) => l());
+}
+
+/** A form whose contents survive a reload. The component never touches storage. */
+export function useDraft<T extends object>(key: string, empty: T) {
+  const subscribe = useCallback((fn: () => void) => listen(key, fn), [key]);
+
+  const value = useSyncExternalStore(
+    subscribe,
+    () => entryFor(key, empty).value as T,
+    () => empty,
+  );
+
+  const patch = useCallback(
+    (p: Partial<T>) => commit(key, empty, { ...(entryFor(key, empty).value as T), ...p }),
+    [key, empty],
+  );
+
+  /** Back to empty, and the stored copy is dropped rather than overwritten with nothing. */
+  const reset = useCallback(() => {
+    commit(key, empty, empty);
+    removeStored(key);
+  }, [key, empty]);
+
+  return { value, patch, reset, ready: useHydrated() };
+}

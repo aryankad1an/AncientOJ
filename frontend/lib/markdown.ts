@@ -1,0 +1,237 @@
+/**
+ * Markdown, parsed into the block model the site renders, so a preview is the
+ * page. The subset is deliberate: headings, lists, quotes, fenced code, figures,
+ * links, mentions, the marks, and maths in `$…$` / `$$…$$`. Anything else is
+ * left as typed.
+ */
+import type { Align, Block, Resolve, Span } from "./content";
+import { latexToText } from "./math";
+
+/* ----------------------------------------------------------------- inline */
+
+/*
+ * A link is `[text](where)`, and never the `![…](…)` of a picture. A mention is
+ * a handle as the register spells them — `@WA_on_test_2`, `@0x3f3f3f3f` — but
+ * not the middle of an address, and not the full stop that ends the sentence.
+ */
+export const INLINE =
+  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\]\n]+\]\([^)\s]+\)|(?<![\w@])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)/g;
+
+const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
+
+/** Where a link may point: the web, a mail address, or somewhere on this site. */
+export const safeHref = (href: string) => /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href);
+
+/** One run of text with the marks the block model carries, plus maths. */
+export function spans(text: string): Span[] {
+  const out: Span[] = [];
+  const push = (s: Span) => {
+    if (s.t !== "") out.push(s);
+  };
+
+  let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const token = m[0];
+    push({ t: text.slice(at, m.index) });
+    at = (m.index ?? 0) + token.length;
+
+    if (token.startsWith("`")) push({ t: token.slice(1, -1), c: true });
+    else if (token.startsWith("**") || token.startsWith("__"))
+      push({ t: token.slice(2, -2), b: true });
+    else if (token.startsWith("*")) push({ t: token.slice(1, -1), i: true });
+    else if (token.startsWith("$")) push({ t: token.slice(1, -1), x: true });
+    else if (token.startsWith("[")) {
+      const [, label, href] = LINK.exec(token) ?? [];
+      // an address that could run script is left as the text that was typed
+      push(label && safeHref(href) ? { t: label, a: href } : { t: token });
+    } else push({ t: token, m: token.slice(1) });
+  }
+  push({ t: text.slice(at) });
+
+  return out.length > 0 ? out : [{ t: "" }];
+}
+
+/* ----------------------------------------------------------------- blocks */
+
+const HEADING = /^(#{1,3})\s+(.*)$/;
+const BULLET = /^\s*[-*+]\s+(.*)$/;
+const NUMBER = /^\s*\d+[.)]\s+(.*)$/;
+const QUOTE = /^>\s?(.*)$/;
+/** `| --- | :-: | ---: |` — the row that turns the lines above and below it
+ *  into a table, and the only place a column's alignment is stated. */
+const RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$|^\s*\|\s*:?-{2,}:?\s*\|\s*$/;
+/** A figure, matched anywhere on a line — a picture ending a sentence is still a picture. */
+const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/;
+
+/** Builds the figure a line names; a missing file is reported in its place. */
+export function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve): Block {
+  const found = resolve?.(name) ?? null;
+  return {
+    k: "img",
+    name: name.trim(),
+    src: found?.src ?? "",
+    alt: alt.trim() || name,
+    cap: cap?.trim() || undefined,
+    w: found?.w,
+    h: found?.h,
+  };
+}
+
+/** One row of a table, split on the bars that separate its cells. */
+const cells = (line: string) =>
+  line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+/** `:--`, `:-:`, `--:` — how the column under it is set. */
+const columnAlign = (spec: string): Align => {
+  const s = spec.trim();
+  if (s.startsWith(":") && s.endsWith(":")) return "c";
+  if (s.endsWith(":")) return "r";
+  return "l";
+};
+
+/** Markdown into blocks. A line walker, because fenced code and display maths survive verbatim. */
+export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const out: Block[] = [];
+  let para: string[] = [];
+  let list: string[] = [];
+  let ordered = false;
+  let quote: string[] = [];
+
+  const flushPara = () => {
+    // a line break inside a paragraph is kept, as it was typed; a blank line is what ends one
+    if (para.length) out.push({ k: "p", s: spans(para.join("\n").trim()) });
+    para = [];
+  };
+  const flushList = () => {
+    if (list.length) out.push({ k: "list", items: list.map(spans), ...(ordered ? { n: true } : null) });
+    list = [];
+  };
+  const flushQuote = () => {
+    if (quote.length) out.push({ k: "quote", s: spans(quote.join("\n").trim()) });
+    quote = [];
+  };
+  const flushAll = () => {
+    flushPara();
+    flushList();
+    flushQuote();
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith("```")) {
+      flushAll();
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) body.push(lines[i++]);
+      out.push({ k: "code", t: body.join("\n") });
+      continue;
+    }
+
+    if (trimmed.startsWith("$$")) {
+      flushAll();
+      const one = /^\$\$(.+)\$\$$/.exec(trimmed);
+      if (one) {
+        out.push({ k: "math", t: one[1].trim() });
+        continue;
+      }
+      const body: string[] = [trimmed.slice(2)];
+      i += 1;
+      while (i < lines.length && !lines[i].includes("$$")) body.push(lines[i++]);
+      if (i < lines.length) body.push(lines[i].slice(0, lines[i].indexOf("$$")));
+      out.push({ k: "math", t: body.join(" ").trim() });
+      continue;
+    }
+
+    if (trimmed === "") {
+      flushAll();
+      continue;
+    }
+
+    const heading = HEADING.exec(line);
+    if (heading) {
+      flushAll();
+      /* `#` is the statement's own title and the page already carries one, so
+         the levels start at 2 and a `###` lands on 4 — the depth the writer
+         asked for, without a second h1 on the page */
+      out.push({ k: "h", t: heading[2].trim(), lvl: heading[1].length + 1 });
+      continue;
+    }
+
+    if (line.includes("|") && RULE.test(lines[i + 1] ?? "")) {
+      flushAll();
+      const align = cells(lines[i + 1]).map(columnAlign);
+      const head = cells(line).map(spans);
+      const rows: Span[][][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "")
+        rows.push(cells(lines[i++]).map(spans));
+      i -= 1;
+      out.push({ k: "table", align, head, rows });
+      continue;
+    }
+
+    const numbered = NUMBER.exec(line);
+    const bullet = numbered ?? BULLET.exec(line);
+    if (bullet) {
+      flushPara();
+      flushQuote();
+      // a run that changes from bullets to numerals is two lists, not one
+      if (list.length > 0 && ordered !== Boolean(numbered)) flushList();
+      ordered = Boolean(numbered);
+      list.push(bullet[1]);
+      continue;
+    }
+
+    const quoted = QUOTE.exec(line);
+    if (quoted) {
+      flushPara();
+      flushList();
+      quote.push(quoted[1]);
+      continue;
+    }
+
+    if (IMAGE.test(line)) {
+      let rest = line;
+      for (let img = IMAGE.exec(rest); img; img = IMAGE.exec(rest)) {
+        const before = rest.slice(0, img.index).trim();
+        if (before) para.push(before);
+        flushAll();
+        out.push(imageBlock(img[2], img[1], img[3], resolve));
+        rest = rest.slice(img.index + img[0].length);
+      }
+      const after = rest.trim();
+      if (after) para.push(after);
+      continue;
+    }
+
+    flushList();
+    flushQuote();
+    para.push(line);
+  }
+
+  flushAll();
+  return out;
+}
+
+/** Words in a source, for reading time at 200 wpm. Maths counts as the words it reads as. */
+export const words = (text: string) =>
+  text
+    .replace(/\$\$?([^$]*)\$\$?/g, (_, src: string) => ` ${latexToText(src)} `)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+/** Minutes to read a source, never less than one. */
+export const readingMinutes = (text: string) => Math.max(1, Math.round(words(text) / 200));
+
+/** The opening words of the first paragraph, as the line a list shows under a title. */
+export function excerpt(blocks: Block[], max = 180): string {
+  const first = blocks.find((b) => b.k === "p");
+  const text = first && first.k === "p" ? first.s.map((s) => (s.m ? `@${s.m}` : s.x ? latexToText(s.t) : s.t)).join("") : "";
+  // one line under a title: the breaks a writer typed read as spaces here
+  const line = text.replace(/\s*\n\s*/g, " ");
+  return line.length <= max ? line : `${line.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}

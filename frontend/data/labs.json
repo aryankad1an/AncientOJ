@@ -1,0 +1,844 @@
+{
+  "defaults": {
+    "timeMs": 1000,
+    "memoryMb": 256,
+    "maxTests": 60
+  },
+  "types": [
+    {
+      "id": "problem",
+      "label": "Problem",
+      "hint": "a statement, the tests behind it, and the checker that judges them",
+      "desc": "statement, constraints, samples, tests, checker"
+    }
+  ],
+  "tabs": [
+    {
+      "id": "overview",
+      "label": "Overview"
+    },
+    {
+      "id": "statement",
+      "label": "Statement"
+    },
+    {
+      "id": "constraints",
+      "label": "Constraints"
+    },
+    {
+      "id": "solution",
+      "label": "Solution"
+    },
+    {
+      "id": "tests",
+      "label": "Tests"
+    },
+    {
+      "id": "checker",
+      "label": "Checker"
+    },
+    {
+      "id": "format",
+      "label": "Input validation"
+    },
+    {
+      "id": "files",
+      "label": "Files"
+    }
+  ],
+  "prose": [
+    {
+      "id": "markdown",
+      "label": "Markdown",
+      "hint": "headings, lists, tables and pictures, with maths between $ signs"
+    },
+    {
+      "id": "latex",
+      "label": "LaTeX",
+      "hint": "sections, itemize, verbatim, figures and $$…$$ — paste a statement file whole"
+    }
+  ],
+  "files": {
+    "maxBytes": 400000,
+    "totalBytes": 1500000,
+    "types": [
+      "image/png",
+      "image/jpeg",
+      "image/gif",
+      "image/webp",
+      "image/svg+xml"
+    ],
+    "accept": [
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".gif",
+      ".webp",
+      ".svg"
+    ]
+  },
+  "checkers": [
+    {
+      "id": "exact",
+      "label": "byte for byte"
+    },
+    {
+      "id": "tokens",
+      "label": "token by token"
+    },
+    {
+      "id": "float",
+      "label": "within epsilon"
+    },
+    {
+      "id": "special",
+      "label": "your own checker"
+    }
+  ],
+  "builtins": [
+    {
+      "id": "wcmp",
+      "label": "wcmp",
+      "compare": "tokens",
+      "desc": "tokens, any whitespace",
+      "hint": "splits both files on whitespace and compares token by token. The safest default: line breaks and trailing spaces never decide a verdict."
+    },
+    {
+      "id": "ncmp",
+      "label": "ncmp",
+      "compare": "tokens",
+      "desc": "integers, any whitespace",
+      "hint": "the same as wcmp, for a sequence of signed 64-bit integers — 007 and 7 are the same number, and both files must hold as many."
+    },
+    {
+      "id": "yesno",
+      "label": "yesno",
+      "compare": "tokens",
+      "desc": "one YES or NO, any case",
+      "hint": "a single word per test, compared without case. Use it when the answer is a decision rather than a value."
+    },
+    {
+      "id": "fcmp",
+      "label": "fcmp",
+      "compare": "exact",
+      "desc": "line by line, whitespace counts",
+      "hint": "compares the two files as text, so a trailing space or a missing newline rejects. Only for output where the layout is part of the answer."
+    },
+    {
+      "id": "rcmp4",
+      "label": "rcmp4",
+      "compare": "float",
+      "eps": "1e-4",
+      "desc": "reals, within 1e-4",
+      "hint": "reals accepted when they are within 1e-4 absolutely or relatively — the tolerance most geometry problems state."
+    },
+    {
+      "id": "rcmp6",
+      "label": "rcmp6",
+      "compare": "float",
+      "eps": "1e-6",
+      "desc": "reals, within 1e-6",
+      "hint": "reals accepted when they are within 1e-6 absolutely or relatively."
+    },
+    {
+      "id": "rcmp9",
+      "label": "rcmp9",
+      "compare": "float",
+      "eps": "1e-9",
+      "desc": "reals, within 1e-9",
+      "hint": "reals accepted when they are within 1e-9 absolutely or relatively — only for answers a solution can really print that precisely."
+    }
+  ],
+  "fields": [
+    {
+      "id": "ints",
+      "label": "named integers",
+      "hint": "a fixed list of named integers on one line",
+      "desc": "one line: n m"
+    },
+    {
+      "id": "array",
+      "label": "array",
+      "hint": "as many integers as a quantity says, on one line",
+      "desc": "one line: a[1] … a[n]"
+    },
+    {
+      "id": "sized",
+      "label": "counted array",
+      "hint": "the line begins with its own length, then that many integers",
+      "desc": "one line: k, then k values"
+    },
+    {
+      "id": "matrix",
+      "label": "matrix",
+      "hint": "one array line repeated as many times as a quantity says",
+      "desc": "n lines of m integers"
+    },
+    {
+      "id": "string",
+      "label": "string",
+      "hint": "one token from a fixed alphabet, its length bounded by a quantity",
+      "desc": "one line: a word"
+    },
+    {
+      "id": "blank",
+      "label": "blank line",
+      "hint": "an empty line, kept because the format asks for it",
+      "desc": "one empty line"
+    },
+    {
+      "id": "repeat",
+      "label": "repeat per test case",
+      "hint": "every line below this one is read again for each test case in the file",
+      "desc": "the lines below repeat t times"
+    }
+  ],
+  "alphabets": [
+    {
+      "id": "lower",
+      "label": "a–z",
+      "chars": "abcdefghijklmnopqrstuvwxyz"
+    },
+    {
+      "id": "upper",
+      "label": "A–Z",
+      "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    },
+    {
+      "id": "binary",
+      "label": "0–1",
+      "chars": "01"
+    },
+    {
+      "id": "digits",
+      "label": "0–9",
+      "chars": "0123456789"
+    },
+    {
+      "id": "brackets",
+      "label": "( )",
+      "chars": "()"
+    },
+    {
+      "id": "rwb",
+      "label": "R W B",
+      "chars": "RWB"
+    }
+  ],
+  "origins": [
+    {
+      "id": "manual",
+      "label": "written"
+    },
+    {
+      "id": "script",
+      "label": "script"
+    }
+  ],
+  "syntax": {
+    "markdown": [
+      {
+        "group": "Structure",
+        "what": "heading",
+        "how": "## Reading the input\n\nThe first line holds n, the number of bars."
+      },
+      {
+        "group": "Structure",
+        "what": "sub-heading",
+        "how": "### Edge cases\n\nWhen n is 1 the answer is the only bar's height."
+      },
+      {
+        "group": "Structure",
+        "what": "paragraph",
+        "how": "The array is 0-indexed.\n\nA blank line starts the next paragraph."
+      },
+      {
+        "group": "Structure",
+        "what": "quote",
+        "how": "> Answers may be printed in any order.\n\nSo any valid ordering scores full marks."
+      },
+      {
+        "group": "Text",
+        "what": "bold",
+        "how": "Print **-1** when no pair exists. Do not print 0."
+      },
+      {
+        "group": "Text",
+        "what": "italic",
+        "how": "The array is *not* sorted, so a two-pointer scan needs a sort first."
+      },
+      {
+        "group": "Text",
+        "what": "inline code",
+        "how": "Read with `scanf` when n is large; `cin` without `sync_with_stdio(false)` is slower."
+      },
+      {
+        "group": "Text",
+        "what": "a person",
+        "how": "Prepared by @aryan for the archive."
+      },
+      {
+        "group": "Text",
+        "what": "link",
+        "how": "Read the [editorial](/blog) before the hints in the thread."
+      },
+      {
+        "group": "Lists",
+        "what": "bullet list",
+        "how": "- the array is 0-indexed\n- values may repeat\n- n fits in a 32-bit int"
+      },
+      {
+        "group": "Lists",
+        "what": "numbered list",
+        "how": "1. read n\n2. read the array\n3. print the answer"
+      },
+      {
+        "group": "Tables",
+        "what": "table, with column alignment",
+        "how": "| n | binary search | linear scan |\n| :-- | ---: | ---: |\n| 10^5 | 0.02 s | 0.4 s |\n| 10^6 | 0.03 s | 4.1 s |"
+      },
+      {
+        "group": "Code",
+        "what": "code block",
+        "how": "```\nwhile (l < r) {\n  int m = (l + r) / 2;\n  if (ok(m)) r = m; else l = m + 1;\n}\n```"
+      },
+      {
+        "group": "Maths",
+        "what": "inline maths",
+        "how": "Each query is answered in $O(\\log n)$ time."
+      },
+      {
+        "group": "Maths",
+        "what": "maths on its own line",
+        "how": "$$\\sum_{i=1}^{n} a_i \\le 10^9$$"
+      },
+      {
+        "group": "Maths",
+        "what": "relations",
+        "how": "$1 \\le n \\le 2 \\cdot 10^5$, and $a_i \\ne a_j$ whenever $i \\ne j$."
+      },
+      {
+        "group": "Maths",
+        "what": "powers and indices",
+        "how": "The grid cell is $a_{i,j}$, and the answer fits in $10^{18}$."
+      },
+      {
+        "group": "Maths",
+        "what": "fraction and root",
+        "how": "Block size $\\sqrt{n}$ gives depth $\\frac{n}{2}$."
+      },
+      {
+        "group": "Maths",
+        "what": "big operators",
+        "how": "The spread is $\\max_{1 \\le i \\le n} a_i - \\min_{1 \\le i \\le n} a_i$."
+      },
+      {
+        "group": "Maths",
+        "what": "sets and logic",
+        "how": "$a_i \\in \\{0, 1\\}$ and $S \\subseteq \\{1, \\ldots, n\\}$."
+      },
+      {
+        "group": "Maths",
+        "what": "floor and ceiling",
+        "how": "The middle is $\\lfloor \\frac{l + r}{2} \\rfloor$, and there are $\\lceil \\frac{n}{k} \\rceil$ blocks."
+      },
+      {
+        "group": "Maths",
+        "what": "modular arithmetic",
+        "how": "Print the count $\\bmod 10^9 + 7$, so $a \\equiv b \\pmod{m}$."
+      },
+      {
+        "group": "Maths",
+        "what": "operator names",
+        "how": "$\\gcd(a, b) = 1$, and the depth is $\\log_2 n$."
+      },
+      {
+        "group": "Maths",
+        "what": "greek letters",
+        "how": "Union-find runs in $O(n \\alpha(n))$, where $\\alpha$ grows slower than $\\log n$."
+      },
+      {
+        "group": "Maths",
+        "what": "implication",
+        "how": "$x \\in S \\implies x \\le n$, and $u \\leftrightarrow v$ is an edge."
+      },
+      {
+        "group": "Maths",
+        "what": "sized brackets",
+        "how": "The answer is $\\left( \\sum_{i=1}^{n} a_i \\right) \\bmod p$."
+      },
+      {
+        "group": "Maths",
+        "what": "words inside maths",
+        "how": "$\\text{answer} = \\max(0, r - l + 1)$"
+      },
+      {
+        "group": "Pictures",
+        "what": "picture",
+        "how": "![a histogram of five bars](histogram.png)"
+      },
+      {
+        "group": "Pictures",
+        "what": "picture with a caption",
+        "how": "![a histogram of five bars](histogram.png \"the largest rectangle spans bars 2 to 4\")"
+      }
+    ],
+    "latex": [
+      {
+        "group": "Structure",
+        "what": "heading",
+        "how": "\\section*{Reading the input}\n\nThe first line holds n, the number of bars."
+      },
+      {
+        "group": "Structure",
+        "what": "sub-heading",
+        "how": "\\subsection*{Edge cases}\n\nWhen n is 1 the answer is the only bar's height."
+      },
+      {
+        "group": "Structure",
+        "what": "paragraph",
+        "how": "The array is 0-indexed.\n\nA blank line starts the next paragraph."
+      },
+      {
+        "group": "Structure",
+        "what": "centred block",
+        "how": "\\begin{center}\n  Answers may be printed in any order.\n\\end{center}\n\nSo any valid ordering scores full marks."
+      },
+      {
+        "group": "Text",
+        "what": "bold",
+        "how": "Print \\textbf{-1} when no pair exists. Do not print 0."
+      },
+      {
+        "group": "Text",
+        "what": "italic",
+        "how": "The array is \\emph{not} sorted, so a two-pointer scan needs a sort first."
+      },
+      {
+        "group": "Text",
+        "what": "inline code",
+        "how": "Read with \\texttt{scanf} when n is large; \\texttt{cin} is slower."
+      },
+      {
+        "group": "Lists",
+        "what": "bullet list",
+        "how": "\\begin{itemize}\n  \\item the array is 0-indexed\n  \\item values may repeat\n  \\item n fits in a 32-bit int\n\\end{itemize}"
+      },
+      {
+        "group": "Lists",
+        "what": "numbered list",
+        "how": "\\begin{enumerate}\n  \\item read n\n  \\item read the array\n  \\item print the answer\n\\end{enumerate}"
+      },
+      {
+        "group": "Tables",
+        "what": "table, with column alignment",
+        "how": "\\begin{tabular}{lrr}\n  n & binary search & linear scan \\\\ \\hline\n  10^5 & 0.02 s & 0.4 s \\\\\n  10^6 & 0.03 s & 4.1 s \\\\\n\\end{tabular}"
+      },
+      {
+        "group": "Code",
+        "what": "verbatim block",
+        "how": "\\begin{verbatim}\nwhile (l < r) {\n  int m = (l + r) / 2;\n  if (ok(m)) r = m; else l = m + 1;\n}\n\\end{verbatim}"
+      },
+      {
+        "group": "Maths",
+        "what": "inline maths",
+        "how": "Each query is answered in $O(\\log n)$ time."
+      },
+      {
+        "group": "Maths",
+        "what": "maths on its own line",
+        "how": "\\[ \\sum_{i=1}^{n} a_i \\le 10^9 \\]"
+      },
+      {
+        "group": "Maths",
+        "what": "relations",
+        "how": "$1 \\le n \\le 2 \\cdot 10^5$, and $a_i \\ne a_j$ whenever $i \\ne j$."
+      },
+      {
+        "group": "Maths",
+        "what": "powers and indices",
+        "how": "The grid cell is $a_{i,j}$, and the answer fits in $10^{18}$."
+      },
+      {
+        "group": "Maths",
+        "what": "fraction and root",
+        "how": "Block size $\\sqrt{n}$ gives depth $\\frac{n}{2}$."
+      },
+      {
+        "group": "Maths",
+        "what": "big operators",
+        "how": "The spread is $\\max_{1 \\le i \\le n} a_i - \\min_{1 \\le i \\le n} a_i$."
+      },
+      {
+        "group": "Maths",
+        "what": "sets and logic",
+        "how": "$a_i \\in \\{0, 1\\}$ and $S \\subseteq \\{1, \\ldots, n\\}$."
+      },
+      {
+        "group": "Maths",
+        "what": "floor and ceiling",
+        "how": "The middle is $\\lfloor \\frac{l + r}{2} \\rfloor$, and there are $\\lceil \\frac{n}{k} \\rceil$ blocks."
+      },
+      {
+        "group": "Maths",
+        "what": "modular arithmetic",
+        "how": "Print the count $\\bmod 10^9 + 7$, so $a \\equiv b \\pmod{m}$."
+      },
+      {
+        "group": "Maths",
+        "what": "operator names",
+        "how": "$\\gcd(a, b) = 1$, and the depth is $\\log_2 n$."
+      },
+      {
+        "group": "Maths",
+        "what": "greek letters",
+        "how": "Union-find runs in $O(n \\alpha(n))$, where $\\alpha$ grows slower than $\\log n$."
+      },
+      {
+        "group": "Maths",
+        "what": "implication",
+        "how": "$x \\in S \\implies x \\le n$, and $u \\leftrightarrow v$ is an edge."
+      },
+      {
+        "group": "Maths",
+        "what": "sized brackets",
+        "how": "The answer is $\\left( \\sum_{i=1}^{n} a_i \\right) \\bmod p$."
+      },
+      {
+        "group": "Maths",
+        "what": "words inside maths",
+        "how": "$\\text{answer} = \\max(0, r - l + 1)$"
+      },
+      {
+        "group": "Pictures",
+        "what": "picture",
+        "how": "\\includegraphics{histogram.png}"
+      },
+      {
+        "group": "Pictures",
+        "what": "picture with a caption",
+        "how": "\\begin{figure}\n  \\includegraphics{histogram.png}\n  \\caption{the largest rectangle spans bars 2 to 4}\n\\end{figure}"
+      }
+    ]
+  },
+  "guides": {
+    "checker": [
+      {
+        "what": "what you get",
+        "how": "input, answer and output — each the file's lines"
+      },
+      {
+        "what": "what you return",
+        "how": "true to accept the submission, false to reject"
+      },
+      {
+        "what": "when to write one",
+        "how": "when several outputs are correct — any shortest path, any valid ordering"
+      },
+      {
+        "what": "what you do not write",
+        "how": "no main and no reading from stdin — the judge calls your function"
+      }
+    ],
+    "validator": [
+      {
+        "what": "what you get",
+        "how": "the input, already read into the quantities the format declares"
+      },
+      {
+        "what": "what you return",
+        "how": "true when the file is a legal test, false when it is not"
+      },
+      {
+        "what": "what belongs here",
+        "how": "the facts a range cannot state — a permutation, a palindrome, a tree"
+      },
+      {
+        "what": "already done for you",
+        "how": "every declared range is checked before your function runs"
+      }
+    ],
+    "generator": [
+      {
+        "what": "what you get",
+        "how": "rnd, a seeded random source — the same seed always writes the same file"
+      },
+      {
+        "what": "what you print",
+        "how": "one whole test file on stdout, in the format this problem declares"
+      },
+      {
+        "what": "keep it repeatable",
+        "how": "draw everything from rnd; a clock or an unseeded source cannot be replayed"
+      },
+      {
+        "what": "what you do not write",
+        "how": "no main — the judge calls your function with the seed"
+      }
+    ],
+    "solution": [
+      {
+        "what": "what it reads",
+        "how": "the test file on stdin, in the format the input section declares"
+      },
+      {
+        "what": "what it prints",
+        "how": "the answer; the judge keeps it as the expected answer of every test that asks for it"
+      },
+      {
+        "what": "how to write it",
+        "how": "as you would submit it — a whole program, main and all, pasted straight in"
+      },
+      {
+        "what": "one per problem",
+        "how": "alternative solutions belong in the editorial, not here"
+      }
+    ]
+  },
+  "frames": {
+    "checker": {
+      "cpp20": {
+        "head": "bool check(vector<string> input, vector<string> answer, vector<string> output) {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (size_t i = 0; i < output.size(); i++)\n        if (output[i] != answer[i]) return false;\n    return true;",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def check(input, answer, output):",
+        "body": "    # several answers can be right, so judge `output` rather than compare it\n    if len(output) != len(answer):\n        return False\n    return all(o == a for o, a in zip(output, answer))",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean check(List<String> input, List<String> answer, List<String> output) {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (int i = 0; i < output.size(); i++)\n        if (!output.get(i).equals(answer.get(i))) return false;\n    return true;",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn check(input: &[String], answer: &[String], output: &[String]) -> bool {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if output.len() != answer.len() {\n        return false;\n    }\n    output.iter().zip(answer).all(|(o, a)| o == a)",
+        "tail": "}"
+      }
+    },
+    "validator": {
+      "cpp20": {
+        "head": "bool valid(vector<string> input) {",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    long long n = stoll(input[0]);\n    return n % 2 == 0;",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def valid(input):",
+        "body": "    # the declared ranges are checked already — state what they cannot\n    n = int(input[0])\n    return n % 2 == 0",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean valid(List<String> input) {",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    long n = Long.parseLong(input.get(0).trim());\n    return n % 2 == 0;",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn valid(input: &[String]) -> bool {",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    let n: i64 = input[0].trim().parse().unwrap();\n    n % 2 == 0",
+        "tail": "}"
+      }
+    },
+    "generator": {
+      "cpp20": {
+        "head": "void generate(Rng& rnd) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    printf(\"%d\\n\", n);\n    for (int i = 0; i < n; i++) printf(\"%d \", rnd.next(1, 1000000000));\n    printf(\"\\n\");",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def generate(rnd):",
+        "body": "    # print one whole test file; the same seed always prints the same one\n    n = rnd.randint(1, 200000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
+        "tail": ""
+      },
+      "java17": {
+        "head": "void generate(Rng rnd) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(rnd.next(1, 1000000000)).append(' ');\n    System.out.println(sb);",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn generate(rnd: &mut Rng) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    let n = rnd.next(1, 200_000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
+        "tail": "}"
+      }
+    },
+    "solution": {
+      "cpp20": {
+        "head": "",
+        "body": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    // read the input the format declares, print the answer\n    long long n;\n    cin >> n;\n    cout << n * (n + 1) / 2 << \"\\n\";\n\n    return 0;\n}",
+        "tail": ""
+      },
+      "python3": {
+        "head": "",
+        "body": "import sys\n\n\ndef main():\n    # read the input the format declares, print the answer\n    n = int(sys.stdin.readline())\n    print(n * (n + 1) // 2)\n\n\nmain()",
+        "tail": ""
+      },
+      "java17": {
+        "head": "",
+        "body": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n\n        // read the input the format declares, print the answer\n        long n = in.nextLong();\n        System.out.println(n * (n + 1) / 2);\n    }\n}",
+        "tail": ""
+      },
+      "rust": {
+        "head": "",
+        "body": "use std::io::{self, Read};\n\nfn main() {\n    let mut src = String::new();\n    io::stdin().read_to_string(&mut src).unwrap();\n\n    // read the input the format declares, print the answer\n    let n: i64 = src.split_whitespace().next().unwrap().parse().unwrap();\n    println!(\"{}\", n * (n + 1) / 2);\n}",
+        "tail": ""
+      }
+    },
+    "validatorTyped": {
+      "cpp20": {
+        "head": "",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    return true;",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "",
+        "body": "    # the declared ranges are checked already — state what they cannot\n    return True",
+        "tail": ""
+      },
+      "java17": {
+        "head": "",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    return true;",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "",
+        "body": "    // the declared ranges are checked already — state what they cannot\n    true",
+        "tail": "}"
+      }
+    },
+    "solutionOld": {
+      "cpp20": {
+        "head": "void solve(vector<string> input) {",
+        "body": "    // print the answer for this input; the judge keeps what you print\n    long long n = stoll(input[0]);\n    cout << n * (n + 1) / 2 << \"\\n\";",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def solve(input):",
+        "body": "    # print the answer for this input; the judge keeps what you print\n    n = int(input[0])\n    print(n * (n + 1) // 2)",
+        "tail": ""
+      },
+      "java17": {
+        "head": "void solve(List<String> input) {",
+        "body": "    // print the answer for this input; the judge keeps what you print\n    long n = Long.parseLong(input.get(0).trim());\n    System.out.println(n * (n + 1) / 2);",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn solve(input: &[String]) {",
+        "body": "    // print the answer for this input; the judge keeps what you print\n    let n: i64 = input[0].trim().parse().unwrap();\n    println!(\"{}\", n * (n + 1) / 2);",
+        "tail": "}"
+      }
+    }
+  },
+  "toolkits": {
+    "generator": {
+      "cpp20": [
+        {
+          "what": "an integer in [lo, hi]",
+          "how": "rnd.next(lo, hi)"
+        },
+        {
+          "what": "an integer in [0, n)",
+          "how": "rnd.next(n)"
+        },
+        {
+          "what": "one element of a vector",
+          "how": "rnd.pick(v)"
+        },
+        {
+          "what": "shuffle in place",
+          "how": "rnd.shuffle(v)"
+        },
+        {
+          "what": "a permutation of 1 … n",
+          "how": "rnd.perm(n)"
+        },
+        {
+          "what": "a word over an alphabet",
+          "how": "rnd.word(n, \"abc\")"
+        }
+      ],
+      "python3": [
+        {
+          "what": "an integer in [lo, hi]",
+          "how": "rnd.randint(lo, hi)"
+        },
+        {
+          "what": "one element of a sequence",
+          "how": "rnd.choice(seq)"
+        },
+        {
+          "what": "shuffle in place",
+          "how": "rnd.shuffle(seq)"
+        },
+        {
+          "what": "k distinct elements",
+          "how": "rnd.sample(seq, k)"
+        },
+        {
+          "what": "a permutation of 1 … n",
+          "how": "rnd.perm(n)"
+        },
+        {
+          "what": "a word over an alphabet",
+          "how": "rnd.word(n, \"abc\")"
+        }
+      ],
+      "java17": [
+        {
+          "what": "an integer in [lo, hi]",
+          "how": "rnd.next(lo, hi)"
+        },
+        {
+          "what": "one element of a list",
+          "how": "rnd.pick(list)"
+        },
+        {
+          "what": "shuffle in place",
+          "how": "rnd.shuffle(list)"
+        },
+        {
+          "what": "a permutation of 1 … n",
+          "how": "rnd.perm(n)"
+        },
+        {
+          "what": "a word over an alphabet",
+          "how": "rnd.word(n, \"abc\")"
+        }
+      ],
+      "rust": [
+        {
+          "what": "an integer in [lo, hi]",
+          "how": "rnd.next(lo, hi)"
+        },
+        {
+          "what": "one element of a slice",
+          "how": "rnd.pick(&v)"
+        },
+        {
+          "what": "shuffle in place",
+          "how": "rnd.shuffle(&mut v)"
+        },
+        {
+          "what": "a permutation of 1 … n",
+          "how": "rnd.perm(n)"
+        },
+        {
+          "what": "a word over an alphabet",
+          "how": "rnd.word(n, \"abc\")"
+        }
+      ]
+    },
+    "solution": {
+      "cpp20": [],
+      "python3": [],
+      "java17": [],
+      "rust": []
+    }
+  },
+  "sample": {
+    "name": "histogram.png",
+    "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22130%22%20viewBox%3D%220%200%20240%20130%22%3E%3Cg%20fill%3D%22%239a9aa4%22%3E%3Crect%20x%3D%2212%22%20y%3D%2278%22%20width%3D%2234%22%20height%3D%2240%22%2F%3E%3Crect%20x%3D%2252%22%20y%3D%2246%22%20width%3D%2234%22%20height%3D%2272%22%2F%3E%3Crect%20x%3D%2292%22%20y%3D%2224%22%20width%3D%2234%22%20height%3D%2294%22%2F%3E%3Crect%20x%3D%22132%22%20y%3D%2258%22%20width%3D%2234%22%20height%3D%2260%22%2F%3E%3Crect%20x%3D%22172%22%20y%3D%2292%22%20width%3D%2234%22%20height%3D%2226%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%2252%22%20y%3D%2258%22%20width%3D%22114%22%20height%3D%2260%22%20fill%3D%22none%22%20stroke%3D%22%234f4f59%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%225%204%22%2F%3E%3Cpath%20d%3D%22M6%20118H234%22%20stroke%3D%22%239a9aa4%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E",
+    "w": 240,
+    "h": 130
+  }
+}

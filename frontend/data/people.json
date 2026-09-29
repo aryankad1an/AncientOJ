@@ -1,0 +1,4802 @@
+{
+  "items": [
+    {
+      "handle": "aryan",
+      "name": "Aryan Kadian",
+      "joined": "2026-01-14",
+      "blurb": "Built this place. Setter for Rounds #1, #4 and #7. Hardstuck at 1900 on CF since forever."
+    },
+    {
+      "handle": "nikhil_v",
+      "name": "Nikhil Verma",
+      "joined": "2026-01-14",
+      "blurb": "IIIT Lucknow '26. Segment tree guy. I will find a way to put a lazy propagation in your Div. 2 B.",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "iiit-lucknow",
+          "since": "2021"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P023",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P023",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P045",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P021",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P001",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P040",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P040",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P041",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P041",
+          "verdict": "WA",
+          "ms": 62
+        }
+      ]
+    },
+    {
+      "handle": "kvantorium",
+      "name": "Dmitry Kovalenko",
+      "joined": "2026-01-19",
+      "blurb": "ICPC NERC '24, '25. Coordinator for AncientOJ rounds. Please stop sending me problems about MEX.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "ancientoj-core",
+          "since": "2026"
+        },
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2022"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P068",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P015",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P061",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P026",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P026",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P067",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P046",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P027",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P014",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P014",
+          "verdict": "RE",
+          "ms": 93
+        }
+      ]
+    },
+    {
+      "handle": "meera_iyer",
+      "name": "Meera Iyer",
+      "joined": "2026-01-21",
+      "blurb": "Teaching CS 201 (Algorithms) at Pune. Every problem in our set has an editorial, whether you like it or not.",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P053",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P029",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P017",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P017",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P061",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P064",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P041",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P042",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P042",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P042",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P069",
+          "verdict": "TLE",
+          "ms": 3000
+        }
+      ]
+    },
+    {
+      "handle": "devansh_b",
+      "name": "Devansh Bhat",
+      "joined": "2026-01-16",
+      "blurb": "writes div2 A/B. if you think A is too easy, you should see the ones we rejected",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "div2-ladder",
+          "since": "2023"
+        },
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P039",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P069",
+          "verdict": "RE",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P069",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P032",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P032",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P041",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P041",
+          "verdict": "WA",
+          "ms": 421
+        }
+      ]
+    },
+    {
+      "handle": "tanvir_sust",
+      "name": "Tanvir Ahmed",
+      "joined": "2026-01-28",
+      "blurb": "SUST CSE. Runs the Div 2 Ladder. Weekly sets every Friday, 1300-1900.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "div2-ladder",
+          "since": "2023"
+        },
+        {
+          "org": "sust-cp-lab",
+          "since": "2022"
+        },
+        {
+          "org": "iiit-lucknow",
+          "since": "2019"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P042",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P042",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P065",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P029",
+          "verdict": "MLE",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P029",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P048",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P048",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P033",
+          "verdict": "MLE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P022",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P022",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P057",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P015",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P038",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P060",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P060",
+          "verdict": "RE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P028",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P004",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P004",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P019",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P023",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P023",
+          "verdict": "WA",
+          "ms": 187
+        }
+      ]
+    },
+    {
+      "handle": "0x3f3f3f3f",
+      "name": "Liu Chenxi",
+      "joined": "2026-02-02",
+      "blurb": "memset(dp, 0x3f, sizeof dp);",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        },
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P066",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P066",
+          "verdict": "MLE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P040",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P035",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P039",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P026",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P047",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P047",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P064",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P064",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P050",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P057",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P057",
+          "verdict": "MLE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P003",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P032",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P032",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P032",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P018",
+          "verdict": "AC",
+          "ms": 15
+        }
+      ]
+    },
+    {
+      "handle": "WA_on_test_2",
+      "name": "Rohan Kulkarni",
+      "joined": "2026-02-04",
+      "blurb": "the handle is not a joke, it is a lifestyle",
+      "lastVisit": "2026-09-28",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P054",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P054",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P054",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P054",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P029",
+          "verdict": "MLE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P029",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P057",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P051",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P027",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P027",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 187
+        }
+      ]
+    },
+    {
+      "handle": "lemonchiffon",
+      "name": "Nguyen Minh Chau",
+      "joined": "2026-02-06",
+      "blurb": "Hanoi. VNOI. Trees, rerooting, and too much bubble tea.",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2022"
+        },
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2024"
+        },
+        {
+          "org": "div2-ladder",
+          "since": "2023"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P042",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P042",
+          "verdict": "MLE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P058",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P058",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P027",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P007",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P007",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P007",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P023",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P045",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-05",
+          "code": "AOJ-P019",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P008",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P041",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P041",
+          "verdict": "MLE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P041",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P004",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P032",
+          "verdict": "AC",
+          "ms": 187
+        }
+      ]
+    },
+    {
+      "handle": "segtree_enjoyer",
+      "name": "Harsh Tiwari",
+      "joined": "2026-02-09",
+      "blurb": "1200 -> 1900 in 8 months. Wrote a long blog about it, sorry in advance.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "div2-ladder",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P012",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P012",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P012",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P022",
+          "verdict": "RE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P022",
+          "verdict": "RE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P021",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P021",
+          "verdict": "RE",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P002",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P047",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P047",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P047",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P036",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P036",
+          "verdict": "MLE",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P019",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P062",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-05",
+          "code": "AOJ-P068",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P012",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P012",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P063",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P061",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P048",
+          "verdict": "AC",
+          "ms": 249
+        }
+      ]
+    },
+    {
+      "handle": "__kaede__",
+      "name": "Kaede Morimoto",
+      "joined": "2026-02-11",
+      "blurb": "Kyoto. AtCoder yellow, CF orange on a good day.",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2024"
+        },
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        },
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P062",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P050",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P048",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P050",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P033",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P038",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P002",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P002",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P065",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P059",
+          "verdict": "AC",
+          "ms": 358
+        }
+      ]
+    },
+    {
+      "handle": "pepe_the_pointer",
+      "name": "Marek Nowak",
+      "joined": "2026-02-15",
+      "blurb": "Warsaw. bitset<64> enthusiast. I don't write comments in my code and I'm not sorry.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "vistula-icpc-camp",
+          "since": "2021"
+        },
+        {
+          "org": "iiit-lucknow",
+          "since": "2019"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P003",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P015",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P015",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P020",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P020",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P067",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P069",
+          "verdict": "RE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P028",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P066",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P066",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P051",
+          "verdict": "RE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P026",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P026",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P013",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P013",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P013",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P030",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P001",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P001",
+          "verdict": "TLE",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "handle": "mahdi_kh",
+      "name": "Mahdi Khosravi",
+      "joined": "2026-02-18",
+      "blurb": "Sharif University of Technology. Mostly data structures, sometimes geometry against my will.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P059",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P059",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P034",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P034",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P014",
+          "verdict": "RE",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P014",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P015",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P055",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 62
+        }
+      ]
+    },
+    {
+      "handle": "ishita_n",
+      "name": "Ishita Nair",
+      "joined": "2026-02-20",
+      "blurb": "Probability, expected values, and the parts of geometry that survive floating point.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        },
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2025"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P069",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P052",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P027",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P050",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P012",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P012",
+          "verdict": "MLE",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P013",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P013",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P049",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P034",
+          "verdict": "AC",
+          "ms": 124
+        }
+      ]
+    },
+    {
+      "handle": "kabir_menon",
+      "name": "Kabir Menon",
+      "joined": "2026-02-12",
+      "blurb": "Meridian Systems. I write the geometry problems and the tests that break your geometry.",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "meridian-systems",
+          "since": "2025"
+        },
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        },
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2022"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P059",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P059",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P050",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P050",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P069",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P047",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P011",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P016",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P004",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P063",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P063",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P008",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P056",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P056",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P010",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P061",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P061",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P038",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-28",
+          "code": "AOJ-P059",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-28",
+          "code": "AOJ-P059",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-08-28",
+          "code": "AOJ-P059",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-08-26",
+          "code": "AOJ-P030",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-08-26",
+          "code": "AOJ-P020",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-08-25",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-08-25",
+          "code": "AOJ-P011",
+          "verdict": "MLE",
+          "ms": 124
+        }
+      ]
+    },
+    {
+      "handle": "tle_king",
+      "name": "Aditya Singh",
+      "joined": "2026-03-01",
+      "blurb": "O(n^2) is fine if you believe hard enough",
+      "lastVisit": "2026-09-28",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P053",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P020",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P011",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P011",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P027",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P064",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P004",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P004",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P004",
+          "verdict": "TLE",
+          "ms": 2000
+        }
+      ]
+    },
+    {
+      "handle": "farhan_rahman",
+      "name": "Farhan Rahman",
+      "joined": "2026-03-03",
+      "blurb": "Dhaka. Tester for Rounds #3-#7. I find the O(n sqrt n) that passes.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "sust-cp-lab",
+          "since": "2023"
+        },
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2024"
+        },
+        {
+          "org": "div2-ladder",
+          "since": "2023"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P028",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P028",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P037",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P061",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P060",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P060",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P060",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P036",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P036",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P007",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P007",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P007",
+          "verdict": "MLE",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P005",
+          "verdict": "RE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P024",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P024",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P018",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P018",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P003",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P003",
+          "verdict": "RE",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P032",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P060",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P060",
+          "verdict": "CE",
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "handle": "lucas_ferreira",
+      "name": "Lucas Ferreira",
+      "joined": "2026-03-07",
+      "blurb": "Campinas, BR. Python main. Yes, it passes. Usually.",
+      "lastVisit": "2026-09-28",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P037",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P037",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P016",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P016",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P016",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P057",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P038",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P038",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P040",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P064",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P050",
+          "verdict": "MLE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P050",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P021",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P064",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P064",
+          "verdict": "CE",
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "handle": "orlov_s",
+      "name": "Aleksandr Orlov",
+      "joined": "2026-03-10",
+      "blurb": "SPb. Problemsetter. Hates weak pretests more than you do.",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "iiit-lucknow",
+          "since": "2020"
+        },
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P055",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P032",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P017",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P018",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P018",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P057",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P065",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P067",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P067",
+          "verdict": "RE",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P067",
+          "verdict": "WA",
+          "ms": 31
+        }
+      ]
+    },
+    {
+      "handle": "newbie_forever",
+      "name": "Priya Sharma",
+      "joined": "2026-03-14",
+      "blurb": "2nd year, trying to reach specialist before placements",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2023"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P036",
+          "verdict": "RE",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P015",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P015",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P015",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P056",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P056",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P015",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P015",
+          "verdict": "MLE",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P022",
+          "verdict": "WA",
+          "ms": 358
+        }
+      ]
+    },
+    {
+      "handle": "uwu_tree",
+      "name": "Huang Siyu",
+      "joined": "2026-03-18",
+      "blurb": "Taipei. Centroid decomposition solves everything, change my mind.",
+      "lastVisit": "2026-09-26",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P037",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P037",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P061",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P007",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P007",
+          "verdict": "RE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P007",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P009",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P042",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P013",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P017",
+          "verdict": "AC",
+          "ms": 15
+        }
+      ]
+    },
+    {
+      "handle": "nullptr_deref",
+      "name": "Emil Andersson",
+      "joined": "2026-03-22",
+      "blurb": "Backend dev by day. Segfault by night.",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "div2-ladder",
+          "since": "2023"
+        },
+        {
+          "org": "iiit-lucknow",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P033",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P004",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P004",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P029",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P012",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P021",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P021",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P044",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P017",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P017",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P032",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P021",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P021",
+          "verdict": "WA",
+          "ms": 249
+        }
+      ]
+    },
+    {
+      "handle": "hoanglong",
+      "name": "Tran Hoang Long",
+      "joined": "2026-03-29",
+      "blurb": "",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2026"
+        },
+        {
+          "org": "iiit-lucknow",
+          "since": "2019"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P055",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P057",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P057",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P057",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P023",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P023",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P050",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P049",
+          "verdict": "MLE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P017",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P038",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P038",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P060",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P002",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P002",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P002",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P031",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-08-27",
+          "code": "AOJ-P057",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-27",
+          "code": "AOJ-P057",
+          "verdict": "WA",
+          "ms": 187
+        },
+        {
+          "date": "2026-08-23",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P032",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P032",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P025",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-17",
+          "code": "AOJ-P038",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-13",
+          "code": "AOJ-P044",
+          "verdict": "AC",
+          "ms": 62
+        }
+      ]
+    },
+    {
+      "handle": "cyan_forever",
+      "name": "Ananya Gupta",
+      "joined": "2026-04-02",
+      "blurb": "cyan since 2024. it's comfortable here.",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2024"
+        },
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P046",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P046",
+          "verdict": "RE",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P003",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P003",
+          "verdict": "MLE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P021",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P069",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P064",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P064",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P064",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P051",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-05",
+          "code": "AOJ-P035",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-05",
+          "code": "AOJ-P035",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-01",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P047",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-29",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-08-29",
+          "code": "AOJ-P025",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-08-29",
+          "code": "AOJ-P025",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-08-29",
+          "code": "AOJ-P048",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-08-28",
+          "code": "AOJ-P028",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-24",
+          "code": "AOJ-P030",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-08-20",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-19",
+          "code": "AOJ-P040",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-19",
+          "code": "AOJ-P040",
+          "verdict": "MLE",
+          "ms": 31
+        },
+        {
+          "date": "2026-08-19",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 608
+        }
+      ]
+    },
+    {
+      "handle": "dp_or_die",
+      "name": "Kiran Joshi",
+      "joined": "2026-04-06",
+      "blurb": "if it's not dp it's greedy, if it's not greedy it's dp",
+      "lastVisit": "2026-09-26",
+      "orgs": [
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P062",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P062",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P062",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P057",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P010",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P041",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P039",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P039",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P031",
+          "verdict": "MLE",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P031",
+          "verdict": "RE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P061",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P061",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P058",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P017",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P048",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P032",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-08-30",
+          "code": "AOJ-P059",
+          "verdict": "AC",
+          "ms": 124
+        }
+      ]
+    },
+    {
+      "handle": "tomek_z",
+      "name": "Tomasz Zielinski",
+      "joined": "2026-02-10",
+      "blurb": "Wroclaw. ICPC coach. Please read the output format.",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "vistula-icpc-camp",
+          "since": "2021"
+        },
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2025"
+        },
+        {
+          "org": "taocp-reading-group",
+          "since": "2025"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P002",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-28",
+          "code": "AOJ-P002",
+          "verdict": "MLE",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P002",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P002",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P007",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P065",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P065",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P052",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P052",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P051",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P051",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P031",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P030",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P030",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P009",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P001",
+          "verdict": "AC",
+          "ms": 62
+        }
+      ]
+    },
+    {
+      "handle": "ahmed_elsayed",
+      "name": "Ahmed Elsayed",
+      "joined": "2026-04-17",
+      "blurb": "Cairo. ECPC. Number theory and bad jokes.",
+      "lastVisit": "2026-09-28",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P044",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P016",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P016",
+          "verdict": "MLE",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P022",
+          "verdict": "MLE",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P066",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P014",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P051",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P033",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P048",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P048",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P067",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P018",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P018",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P018",
+          "verdict": "CE",
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "handle": "sergiu_p",
+      "name": "Sergiu Popescu",
+      "joined": "2026-04-23",
+      "blurb": "Bucharest. OI trainer. Ask me about Cartesian trees.",
+      "lastVisit": "2026-09-26",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P027",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P012",
+          "verdict": "AC",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P012",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P055",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P055",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P055",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P031",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P022",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P037",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P051",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P065",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P067",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P051",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P051",
+          "verdict": "WA",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P027",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P019",
+          "verdict": "AC",
+          "ms": 46
+        }
+      ]
+    },
+    {
+      "handle": "jweber",
+      "name": "Jonas Weber",
+      "joined": "2026-05-02",
+      "blurb": "KIT. Former competitive programmer, current competitive procrastinator.",
+      "lastVisit": "2026-09-27",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P004",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P060",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P014",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P069",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P069",
+          "verdict": "RE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P036",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P041",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P041",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P023",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P061",
+          "verdict": "RE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P019",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P012",
+          "verdict": "MLE",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P012",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P049",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P049",
+          "verdict": "RE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P067",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P052",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P069",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P027",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-07",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P054",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P011",
+          "verdict": "WA",
+          "ms": 873
+        }
+      ]
+    },
+    {
+      "handle": "pupil_to_expert",
+      "name": "Arjun Reddy",
+      "joined": "2026-05-09",
+      "blurb": "documenting the grind. specialist since 21 Sep. expert is next.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "hanoi-oi-prep",
+          "since": "2025"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P008",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P014",
+          "verdict": "RE",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P014",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P028",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P001",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P025",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P021",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P055",
+          "verdict": "MLE",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P015",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P015",
+          "verdict": "RE",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P015",
+          "verdict": "WA",
+          "ms": 873
+        }
+      ]
+    },
+    {
+      "handle": "yuki_n",
+      "name": "Yuki Nakamura",
+      "joined": "2026-05-15",
+      "blurb": "Tokyo. strings, suffix arrays, and nothing else.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "iiit-lucknow",
+          "since": "2023"
+        },
+        {
+          "org": "sust-cp-lab",
+          "since": "2021"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P001",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P001",
+          "verdict": "RE",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P001",
+          "verdict": "WA",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P020",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P034",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P034",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P029",
+          "verdict": "RE",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P029",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P029",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P066",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P066",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P066",
+          "verdict": "WA",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P021",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P021",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P021",
+          "verdict": "MLE",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P017",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P017",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P038",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P008",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P008",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P015",
+          "verdict": "AC",
+          "ms": 358
+        }
+      ]
+    },
+    {
+      "handle": "rustacean_rahul",
+      "name": "Rahul Menon",
+      "joined": "2026-05-27",
+      "blurb": "I submit in Rust so the borrow checker can reject me before the judge does.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2024"
+        },
+        {
+          "org": "sust-cp-lab",
+          "since": "2019"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P056",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P056",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P056",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P056",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P036",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P036",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-17",
+          "code": "AOJ-P016",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P053",
+          "verdict": "RE",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P043",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P013",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 358
+        }
+      ]
+    },
+    {
+      "handle": "bitwise_bella",
+      "name": "Isabella Costa",
+      "joined": "2026-06-08",
+      "blurb": "Porto. XOR basis is my love language.",
+      "lastVisit": "2026-09-26",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P048",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P048",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P048",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P053",
+          "verdict": "RE",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P045",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P045",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P063",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P063",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P068",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P008",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P013",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P004",
+          "verdict": "AC",
+          "ms": 93
+        }
+      ]
+    },
+    {
+      "handle": "gauss_elim",
+      "name": "Mehmet Yilmaz",
+      "joined": "2026-06-19",
+      "blurb": "Ankara. Linear algebra in disguise.",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "kyoto-algo-circle",
+          "since": "2024"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P025",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-27",
+          "code": "AOJ-P025",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-23",
+          "code": "AOJ-P019",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P014",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P014",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P051",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P024",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P024",
+          "verdict": "MLE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P061",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P008",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P008",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-12",
+          "code": "AOJ-P001",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P017",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P017",
+          "verdict": "WA",
+          "ms": 46
+        }
+      ]
+    },
+    {
+      "handle": "sahil_2005",
+      "name": "Sahil Chauhan",
+      "joined": "2026-07-03",
+      "blurb": "class 12. JEE + CP. my parents think this is studying",
+      "lastVisit": "2026-09-28",
+      "orgs": [
+        {
+          "org": "iiit-lucknow",
+          "since": "2026"
+        },
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P043",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-24",
+          "code": "AOJ-P003",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P058",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P058",
+          "verdict": "WA",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P049",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-19",
+          "code": "AOJ-P049",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P006",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P032",
+          "verdict": "MLE",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P032",
+          "verdict": "TLE",
+          "ms": 2000
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P048",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-11",
+          "code": "AOJ-P052",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P006",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P006",
+          "verdict": "TLE",
+          "ms": 1000
+        }
+      ]
+    },
+    {
+      "handle": "quietwind",
+      "name": "Wang Jiaqi",
+      "joined": "2026-07-22",
+      "blurb": ".",
+      "lastVisit": "2026-09-28",
+      "orgs": [],
+      "recent": [
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P005",
+          "verdict": "WA",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P005",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-26",
+          "code": "AOJ-P005",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P006",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P006",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P006",
+          "verdict": "TLE",
+          "ms": 1000
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P066",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P066",
+          "verdict": "WA",
+          "ms": 93
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P066",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P012",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P012",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P065",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P026",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P026",
+          "verdict": "WA",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P024",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-13",
+          "code": "AOJ-P046",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P062",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P062",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-09",
+          "code": "AOJ-P062",
+          "verdict": "WA",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-05",
+          "code": "AOJ-P055",
+          "verdict": "MLE",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P018",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P040",
+          "verdict": "AC",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P040",
+          "verdict": "WA",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P040",
+          "verdict": "MLE",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P058",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P058",
+          "verdict": "RE",
+          "ms": 93
+        }
+      ]
+    },
+    {
+      "handle": "rng_dice",
+      "name": "Omar Haddad",
+      "joined": "2026-08-10",
+      "blurb": "Amman. Randomized solutions only. Sometimes they are even correct.",
+      "lastVisit": "2026-09-25",
+      "orgs": [
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P029",
+          "verdict": "AC",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P059",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-21",
+          "code": "AOJ-P011",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P037",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P031",
+          "verdict": "AC",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-16",
+          "code": "AOJ-P031",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P053",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P053",
+          "verdict": "RE",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P053",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P068",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-15",
+          "code": "AOJ-P068",
+          "verdict": "RE",
+          "ms": 608
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P022",
+          "verdict": "AC",
+          "ms": 873
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P034",
+          "verdict": "AC",
+          "ms": 124
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P034",
+          "verdict": "WA",
+          "ms": 421
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P025",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P025",
+          "verdict": "WA",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-06",
+          "code": "AOJ-P025",
+          "verdict": "WA",
+          "ms": 187
+        }
+      ]
+    },
+    {
+      "handle": "vika_petrova",
+      "name": "Viktoria Petrova",
+      "joined": "2026-08-29",
+      "blurb": "Novosibirsk SU. First month here, hi.",
+      "lastVisit": "2026-09-27",
+      "orgs": [
+        {
+          "org": "iiit-lucknow",
+          "since": "2026"
+        },
+        {
+          "org": "cs-201-algorithms",
+          "since": "2026"
+        }
+      ],
+      "recent": [
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-25",
+          "code": "AOJ-P003",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-09-22",
+          "code": "AOJ-P043",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-20",
+          "code": "AOJ-P007",
+          "verdict": "AC",
+          "ms": 15
+        },
+        {
+          "date": "2026-09-18",
+          "code": "AOJ-P043",
+          "verdict": "AC",
+          "ms": 358
+        },
+        {
+          "date": "2026-09-14",
+          "code": "AOJ-P034",
+          "verdict": "AC",
+          "ms": 249
+        },
+        {
+          "date": "2026-09-10",
+          "code": "AOJ-P045",
+          "verdict": "AC",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P043",
+          "verdict": "TLE",
+          "ms": 3000
+        },
+        {
+          "date": "2026-09-08",
+          "code": "AOJ-P043",
+          "verdict": "RE",
+          "ms": 187
+        },
+        {
+          "date": "2026-09-04",
+          "code": "AOJ-P050",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-09-03",
+          "code": "AOJ-P019",
+          "verdict": "RE",
+          "ms": 31
+        },
+        {
+          "date": "2026-09-02",
+          "code": "AOJ-P037",
+          "verdict": "AC",
+          "ms": 46
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P018",
+          "verdict": "CE",
+          "ms": 0
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P018",
+          "verdict": "WA",
+          "ms": 62
+        },
+        {
+          "date": "2026-08-31",
+          "code": "AOJ-P018",
+          "verdict": "WA",
+          "ms": 249
+        }
+      ]
+    }
+  ]
+}
