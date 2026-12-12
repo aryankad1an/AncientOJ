@@ -174,22 +174,20 @@ function Thread({ comment, entry, acts }: { comment: Comment; entry: string; act
 export function Comments({
   entry,
   count: told,
-  thread = null,
   shown = true,
-  defaultOpen = true,
+  defaultOpen = false,
 }: {
   /** the entry's code */
   entry: string;
   /** how many there are, before the thread has been fetched to count */
   count: number;
-  /** the comments, when whoever shows them already has them */
-  thread?: Comment[] | null;
   /** whether the entry is on screen; the thread is fetched once it is, and open */
   shown?: boolean;
+  /** folded until a reader opens it, and fetched only then, each thread by itself */
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [list, setList] = useState<Comment[] | null>(thread);
+  const [list, setList] = useState<Comment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const box = useCommentBox(`comment:${entry}`);
   const draft = useCommentDraft(`aoj:comment:${entry}`);

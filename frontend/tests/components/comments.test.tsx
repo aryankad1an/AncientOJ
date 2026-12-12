@@ -28,6 +28,7 @@ const row = (text: string) => {
   return within(li.querySelector<HTMLElement>(".cmt__acts")!);
 };
 
+/** The thread, opened the way a reader opens it, unless told to leave it shut. */
 async function show(list: Comment[], props: Partial<Parameters<typeof Comments>[0]> = {}) {
   const thread = vi.spyOn(api, "thread").mockResolvedValue(list);
   render(
@@ -36,12 +37,26 @@ async function show(list: Comment[], props: Partial<Parameters<typeof Comments>[
       <Toaster />
     </>,
   );
-  if (list.length && props.shown !== false && props.defaultOpen !== false)
+  if (list.length && props.shown !== false && props.defaultOpen !== false) {
+    if (!props.defaultOpen) await press(/^\d+ comments?$/);
     await waitFor(() => expect(said().length).toBeGreaterThan(0));
+  }
   return thread;
 }
 
 describe("the thread", () => {
+  it("starts folded, and is fetched only when it is opened", async () => {
+    const thread = vi.spyOn(api, "thread").mockResolvedValue([comment()]);
+    render(<Comments entry={entry} count={1} />);
+    expect(button("1 comment")).toHaveAttribute("aria-expanded", "false");
+    expect(button("Expand all comments")).toBeInTheDocument();
+    expect(said()).toEqual([]);
+    expect(thread).not.toHaveBeenCalled();
+    await press("1 comment");
+    await waitFor(() => expect(said()).toEqual(["A remark."]));
+    expect(thread).toHaveBeenCalledExactlyOnceWith(entry);
+  });
+
   it("is fetched once it is on screen and open, and once only", async () => {
     const thread = vi.spyOn(api, "thread").mockResolvedValue([comment()]);
     const props = { entry, count: 1 };
@@ -65,6 +80,7 @@ describe("the thread", () => {
   it("can be asked for again when it does not come", async () => {
     const thread = vi.spyOn(api, "thread").mockRejectedValueOnce(new ApiError(500, "no"));
     render(<Comments entry={entry} count={3} />);
+    await press("3 comments");
     await screen.findByText("The comments could not be fetched.");
     thread.mockResolvedValue([comment()]);
     await press("try again");

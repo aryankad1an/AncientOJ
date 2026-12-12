@@ -2,25 +2,18 @@
 
 import { PostRow } from "./PostRow";
 import { Feed, FeedEmpty, Pagination } from "./ui";
-import type { Comment, PostPage } from "@/lib/content";
+import type { PostPage } from "@/lib/content";
 import { useUrlState } from "@/lib/urlstate";
 
-/** The home feed: featured entries in full with their comments, a page at a time, what is pinned first. */
-export function FeaturedFeed({
-  posts,
-  threads = {},
-}: {
-  posts: PostPage;
-  /** each entry's comments by its code, fetched with the page */
-  threads?: Record<string, Comment[] | null>;
-}) {
+/** The home feed: featured entries in full, a page at a time, what is pinned first. */
+export function FeaturedFeed({ posts }: { posts: PostPage }) {
   const { set } = useUrlState();
 
   return (
     <>
       <Feed>
         {posts.items.map((p) => (
-          <PostRow key={p.code} post={p} thread={threads[p.code]} collapsible={false} pins />
+          <PostRow key={p.code} post={p} collapsible={false} pins />
         ))}
         {posts.total === 0 && <FeedEmpty>Nothing is featured yet.</FeedEmpty>}
       </Feed>

@@ -19,7 +19,7 @@ import {
   useVote,
 } from "./ui";
 import { api, postPath } from "@/lib/api";
-import { entryNo, entrySlug, type Comment, type Post, type PostHead } from "@/lib/content";
+import { entryNo, entrySlug, type Post, type PostHead } from "@/lib/content";
 import { excerpt, parseMarkdown } from "@/lib/markdown";
 import { useHold } from "@/lib/hold";
 import { useMe, useSend } from "@/lib/session";
@@ -30,12 +30,12 @@ export const entryAnchor = (slug: string) => `entry-${slug}`;
 /** How long an opening row waits for its entry before it opens on the spinner instead. */
 const PATIENCE = 200;
 
-type Got = { as: string | null; post: Post | null; thread: Comment[] | null };
+type Got = { as: string | null; post: Post | null };
 
 /**
- * The whole of an entry the list may only have the head of, and its thread,
- * which opens with it. Asked for the first time it is wanted, and again if the
- * list says it has been edited since.
+ * The whole of an entry the list may only have the head of. Asked for the first
+ * time it is wanted, and again if the list says it has been edited since. Its
+ * comments are not: they are fetched by themselves, once they are opened.
  */
 function useWhole(post: Post | PostHead, wanted: boolean) {
   const [got, setGot] = useState<Got | null>(null);
@@ -43,27 +43,19 @@ function useWhole(post: Post | PostHead, wanted: boolean) {
   const whole = "body" in post ? post : (mine?.post ?? null);
   const ask = wanted && !whole && !mine;
   const { code, edited } = post;
-  const both = post.comments > 0;
 
   useEffect(() => {
     if (!ask) return;
     let left = false;
-    const settle = (found: Post | null, thread: Comment[] | null) =>
-      !left && setGot({ as: edited, post: found, thread });
-    // together, so the row opens once, to its full height. The thread is not
-    // worth failing over: without it, the comments ask again for themselves
-    Promise.all([api.post(code), both ? api.thread(code).catch(() => null) : null]).then(
-      ([found, thread]) => settle(found, thread),
-      () => settle(null, null),
-    );
+    const settle = (found: Post | null) => !left && setGot({ as: edited, post: found });
+    api.post(code).then(settle, () => settle(null));
     return () => {
       left = true;
     };
-  }, [ask, code, edited, both]);
+  }, [ask, code, edited]);
 
   return {
     whole,
-    thread: mine?.thread,
     failed: !whole && mine !== null,
     retry: () => setGot(null),
   };
@@ -98,15 +90,12 @@ function useUnfolded(open: boolean, ready: boolean) {
 export function PostRow({
   post,
   collapsible = true,
-  thread: given,
   open: opened,
   onToggle,
   pins = false,
 }: {
   post: Post | PostHead;
   collapsible?: boolean;
-  /** its comments, when the page brought them */
-  thread?: Comment[] | null;
   open?: boolean;
   onToggle?: () => void;
   /** says so when it is pinned: the home page, where pins are what lead it */
@@ -126,8 +115,7 @@ export function PostRow({
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
 
-  const { whole, thread: fetched, failed, retry } = useWhole(post, seen);
-  const thread = given ?? fetched;
+  const { whole, failed, retry } = useWhole(post, seen);
   const unfolded = useUnfolded(open, seen && (whole !== null || failed));
   const text = whole?.body;
   const blocks = useMemo(() => (text === undefined ? [] : parseMarkdown(text)), [text]);
@@ -157,7 +145,6 @@ export function PostRow({
     <PostBody
       post={whole}
       blocks={blocks}
-      thread={thread}
       actions={
         (own || me?.operator) && (
           <>

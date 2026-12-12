@@ -39,11 +39,33 @@ describe("PostRow", () => {
     expect(document.getElementById("entry-b029")).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("fetches its comments only once it is open", async () => {
+  it("opens with its comments folded, and fetches them only when they are opened", async () => {
+    vi.mocked(api.thread).mockResolvedValue([comment()]);
     render(<PostRow post={post({ comments: 2 })} />);
-    expect(api.thread).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText("A title"));
-    await waitFor(() => expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B029"));
+    expect(await screen.findByRole("button", { name: "2 comments" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("A remark.")).toBeNull();
+    expect(api.thread).not.toHaveBeenCalled();
+    await userEvent.click(button("2 comments"));
+    await screen.findByText("A remark.");
+    expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
+  });
+
+  it("fetches each entry's comments by themselves", async () => {
+    vi.mocked(api.thread).mockResolvedValue([comment()]);
+    render(
+      <>
+        <PostRow post={post({ code: "AOJ-B001", title: "One", comments: 1 })} collapsible={false} />
+        <PostRow post={post({ code: "AOJ-B002", title: "Two", comments: 1 })} collapsible={false} />
+      </>,
+    );
+    expect(api.thread).not.toHaveBeenCalled();
+    const entry = (title: string) => screen.getByText(title).closest<HTMLElement>(".row")!;
+    const two = entry("Two");
+    await userEvent.click(within(two).getByRole("button", { name: "1 comment" }));
+    await within(two).findByText("A remark.");
+    expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B002");
+    expect(within(entry("One")).queryByText("A remark.")).toBeNull();
   });
 
   it("says it is pinned only where pins lead the list", () => {
@@ -89,39 +111,25 @@ describe("PostRow", () => {
       expect(await screen.findByRole("status")).toHaveTextContent("Opening");
       whole.answer(post({ body: "All of it.", comments: 1 }));
       await screen.findByText("All of it.");
-      await waitFor(() => expect(api.thread).toHaveBeenCalledTimes(1));
       await title();
       await title();
       expect(ask).toHaveBeenCalledTimes(1);
-      expect(api.thread).toHaveBeenCalledTimes(1);
+      // its comments wait to be opened
+      expect(api.thread).not.toHaveBeenCalled();
     });
 
-    it("unfolds once, with its comments, when both have come", async () => {
+    it("unfolds as soon as the entry comes, without waiting on its comments", async () => {
       const whole = later<ReturnType<typeof post>>();
-      const thread = later<Comment[]>();
       vi.spyOn(api, "post").mockReturnValue(whole.promise);
-      vi.mocked(api.thread).mockReturnValue(thread.promise);
       render(<PostRow post={head({ comments: 1 })} />);
       const fold = document.querySelector(".row__panel > .disc")!;
       await title();
-      expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
-      whole.answer(post({ body: "All of it.", comments: 1 }));
       expect(fold).not.toHaveAttribute("data-open");
-      thread.answer([comment()]);
+      whole.answer(post({ body: "All of it.", comments: 1 }));
       await waitFor(() => expect(fold).toHaveAttribute("data-open"));
       expect(screen.getByText("All of it.")).toBeInTheDocument();
-      expect(screen.getByText("A remark.")).toBeInTheDocument();
-      expect(api.thread).toHaveBeenCalledTimes(1);
-    });
-
-    it("still shows the entry when its comments do not come with it", async () => {
-      vi.spyOn(api, "post").mockResolvedValue(post({ body: "All of it.", comments: 1 }));
-      vi.mocked(api.thread).mockRejectedValueOnce(new ApiError(500, "no"));
-      vi.mocked(api.thread).mockResolvedValue([comment()]);
-      render(<PostRow post={head({ comments: 1 })} />);
-      await title();
-      await screen.findByText("All of it.");
-      await screen.findByText("A remark.");
+      expect(button("1 comment")).toHaveAttribute("aria-expanded", "false");
+      expect(api.thread).not.toHaveBeenCalled();
     });
 
     it("asks once when it is shut and opened again before the answer", async () => {
@@ -439,29 +447,11 @@ describe("PostList", () => {
 });
 
 describe("FeaturedFeed", () => {
-  it("shows entries in full, with their comments open as the page brought them", () => {
-    const said = [comment({ body: "Came with the page." })];
-    const ask = vi.spyOn(api, "post");
-    render(<FeaturedFeed posts={pageOf([post({ comments: 1 })])} threads={{ "AOJ-B029": said }} />);
+  it("shows entries in full, with their comments folded", () => {
+    render(<FeaturedFeed posts={pageOf([post({ comments: 4 })])} />);
     expect(screen.getByText("First words.")).toBeInTheDocument();
-    expect(button("1 comment")).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Came with the page.")).toBeVisible();
-    // nothing is fetched one entry at a time
+    expect(button("4 comments")).toHaveAttribute("aria-expanded", "false");
     expect(api.thread).not.toHaveBeenCalled();
-    expect(ask).not.toHaveBeenCalled();
-  });
-
-  it("fetches a thread itself only when the page could not bring it", async () => {
-    vi.mocked(api.thread).mockResolvedValue([comment({ body: "Asked again." })]);
-    render(
-      <FeaturedFeed
-        posts={pageOf([post({ code: "AOJ-B001", comments: 1 }), post({ code: "AOJ-B002", title: "Two", comments: 1 })])}
-        threads={{ "AOJ-B001": [comment({ body: "Brought." })], "AOJ-B002": null }}
-      />,
-    );
-    expect(await screen.findByText("Asked again.")).toBeInTheDocument();
-    expect(screen.getByText("Brought.")).toBeInTheDocument();
-    expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B002");
   });
 
   it("turns pages in the address", async () => {
