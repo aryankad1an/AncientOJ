@@ -67,12 +67,17 @@ type Entry = { value: unknown; listeners: Set<() => void> };
  */
 const entries = new Map<string, Entry>();
 
-function entryFor<T extends object>(key: string, empty: T): Entry {
+function slot(key: string): Entry {
   let entry = entries.get(key);
   if (!entry) {
     entry = { value: null, listeners: new Set() };
     entries.set(key, entry);
   }
+  return entry;
+}
+
+function entryFor<T extends object>(key: string, empty: T): Entry {
+  const entry = slot(key);
   if (entry.value === null) {
     const raw = readStored(key);
     let value = empty;
@@ -88,11 +93,16 @@ function entryFor<T extends object>(key: string, empty: T): Entry {
   return entry;
 }
 
+/**
+ * Makes the store if nothing has read it yet. A hydrating page subscribes
+ * before it ever reads (it renders the server's `empty`), and a listener
+ * dropped then would leave the box deaf to every change after.
+ */
 function listen(key: string, fn: () => void) {
-  const entry = entries.get(key);
-  entry?.listeners.add(fn);
+  const entry = slot(key);
+  entry.listeners.add(fn);
   return () => {
-    entry?.listeners.delete(fn);
+    entry.listeners.delete(fn);
   };
 }
 
