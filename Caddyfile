@@ -1,0 +1,8 @@
+# The site's front door on a server: HTTPS for DOMAIN, with the certificate
+# fetched and renewed by Caddy itself, and everything passed on to the web app.
+# Plain http:// is redirected to https:// without anything said here.
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

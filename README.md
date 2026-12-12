@@ -42,17 +42,35 @@ docker compose down                            # stop; `down -v` also drops the 
 | `db`      | Postgres 17, data in the `db` volume                    | inside only        |
 | `migrate` | the API image running `alembic upgrade head`, then exit | -                  |
 | `api`     | FastAPI under uvicorn; starts once `migrate` is done    | 8000, inside only  |
-| `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000)  |
+| `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000), this machine only |
+| `caddy`   | HTTPS in front of `web`; with `--profile public` only   | 80 and 443         |
 
 The containers have a database of their own, which starts empty. Set
-`WEB_PORT=3200` to run them beside `./dev.sh`. On a server, set
-`POSTGRES_PASSWORD`, `SITE_ORIGINS` to the site's https address and
-`COOKIE_SECURE=true`, in a `.env` next to `compose.yaml`. The site's own commands run in the API container:
+`WEB_PORT=3200` to run them beside `./dev.sh`. The site's own commands run in
+the API container:
 
 ```bash
 docker compose run --rm api python -m app.cli operator HANDLE
 docker compose exec db psql -U ancientoj       # the database
 ```
+
+### On a server
+
+A fifth service, `caddy`, serves the site over HTTPS on ports 80 and 443. It
+fetches and renews the certificate itself and is only started with the
+`public` profile. Point the domain's DNS at the server, then, next to
+`compose.yaml`:
+
+```bash
+printf 'DOMAIN=%s\nSITE_ORIGINS=https://%s\nCOOKIE_SECURE=true\nPOSTGRES_PASSWORD=%s\n' \
+  example.org example.org "$(openssl rand -hex 24)" > .env
+docker compose --profile public up --build -d
+```
+
+The web app's own port is published on the server's loopback only, so the
+site is reached through Caddy and nothing else. Update with `git pull` and the
+same `up` command; back up with
+`docker compose exec db pg_dump -U ancientoj ancientoj > backup.sql`.
 
 ## Test it
 
