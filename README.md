@@ -24,6 +24,35 @@ cd frontend && npm install && npm run dev      # localhost:3000
 backend/run.sh                                 # the API, and its database: localhost:8000
 ```
 
+## Run it as containers
+
+Each part runs as its own service: Postgres, a one-off schema migration, the
+API, and the web app in front of it. Only the web app is published; the API
+and the database are reachable from the other containers and nowhere else.
+
+```bash
+docker compose up --build -d                   # localhost:3000
+docker compose ps                              # each service and its health
+docker compose logs -f api                     # one service's output
+docker compose down                            # stop; `down -v` also drops the database
+```
+
+| service   | what it is                                              | port               |
+|-----------|---------------------------------------------------------|--------------------|
+| `db`      | Postgres 17, data in the `db` volume                    | inside only        |
+| `migrate` | the API image running `alembic upgrade head`, then exit | -                  |
+| `api`     | FastAPI under uvicorn; starts once `migrate` is done    | 8000, inside only  |
+| `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000)  |
+
+The containers have a database of their own, which starts empty. Set
+`WEB_PORT=3200` to run them beside `./dev.sh`, and `POSTGRES_PASSWORD` for
+anything but this machine. The site's own commands run in the API container:
+
+```bash
+docker compose run --rm api python -m app.cli operator HANDLE
+docker compose exec db psql -U ancientoj       # the database
+```
+
 ## Test it
 
 ```bash

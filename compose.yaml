@@ -1,0 +1,69 @@
+# AncientOJ as separate services: Postgres, a one-off schema migration, the
+# API, and the web app in front of it.
+#
+#   docker compose up --build -d      then open http://localhost:3000
+#
+# Only the web app is published. The API and the database are reachable from
+# the other containers and nowhere else.
+
+name: ancientoj
+
+x-database: &database
+  DATABASE_URL: postgresql+psycopg://ancientoj:${POSTGRES_PASSWORD:-ancientoj}@db:5432/ancientoj
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ancientoj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ancientoj}
+      POSTGRES_DB: ancientoj
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ancientoj -d ancientoj"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # brings the schema up to date, then exits; the API waits for it
+  migrate:
+    build: ./backend
+    image: ancientoj/api
+    command: ["alembic", "upgrade", "head"]
+    environment: *database
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: ./backend
+    image: ancientoj/api
+    environment:
+      <<: *database
+      # writes are only taken from the site the browser is on
+      SITE_ORIGINS: http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_ORIGIN: http://api:8000
+    image: ancientoj/web
+    environment:
+      API_ORIGIN: http://api:8000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db:
