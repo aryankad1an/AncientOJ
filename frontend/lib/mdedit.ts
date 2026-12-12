@@ -129,7 +129,8 @@ export const SHORTCUT: Partial<Record<string, Tool>> = {
   k: "link",
 };
 
-const ITEM = /^(\s*)([-*+]|\d+[.)]|>)(\s+)(.*)$/;
+/** A list item or a quote line, to the caret. A quote needs no space after its `>`; an item does. */
+const ITEM = /^(\s*)([-*+]|\d+[.)]|>)(\s+|(?<=>))(.*)$/;
 
 /**
  * Enter inside a list or a quote carries the marker to the next line, and the
@@ -150,5 +151,22 @@ export function continueList({ value: v, start: s, end: e }: Sel): Edit | null {
   const num = /^(\d+)([.)])$/.exec(marker);
   const next = num ? `${Number(num[1]) + 1}${num[2]}` : marker;
   const text = `\n${pad}${next}${gap}`;
+  return { from: s, to: s, text, select: [s + text.length, s + text.length] };
+}
+
+const QUOTED = /^>\s?/;
+
+/**
+ * Shift+Enter on a quote line: a break that stays in the quote, the next line
+ * opening with the same `>`. Even on a line left empty, where it is the blank
+ * line between two paragraphs of one quote. A line without the `>` would be
+ * read as a paragraph after the quote. Null off a quote line.
+ */
+export function breakQuote({ value: v, start: s, end: e }: Sel): Edit | null {
+  if (s !== e) return null;
+  const [from] = lines(v, s, s);
+  const m = QUOTED.exec(v.slice(from, s));
+  if (!m) return null;
+  const text = `\n${m[0]}`;
   return { from: s, to: s, text, select: [s + text.length, s + text.length] };
 }

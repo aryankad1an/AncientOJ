@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /**
  * Projects in the lab, kept in this browser. Written on every keystroke, so
  * there is no save button; `write` is the one place persistence happens.

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "@/lib/cx";
+import { BarButton } from "./BarButton";
 
 export function Feed({ children }: { children: ReactNode }) {
   return <div className="feed">{children}</div>;
@@ -17,6 +18,8 @@ type Cells = {
 type RowProps = Cells & {
   /** extra class on the row, e.g. a per-list title treatment */
   className?: string;
+  /** this one wants attention, e.g. not yet read: an accent edge is drawn down its side */
+  marked?: boolean;
 };
 
 function RowInner({ lead, title, sub, body, right }: Cells) {
@@ -78,9 +81,9 @@ export function FeedRowExpandable({
 }
 
 /** A plain row: three cells and nothing else. */
-export function FeedRow({ className, ...cells }: RowProps) {
+export function FeedRow({ className, marked = false, ...cells }: RowProps) {
   return (
-    <div className={cx("row row--static", className)}>
+    <div className={cx("row row--static", className)} data-marked={marked || undefined}>
       <RowInner {...cells} />
     </div>
   );
@@ -102,6 +105,36 @@ export function FeedEmpty({ children, action }: { children: ReactNode; action?: 
     <div className="empty">
       <span className="mono dim">{children}</span>
       {action}
+    </div>
+  );
+}
+
+/**
+ * The way to the rest of a list that pages by "before", under it or above it:
+ * one button, and why it did not work if it did not.
+ */
+export function FeedMore({
+  more,
+  busy,
+  error,
+  onMore,
+  children = "older",
+}: {
+  more: boolean;
+  busy: boolean;
+  error: string | null;
+  onMore: () => void;
+  children?: string;
+}) {
+  if (!more && !error) return null;
+  return (
+    <div className="feed__more">
+      {more && (
+        <BarButton onClick={onMore} disabled={busy}>
+          {busy ? "fetching…" : children}
+        </BarButton>
+      )}
+      {error && <span className="mono dim plain">{error}</span>}
     </div>
   );
 }

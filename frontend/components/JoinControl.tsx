@@ -1,52 +1,23 @@
+// TBD in other phases: Orgs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import type { Org, OrgAccess } from "@/lib/content";
-import { setMembership, type Membership } from "@/lib/orgs";
-import { BarButton, ConfirmButton } from "./ui";
+import { BarButton } from "./ui";
 
-/** What the button says, per access rule, when you are not in yet. */
+/** What the button will say, per access rule, when you are not in yet. */
 const JOIN_VERB: Record<OrgAccess, string> = {
   open: "join",
   request: "ask to join",
   invite: "invite only",
 };
 
-/**
- * Membership in one cell: in, waiting, or the way in. Leaving is asked at the
- * button, like every other thing that cannot simply be taken back — an
- * invite-only organisation cannot be rejoined without its code.
- */
-export function JoinControl({ org, standing }: { org: Org; standing?: Membership }) {
-  if (standing === "member") {
+/** Membership in one cell: in, or the way in, which is still to be built. */
+export function JoinControl({ org, member }: { org: Org; member: boolean }) {
+  if (member) {
     return (
-      <>
-        <span className="mono stand" data-in>
-          member
-        </span>
-        <ConfirmButton
-          onConfirm={() => setMembership(org.slug, null)}
-          question={`Leave ${org.name}?`}
-          detail={
-            org.access === "invite"
-              ? "It is invite only: coming back takes its code."
-              : "You can join again from the directory."
-          }
-          confirm="leave"
-        >
-          leave
-        </ConfirmButton>
-      </>
-    );
-  }
-
-  if (standing === "pending") {
-    return (
-      <>
-        <span className="mono stand">requested</span>
-        <BarButton onClick={() => setMembership(org.slug, null)} title="withdraw the request">
-          withdraw
-        </BarButton>
-      </>
+      <span className="mono stand" data-in>
+        member
+      </span>
     );
   }
 
@@ -56,7 +27,7 @@ export function JoinControl({ org, standing }: { org: Org; standing?: Membership
       {org.access === "invite" ? (
         <span className="mono dim">code needed</span>
       ) : (
-        <BarButton onClick={() => setMembership(org.slug, org.access === "open" ? "member" : "pending")}>
+        <BarButton disabled title="in progress">
           {JOIN_VERB[org.access]}
         </BarButton>
       )}

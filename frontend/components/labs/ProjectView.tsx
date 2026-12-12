@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { CheckerTab } from "./tabs/CheckerTab";
 import { TABS } from "@/lib/labs";
 import { PREVIEW_CODE, patchProject, toProblem, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-import { useProfile } from "@/lib/profile";
+import { useHandle } from "@/lib/session";
 
 const VIEWS = ["build", "preview"] as const;
 
@@ -33,7 +34,7 @@ const PANELS: Record<string, (p: { project: Project }) => ReactNode> = {
 /** One project, open. The section and the view live in the URL. */
 export function ProjectView({ project }: { project: Project }) {
   const { get, set } = useUrlState();
-  const me = useProfile();
+  const me = useHandle();
   const [renaming, setRenaming] = useState(false);
   const [rail, setRail] = useState(true);
   /* the bar is rendered before the panel, so the node it hangs its controls in
@@ -88,7 +89,7 @@ export function ProjectView({ project }: { project: Project }) {
       {view === "preview" ? (
         <>
           {/* the segmented control above is the way back, so this only reports */}
-          <ProblemStatement problem={toProblem(project, PREVIEW_CODE, me.username)} />
+          <ProblemStatement problem={toProblem(project, PREVIEW_CODE, me)} />
         </>
       ) : (
         <div className="wsp" data-rail={rail ? "open" : "shut"}>

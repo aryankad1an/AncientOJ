@@ -1,21 +1,16 @@
+// TBD in other phases: Edu. No page uses this yet; it is kept for when the section is built.
 /** The curriculum: categories, sections, entries, and how they lead into each other. */
-import eduJson from "@/data/edu.json";
 import { countBy } from "./count";
 import type { EduArticle, EduCategory } from "./model";
 
-type EduFile = {
-  frequency: readonly string[];
-  /** the two learner counts that separate the three bands */
-  bands: readonly number[];
-  categories: EduCategory[];
-  articles: EduArticle[];
-};
+/** None, until the curriculum is built and the API has it. */
+export const CATEGORIES: EduCategory[] = [];
+export const ARTICLES: EduArticle[] = [];
 
-const eduFile = eduJson as EduFile;
+export const EDU_FREQUENCY: readonly string[] = ["widely studied", "studied", "seldom studied"];
 
-export const EDU_FREQUENCY = eduFile.frequency;
-export const CATEGORIES = eduFile.categories;
-export const ARTICLES = eduFile.articles;
+/** The two learner counts that separate those three bands. */
+const BANDS = [500, 100];
 
 const SECTIONS = CATEGORIES.flatMap((c) => c.sections);
 
@@ -35,7 +30,7 @@ export const ARTICLES_PER_CATEGORY = countBy(ARTICLES, (a) => a.category);
 
 /** How widely an entry is studied, on the three bands the data supports. */
 export const learnerTier = (learners: number) =>
-  learners >= eduFile.bands[0] ? 1 : learners >= eduFile.bands[1] ? 2 : 3;
+  learners >= BANDS[0] ? 1 : learners >= BANDS[1] ? 2 : 3;
 
 export const tierName = (scale: readonly string[], level: number) =>
   scale[level - 1] ?? String(level);

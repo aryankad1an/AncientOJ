@@ -22,19 +22,23 @@
   --gut: clamp(18px, 4vw, 52px);
   /* one control height, so a field and a menu in the same row line up */
   --ctl: 38px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fold: 180ms;          /* every expand/collapse on the site */
+  --ease: cubic-bezier(0.33, 0.33, 0.4, 1);
+  --fold: 220ms;          /* every expand/collapse on the site */
   /* the one shadow on the site: panels that genuinely float above the page */
   --shadow: rgb(0 0 0 / 0.35);
 
   /*
-   * Motion. `--ease` is the house curve; `--ease-snap` has a longer tail, for a
-   * rule or a fill travelling across something. `--ease-over` overshoots once,
-   * and is spent only where a thing lands. Durations are named so a press, a
+   * Motion. `--ease` is the house curve. It sets off gently because Safari draws
+   * 60 frames a second whatever the screen: a curve that goes 40% of the way in
+   * the first of them is seen as a jump there. `--ease-snap` is that curve, for
+   * the one thing that should snap. `--ease-draw` is for a rule or a fill
+   * travelling across something. `--ease-over` overshoots once, and is spent only
+   * where a thing lands. Durations are named so a press, a
    * hover and an arrival cannot drift apart. Timing carries no colour, so it is
    * declared once and never restated in the dark block.
    */
   --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-draw: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-over: cubic-bezier(0.3, 1.45, 0.6, 1);
   --t-tap: 90ms;          /* a press answers before the finger is up */
   --t-1: 140ms;           /* colour on a small control */
@@ -376,6 +380,9 @@ pre.pipe__out {
   animation: load-in 180ms var(--ease) both;
 }
 
+/* inside an entry it holds a line or two, not a page */
+.row__panel .load { min-height: 0; padding-block: 24px; }
+
 .load__g { width: 48px; height: 48px; overflow: visible; }
 
 /* the graph at rest: hairline edges the signal runs along */
@@ -515,7 +522,11 @@ pre.pipe__out {
   height: 1px;
   background: var(--accent);
   transform: scaleX(0);
-  transition: transform 220ms var(--ease);
+  transform-origin: left;
+  transition: transform var(--t-2) var(--ease-draw);
+  /* on a layer of its own throughout, so a hairline does not shift by part of
+     a pixel as it starts and stops moving */
+  will-change: transform;
 }
 
 .nav__item:hover { color: var(--ink); }
@@ -524,6 +535,26 @@ pre.pipe__out {
 
 /* the toggle is not a nav destination, so it sits off the end of the list */
 .nav__tgl { margin-left: 14px; }
+
+/* the page is on its way; a quick one arrives before this is seen */
+.going {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav__item .going { left: 11px; right: 11px; bottom: 2px; }
+
+.going[data-on] { animation: pulse 1200ms var(--ease) 150ms infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .going[data-on] { animation: none; opacity: 1; }
+}
 
 @media (max-width: 900px) { .nav { display: none; } }
 
@@ -539,6 +570,21 @@ pre.pipe__out {
   color: var(--ink-50);
 }
 
+/* how many are waiting: a small accent count beside a name */
+.count {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 9.5px;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-align: center;
+  vertical-align: 1px;
+}
 .mobnav a[data-on="true"] {
   color: var(--ink);
 }
@@ -935,7 +981,7 @@ pre.pipe__out {
 @media (pointer: coarse) {
   .votes__btn,
   .clps,
-  .cmt__reply,
+  .txtbtn,
   .cpane__copy,
   .find__x,
   .find__more,
@@ -946,7 +992,7 @@ pre.pipe__out {
 
   .votes__btn::after,
   .clps::after,
-  .cmt__reply::after,
+  .txtbtn::after,
   .cpane__copy::after,
   .find__x::after,
   .find__more::after,
@@ -1095,6 +1141,10 @@ pre.pipe__out {
   overflow: hidden;
 }
 
+/* a panel hanging out of an open fold is not cut off at its edge */
+.disc:has(.pop__panel),
+.disc__in:has(.pop__panel) { overflow: visible; min-width: 0; }
+
 /* Spacing goes on the content, never the grid item: padding is a border-box
    floor the 0fr track cannot crush, leaving the row 6px open when shut. */
 .disc--tags .disc__in > * {
@@ -1114,6 +1164,8 @@ pre.pipe__out {
 .row__body { display: block; margin-top: 8px; color: var(--ink-50); }
 
 .row__sub { display: block; margin-top: 8px; }
+/* on the home page, a pin says so in the accent: it is why the entry leads */
+.row__pin { color: var(--accent); }
 
 .row__panel {
   grid-column: 2 / -1;
@@ -1133,6 +1185,9 @@ pre.pipe__out {
 
 /* the byline sits one paragraph's gap above the text, the rhythm the text keeps */
 .post { padding: 14px 0 4px; }
+
+/* what its author can do, after the text and before what others said */
+.post__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
 
 
 /* ---------- RICH TEXT ---------- */
@@ -1339,6 +1394,9 @@ pre.pipe__out {
 .votes[data-size="sm"] .votes__btn svg { width: 11px; height: 11px; }
 
 .votes__btn:hover { color: var(--ink); border-color: var(--ink-30); }
+
+/* your own writing: the counts, and nothing to press */
+.votes .votes__btn:disabled { color: var(--ink-50); border-color: transparent; background: none; cursor: default; }
 
 /* a cast vote is the accent arrow and edge over a wash of it */
 .votes__btn[data-on="true"] {
@@ -2278,6 +2336,10 @@ pre.pipe__out {
 
 .ed__ac li + li { border-top: 1px solid var(--line); }
 
+/* the same menu under a mention being typed in prose: placed by the caret on
+   screen, so it is fixed rather than set in a code canvas's coordinates */
+.ed__ac.mention { position: fixed; }
+
 .ed__ac button {
   display: flex;
   align-items: baseline;
@@ -2980,6 +3042,34 @@ pre.pipe__out {
 
 /* ---------- COMPOSER ---------- */
 
+/* ------------------------------------------------- feed more, chat, count */
+
+.feed__more { display: flex; align-items: center; gap: 12px; padding: 14px var(--gut); }
+.block > .feed__more { padding: 0 0 18px; }
+
+.chat {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.chat__line { display: grid; justify-items: start; gap: 4px; }
+.chat__line[data-mine="true"] { justify-items: end; }
+
+.chat__body {
+  position: relative;
+  max-width: min(620px, 86%);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.chat__line[data-mine="true"] .chat__body { border-color: var(--line-2); }
+.chat__when { font-size: 9.5px; }
+.chat__end { height: 0; }
+
 .composer {
   border: 1px solid var(--line-2);
   padding: 10px 12px 12px;
@@ -3025,13 +3115,15 @@ pre.pipe__out {
 
 /* ---------- COMMENT ACTIONS ---------- */
 
-/* a quiet verb beside the votes, not another boxed control */
-.cmt__reply {
+/* a quiet verb in a line, not another boxed control */
+.txtbtn {
   color: var(--ink-50);
   transition: color 150ms var(--ease);
 }
 
-.cmt__reply:hover { color: var(--accent); }
+.txtbtn:hover { color: var(--accent); }
+.cmt__acts .pop { display: flex; }
+.txtbtn:disabled { opacity: 0.4; cursor: default; color: var(--ink-50); }
 
 .cmt__composer { margin: 10px 0 0 31px; max-width: 74ch; }
 
@@ -3322,7 +3414,7 @@ pre.pipe__out {
 /* ---------- PROFILE: STATS, EDITING ---------- */
 
 .pcard__id { min-width: 0; flex: 1; }
-.pcard__act { margin-left: auto; }
+.pcard__act { display: flex; align-items: start; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 
 .stats {
   display: grid;
@@ -3369,23 +3461,23 @@ pre.pipe__out {
 .frm__in:not(.frm__in--area) { height: var(--ctl); padding-block: 0; }
 
 /*
- * A stated value — a derived code — is the same field, read-only, on the
- * recessed ground. A copy button butts against its edge at the same height,
- * so the pair is one control rather than a chip and a stray button.
+ * A field with a button of its own: the button butts against its edge at the
+ * same height, so the pair is one control rather than a chip and a stray button.
  */
-.frm__fixed { display: flex; min-width: 0; }
+.frm__join { display: flex; min-width: 0; }
 
+.frm__join > .frm__in { flex: 1; min-width: 0; }
+
+.frm__join > .seg { margin-left: -1px; }
+
+.frm__join > .seg > button { min-height: var(--ctl); }
+
+/* a stated value — a derived code — is the same field, read-only, on the recessed ground */
 .frm__fixed > .frm__in {
-  flex: 1;
-  min-width: 0;
   background: var(--paper-2);
   color: var(--ink);
   letter-spacing: 0.14em;
 }
-
-.frm__fixed > .seg { margin-left: -1px; }
-
-.frm__fixed > .seg > button { min-height: var(--ctl); }
 
 /* a menu that is a row's control is a field, not a pill: it fills the cell and
    keeps its mark at the right edge, where a select's arrow is looked for */
@@ -3525,8 +3617,34 @@ pre.pipe__out {
 /* a form is prose to write into, so it takes the same measure prose does */
 .frm { max-width: 74ch; }
 
+/* signing in: one column, no wider than its fields want to be */
+.door { display: grid; gap: 20px; max-width: 46ch; }
+
+
 /* two stacks of fields in a row are two blocks, and read as two */
 .frm + .frm { margin-top: 18px; }
+
+/* a named group of fields, ruled off from the next: what you have, apart from
+   what you are choosing */
+.frm__set { min-width: 0; margin: 0; padding: 0; border: 0; }
+
+.frm__legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+  color: var(--ink);
+}
+
+.frm__legend::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.frm__set + .frm__set { margin-top: 10px; }
 
 /* short fields pair up, at their own width rather than half the page */
 .frm--cols {
@@ -3553,6 +3671,29 @@ pre.pipe__out {
 }
 
 .frm__row[data-bad] .frm__in { border-color: var(--accent); }
+
+/* everything wrong with a form, said once, above its buttons; marked by an edge
+   as well as by colour, and in full ink */
+.errbox {
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.errbox__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+.errbox__item { display: grid; gap: 3px; min-width: 0; }
+
+/* two things wrong with one field are two sentences, and read as two */
+.errbox__text + .errbox__text { margin-top: 5px; }
+
+.errbox__text {
+  color: var(--ink);
+  line-height: 1.55;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
 
 .frm__num { display: flex; align-items: center; gap: 9px; }
 
@@ -5039,8 +5180,9 @@ pre.pipe__out {
 
 /*
  * `[data-on]` used to crossfade a background, which reads as a light going on.
- * The fill is now a layer behind the label that wipes in from the left and
- * retracts to the right — the control is inked, and un-inking runs backwards.
+ * The fill is now a layer behind the label that wipes in from the left, and
+ * un-inking runs it backwards. Every fill and rule here keeps the one origin:
+ * changing it on the way out moves a part-drawn one to the other end at once.
  */
 .chip,
 .seg > :is(button, a) {
@@ -5057,17 +5199,14 @@ pre.pipe__out {
   z-index: -1;
   background: var(--ink);
   transform: scaleX(0);
-  transform-origin: right;
+  transform-origin: left;
   transition:
-    transform var(--t-2) var(--ease-snap),
+    transform var(--t-2) var(--ease-draw),
     background var(--t-1) var(--ease);
 }
 
 .chip[data-on="true"]::before,
-.seg > :is(button, a)[data-on="true"]::before {
-  transform: scaleX(1);
-  transform-origin: left;
-}
+.seg > :is(button, a)[data-on="true"]::before { transform: scaleX(1); }
 
 /* the fill belongs to the layer now, so the control itself stays paper */
 .chip[data-on="true"],
@@ -5151,6 +5290,8 @@ pre.pipe__out {
 /* a cast vote pops once, and the tally it changed steps up to the new number */
 .votes__btn[data-on="true"] svg { animation: stamp 300ms var(--ease-over) both; }
 .votes__n[data-v] { animation: tick-up 220ms var(--ease) both; }
+/* a count that changed steps up to its new number in the same way; it is keyed by what it says */
+.count { animation: tick-up 220ms var(--ease) both; }
 
 
 /* ---------- DRAW: a row answers on its whole surface ---------- */
@@ -5178,8 +5319,9 @@ pre.pipe__out {
   .ent:hover .ent__learners { transform: translateX(4px); }
 }
 
-/* the panel a row opens arrives under its head rather than appearing whole */
-.row[data-open] > .row__panel { animation: ink-rise var(--t-3) var(--ease) 40ms both; }
+/* the panel a row opens arrives under its head rather than appearing whole. It
+   goes by the fold, which may wait a moment for what the row opens onto */
+.row__panel > .disc[data-open] > .disc__in { animation: ink-rise var(--t-3) var(--ease) 40ms backwards; }
 
 
 /* ---------- DRAW: rails and marked entries ---------- */
@@ -5207,6 +5349,27 @@ pre.pipe__out {
 }
 
 .cat__item[data-on="true"]::before { transform: scaleY(1); }
+
+/*
+ * A row that wants attention (not yet read) has the same edge, drawn as it
+ * arrives, and the same rule marks your own lines in a conversation, on the
+ * side they sit on.
+ */
+.row[data-marked]::before,
+.chat__line[data-mine="true"] .chat__body::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  transform-origin: top;
+  animation: draw-y var(--t-2) var(--ease-snap) both;
+  pointer-events: none;
+}
+
+.chat__line[data-mine="true"] .chat__body::before { left: auto; right: -1px; top: -1px; bottom: -1px; }
 
 /* the rail's own mark is ink, not accent: the accent is spent on the work */
 .rail__t::before { background: var(--ink); }
@@ -5323,12 +5486,10 @@ pre.pipe__out {
   }
 }
 
-/* a nav rule wipes in from the left and retracts to the right */
-.nav__item::after { transform-origin: right; }
-
+/* a nav rule wipes in from the left, and goes back the way it came */
 .nav__item:hover::after,
 .nav__item:focus-visible::after,
-.nav__item[data-on="true"]::after { transform: scaleX(1); transform-origin: left; }
+.nav__item[data-on="true"]::after { transform: scaleX(1); }
 
 
 /* ---------- DRAW: the one underlined link ---------- */
@@ -5344,18 +5505,22 @@ pre.pipe__out {
   height: 1px;
   background: var(--accent);
   transform: scaleX(0);
-  transform-origin: right;
-  transition: transform var(--t-2) var(--ease-snap);
+  transform-origin: left;
+  transition: transform var(--t-2) var(--ease-draw);
 }
 
 .link-u:hover::after,
-.link-u:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+.link-u:focus-visible::after { transform: scaleX(1); }
 
 /* the hairline under it stays a hairline — the accent is the drawn rule alone */
 .link-u:hover { box-shadow: inset 0 -1px 0 var(--line-2); }
 
 /* a step leans the way it goes: back to the left, on to the right */
-.backlink { display: inline-block; transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease); }
+.backlink { position: relative; display: inline-block; transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease-draw); }
+
+/* it moves off the pointer at one end, so its reach covers where it was; without
+   that it would lose the hover, go back, and shake there */
+.backlink::before { content: ""; position: absolute; inset: 0 -3px; }
 
 @media (hover: hover) {
   .backlink:hover { transform: translateX(-3px); }
@@ -5419,6 +5584,9 @@ pre.pipe__out {
 /* a confirmation asked at the button belongs to it, so it grows from that edge */
 .cfm { animation: ink-rise var(--t-2) var(--ease) both; }
 
+/* a line said in a conversation arrives the way a confirmation does */
+.chat__line { animation: ink-rise var(--t-2) var(--ease) both; }
+
 
 /* ---------- RISE: blocks arrive as the page reaches them ---------- */
 
@@ -5442,6 +5610,18 @@ pre.pipe__out {
       animation-timeline: view();
       animation-range: entry 0% entry 46%;
     }
+
+    /* opening a row makes it taller, which takes it back up its own timeline: it
+       would fade out as it opened */
+    .feed > .row[data-open] { animation: none; }
+
+    /* an animated transform traps what hangs out of it: an open popover would be
+       drawn under the next row, and its scrim would cover only this one */
+    .feed > .row:has(.pop__panel),
+    .fls__row:has(.pop__panel),
+    .syn__row:has(.pop__panel),
+    .cwk__main > .grp:has(.pop__panel),
+    .cols__c > .grp:has(.pop__panel) { animation: none; }
   }
 }
 
@@ -5506,6 +5686,78 @@ html[data-shift]::after {
 }
 
 
+/* ---------- TOASTS ---------- */
+
+/*
+ * Bottom right, newest at the bottom, over everything but a dialog's scrim.
+ * The stack lets clicks through; only a toast itself takes them.
+ */
+.toasts {
+  position: fixed;
+  right: var(--gut);
+  bottom: var(--gut);
+  z-index: 70;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: min(380px, calc(100vw - 2 * var(--gut)));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  box-shadow: 0 18px 40px -26px var(--shadow);
+  pointer-events: auto;
+  animation: toast-in var(--t-3) var(--ease-snap) both;
+}
+
+/* the accent tick: done, said without a colour fill */
+/* level with the first line, however many the words run to */
+.toast__mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  align-self: flex-start;
+  margin-top: calc((1lh - 6px) / 2);
+  background: var(--accent);
+}
+
+.toast__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.toast[data-leaving] { animation: toast-out 180ms var(--ease) both; }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(4px); }
+}
+
+/* a phone: the full width, clear of the screen's own edge */
+@media (max-width: 600px) {
+  .toasts {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: auto;
+    justify-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast[data-leaving] { animation-name: veil-in; animation-duration: 120ms; }
+  .toast[data-leaving] { animation-direction: reverse; }
+}
+
+
 /* ---------- REDUCED MOTION ---------- */
 
 /*
@@ -5557,7 +5809,7 @@ html[data-shift]::after {
 /*
  * The pager and the phone's nav both said "you are here" with an inset shadow,
  * which cannot move. Each gets the rule the nav has: drawn from the left, and
- * retracted to the right when the mark moves on.
+ * taken back when the mark moves on.
  */
 .pager .seg > :is(button, a),
 .mobnav a {
@@ -5575,16 +5827,13 @@ html[data-shift]::after {
   height: 1px;
   background: var(--accent);
   transform: scaleX(0);
-  transform-origin: right;
-  transition: transform var(--t-2) var(--ease-snap);
+  transform-origin: left;
+  transition: transform var(--t-2) var(--ease-draw);
 }
 
 .pager .seg > :is(button, a)[data-on="true"]::after,
 .pager .seg > :is(button, a):hover::after,
-.mobnav a[data-on="true"]::after {
-  transform: scaleX(1);
-  transform-origin: left;
-}
+.mobnav a[data-on="true"]::after { transform: scaleX(1); }
 
 /* the drawn rule replaces the painted one */
 .pager .seg > :is(button, a)[data-on="true"],

@@ -3,14 +3,12 @@
 An online judge and an open archive of algorithmic knowledge, in one place.
 Problems, the editorials that explain them, and the arguments behind both.
 
-The frontend is complete and self-contained: it reads `frontend/data/*.json` and
-answers its own judge calls locally. Point `NEXT_PUBLIC_API_URL` at the backend
-and the same call sites talk to it instead — `frontend/lib/judge.ts` is the only
-file that knows the difference.
+The blog and profiles are built: the API keeps them and the site shows them. The
+problemset, Labs, Edu and organisations are under construction.
 
 ```
 frontend/   Next.js 16 · App Router · TypeScript
-backend/    FastAPI — the judge and the archive
+backend/    FastAPI · Postgres — accounts, the blog, profiles
 ```
 
 ## Run it
@@ -23,9 +21,15 @@ or separately:
 
 ```bash
 cd frontend && npm install && npm run dev      # localhost:3000
-cd backend  && python3 -m venv .venv \
-            && .venv/bin/pip install -r requirements.txt \
-            && .venv/bin/uvicorn app.main:app --reload --port 8000
+backend/run.sh                                 # the API, and its database: localhost:8000
+```
+
+## Test it
+
+```bash
+cd frontend && npm test                        # nothing else needs to be running
+cd backend  && .venv/bin/pip install -r requirements-dev.txt \
+            && .venv/bin/python -m pytest      # on a database of its own; needs `./db.sh start`
 ```
 
 ## Pages
@@ -33,55 +37,46 @@ cd backend  && python3 -m venv .venv \
 | Route              | What it is                                                             |
 | ------------------ | ---------------------------------------------------------------------- |
 | `/`                | Home — featured entries in full, five to a page                        |
-| `/problemset`      | Problem list; filters for difficulty, org, author, tags (any/all)      |
-| `/labs`            | Projects. One holds a problem: overview, statement, constraints, input format, samples, tests, checker |
 | `/blog`            | Entry list; filters for author, sort; `?read=` opens entries |
 | `/blog/new`        | Write an entry: Obsidian-style live Markdown (dimmed marks on the caret's line), toolbar, saved draft |
-| `/edu`             | The curriculum: 11 categories, 127 sections, 576 entries in order      |
-| `/edu/[slug]`      | One entry: notes where they exist, prerequisites, problems, what is next |
-| `/orgs`            | Organisation directory; join, ask to join, or join by invite code      |
-| `/orgs/new`        | File an organisation; slug and invite code derive from the name        |
-| `/orgs/[slug]`     | One organisation: how you get in, who runs it, what it has published   |
-| `/profile`         | Your account: identity, organisations, entries, problems, submissions  |
+| `/blog/[code]/edit` | Change an entry of yours                                              |
+| `/signin`, `/signup` | Into an account, and back to where you were                          |
+| `/problemset`, `/labs`, `/edu`, `/orgs` | Under construction, and so is everything below them; Orgs is out of the nav for now |
+| `/profile`         | Your account: identity and entries                                     |
 | `/profile/[handle]`| Anyone's profile, the same sections, read-only                         |
+| `/inbox`           | Alerts: mentions, comments on your entries, replies to you             |
+| `/inbox/messages`  | Your conversations; `/inbox/messages/[handle]` is one of them           |
 | `/help`            | Guides for using the site, then for setting problems                   |
 | `/help/[topic]`    | One guide                                                              |
 
-Sample content lives in `frontend/data/*.json` (`people.json`, `posts.json`,
-`problems.json`, `statements.json`, `profile.json`, `site.json`, `edu.json`,
-`orgs.json`, `judge.json`, `labs.json`) and is typed and re-exported by
-`frontend/lib/content.ts`. Nothing sample-shaped lives in a component.
-Those JSON files are the single source of truth; when the API exists, only that
-one module changes.
+Nothing a reader sees is kept in the frontend. `frontend/data/*.json` holds only how the site
+works: its navigation, the help pages, and the judge's and Labs' vocabulary.
 
-Every fact is written once and referenced by id: an author is a handle in
-`people.json`, an organisation is a slug in `orgs.json`, a problem is a code in
-`problems.json`. Nothing stores a second copy of a name or a title.
-`npm run data:check` verifies that every one of those references resolves, that
-every problem has a statement, samples, constraints and a named checker, and
-that no id is used twice.
+A page asks the API for what it shows and nothing more. A list carries an entry's opening words;
+the entry itself is fetched when it is opened, and its comments when they are.
 
-The curriculum in `edu.json` is a real one — eleven categories, a hundred and
-twenty seven sections, five hundred and seventy six entries in the order they are
-learned, each with the number of people who have worked through it. Twenty eight
-of them carry the archive's own notes; the rest say plainly that nobody has
-written them yet.
+The sample content is in `backend/seed/`. A new database starts with its 38 people, 30 entries and
+220 comments. The problems, statements, organisations and curriculum beside them wait for their
+sections to be built. `npm run data:check` verifies that every reference between the files resolves.
 
-The sample archive reads like a working judge seven rounds in: 69 problems from
-AncientOJ Rounds #1–#7 and from the organisations' own sets (a Winter Cup, a
-weekly ladder, CS 201 labs, a company hiring sprint, an ICPC camp), written in
-the multi-test style of Codeforces. Every sample output was produced by running
-a reference solution, not typed by hand, so the samples can be trusted when
-testing the judge. Each statement carries an `origin` (the round and letter, or
-the set it came from), and the problem page prints it under **Source**.
+Entries and comments are written in Markdown and parsed by `frontend/lib/markdown.ts`.
 
-Posts carry a small block model (paragraphs, headings, code, quotes, lists,
-figures) with inline spans for bold, italic, code, highlight, links and
-@mentions, plus up/down vote counts and threaded comments. Comments use the same
-block model, so both are written in Markdown and parsed by `lib/markdown.ts`. The 30 sample entries are what such a site
-accumulates: round announcements and editorials with hints, tutorials, help
-threads, a rating explainer, an outage postmortem. Their comment threads come
-from 38 people with their own voices, and some comments are downvoted.
+### TBD in other phases
+
+The screens for the sections under construction were built before there was a backend. They are kept
+for the phases that will build those sections. No page uses them yet, and every such file opens with
+`TBD in other phases`:
+
+| Section    | Screens                                                        | Behind them                                    | Sample content, in `backend/seed/`    |
+| ---------- | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| Problemset | `components/Problem*`, `Workbench`, `JudgeResults`, `ResultsSheet` | `lib/content/problems`, `lib/judge`, `lib/solution` | `problems.json`, `statements.json` |
+| Labs       | `components/labs/`                                             | `lib/labs/`, `lib/projects/`, `lib/files`      | none                                  |
+| Edu        | `components/Edu*`, `ArticleRow`                                | `lib/content/edu`                              | `edu.json`                            |
+| Orgs       | `components/Org*`, `NewOrg`, `JoinControl`                     | `lib/content/orgs`, `lib/orgs`                 | `orgs.json`                           |
+
+`components/labs/Recipes` and parts of `lib/labs/` are in use already, by the help pages.
+
+    grep -rl "TBD in other phases" frontend
 
 ## Design
 
@@ -140,7 +135,7 @@ the full-size files, the checker has the last word on every answer.
 UI primitives are in `frontend/components/ui/`: `SectionBar`/`Block`,
 `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Disclosure`, `RichText`,
 `Art`, `Tags`, `DefList`, `Avatar`, `ProfileCard`, `Votes`, `Comments`,
-`CollapseButton`, `PostBody`, `Pagination`, `Construction`, and `FilterBar`
+`CollapseButton`, `PostBody`, `Pagination`, `Going`, `TextButton`, and `FilterBar`
 (with `BarButton`, `Segmented`, `SelectField`, `TagPicker`, `useTagFilter`).
 Pages compose those; nothing re-implements a row, a filter, a button or an
 expand. Every animated expand on the site is `Disclosure`, and every control in

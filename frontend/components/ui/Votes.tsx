@@ -1,24 +1,82 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import type { Tally } from "@/lib/content";
+import { useRef, useState, type CSSProperties } from "react";
+import { ApiError, api } from "@/lib/api";
+import type { Tally, Vote } from "@/lib/content";
+import { useGate, useMe } from "@/lib/session";
 
-/** This reader's vote: up, down, or none. Never sent anywhere. */
-type Vote = 0 | 1 | -1;
+/**
+ * What the API last answered, by reader and path, for going back to a page the
+ * router kept: that page still says what it said before the vote. `outdated`
+ * is every such saying, so a page that says anything else is believed.
+ */
+const answered = new Map<string, { held: Tally; outdated: Set<string> }>();
 
-/** A vote, held by the row or comment that shows it. */
-export function useVote() {
-  const [vote, setVote] = useState<Vote>(0);
-  /** casting the same way twice takes the vote back */
-  const cast = (v: 1 | -1) => setVote((cur) => (cur === v ? 0 : v));
-  return { vote, cast };
+const saying = (t: Tally) => `${t.up} ${t.down} ${t.vote}`;
+
+/** What to show for a page that says `item`. */
+function standing(key: string, item: Tally): Tally {
+  const last = answered.get(key);
+  return last?.outdated.has(saying(item)) ? last.held : item;
 }
 
-/** The shipped tally with this reader's vote counted in. */
-const counted = (t: Tally, vote: Vote): Tally => ({
-  up: t.up + (vote === 1 ? 1 : 0),
-  down: t.down + (vote === -1 ? 1 : 0),
-});
+/** The API answered `held` to a vote cast on a page that says `said`. */
+function remember(key: string, said: string, held: Tally) {
+  const outdated = answered.get(key)?.outdated ?? new Set();
+  outdated.add(said);
+  // a vote taken back says what it said before, and that is the truth again
+  outdated.delete(saying(held));
+  answered.set(key, { held, outdated });
+}
+
+/**
+ * A vote on one entry or comment, at `path`. It shows at once and goes back
+ * if the API refuses it.
+ */
+export function useVote(item: Tally, path: string) {
+  const { gate, signIn } = useGate();
+  const key = `${useMe()?.username ?? ""} ${path}`;
+  const said = saying(item);
+  const given = `${key} ${said}`;
+  const held0 = standing(key, item);
+  /** `held` is what the API last said; `vote` is what was last pressed */
+  const [state, setState] = useState({ given, held: held0, vote: held0.vote });
+  const line = useRef(Promise.resolve());
+  const latest = useRef(0);
+
+  // the page fetched the item again, so what it says now is what stands
+  if (state.given !== given) setState({ given, held: held0, vote: held0.vote });
+
+  /** casting the same way twice takes the vote back */
+  const cast = (dir: 1 | -1) => {
+    if (!gate()) return;
+    const vote: Vote = state.vote === dir ? 0 : dir;
+    setState((s) => ({ ...s, vote }));
+
+    // one request at a time, in the order they were pressed, skipping any already pressed past
+    const n = ++latest.current;
+    line.current = line.current.then(async () => {
+      if (n !== latest.current) return;
+      try {
+        const held = await api.vote(path, vote);
+        remember(key, said, held);
+        setState((s) => ({ ...s, held, vote: n === latest.current ? held.vote : s.vote }));
+      } catch (e) {
+        if (n !== latest.current) return;
+        setState((s) => ({ ...s, vote: s.held.vote }));
+        if (e instanceof ApiError && e.status === 401) signIn();
+      }
+    });
+  };
+
+  const { held, vote } = state;
+  const tally: Tally = {
+    up: held.up + Number(vote === 1) - Number(held.vote === 1),
+    down: held.down + Number(vote === -1) - Number(held.vote === -1),
+    vote,
+  };
+  return { tally, cast };
+}
 
 function Chevron({ up }: { up: boolean }) {
   return (
@@ -41,22 +99,22 @@ function Chevron({ up }: { up: boolean }) {
  */
 export function Votes({
   tally,
-  vote,
   onVote,
+  own = false,
   size,
   stacked,
 }: {
   tally: Tally;
-  vote: Vote;
   onVote: (v: 1 | -1) => void;
+  /** the reader wrote it, so the counts are only to look at */
+  own?: boolean;
   /** `sm` sits in a line of comment actions */
   size?: "sm";
   /** up over down, for a narrow column such as a row's lead cell */
   stacked?: boolean;
 }) {
-  const t = counted(tally, vote);
-  const up = t.up.toLocaleString("en-GB");
-  const down = t.down.toLocaleString("en-GB");
+  const up = tally.up.toLocaleString("en-GB");
+  const down = tally.down.toLocaleString("en-GB");
   /* stacked, both counts take the wider one's width, so the arrows line up and
      the pair centres as one block rather than each line on its own */
   const digits = stacked
@@ -66,7 +124,7 @@ export function Votes({
   return (
     <span className="votes" data-size={size} data-stacked={stacked || undefined} style={digits}>
       {([1, -1] as const).map((dir) => {
-        const on = vote === dir;
+        const on = tally.vote === dir;
         const n = dir === 1 ? up : down;
         return (
           <button
@@ -77,6 +135,8 @@ export function Votes({
             data-on={on}
             aria-pressed={on}
             aria-label={`${dir === 1 ? "Upvote" : "Downvote"} · ${n}`}
+            disabled={own}
+            title={own ? "your own" : undefined}
             onClick={() => onVote(dir)}
           >
             <Chevron up={dir === 1} />

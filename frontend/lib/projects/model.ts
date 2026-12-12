@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** What a Labs project is, and how a new one starts out. */
 import { isProseMode, type ProseMode } from "../prose";
 import type { ProjectFile } from "../files";

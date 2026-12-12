@@ -1,21 +1,17 @@
+// TBD in other phases: Orgs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
-import { useState } from "react";
 import {
   ORG_ACCESS,
   ORG_KINDS,
-  orgHref,
   slugify,
-  type Org,
   type OrgAccess,
   type OrgKind,
 } from "@/lib/content";
-import { addOrg, codeFor, slugTaken, useOrgState } from "@/lib/orgs";
+import { codeFor, slugTaken } from "@/lib/orgs";
 import { useDraft } from "@/lib/drafts";
-import { useProfile } from "@/lib/profile";
 import {
   BarButton,
-  BarLink,
   Block,
   FormFoot,
   FormGrid,
@@ -49,9 +45,6 @@ const ACCESS_HINT: Record<OrgAccess, string> = {
 /** Filing a new organisation. Slug and invite code are derived from the name; the draft survives a reload. */
 export function NewOrg() {
   const { value: draft, patch, reset, ready } = useDraft<OrgDraft>(KEY, EMPTY);
-  const { created } = useOrgState();
-  const me = useProfile();
-  const [filed, setFiled] = useState<Org | null>(null);
 
   const name = draft.name.trim();
   const slug = slugify(name);
@@ -67,48 +60,7 @@ export function NewOrg() {
           ? "a line saying what it is for"
           : null;
 
-  const taken = slug !== "" && slugTaken(slug, created);
-  const blocked = Boolean(missing) || taken;
-
-  const file = () => {
-    if (blocked) return;
-    const org: Org = {
-      slug,
-      name,
-      kind: draft.kind,
-      access: draft.access,
-      blurb: draft.blurb.trim(),
-      region: draft.region.trim() || "unstated",
-      founded: String(new Date().getFullYear()),
-      members: 1,
-      admins: [me.username],
-      code,
-    };
-    addOrg(org);
-    reset();
-    setFiled(org);
-  };
-
-  if (filed) {
-    return (
-      <div className="done">
-        <span className="mono dim">Filed · you are its first admin</span>
-        <h1 className="pgtitle">{filed.name}</h1>
-        <p className="pcard__bio">
-          Listed in the directory. The code below is the way in.
-        </p>
-        <p className="mono org__code">{filed.code}</p>
-        <div className="done__acts">
-          <BarLink href={orgHref(filed.slug)} on>
-            open {filed.slug}
-          </BarLink>
-          <BarLink href="/orgs">back to the directory</BarLink>
-          <BarButton onClick={() => setFiled(null)}>file another</BarButton>
-        </div>
-      </div>
-    );
-  }
-
+  const taken = slug !== "" && slugTaken(slug);
   return (
     <>
       <PageBar back={{ href: "/orgs", label: "organisations" }}>
@@ -194,13 +146,13 @@ export function NewOrg() {
               ? "that address is taken"
               : missing
                 ? `still needs ${missing}`
-                : `ready · you become the first admin of ${name}`
+                : "filing one is in progress; the draft is kept"
           }
         >
           <BarButton onClick={reset} title="empty every field and the saved draft">
             clear
           </BarButton>
-          <BarButton on onClick={file} disabled={blocked}>
+          <BarButton on disabled title="in progress">
             file organisation
           </BarButton>
         </FormFoot>

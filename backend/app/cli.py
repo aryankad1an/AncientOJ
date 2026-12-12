@@ -1,0 +1,94 @@
+"""What an operator does by hand.
+
+    python -m app.cli import                 load the starting content, once
+    python -m app.cli claim HANDLE           give a sample account a password
+    python -m app.cli password HANDLE        reset a password
+    python -m app.cli feature CODE [--off]   put an entry on the home page, or take it off
+    python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
+    python -m app.cli operator HANDLE [--off]
+                                             let somebody feature and pin from the site, or stop them
+"""
+
+import argparse
+import sys
+from getpass import getpass
+
+from pydantic import TypeAdapter, ValidationError
+
+from app.core.db import SessionLocal
+from app.core.errors import Refusal
+from app.core.security import weakness
+from app.models.schemas import Password
+from app.services import accounts, blog, importing, profiles
+
+
+def ask_password(about: list[str]) -> str:
+    while True:
+        try:
+            first = TypeAdapter(Password).validate_python(getpass("Password: "))
+        except ValidationError as e:
+            print("  " + e.errors()[0]["msg"].removeprefix("Value error, "))
+            continue
+        if why := weakness(first, about):
+            print("  " + why)
+            continue
+        if first == getpass("Again: "):
+            return first
+        print("  those differ")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="app.cli")
+    sub = parser.add_subparsers(dest="what", required=True)
+    sub.add_parser("import")
+    for name in ("claim", "password"):
+        sub.add_parser(name).add_argument("handle")
+    for name in ("feature", "pin"):
+        place = sub.add_parser(name)
+        place.add_argument("code")
+        place.add_argument("--off", action="store_true")
+    operator = sub.add_parser("operator")
+    operator.add_argument("handle")
+    operator.add_argument("--off", action="store_true")
+    args = parser.parse_args()
+
+    with SessionLocal() as db:
+        try:
+            if args.what == "import":
+                print(f"→ {importing.run(db)}")
+            elif args.what == "feature":
+                post = blog.find_post(db, args.code)
+                # taken off, it is unpinned too; put on, a pin stays
+                blog.place_post(db, post, not args.off, not args.off and post.pinned_at is not None)
+                print(f"{args.code} {'taken off' if args.off else 'put on'} the home page")
+            elif args.what == "pin":
+                post = blog.find_post(db, args.code)
+                # unpinned, it stays on the home page
+                blog.place_post(db, post, post.featured if args.off else True, not args.off)
+                print(f"{args.code} {'unpinned' if args.off else 'pinned to the home page'}")
+            elif args.what == "operator":
+                user = profiles.get(db, args.handle)
+                user.operator = not args.off
+                db.commit()
+                print(f"{user.handle} {'is no longer' if args.off else 'is now'} an operator")
+            else:
+                user = profiles.get(db, args.handle)
+                if args.what == "claim":
+                    if user.password_hash:
+                        print(f"{user.handle} is already claimed; use `password`", file=sys.stderr)
+                        return 1
+                elif not user.password_hash:
+                    print(f"{user.handle} is unclaimed; use `claim`", file=sys.stderr)
+                    return 1
+                accounts.set_password(
+                    db, user, ask_password([user.handle, user.first_name, user.last_name])
+                )
+                print(f"{user.handle} can sign in")
+        except Refusal as e:
+            print(e.detail, file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

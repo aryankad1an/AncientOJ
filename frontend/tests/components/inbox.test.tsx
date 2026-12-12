@@ -1,0 +1,441 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AlertsView, ChatsView, InboxBar, THREAD_POLL, ThreadView } from "@/components/Inbox";
+import { Masthead, UNREAD_POLL } from "@/components/Masthead";
+import { PersonView } from "@/components/ProfileView";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { useMentions } from "@/components/ui/MentionMenu";
+import { ApiError, api, type Alert, type Chat, type Message, type Who } from "@/lib/api";
+import { refreshUnread } from "@/lib/inbox";
+import { visit } from "../navigation";
+import { pageOf, profile, reader } from "../things";
+
+vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
+
+const who = (handle: string, over: Partial<Who> = {}): Who => ({
+  handle,
+  firstName: handle[0].toUpperCase() + handle.slice(1),
+  lastName: "",
+  avatar: null,
+  ...over,
+});
+
+const alert = (over: Partial<Alert> = {}): Alert => ({
+  id: "1",
+  kind: "comment",
+  actor: who("bob"),
+  post: "AOJ-B007",
+  title: "Round seven",
+  comment: "9",
+  excerpt: "Nice round.",
+  date: "2026-12-01T10:00:00Z",
+  read: false,
+  ...over,
+});
+
+const line = (id: string, body: string, mine = false): Message => ({
+  id,
+  mine,
+  body,
+  date: "2026-12-01T10:00:00Z",
+});
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+beforeEach(() => {
+  reader(profile({ username: "ann" }));
+  vi.spyOn(api, "unread").mockResolvedValue({ alerts: 0, messages: 0 });
+});
+
+/* ----------------------------------------------------------------- mentions */
+
+/** A plain box with the mention menu, standing in for the live editor's text. */
+function Box() {
+  const [src, setSrc] = useState("");
+  const m = useMentions((from, to, text) => setSrc((s) => s.slice(0, from) + text + s.slice(to)));
+  return (
+    <>
+      <textarea
+        aria-label="text"
+        value={src}
+        onChange={(e) => {
+          setSrc(e.target.value);
+          m.look(e.target.value, e.target.selectionStart);
+        }}
+        onKeyDown={(e) => m.key(e)}
+      />
+      {m.menu}
+    </>
+  );
+}
+
+describe("the mention menu", () => {
+  const box = () => screen.getByLabelText("text") as HTMLTextAreaElement;
+  const options = () => screen.queryAllByRole("option").map((o) => o.textContent);
+
+  beforeEach(() => {
+    // a caret on screen to hang the menu under
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      rangeCount: 1,
+      getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 40, bottom: 100 }) }),
+    } as unknown as Selection);
+  });
+
+  it("offers people once a letter follows the @, and puts the one chosen in", async () => {
+    const ask = vi.spyOn(api, "users").mockResolvedValue([who("aryan"), who("arya", { lastName: "Stark" })]);
+    render(<Box />);
+    await userEvent.type(box(), "hi @");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await userEvent.type(box(), "ar");
+    await waitFor(() => expect(options()).toEqual(["@aryanAryan", "@aryaArya Stark"]));
+    // asked once, for what was there when typing paused
+    expect(ask).toHaveBeenCalledExactlyOnceWith("ar");
+    expect(screen.getByRole("listbox")).toHaveStyle({ top: "104px", left: "40px" });
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    expect(box().value).toBe("hi @arya ");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("goes round at either end", async () => {
+    vi.spyOn(api, "users").mockResolvedValue([who("aryan"), who("arya")]);
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("takes Tab, and a click, as a choice", async () => {
+    vi.spyOn(api, "users").mockResolvedValue([who("aryan")]);
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Tab}");
+    expect(box().value).toBe("@aryan ");
+    await userEvent.type(box(), "and @a");
+    await userEvent.click(await screen.findByRole("button", { name: /@aryan/ }));
+    expect(box().value).toBe("@aryan and @aryan ");
+  });
+
+  it("is put away by Escape, and Enter is then the text's again", async () => {
+    vi.spyOn(api, "users").mockResolvedValue([who("aryan")]);
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    expect(box().value).toBe("@a\n");
+  });
+
+  it("goes once the word is finished, and says nothing when nobody matches", async () => {
+    const ask = vi.spyOn(api, "users").mockImplementation(async (q) => (q === "zz" ? [] : [who("aryan")]));
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    await screen.findByRole("listbox");
+    await userEvent.type(box(), " ");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    await userEvent.type(box(), "@zz");
+    await waitFor(() => expect(ask).toHaveBeenCalledWith("zz"));
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("drops an answer a later keystroke has overtaken", async () => {
+    let answer!: (w: Who[]) => void;
+    vi.spyOn(api, "users")
+      .mockImplementationOnce(() => new Promise((r) => (answer = r)))
+      .mockResolvedValue([who("bob")]);
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    await waitFor(() => expect(api.users).toHaveBeenCalledTimes(1));
+    fireEvent.change(box(), { target: { value: "@b", selectionStart: 2 } });
+    await waitFor(() => expect(options()).toEqual(["@bobBob"]));
+    await act(async () => answer([who("aryan")]));
+    expect(options()).toEqual(["@bobBob"]);
+  });
+});
+
+/* ------------------------------------------------------------------- alerts */
+
+describe("the alerts", () => {
+  it("say who did what, where, in their words, and link both", () => {
+    vi.spyOn(api, "readAlerts").mockResolvedValue();
+    render(
+      <AlertsView
+        page={{
+          items: [
+            alert({ id: "3", kind: "mention", actor: who("cy"), excerpt: "Ask @ann." }),
+            alert({ id: "2", kind: "reply" }),
+            alert({ id: "1", read: true }),
+          ],
+          more: false,
+        }}
+      />,
+    );
+    const rows = [...document.querySelectorAll(".feed > .row")];
+    expect(rows.map((r) => r.querySelector(".row__title")!.textContent)).toEqual([
+      "cy mentioned you in Round seven",
+      "bob replied to you under Round seven",
+      "bob commented on Round seven",
+    ]);
+    expect(rows[0]).toHaveTextContent("Ask @ann.");
+    expect(within(rows[0] as HTMLElement).getByRole("link", { name: "cy" })).toHaveAttribute("href", "/profile/cy");
+    expect(within(rows[0] as HTMLElement).getByRole("link", { name: "Round seven" })).toHaveAttribute(
+      "href",
+      "/blog?read=b007",
+    );
+    // what was new is marked, and stays marked while the page is open
+    expect(rows.map((r) => r.hasAttribute("data-marked"))).toEqual([true, true, false]);
+  });
+
+  it("read up to the newest shown, and the badge is told", async () => {
+    const read = vi.spyOn(api, "readAlerts").mockResolvedValue();
+    render(<AlertsView page={{ items: [alert({ id: "5" }), alert({ id: "4" })], more: false }} />);
+    await waitFor(() => expect(read).toHaveBeenCalledExactlyOnceWith("5"));
+    await waitFor(() => expect(api.unread).toHaveBeenCalled());
+  });
+
+  it("ask nothing when there is nothing new", () => {
+    const read = vi.spyOn(api, "readAlerts");
+    render(<AlertsView page={{ items: [alert({ read: true })], more: false }} />);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("fetch older ones below", async () => {
+    vi.spyOn(api, "readAlerts").mockResolvedValue();
+    const older = vi
+      .spyOn(api, "alerts")
+      .mockResolvedValue({ items: [alert({ id: "1", title: "Older", read: true })], more: false });
+    render(<AlertsView page={{ items: [alert({ id: "2" })], more: true }} />);
+    await userEvent.click(button("older"));
+    expect(older).toHaveBeenCalledExactlyOnceWith("2");
+    expect(await screen.findByText("Older")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "older" })).toBeNull();
+  });
+
+  it("say why older ones did not come", async () => {
+    vi.spyOn(api, "alerts").mockRejectedValue(new ApiError(0, "could not reach the server"));
+    render(<AlertsView page={{ items: [alert({ read: true })], more: true }} />);
+    await userEvent.click(button("older"));
+    expect(await screen.findByText("could not reach the server")).toBeInTheDocument();
+  });
+
+  it("say what will show here when there is nothing", () => {
+    render(<AlertsView page={{ items: [], more: false }} />);
+    expect(screen.getByText(/When somebody mentions you/)).toBeInTheDocument();
+  });
+});
+
+describe("the inbox's bar", () => {
+  const choices = () => [...document.querySelectorAll<HTMLAnchorElement>(".bar .seg a")];
+  const state = () => choices().map((a) => [a.textContent, a.getAttribute("href"), a.dataset.on]);
+
+  it("is one choice between its halves, as links, the one shown marked", () => {
+    visit("/inbox/messages/bob");
+    render(<InboxBar />);
+    expect(state()).toEqual([
+      ["alerts", "/inbox", "false"],
+      ["messages", "/inbox/messages", "true"],
+    ]);
+    expect(screen.getByRole("link", { name: "messages" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Show")).toBeInTheDocument();
+  });
+
+  it("moves its fill the moment a half is chosen, not when the page comes", async () => {
+    visit("/inbox");
+    const { rerender } = render(<InboxBar />);
+    fireEvent.click(screen.getByRole("link", { name: "messages" }));
+    expect(state().map((c) => c[2])).toEqual(["false", "true"]);
+    // the page that came says where you are
+    visit("/inbox/messages");
+    rerender(<InboxBar />);
+    expect(state().map((c) => c[2])).toEqual(["false", "true"]);
+    expect(screen.getByRole("link", { name: "messages" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves a new tab's click alone", () => {
+    visit("/inbox");
+    render(<InboxBar />);
+    fireEvent.click(screen.getByRole("link", { name: "messages" }), { metaKey: true });
+    expect(state().map((c) => c[2])).toEqual(["true", "false"]);
+  });
+
+  it("says what is unread in each half", async () => {
+    vi.mocked(api.unread).mockResolvedValue({ alerts: 3, messages: 120 });
+    render(<InboxBar />);
+    await refreshUnread();
+    await waitFor(() => expect(choices().map((a) => a.textContent)).toEqual(["alerts · 3", "messages · 99+"]));
+  });
+
+  it("is not there for nobody", () => {
+    reader(null);
+    render(<InboxBar />);
+    expect(choices()).toEqual([]);
+  });
+});
+
+/* ----------------------------------------------------------------- messages */
+
+const chat = (handle: string, over: Partial<Chat> = {}): Chat => ({
+  peer: who(handle),
+  last: line("1", "hello there"),
+  unread: 0,
+  ...over,
+});
+
+describe("the conversations", () => {
+  it("list who, the latest line, and how many are new", () => {
+    render(
+      <ChatsView
+        chats={[
+          chat("cy", { unread: 2, peer: who("cy", { firstName: "Cy", lastName: "Twombly" }) }),
+          chat("bob", { last: line("1", "see you", true) }),
+        ]}
+      />,
+    );
+    const rows = [...document.querySelectorAll(".feed > .row")];
+    expect(rows[0]).toHaveTextContent("Cy Twombly @cy");
+    expect(rows[0]).toHaveTextContent("2 new");
+    expect(rows[0]).toHaveAttribute("data-marked");
+    expect(rows[1]).toHaveTextContent("you: see you");
+    expect(rows[1]).not.toHaveAttribute("data-marked");
+    expect(screen.getByRole("link", { name: /Cy Twombly/ })).toHaveAttribute("href", "/inbox/messages/cy");
+  });
+
+  it("say how to start one", () => {
+    render(<ChatsView chats={[]} />);
+    expect(screen.getByText(/from their profile/)).toBeInTheDocument();
+  });
+});
+
+describe("a conversation", () => {
+  const page = (items: Message[], more = false) => ({ peer: who("bob"), items, more });
+
+  it("shows its lines on their writers' sides, set as Markdown", () => {
+    render(<ThreadView page={page([line("1", "**hi**"), line("2", "hey", true)])} />);
+    const lines = [...document.querySelectorAll(".chat__line")];
+    expect(lines.map((l) => l.getAttribute("data-mine"))).toEqual(["false", "true"]);
+    expect(lines[0].querySelector("strong")).toHaveTextContent("hi");
+  });
+
+  it("sends what is written, and adds it below", async () => {
+    const send = vi.spyOn(api, "send").mockResolvedValue(line("3", "on my way", true));
+    render(<ThreadView page={page([line("1", "hi")])} />);
+    await userEvent.type(screen.getByLabelText("Message to bob"), "  on my way  ");
+    await userEvent.click(button("send"));
+    expect(send).toHaveBeenCalledExactlyOnceWith("bob", "on my way");
+    await waitFor(() => expect(document.querySelectorAll(".chat__line")).toHaveLength(2));
+    expect(screen.getByLabelText("Message to bob")).toHaveValue("");
+  });
+
+  it("keeps what was written, and says why, when it is refused", async () => {
+    vi.spyOn(api, "send").mockRejectedValue(new ApiError(429, "that is a lot of messages at once; wait a minute"));
+    render(<ThreadView page={page([])} />);
+    await userEvent.type(screen.getByLabelText("Message to bob"), "again");
+    await userEvent.click(button("send"));
+    expect(await screen.findByText(/wait a minute/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Message to bob")).toHaveValue("again");
+  });
+
+  it("fetches older lines above", async () => {
+    const older = vi.spyOn(api, "chat").mockResolvedValue(page([line("1", "first")]));
+    render(<ThreadView page={page([line("2", "second")], true)} />);
+    await userEvent.click(button("older"));
+    expect(older).toHaveBeenCalledExactlyOnceWith("bob", "2");
+    await waitFor(() =>
+      expect([...document.querySelectorAll(".chat__line")].map((m) => m.textContent)).toEqual([
+        expect.stringContaining("first"),
+        expect.stringContaining("second"),
+      ]),
+    );
+  });
+
+  it("looks for new lines while it is open, and adds only those", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const look = vi.spyOn(api, "chat").mockResolvedValue(page([line("1", "hi"), line("2", "still there?")]));
+      render(<ThreadView page={page([line("1", "hi")])} />);
+      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+      expect(look).toHaveBeenCalledWith("bob");
+      await waitFor(() => expect(document.querySelectorAll(".chat__line")).toHaveLength(2));
+      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+      expect(document.querySelectorAll(".chat__line")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when nothing has been said", () => {
+    render(<ThreadView page={page([])} />);
+    expect(screen.getByText("Nothing said yet. Say hello.")).toBeInTheDocument();
+  });
+});
+
+/* ---------------------------------------------------------- around the site */
+
+describe("the inbox in the masthead", () => {
+  const show = () =>
+    render(
+      <ThemeProvider>
+        <Masthead />
+      </ThemeProvider>,
+    );
+  const inbox = () => document.querySelector<HTMLAnchorElement>('header nav.nav a[href="/inbox"]');
+
+  it("is there for somebody, just after their profile, and not for nobody", () => {
+    show();
+    const hrefs = [...document.querySelectorAll("header nav.nav a")].map((a) => a.getAttribute("href"));
+    expect(hrefs.indexOf("/inbox")).toBe(hrefs.indexOf("/profile") + 1);
+    reader(null);
+    expect(inbox()).toBeNull();
+  });
+
+  it("says how much is unread, alerts and messages together", async () => {
+    vi.mocked(api.unread).mockResolvedValue({ alerts: 2, messages: 1 });
+    show();
+    await waitFor(() => expect(inbox()).toHaveTextContent("Inbox3"));
+    expect(inbox()!.querySelector(".count")).toHaveAttribute("aria-label", "3 unread");
+  });
+
+  it("says 99+ past what is counted", async () => {
+    vi.mocked(api.unread).mockResolvedValue({ alerts: 100, messages: 4 });
+    show();
+    await waitFor(() => expect(inbox()).toHaveTextContent("99+"));
+  });
+
+  it("asks again each minute, and stops for nobody", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      show();
+      await waitFor(() => expect(api.unread).toHaveBeenCalledTimes(1));
+      await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL));
+      expect(api.unread).toHaveBeenCalledTimes(2);
+      reader(null);
+      await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL * 3));
+      expect(api.unread).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("somebody's profile", () => {
+  it("offers to write to them", () => {
+    render(<PersonView profile={profile({ username: "bob" })} writing={pageOf([])} />);
+    expect(screen.getByRole("link", { name: "message" })).toHaveAttribute("href", "/inbox/messages/bob");
+  });
+
+  it("offers nothing to nobody", () => {
+    reader(null);
+    render(<PersonView profile={profile({ username: "bob" })} writing={pageOf([])} />);
+    expect(screen.queryByRole("link", { name: "message" })).toBeNull();
+  });
+});

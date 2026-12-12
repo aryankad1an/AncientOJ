@@ -1,3 +1,4 @@
+// TBD in other phases: Edu. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";

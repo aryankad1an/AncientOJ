@@ -1,3 +1,4 @@
+// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 /**
  * The solution you are writing, and what the judge said about it. Two hooks, so
  * the pane imports neither the storage nor the transport.

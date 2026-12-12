@@ -1,0 +1,189 @@
+"use client";
+
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BarButton,
+  BarLink,
+  Block,
+  ErrorBox,
+  FormFoot,
+  FormGrid,
+  FormRow,
+  PasswordField,
+  SectionBar,
+  TextField,
+  toast,
+} from "./ui";
+import { HandleRow, NewPasswordRow, handleProblem, passwordProblem } from "./AccountFields";
+import { ApiError, api } from "@/lib/api";
+import { remember, useHandleCheck } from "@/lib/handles";
+import { signInHref, signUpHref } from "@/lib/nav";
+import { setMe, useSend } from "@/lib/session";
+import { useStrength } from "@/lib/strength";
+
+/** Signing in, and then back to wherever that was asked for. */
+export function SignInForm({ next }: { next: string }) {
+  const [handle, setHandle] = useState("");
+  const [password, setPassword] = useState("");
+  const { busy, error, enter } = useEntry(next);
+
+  return (
+    <Door
+      title="Sign in"
+      onSubmit={() => enter(() => api.signIn({ handle, password }))}
+      problems={[error && { text: error }]}
+      foot={
+        <>
+          <BarLink href={signUpHref(next)}>create an account</BarLink>
+          <BarButton on submit disabled={busy || handle.trim() === "" || password === ""}>
+            {busy ? "signing in…" : "sign in"}
+          </BarButton>
+        </>
+      }
+    >
+      <FormRow label="Handle">
+        <TextField
+          value={handle}
+          onChange={setHandle}
+          variant="mono"
+          name="handle"
+          autoComplete="username"
+          autoFocus
+        />
+      </FormRow>
+      <FormRow label="Password">
+        <PasswordField
+          value={password}
+          onChange={setPassword}
+          name="password"
+          autoComplete="current-password"
+        />
+      </FormRow>
+    </Door>
+  );
+}
+
+const EMPTY = { handle: "", firstName: "", lastName: "", password: "" };
+
+/** A new account, signed in as soon as it is made. */
+export function SignUpForm({ next }: { next: string }) {
+  const [form, setForm] = useState(EMPTY);
+  const { busy, error, enter } = useEntry(next);
+
+  const field = (key: keyof typeof EMPTY) => ({
+    value: form[key],
+    onChange: (v: string) => setForm((f) => ({ ...f, [key]: v })),
+    name: key,
+  });
+
+  const check = useHandleCheck(form.handle);
+  const strength = useStrength(form.password, [form.handle, form.firstName, form.lastName]);
+
+  /** what is wrong, said once in the box; a field it names is edged */
+  const problems = [handleProblem(check), passwordProblem(strength), error && { text: error }];
+  /** not wrong, only not finished: the button waits and nothing is said */
+  const unfinished =
+    !form.handle.trim() || !form.firstName.trim() || form.password === "" || strength.state === "short";
+  const blocked = unfinished || handleProblem(check) !== null || passwordProblem(strength) !== null;
+
+  /** what the API says of the handle is kept, so the field says it too */
+  const signUp = async () => {
+    try {
+      const who = await api.signUp(form);
+      remember({ handle: who.username, available: false, reason: "that handle is taken" });
+      return who;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409)
+        remember({ handle: form.handle, available: false, reason: e.message });
+      throw e;
+    }
+  };
+
+  return (
+    <Door
+      title="Create an account"
+      onSubmit={() => !blocked && enter(signUp, true)}
+      problems={problems}
+      foot={
+        <>
+          <BarLink href={signInHref(next)}>sign in instead</BarLink>
+          <BarButton on submit disabled={busy || blocked}>
+            {busy ? "creating…" : "create account"}
+          </BarButton>
+        </>
+      }
+    >
+      <HandleRow
+        value={form.handle}
+        onChange={field("handle").onChange}
+        check={check}
+        hint="what you sign in with; letters, digits, dots, dashes and underscores"
+        autoFocus
+      />
+      <FormRow label="First name">
+        <TextField {...field("firstName")} autoComplete="given-name" maxLength={40} />
+      </FormRow>
+      <FormRow label="Last name">
+        <TextField {...field("lastName")} autoComplete="family-name" maxLength={40} />
+      </FormRow>
+      <NewPasswordRow
+        value={form.password}
+        onChange={field("password").onChange}
+        strength={strength}
+      />
+    </Door>
+  );
+}
+
+/** Getting in, by either form. */
+function useEntry(next: string) {
+  const router = useRouter();
+  const { busy, error, send } = useSend(true);
+
+  /** `made` is for a new account, which is said aloud; signing in is not */
+  const enter = (call: () => ReturnType<typeof api.signIn>, made = false) =>
+    send(async () => {
+      const who = await call();
+      setMe(who);
+      if (made) toast(`Account created. Welcome, ${who.username}`);
+      router.replace(next);
+      // pages already visited were fetched as nobody
+      router.refresh();
+    });
+
+  return { busy, error, enter };
+}
+
+function Door({
+  title,
+  onSubmit,
+  problems,
+  foot,
+  children,
+}: {
+  title: string;
+  onSubmit: () => void;
+  problems: ComponentProps<typeof ErrorBox>["problems"];
+  foot: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <SectionBar label={title} />
+      <Block>
+        <form
+          className="door"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+        >
+          <FormGrid>{children}</FormGrid>
+          <ErrorBox problems={problems} />
+          <FormFoot>{foot}</FormFoot>
+        </form>
+      </Block>
+    </>
+  );
+}

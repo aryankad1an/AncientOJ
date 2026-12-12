@@ -6,7 +6,7 @@ export function Avatar({
 }: {
   initials: string;
   size?: number;
-  /** an uploaded picture, as a data URL */
+  /** the address of an uploaded picture */
   src?: string | null;
 }) {
   return (
@@ -16,8 +16,8 @@ export function Avatar({
       aria-label={`${initials} avatar`}
     >
       {src ? (
-        // a data URL from the user's own disk: next/image would only add a
-        // loader in front of bytes that are already here
+        // small, already sized, and its address changes with it: next/image
+        // would only add a loader in front
         // eslint-disable-next-line @next/next/no-img-element
         <img className="avatar__img" src={src} alt="" width={size} height={size} />
       ) : (

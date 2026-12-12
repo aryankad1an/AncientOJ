@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /**
  * What can be said about a project without touching storage: which pictures
  * it uses and misses, whether each tab has what it needs, and the problem it

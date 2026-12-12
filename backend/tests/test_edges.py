@@ -1,0 +1,236 @@
+"""Odd requests, and several at once. None of them may be a 500."""
+
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from app.core.config import settings
+from app.main import MAX_BODY, app
+from app.models.tables import LoginSession, PostVote, User
+
+JSON = {"content-type": "application/json"}
+
+
+def at_once(n, fn):
+    with ThreadPoolExecutor(n) as pool:
+        return list(pool.map(fn, range(n)))
+
+
+def as_(client) -> TestClient:
+    """The same reader in a client of their own: one is not for sharing between threads."""
+    return TestClient(app, cookies=dict(client.cookies))
+
+
+# ----------------------------------------------------------------- malformed
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"", b"{", b"null", b"[]", b'"x"', b"\xff\xfe", b"[" * 100_000, b'{"title":' + b"9" * 5000 + b"}",
+        b'{"title":"t","body":"\\ud800"}', b'{"title":"t","body":"a\\u0000b"}', b'{"title":{},"body":[]}',
+        b'{"title":NaN,"body":1}',
+    ],
+)
+def test_bodies_that_make_no_sense(ann, body):
+    r = ann.post("/posts", content=body, headers=JSON)
+    assert r.status_code in (400, 422), r.text
+    assert isinstance(r.json()["detail"], str)
+
+
+@pytest.mark.parametrize("value", ["2", "0.5", '"1"', "null", "1e400", "99999999999999999999"])
+def test_votes_that_make_no_sense(entry, bob, value):
+    r = bob.put(f"/posts/{entry['code']}/vote", content=f'{{"value":{value}}}', headers=JSON)
+    assert r.status_code in (400, 422), r.text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/posts/B2147483648", "/posts/B999999999", "/posts/-1", "/posts/B%00", "/posts/B٣", "/posts/B1%0A",
+        "/posts/%FF", "/profiles/%00", "/profiles/%FF", "/profiles/" + "x" * 5000, "/posts/b001/comments",
+        "/avatars/1/0", "/avatars/1/99999999999999999999",
+    ],
+)
+def test_addresses_of_nothing(anon, path):
+    assert anon.get(path).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/avatars/0/0", "/avatars/9223372036854775808/0", "/avatars/x/0", "/avatars/1/-1", "/posts?page=0",
+        "/posts?page=1000001", "/posts?per=101", "/posts?per=0", "/posts?sort=x", "/posts?author=a%00b",
+        "/posts?author=a%0A", "/posts?featured=maybe", "/posts?page=x",
+    ],
+)
+def test_addresses_that_make_no_sense(anon, path):
+    assert anon.get(path).status_code == 422
+
+
+@pytest.mark.parametrize("id", ["0", "-1", "x", "9223372036854775808"])
+def test_comment_numbers_that_make_no_sense(ann, id):
+    assert ann.patch(f"/comments/{id}", json={"body": "x"}).status_code == 422
+
+
+@pytest.mark.parametrize("id", ["", "x", "0", "-1", "9" * 30, "\x00", "1 ", "٣"])
+def test_answering_nothing(ann, entry, id):
+    r = ann.post(f"/posts/{entry['code']}/comments", json={"body": "x", "parent": id})
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize("token", ["", "x", "x" * 5000, "é", '"', "a b"])
+def test_cookies_that_make_no_sense(anon, token):
+    r = anon.get("/auth/me", headers={"cookie": f"aoj_session={token}".encode("latin-1")})
+    assert (r.status_code, r.json()) == (200, None)
+
+
+# --------------------------------------------------------------------- sizes
+
+
+def test_a_body_too_long_to_read(ann):
+    r = ann.post("/posts", content=b"x" * (MAX_BODY + 1), headers=JSON)
+    assert (r.status_code, r.json()) == (413, {"detail": "that is too long"})
+
+
+def test_a_body_that_does_not_say_how_long_it_is(ann):
+    """It would be read to the end, however long, before anything looked at it."""
+
+    def chunks():
+        for _ in range(MAX_BODY // 65536 + 2):
+            yield b" " * 65536
+
+    assert ann.post("/posts", content=chunks(), headers=JSON).status_code == 411
+
+
+@pytest.mark.parametrize("length", ["-1", "x", "9" * 30])
+def test_a_length_that_makes_no_sense(ann, length):
+    r = ann.post("/posts", content=b"{}", headers={**JSON, "content-length": length})
+    assert r.status_code in (400, 413)
+
+
+def test_the_longest_entry_there_can_be(ann):
+    # every character six bytes on the way here
+    body = "\x01" * 100_000
+    r = ann.post("/posts", json={"title": "t", "body": "a" + body[2:] + "a"})
+    assert r.status_code == 201
+    assert len(r.json()["body"]) == 100_000
+
+
+def test_a_picture_that_is_too_big(ann):
+    png = b"\x89PNG\r\n\x1a\n"
+    put = lambda n: ann.put("/profile/avatar", content=png + b"x" * (n - len(png)))  # noqa: E731
+    assert put(512 * 1024).status_code == 200
+    assert put(512 * 1024 + 1).status_code == 413
+
+
+# ----------------------------------------------------------------------- at once
+
+
+def test_one_handle_two_people(db):
+    def sign_up(i):
+        return TestClient(app).post(
+            "/auth/signup",
+            json={"handle": "Ann" if i % 2 else "aNN", "firstName": "A", "password": "correct horse"},
+        )
+
+    codes = sorted(r.status_code for r in at_once(6, sign_up))
+    assert codes == [201, 409, 409, 409, 409, 409]
+    assert db.scalar(select(func.count()).select_from(User)) == 1
+
+
+def test_many_votes_by_one_reader_are_one(entry, bob, db):
+    rs = at_once(8, lambda i: as_(bob).put(f"/posts/{entry['code']}/vote", json={"value": 1 if i % 2 else -1}))
+    assert {r.status_code for r in rs} == {200}
+    assert db.scalar(select(func.count()).select_from(PostVote)) == 1
+
+
+def test_votes_by_many_readers_all_count(entry, join, anon):
+    readers = [join(f"reader{i}") for i in range(6)]
+    at_once(6, lambda i: readers[i].put(f"/posts/{entry['code']}/vote", json={"value": 1}))
+    assert anon.get(f"/posts/{entry['code']}").json()["up"] == 6
+
+
+def test_one_handle_renamed_to_twice(ann, bob):
+    form = {"username": "cat", "firstName": "C", "lastName": "", "bio": ""}
+    codes = sorted(r.status_code for r in at_once(2, lambda i: [ann, bob][i].patch("/profile", json=form)))
+    assert codes == [200, 409]
+
+
+def test_entries_written_at_once_have_numbers_of_their_own(ann):
+    rs = at_once(6, lambda i: as_(ann).post("/posts", json={"title": f"t{i}", "body": "b"}))
+    assert len({r.json()["code"] for r in rs}) == 6
+
+
+# -------------------------------------------------------------------- session
+
+
+def test_the_cookie_is_out_of_reach(anon, join):
+    join("ann")
+    r = anon.post("/auth/login", json={"handle": "ann", "password": "correct horse"})
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
+    assert f"max-age={settings.session_days * 86400}" in cookie
+    assert "secure" not in cookie
+    assert "password" not in r.text and "email" not in r.text
+
+
+def test_the_cookie_is_only_for_https_where_there_is_some(anon, join, monkeypatch):
+    join("ann")
+    monkeypatch.setattr(settings, "cookie_secure", True)
+    r = anon.post("/auth/login", json={"handle": "ann", "password": "correct horse"})
+    assert "secure" in r.headers["set-cookie"].lower()
+
+
+def test_only_a_hash_of_the_token_is_kept(ann, db):
+    token = ann.cookies["aoj_session"]
+    kept = db.scalars(select(LoginSession.token_hash)).all()
+    assert len(kept) == 1 and token not in kept
+
+
+def test_signing_out_is_for_this_browser_only(ann, anon):
+    other = TestClient(app)
+    other.post("/auth/login", json={"handle": "ann", "password": "correct horse"})
+    token = ann.cookies["aoj_session"]
+    assert ann.post("/auth/logout").status_code == 204
+    # the token is over, not only forgotten
+    assert anon.get("/auth/me", headers={"cookie": f"aoj_session={token}"}).json() is None
+    assert other.get("/auth/me").json()["username"] == "ann"
+    assert anon.post("/auth/logout").status_code == 204
+
+
+def test_a_visit_is_noted_now_and_then(ann, db):
+    from datetime import timedelta
+
+    user = db.scalar(select(User))
+    just_now = user.last_seen_at
+    ann.get("/auth/me")
+    db.refresh(user)
+    assert user.last_seen_at == just_now
+    user.last_seen_at = old = just_now - timedelta(hours=1)
+    db.commit()
+    ann.get("/auth/me")
+    db.refresh(user)
+    assert user.last_seen_at > old + timedelta(minutes=59)
+
+
+# ------------------------------------------------------------------ other sites
+
+
+@pytest.mark.parametrize("origin", ["https://evil.test", "null", "http://localhost:3000.evil.test", "http://localhost:3001"])
+def test_writes_from_elsewhere(ann, entry, origin):
+    for method, path in (("post", "/posts"), ("delete", f"/posts/{entry['code']}"), ("post", "/auth/logout")):
+        assert getattr(ann, method)(path, headers={"origin": origin}).status_code == 403
+    assert ann.get("/auth/me", headers={"origin": origin}).json()["username"] == "ann"
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:3000"])
+def test_writes_from_here(ann, origin):
+    r = ann.post("/posts", json={"title": "t", "body": "b"}, headers={"origin": origin})
+    assert r.status_code == 201
+
+
+def test_health(anon):
+    assert anon.get("/health").json() == {"status": "ok"}

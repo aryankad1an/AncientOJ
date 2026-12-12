@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { Block, FormGrid, FormRow, SectionBar, Segmented, SelectField, TextArea } from "../../ui";

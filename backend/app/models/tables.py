@@ -1,0 +1,206 @@
+"""What is stored."""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    SmallInteger,
+    String,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+
+Moment = DateTime(timezone=True)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    handle: Mapped[str] = mapped_column(String(24))
+    # not asked for or read: accounts go by their handle
+    email: Mapped[str | None] = mapped_column(String(254))
+    # none on a sample person nobody has claimed: they cannot sign in
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    first_name: Mapped[str] = mapped_column(String(40))
+    last_name: Mapped[str] = mapped_column(String(40), server_default="")
+    bio: Mapped[str] = mapped_column(Text, server_default="")
+    avatar: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    avatar_type: Mapped[str | None] = mapped_column(String(20))
+    # part of the picture's address, so a new picture is a new address
+    avatar_version: Mapped[int] = mapped_column(server_default="0")
+    # the handle in `seed/people.json`, which a rename leaves alone
+    archive_handle: Mapped[str | None] = mapped_column(String(24), unique=True)
+    joined_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    # runs the site from the site: puts entries on the home page and pins them
+    operator: Mapped[bool] = mapped_column(server_default=text("false"))
+
+    __table_args__ = (
+        # in the C collation `db.sh` makes the database with, this also answers
+        # who a half-typed `@ar` could be, in order
+        Index("uq_users_handle", text("lower(handle)"), unique=True),
+        Index("uq_users_email", text("lower(email)"), unique=True),
+    )
+
+
+class LoginSession(Base):
+    __tablename__ = "sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    # the expired are cleared at every sign-in, which reads this
+    expires_at: Mapped[datetime] = mapped_column(Moment, index=True)
+
+
+class Post(Base):
+    """A blog entry. Its id is the number in its code, `AOJ-B029`."""
+
+    __tablename__ = "posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    featured: Mapped[bool] = mapped_column(server_default=text("false"))
+    # pinned to the top of the home page, newest pin first; only a featured entry is
+    pinned_at: Mapped[datetime | None] = mapped_column(Moment)
+    # what an imported entry arrived with; votes cast here are counted on top
+    up_base: Mapped[int] = mapped_column(server_default="0")
+    down_base: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now(), index=True)
+    edited_at: Mapped[datetime | None] = mapped_column(Moment)
+    deleted_at: Mapped[datetime | None] = mapped_column(Moment)
+
+    __table_args__ = (
+        # the home page, in the order it is read: pins, then newest; nothing else in it
+        Index(
+            "ix_posts_home",
+            text("pinned_at DESC NULLS LAST"),
+            text("created_at DESC"),
+            postgresql_where=text("featured AND deleted_at IS NULL"),
+        ),
+        CheckConstraint("pinned_at IS NULL OR featured", name="ck_posts_pinned_featured"),
+    )
+
+    @property
+    def code(self) -> str:
+        return f"AOJ-B{self.id:03d}"
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    up_base: Mapped[int] = mapped_column(server_default="0")
+    down_base: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    edited_at: Mapped[datetime | None] = mapped_column(Moment)
+    deleted_at: Mapped[datetime | None] = mapped_column(Moment)
+
+
+class PostVote(Base):
+    __tablename__ = "post_votes"
+    __table_args__ = (CheckConstraint("value in (-1, 1)", name="ck_post_votes_value"),)
+
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    value: Mapped[int] = mapped_column(SmallInteger)
+
+
+class CommentVote(Base):
+    __tablename__ = "comment_votes"
+    __table_args__ = (CheckConstraint("value in (-1, 1)", name="ck_comment_votes_value"),)
+
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    value: Mapped[int] = mapped_column(SmallInteger)
+
+
+class Alert(Base):
+    """Something that happened to somebody: a mention, a comment on their entry, a reply to them."""
+
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    comment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(Moment)
+
+    __table_args__ = (
+        CheckConstraint("kind in ('mention', 'comment', 'reply')", name="ck_alerts_kind"),
+        # somebody's inbox, newest first
+        Index("ix_alerts_user", "user_id", text("id DESC")),
+        # what the unread count reads, and nothing it has read
+        Index("ix_alerts_unread", "user_id", postgresql_where=text("read_at IS NULL")),
+    )
+
+
+class Message(Base):
+    """One line of a conversation between two people."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+
+    __table_args__ = (
+        # a conversation, whichever of the two wrote, newest first
+        Index(
+            "ix_messages_pair",
+            text("least(sender_id, recipient_id)"),
+            text("greatest(sender_id, recipient_id)"),
+            text("id DESC"),
+        ),
+    )
+
+
+class Chat(Base):
+    """One side of a conversation: who with, the latest line, how many are unread.
+    Kept as messages are sent, so a list of conversations is one indexed read."""
+
+    __tablename__ = "chats"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    peer_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    last_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    unread: Mapped[int] = mapped_column(server_default="0")
+
+    __table_args__ = (Index("ix_chats_user_last", "user_id", text("last_id DESC")),)

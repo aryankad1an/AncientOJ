@@ -13,14 +13,16 @@ import { latexToText } from "./math";
  * A link is `[text](where)`, and never the `![…](…)` of a picture. A mention is
  * a handle as the register spells them — `@WA_on_test_2`, `@0x3f3f3f3f` — but
  * not the middle of an address, and not the full stop that ends the sentence.
+ * The lengths are bounded, so a wall of open brackets is not searched to the
+ * end of the text from every one of them.
  */
 export const INLINE =
-  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\]\n]+\]\([^)\s]+\)|(?<![\w@])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)/g;
+  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\[\]\n]{1,500}\]\([^)\s]{1,2000}\)|(?<![\w@])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)/g;
 
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
 /** Where a link may point: the web, a mail address, or somewhere on this site. */
-export const safeHref = (href: string) => /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href);
+export const safeHref = (href: string) => /^(https?:\/\/|mailto:|\/(?![/\\])|#)/i.test(href);
 
 /** One run of text with the marks the block model carries, plus maths. */
 export function spans(text: string): Span[] {
@@ -66,13 +68,14 @@ export const MARK = {
   quote: /^>\s?/,
   fence: /^\s*```/,
   /** the second line of a table, told apart loosely while it is being typed */
-  tableRule: /^\s*\|?\s*:?-{2,}/,
+  tableRule: /^\s*\|?\s*(?::?-{2}|:-|-:)/,
 };
 /** `| --- | :-: | ---: |` — the row that turns the lines above and below it
  *  into a table, and the only place a column's alignment is stated. */
-const RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$|^\s*\|\s*:?-{2,}:?\s*\|\s*$/;
+const CELL = String.raw`\s*(?::?-{2,}:?|:-:?|-:)\s*`;
+const RULE = new RegExp(String.raw`^\s*\|?(?:${CELL}\|)+${CELL}\|?\s*$|^\s*\|${CELL}\|\s*$`);
 /** A figure, matched anywhere on a line — a picture ending a sentence is still a picture. */
-const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/;
+const IMAGE = /!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?\)/;
 
 /** Builds the figure a line names; a missing file is reported in its place. */
 export function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve): Block {
@@ -171,7 +174,7 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
       continue;
     }
 
-    if (line.includes("|") && RULE.test(lines[i + 1] ?? "")) {
+    if (line.includes("|") && RULE.test((lines[i + 1] ?? "").trim())) {
       flushAll();
       const align = cells(lines[i + 1]).map(columnAlign);
       const head = cells(line).map(spans);
@@ -243,6 +246,6 @@ export function excerpt(blocks: Block[], max = 180): string {
   const first = blocks.find((b) => b.k === "p");
   const text = first && first.k === "p" ? first.s.map((s) => (s.m ? `@${s.m}` : s.x ? latexToText(s.t) : s.t)).join("") : "";
   // one line under a title: the breaks a writer typed read as spaces here
-  const line = text.replace(/\s*\n\s*/g, " ");
+  const line = text.replace(/\s+/g, " ");
   return line.length <= max ? line : `${line.slice(0, max).replace(/\s+\S*$/, "")}…`;
 }

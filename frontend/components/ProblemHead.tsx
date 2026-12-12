@@ -1,3 +1,4 @@
+// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 import { DefList, LevelMark, Tags, UserList } from "./ui";
 import { checkerLabel } from "@/lib/labs";
 import { fmt, ms, orgName, type FullProblem } from "@/lib/content";

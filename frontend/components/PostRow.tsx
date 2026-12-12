@@ -1,20 +1,93 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
+  BarButton,
+  BarLink,
+  ConfirmButton,
   Disclosure,
+  FeedEmpty,
   FeedRowExpandable,
   FeedRowPanel,
+  Loading,
   PostBody,
   UserLink,
   Votes,
   When,
+  toast,
   useVote,
 } from "./ui";
-import type { Post } from "@/lib/content";
+import { api, postPath } from "@/lib/api";
+import { entryNo, entrySlug, type Comment, type Post, type PostHead } from "@/lib/content";
+import { excerpt, parseMarkdown } from "@/lib/markdown";
+import { useMe, useSend } from "@/lib/session";
 
 /** The anchor an entry's row carries, so `?read=` can bring it into view. */
-export const entryAnchor = (code: string) => `entry-${code.replace("AOJ-", "").toLowerCase()}`;
+export const entryAnchor = (slug: string) => `entry-${slug}`;
+
+/** How long an opening row waits for its entry before it opens on the spinner instead. */
+const PATIENCE = 200;
+
+type Got = { as: string | null; post: Post | null; thread: Comment[] | null };
+
+/**
+ * The whole of an entry the list may only have the head of, and its thread if
+ * that will be open. Asked for the first time it is wanted, and again if the
+ * list says it has been edited since.
+ */
+function useWhole(post: Post | PostHead, wanted: boolean, threaded: boolean) {
+  const [got, setGot] = useState<Got | null>(null);
+  const mine = got && got.as === post.edited ? got : null;
+  const whole = "body" in post ? post : (mine?.post ?? null);
+  const ask = wanted && !whole && !mine;
+  const { code, edited } = post;
+  const both = threaded && post.comments > 0;
+
+  useEffect(() => {
+    if (!ask) return;
+    let left = false;
+    const settle = (found: Post | null, thread: Comment[] | null) =>
+      !left && setGot({ as: edited, post: found, thread });
+    // together, so the row opens once, to its full height. The thread is not
+    // worth failing over: without it, the comments ask again for themselves
+    Promise.all([api.post(code), both ? api.thread(code).catch(() => null) : null]).then(
+      ([found, thread]) => settle(found, thread),
+      () => settle(null, null),
+    );
+    return () => {
+      left = true;
+    };
+  }, [ask, code, edited, both]);
+
+  return {
+    whole,
+    thread: mine?.thread,
+    failed: !whole && mine !== null,
+    retry: () => setGot(null),
+  };
+}
+
+/**
+ * Whether an open row has unfolded yet. It waits for what it opens onto to be
+ * there and laid out: content landing part-way through moves the rest of the
+ * way in one frame.
+ */
+function useUnfolded(open: boolean, ready: boolean) {
+  const [done, setDone] = useState(open && ready);
+
+  useEffect(() => {
+    if (!open || done) return;
+    if (ready) {
+      const frame = requestAnimationFrame(() => setDone(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(() => setDone(true), PATIENCE);
+    return () => clearTimeout(timer);
+  }, [open, ready, done]);
+
+  return open && done;
+}
 
 /**
  * A blog entry in a list. Collapsible shows the excerpt and opens in place.
@@ -27,25 +100,42 @@ export function PostRow({
   commentsOpen = true,
   open: opened,
   onToggle,
+  pins = false,
 }: {
-  post: Post;
+  post: Post | PostHead;
   collapsible?: boolean;
   commentsOpen?: boolean;
   open?: boolean;
   onToggle?: () => void;
+  /** says so when it is pinned: the home page, where pins are what lead it */
+  pins?: boolean;
 }) {
-  const [own, setOwn] = useState(false);
-  const open = opened ?? own;
-  const toggle = onToggle ?? (() => setOwn((o) => !o));
-  const { vote, cast } = useVote();
+  const [mine, setMine] = useState(false);
+  const open = opened ?? mine;
+  const toggle = onToggle ?? (() => setMine((o) => !o));
+  const { tally, cast } = useVote(post, postPath(post.code));
+  const me = useMe();
+  const own = me?.username === post.author;
+  // where an operator last put it, until the list catches up
+  const [placed, setPlaced] = useState<Placement | null>(null);
+  const place = placed ?? post;
+  const shown = !collapsible || open;
+  // once opened it stays, so a draft under it survives the fold
+  const [seen, setSeen] = useState(shown);
+  if (shown && !seen) setSeen(true);
+
+  const { whole, thread, failed, retry } = useWhole(post, seen, commentsOpen);
+  const unfolded = useUnfolded(open, seen && (whole !== null || failed));
+  const text = whole?.body;
+  const blocks = useMemo(() => (text === undefined ? [] : parseMarkdown(text)), [text]);
 
   const cells = {
     className: "row--post",
     // the id, and the vote straight under it where a reader's eye starts the row
     lead: (
       <>
-        <span>{post.code.replace("AOJ-", "")}</span>
-        <Votes tally={post} vote={vote} onVote={cast} stacked />
+        <span>{entryNo(post.code)}</span>
+        <Votes tally={tally} onVote={cast} own={own} stacked />
       </>
     ),
     title: post.title,
@@ -55,10 +145,35 @@ export function PostRow({
     <>
       {/* who and when; the comment count heads the thread itself */}
       <UserLink handle={post.author} /> — <When iso={post.date} />
+      {post.edited && " · edited"}
+      {pins && place.pinned && <span className="row__pin"> · pinned</span>}
     </>
   );
 
-  const body = <PostBody post={post} commentsOpen={commentsOpen} />;
+  const body = whole ? (
+    <PostBody
+      post={whole}
+      blocks={blocks}
+      thread={thread}
+      commentsOpen={commentsOpen}
+      actions={
+        (own || me?.operator) && (
+          <>
+            {own && <OwnActions code={post.code} />}
+            {me?.operator && (
+              <PlaceActions code={post.code} place={place} onPlaced={setPlaced} />
+            )}
+          </>
+        )
+      }
+    />
+  ) : failed ? (
+    <FeedEmpty action={<BarButton onClick={retry}>try again</BarButton>}>
+      The entry could not be fetched.
+    </FeedEmpty>
+  ) : (
+    <Loading label="Opening" />
+  );
 
   if (!collapsible) {
     return (
@@ -71,7 +186,7 @@ export function PostRow({
   return (
     <FeedRowExpandable
       {...cells}
-      id={entryAnchor(post.code)}
+      id={entryAnchor(entrySlug(post.code))}
       open={open}
       onToggle={toggle}
       sub={
@@ -80,12 +195,92 @@ export function PostRow({
         </>
       }
       body={
-        <Disclosure open={!open}>
-          <span>{post.excerpt}</span>
+        <Disclosure open={!unfolded}>
+          <span>{"excerpt" in post ? post.excerpt : excerpt(blocks)}</span>
         </Disclosure>
       }
     >
-      <Disclosure open={open}>{body}</Disclosure>
+      <Disclosure open={unfolded}>{seen && body}</Disclosure>
     </FeedRowExpandable>
+  );
+}
+
+type Placement = Pick<Post, "featured" | "pinned">;
+
+/** What an operator can do with an entry: put it on the home page, pin it there, or neither. */
+function PlaceActions({
+  code,
+  place,
+  onPlaced,
+}: {
+  code: string;
+  place: Placement;
+  onPlaced: (p: Placement) => void;
+}) {
+  const router = useRouter();
+  const { busy, error, send } = useSend();
+  const go = (home: boolean, pinned: boolean, said: string) =>
+    send(async () => {
+      const { featured, pinned: now } = await api.placePost(code, { home, pinned });
+      onPlaced({ featured, pinned: now });
+      toast(said);
+      // the home page is fetched again, in its new order
+      router.refresh();
+    });
+
+  return (
+    <>
+      {place.featured ? (
+        <>
+          <BarButton
+            disabled={busy}
+            onClick={() =>
+              place.pinned
+                ? go(true, false, "Unpinned")
+                : go(true, true, "Pinned to the home page")
+            }
+          >
+            {place.pinned ? "unpin" : "pin to home"}
+          </BarButton>
+          <BarButton disabled={busy} onClick={() => go(false, false, "Taken off the home page")}>
+            take off home
+          </BarButton>
+        </>
+      ) : (
+        <BarButton disabled={busy} onClick={() => go(true, false, "Put on the home page")}>
+          put on home
+        </BarButton>
+      )}
+      {error && <span className="mono dim plain">{error}</span>}
+    </>
+  );
+}
+
+/** What its author can do with an entry. */
+function OwnActions({ code }: { code: string }) {
+  const router = useRouter();
+  const { busy, error, send } = useSend();
+
+  return (
+    <>
+      <BarLink href={`/blog/${entrySlug(code)}/edit`}>edit</BarLink>
+      <ConfirmButton
+        disabled={busy}
+        question="Delete this entry?"
+        detail="Its comments go with it. This cannot be undone."
+        confirm="delete"
+        onConfirm={() =>
+          send(async () => {
+            await api.deletePost(code);
+            toast("Entry deleted");
+            // whichever list this is in is fetched again without it
+            router.refresh();
+          })
+        }
+      >
+        delete
+      </ConfirmButton>
+      {error && <span className="mono dim plain">{error}</span>}
+    </>
   );
 }

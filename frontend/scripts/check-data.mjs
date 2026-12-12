@@ -1,5 +1,6 @@
 /**
- * Data integrity check for `data/*.json`.
+ * Data integrity check for `data/*.json`, which the site is configured by, and
+ * `backend/seed/*.json`, the sample content.
  *
  * Those files are the single source of truth, which only means anything if the
  * references between them hold: a problem's author is a handle in the people
@@ -14,15 +15,17 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
-const read = (name) => JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
+const load = (from, name) => JSON.parse(readFileSync(join(from, `${name}.json`), "utf8"));
+const read = (name) => load(dir, name);
+const seed = (name) => load(join(dir, "../../backend/seed"), name);
 
-const people = read("people").items;
-const orgs = read("orgs");
-const problems = read("problems");
-const statements = read("statements");
-const posts = read("posts");
-const edu = read("edu");
-const profile = read("profile");
+const people = seed("people").items;
+const orgs = seed("orgs");
+const problems = seed("problems");
+const statements = seed("statements");
+const posts = seed("posts");
+const edu = seed("edu");
+const profile = seed("profile");
 const site = read("site");
 const judge = read("judge");
 const labs = read("labs");
@@ -52,7 +55,6 @@ unique("orgs", orgs.items.map((o) => o.slug));
 unique("orgs", orgs.items.map((o) => o.code));
 unique("problems", problems.map((p) => p.code));
 unique("posts", posts.map((p) => p.code));
-unique("posts", posts.map((p) => p.slug));
 unique("edu", edu.articles.map((a) => a.id));
 
 unique("labs", labs.tabs.map((t) => t.id));
@@ -139,22 +141,22 @@ const moment = (at, iso) => {
 };
 
 const walk = (list, at, parent) =>
-  list.forEach((c) => {
-    const here = `${at}/${c.id}`;
+  list.forEach((c, i) => {
+    const here = `${at}/${i + 1}`;
     if (!handles.has(c.author)) fail(here, `author ${c.author} is not in people.json`);
     tally(here, c);
     moment(here, c.date);
     // a reply cannot be older than what it answers
     if (c.date < parent) fail(here, `dated ${c.date}, before ${parent} which it answers`);
-    if (!Array.isArray(c.body) || c.body.some((b) => typeof b.k !== "string"))
-      fail(here, "body is not a list of blocks");
-    walk(c.replies, at, c.date);
+    if (typeof c.body !== "string" || !c.body.trim()) fail(here, "says nothing");
+    walk(c.replies ?? [], here, c.date);
   });
 
 posts.forEach((p) => {
   if (!handles.has(p.author)) fail(`posts/${p.code}`, `author ${p.author} is not in people.json`);
   tally(`posts/${p.code}`, p);
   moment(`posts/${p.code}`, p.date);
+  if (typeof p.body !== "string" || !p.body.trim()) fail(`posts/${p.code}`, "says nothing");
   walk(p.comments, `posts/${p.code}`, p.date);
 });
 
@@ -223,6 +225,6 @@ if (problems_.length === 0) {
   process.exit(0);
 }
 
-console.error(`${problems_.length} problem${problems_.length === 1 ? "" : "s"} in data/:`);
+console.error(`${problems_.length} problem${problems_.length === 1 ? "" : "s"} in the data:`);
 problems_.forEach((p) => console.error(`  ${p}`));
 process.exit(1);

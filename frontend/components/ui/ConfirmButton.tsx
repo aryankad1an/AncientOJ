@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
+import { TextButton } from "./TextButton";
 import { Popover } from "./Popover";
 
 /**
@@ -20,6 +21,7 @@ export function ConfirmButton({
   detail,
   confirm = "remove",
   disabled,
+  quiet = false,
 }: {
   onConfirm: () => void;
   /** what the button says */
@@ -32,17 +34,25 @@ export function ConfirmButton({
   /** what the confirming button says */
   confirm?: string;
   disabled?: boolean;
+  /** a word in a line of text rather than a boxed button */
+  quiet?: boolean;
 }) {
   return (
     <Popover
       arrow
       align="end"
       width={300}
-      trigger={({ open, toggle }) => (
-        <BarButton disabled={disabled} title={title} expanded={open} onClick={toggle}>
-          {children}
-        </BarButton>
-      )}
+      trigger={({ open, toggle }) =>
+        quiet ? (
+          <TextButton disabled={disabled} expanded={open} onClick={toggle}>
+            {children}
+          </TextButton>
+        ) : (
+          <BarButton disabled={disabled} title={title} expanded={open} onClick={toggle}>
+            {children}
+          </BarButton>
+        )
+      }
     >
       {(close) => (
         <Ask

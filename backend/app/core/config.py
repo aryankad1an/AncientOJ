@@ -1,0 +1,25 @@
+"""Settings, read from the environment or `backend/.env`."""
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND / ".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://ancientoj@127.0.0.1:5433/ancientoj"
+    # where the site is served from; a write sent from any other origin is refused
+    site_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # on wherever the site is served over https
+    cookie_secure: bool = False
+    session_days: int = 30
+
+    @property
+    def origins(self) -> set[str]:
+        return {o.strip() for o in self.site_origins.split(",") if o.strip()}
+
+
+settings = Settings()

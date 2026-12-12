@@ -11,9 +11,10 @@ import {
 } from "react";
 import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
+import { useMentions } from "./MentionMenu";
 import { parseMarkdown } from "@/lib/markdown";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
-import { enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
+import { breakAt, enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
 import { useHistory } from "@/lib/history";
 
@@ -152,6 +153,13 @@ export function MarkdownEditor({
     placeLive(el, start, end);
   };
 
+  // a handle chosen from the menu replaces what was typed of it
+  const mentions = useMentions((from, to, text) => {
+    if (active === null) return;
+    const src = blocks[active];
+    redraw(src.slice(0, from) + text + src.slice(to), from + text.length);
+  });
+
   /**
    * Moves the caret into block `target` at `at`. The block being left is
    * settled first — split into the blocks it now holds, so a pasted page or a
@@ -166,6 +174,7 @@ export function MarkdownEditor({
       if (target > from) to = target + parts.length - 1;
     }
     want.current = { at, end };
+    mentions.close();
     commit(next);
     setActive(to);
     setPaints((n) => n + 1);
@@ -191,7 +200,7 @@ export function MarkdownEditor({
     const sel = selectionOf(el) ?? { start: blocks[i].length, end: blocks[i].length };
     const src = blocks[i].slice(0, sel.start) + blocks[i].slice(sel.end);
     const at = sel.start;
-    const act = shift ? ({ k: "newline" } as const) : enterAt(src, at);
+    const act = shift ? breakAt(src, at) : enterAt(src, at);
     if (act.k === "newline") return redraw(`${src.slice(0, at)}\n${src.slice(at)}`, at + 1);
     if (act.k === "edit") return redraw(applied(src, act.edit), act.edit.select[0]);
     remember();
@@ -235,6 +244,7 @@ export function MarkdownEditor({
     // after it, the new one has the focus and nothing is left
     requestAnimationFrame(() => {
       if (root.current?.contains(document.activeElement)) return;
+      mentions.close();
       const { blocks: now, active: a, commit: keep } = latest.current;
       if (a === null) return;
       keep([...now.slice(0, a), ...segment(now[a] ?? ""), ...now.slice(a + 1)]);
@@ -294,6 +304,7 @@ export function MarkdownEditor({
     commit(next);
     paintLive(el, src);
     placeLive(el, sel.start, sel.end);
+    mentions.look(src, sel.start);
   };
 
   const pasted = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -308,6 +319,8 @@ export function MarkdownEditor({
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     if (active === null || e.nativeEvent.isComposing) return;
+    // while a mention is offered, its menu has the arrows, Enter, Tab and Escape
+    if (mentions.key(e)) return;
     const el = e.currentTarget;
     const i = active;
     const src = blocks[i];
@@ -468,6 +481,7 @@ export function MarkdownEditor({
           ),
         )}
       </div>
+      {mentions.menu}
     </div>
   );
 }

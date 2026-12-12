@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** The input validator: does a test file match the format, the ranges and the sums? */
 import type { Bound, Field, SumRule } from "./model";
 import { INT, boundMap, nameList, repeatAt, whole } from "./quantities";

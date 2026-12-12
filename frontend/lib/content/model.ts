@@ -37,31 +37,56 @@ export type Resolve = (name: string) => { src: string; w?: number; h?: number } 
 
 /* ---------------------------------------------------------------- models */
 
-/** How many people pushed each way. The score is derived from these, never stored. */
-export type Tally = { up: number; down: number };
+/** This reader's vote: up, down, or none. */
+export type Vote = 0 | 1 | -1;
 
-export type Comment = Tally & {
-  id: string;
-  author: string;
-  /** a moment, `2026-09-26T08:40:00Z`; after whatever it answers */
+/** How many people pushed each way, this reader among them. The score is derived, never stored. */
+export type Tally = { up: number; down: number; vote: Vote };
+
+/** What somebody wrote: Markdown, with the handles it mentions that belong to somebody. */
+type Writing = {
+  /** a moment, `2026-09-26T07:44:00Z`, so a page can say "3 hours ago" */
   date: string;
-  /** Markdown, parsed — a comment can hold a list or a code block like an entry can */
-  body: Block[];
-  replies: Comment[];
+  edited: string | null;
+  body: string;
+  mentions: string[];
 };
 
-export type Post = Tally & {
-  /** stable public id, e.g. AOJ-B001 */
-  code: string;
-  slug: string;
-  title: string;
-  author: string;
-  /** a moment, `2026-09-26T07:44:00Z`, so a new entry can say "3 hours ago" */
-  date: string;
-  featured: boolean;
-  excerpt: string;
-  content: Block[];
-  comments: Comment[];
+/** A deleted comment with replies keeps its place, with no author and nothing said. */
+export type Comment = Tally &
+  Writing & {
+    id: string;
+    /** the id of what it answers */
+    parent: string | null;
+    author: string | null;
+    deleted: boolean;
+    replies: Comment[];
+  };
+
+export type Post = Tally &
+  Writing & {
+    /** stable public id, e.g. AOJ-B001 */
+    code: string;
+    title: string;
+    author: string;
+    /** on the home page */
+    featured: boolean;
+    /** at the top of the home page; only one featured is */
+    pinned: boolean;
+    /** how many are in the thread, which is fetched when it is opened */
+    comments: number;
+  };
+
+/** An entry as a list has it: its opening words, with the rest fetched when it is opened. */
+export type PostHead = Omit<Post, "body"> & { excerpt: string };
+
+export type PostPage<T = Post> = {
+  items: T[];
+  page: number;
+  pages: number;
+  total: number;
+  /** everybody with an entry, whatever the page was filtered to */
+  authors: { handle: string; count: number }[];
 };
 
 export type Difficulty =
@@ -81,7 +106,7 @@ export type Problem = {
   author: string;
   /** further handles, credited beside the author */
   coauthors?: string[];
-  /** an organisation slug in `data/orgs.json`, or null for the open archive */
+  /** an organisation slug, or null for the open archive */
   org: string | null;
   added: string;
   solved: number;
@@ -143,8 +168,6 @@ export type Language = {
 
 export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RUN";
 
-
-
 export type Profile = {
   username: string;
   firstName: string;
@@ -152,29 +175,11 @@ export type Profile = {
   joined: string;
   /** last time this account was seen, shown the way Codeforces shows it */
   lastVisit: string;
-  /** data URL of an uploaded picture, or null for the initials mark */
+  /** address of an uploaded picture, or null for the initials mark */
   avatar: string | null;
   bio: string;
-  /** organisation slugs, so the directory stays the one place a name is written */
-  orgs: { org: string; since: string }[];
-  /** the title is not stored here — it is resolved from the problem */
-  recent: { date: string; code: string; verdict: VerdictCode; ms: number }[];
-};
-
-
-
-/**
- * Anyone on the site. The account's own activity lives in `profile.json`, so
- * the three activity fields are absent on that one entry and present on the rest.
- */
-export type Person = {
-  handle: string;
-  name: string;
-  joined: string;
-  blurb: string;
-  lastVisit?: string;
-  orgs?: Profile["orgs"];
-  recent?: Profile["recent"];
+  /** may put entries on the home page and pin them there; only ever said about yourself */
+  operator?: boolean;
 };
 
 /* ==================================================================== orgs */

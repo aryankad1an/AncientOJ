@@ -1,32 +1,29 @@
 import { notFound, redirect } from "next/navigation";
-import { Fetching } from "@/components/ui";
 import { PersonView } from "@/components/ProfileView";
-import { PEOPLE, PROFILE, profileOf } from "@/lib/content";
+import { Unreachable } from "@/components/Unreachable";
+import type { Profile } from "@/lib/content";
+import { briefPage } from "@/lib/brief";
+import { read, readMe, readWriting } from "@/lib/server";
 
 type Params = { params: Promise<{ handle: string }> };
 
-/** Only handles in the register exist; anything else is a real 404, not a 200 that says so. */
-export const dynamicParams = false;
+const handleOf = async ({ params }: Params) => decodeURIComponent((await params).handle);
 
-export function generateStaticParams() {
-  return PEOPLE.map((p) => ({ handle: p.handle }));
-}
-
-export async function generateMetadata({ params }: Params) {
-  const handle = decodeURIComponent((await params).handle);
-  return { title: profileOf(handle) ? `${handle} — AncientOJ` : "Not found — AncientOJ" };
+export async function generateMetadata(props: Params) {
+  return { title: `${await handleOf(props)} — AncientOJ` };
 }
 
 /** Anyone's profile, by handle. Your own lives at `/profile`, where it can be edited. */
-export default async function PersonPage({ params }: Params) {
-  const handle = decodeURIComponent((await params).handle);
-  if (handle === PROFILE.username) redirect("/profile");
-  const profile = profileOf(handle);
-  if (!profile) notFound();
+export default async function PersonPage(props: Params) {
+  const handle = await handleOf(props);
+  const [me, profile] = await Promise.all([
+    readMe(),
+    read<Profile>(`/profiles/${encodeURIComponent(handle)}`),
+  ]);
+  if (profile === null) notFound();
+  if (profile && profile.username === me?.username) redirect("/profile");
 
-  return (
-    <Fetching label={`Opening ${handle}`}>
-      <PersonView profile={profile} />
-    </Fetching>
-  );
+  const writing = profile && (await readWriting(profile.username));
+  if (!profile || !writing) return <Unreachable />;
+  return <PersonView profile={profile} writing={briefPage(writing)} />;
 }

@@ -2,11 +2,18 @@ import { Art } from "./Art";
 import { Math } from "./Math";
 import { TextLink } from "./TextLink";
 import { UserLink } from "./UserLink";
-import { personByHandle, type Align, type Block, type Span } from "@/lib/content";
+import { type Align, type Block, type Span } from "@/lib/content";
 
-function Inline({ s }: { s: Span }) {
-  // a handle nobody holds is only text: a link to a missing page is worse than none
-  if (s.m) return personByHandle(s.m) ? <UserLink className="mention" handle={s.m} at /> : <>@{s.m}</>;
+/** The handles a text mentions that belong to somebody. Without it nobody has been asked, as in a preview. */
+type Known = { known?: readonly string[] };
+
+function Inline({ s, known }: { s: Span } & Known) {
+  if (s.m) {
+    // marked, but not a link until it is known to lead somewhere
+    if (!known) return <span className="mention">@{s.m}</span>;
+    // a handle nobody holds is only text: a link to a missing page is worse than none
+    return known.includes(s.m) ? <UserLink className="mention" handle={s.m} at /> : <>@{s.m}</>;
+  }
   if (s.a) return <TextLink href={s.a}>{s.t}</TextLink>;
 
   let node: React.ReactNode = s.t;
@@ -18,18 +25,18 @@ function Inline({ s }: { s: Span }) {
   return <>{node}</>;
 }
 
-function Spans({ spans }: { spans: Span[] }) {
+function Spans({ spans, known }: { spans: Span[] } & Known) {
   return (
     <>
       {spans.map((s, i) => (
-        <Inline key={i} s={s} />
+        <Inline key={i} s={s} known={known} />
       ))}
     </>
   );
 }
 
 /** Renders the block model used by posts and comments. */
-export function RichText({ blocks }: { blocks: Block[] }) {
+export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
   return (
     <div className="rt">
       {blocks.map((b, i) => {
@@ -52,7 +59,7 @@ export function RichText({ blocks }: { blocks: Block[] }) {
           case "quote":
             return (
               <blockquote key={i} className="rt__quote">
-                <Spans spans={b.s} />
+                <Spans spans={b.s} known={known} />
               </blockquote>
             );
           case "list": {
@@ -61,14 +68,14 @@ export function RichText({ blocks }: { blocks: Block[] }) {
               <L key={i} className="rt__list" data-n={b.n || undefined}>
                 {b.items.map((item, j) => (
                   <li key={j}>
-                    <Spans spans={item} />
+                    <Spans spans={item} known={known} />
                   </li>
                 ))}
               </L>
             );
           }
           case "table":
-            return <Table key={i} block={b} />;
+            return <Table key={i} block={b} known={known} />;
           case "art":
             return <Art key={i} name={b.name} caption={b.cap} />;
           case "math":
@@ -82,7 +89,7 @@ export function RichText({ blocks }: { blocks: Block[] }) {
           default:
             return (
               <p key={i}>
-                <Spans spans={b.s} />
+                <Spans spans={b.s} known={known} />
               </p>
             );
         }
@@ -92,7 +99,7 @@ export function RichText({ blocks }: { blocks: Block[] }) {
 }
 
 /** A table. Scrolls inside its own frame rather than widening the page. */
-function Table({ block }: { block: Extract<Block, { k: "table" }> }) {
+function Table({ block, known }: { block: Extract<Block, { k: "table" }> } & Known) {
   const at = (j: number): Align => block.align[j] ?? "l";
 
   return (
@@ -103,7 +110,7 @@ function Table({ block }: { block: Extract<Block, { k: "table" }> }) {
             <tr>
               {block.head.map((cell, j) => (
                 <th key={j} data-at={at(j)} scope="col">
-                  <Spans spans={cell} />
+                  <Spans spans={cell} known={known} />
                 </th>
               ))}
             </tr>
@@ -114,7 +121,7 @@ function Table({ block }: { block: Extract<Block, { k: "table" }> }) {
             <tr key={i}>
               {row.map((cell, j) => (
                 <td key={j} data-at={at(j)}>
-                  <Spans spans={cell} />
+                  <Spans spans={cell} known={known} />
                 </td>
               ))}
             </tr>

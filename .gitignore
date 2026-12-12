@@ -58,3 +58,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# the project-local Postgres cluster
+backend/.pgdata/

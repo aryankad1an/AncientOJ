@@ -6,7 +6,7 @@
  * the editor component only has to keep focus and state.
  */
 import { INLINE, MARK } from "./markdown";
-import { continueList, type Edit } from "./mdedit";
+import { breakQuote, continueList, type Edit } from "./mdedit";
 
 const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
 
@@ -155,6 +155,12 @@ export function enterAt(block: string, caret: number): Enter {
     before: block.slice(0, Math.max(lineStart - 1, 0)).replace(/\s+$/, ""),
     after: block.slice(lineEnd).replace(/^\s+/, ""),
   };
+}
+
+/** What Shift+Enter means at `caret`: a new line inside the block, carrying a quote's `>` so the line stays in the quote. */
+export function breakAt(block: string, caret: number): Enter {
+  const edit = breakQuote({ value: block, start: caret, end: caret });
+  return edit ? { k: "edit", edit } : { k: "newline" };
 }
 
 /* ---------------------------------------------------------- click to caret */

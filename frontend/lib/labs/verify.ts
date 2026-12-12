@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** The verifiers: what is wrong with the ranges, the format, the sums and the facts, said as what to do. */
 import type { Bound, Fact, Field, SumRule } from "./model";
 import { INT, nameList, repeatAt, whole } from "./quantities";

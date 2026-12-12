@@ -1,16 +1,17 @@
+// TBD in other phases: Orgs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import {
   ORG_ACCESS,
   ORG_KINDS,
-  orgByCode,
+  ORGANISATIONS,
   orgHref,
   problemsInOrg,
   type Org,
 } from "@/lib/content";
-import { setMembership, useOrgState, useOrgs, type Membership } from "@/lib/orgs";
+import { useJoined } from "@/lib/orgs";
 import { useUrlState } from "@/lib/urlstate";
 import { JoinControl } from "./JoinControl";
 import {
@@ -21,12 +22,10 @@ import {
   FeedRow,
   Field,
   FilterBar,
-  Popover,
   SectionBar,
   Segmented,
   SelectField,
   SubBar,
-  TextField,
   ToggleChip,
 } from "./ui";
 
@@ -35,8 +34,8 @@ const SORTS = ["largest", "a→z", "newest"] as const;
 /** The organisation directory. Every row states how you get in and offers the control for it. */
 export function OrgDirectory() {
   const { get, set } = useUrlState();
-  const orgs = useOrgs();
-  const { joined } = useOrgState();
+  const orgs = ORGANISATIONS;
+  const joined = useJoined();
 
   const kind = get("kind");
   const access = get("access");
@@ -52,7 +51,7 @@ export function OrgDirectory() {
       (o) =>
         (kind === "" || o.kind === kind) &&
         (access === "" || o.access === access) &&
-        (!mine || Boolean(joined[o.slug])),
+        (!mine || joined.has(o.slug)),
     );
     return out.sort((a, b) => {
       if (sort === "a→z") return a.name.localeCompare(b.name);
@@ -61,7 +60,7 @@ export function OrgDirectory() {
     });
   }, [orgs, joined, kind, access, mine, sort]);
 
-  const memberCount = orgs.filter((o) => joined[o.slug] === "member").length;
+  const memberCount = joined.size;
 
   return (
     <>
@@ -72,7 +71,9 @@ export function OrgDirectory() {
           active={[kind, access].filter(Boolean).length + (mine ? 1 : 0)}
           end={
             <>
-              <JoinByCode />
+              <BarButton disabled title="in progress">
+                join by code
+              </BarButton>
               <BarLink href="/orgs/new">new organisation</BarLink>
             </>
           }
@@ -113,7 +114,7 @@ export function OrgDirectory() {
 
       <Feed>
         {rows.map((o) => (
-          <OrgRow key={o.slug} org={o} standing={joined[o.slug]} />
+          <OrgRow key={o.slug} org={o} member={joined.has(o.slug)} />
         ))}
 
         {rows.length === 0 && (
@@ -137,7 +138,7 @@ export function OrgDirectory() {
 }
 
 /** One directory line: who they are, and the single control that changes that. */
-function OrgRow({ org, standing }: { org: Org; standing?: Membership }) {
+function OrgRow({ org, member }: { org: Org; member: boolean }) {
   const problems = problemsInOrg(org.slug).length;
 
   return (
@@ -158,81 +159,9 @@ function OrgRow({ org, standing }: { org: Org; standing?: Membership }) {
       }
       right={
         <span className="row__end">
-          <JoinControl org={org} standing={standing} />
+          <JoinControl org={org} member={member} />
         </span>
       }
     />
-  );
-}
-
-/** The other way in: a code someone pasted to you. */
-function JoinByCode() {
-  const [code, setCode] = useState("");
-  const [result, setResult] = useState<string | null>(null);
-  const { joined } = useOrgState();
-
-  const submit = () => {
-    const org = orgByCode(code);
-    if (!org) {
-      setResult("No organisation has that code. Check it with whoever sent it.");
-      return;
-    }
-    if (joined[org.slug] === "member") {
-      setResult(`You are already a member of ${org.name}.`);
-      return;
-    }
-    setMembership(org.slug, "member");
-    setResult(`Joined ${org.name}.`);
-    setCode("");
-  };
-
-  return (
-    <Popover
-      width={380}
-      align="end"
-      trigger={({ open, toggle }) => (
-        <BarButton
-          expanded={open}
-          onClick={() => {
-            setResult(null);
-            toggle();
-          }}
-        >
-          join by code ▾
-        </BarButton>
-      )}
-    >
-      {() => (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <label className="frm__row">
-            <span className="mono dim">Invite code</span>
-            <TextField
-              value={code}
-              onChange={(v) => {
-                setCode(v);
-                setResult(null);
-              }}
-              variant="mono"
-              placeholder="CORE-2026"
-              autoFocus
-            />
-          </label>
-
-          <div className="pop__foot">
-            <span className="mono dim frm__hint">
-              {result ?? "Codes are handed out by an organisation's admins."}
-            </span>
-            <BarButton on onClick={submit} disabled={code.trim() === ""}>
-              join
-            </BarButton>
-          </div>
-        </form>
-      )}
-    </Popover>
   );
 }

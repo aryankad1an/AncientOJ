@@ -1,0 +1,89 @@
+"""Every test starts from empty tables in a database of its own, never the real one."""
+
+import os
+
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://ancientoj@127.0.0.1:5433/ancientoj_test"
+)
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from app.core.config import BACKEND
+from app.core.db import Base, SessionLocal, engine
+from app.main import app
+from app.models import tables  # noqa: F401
+from app.services import accounts, blog, inbox
+
+assert (engine.url.database or "").endswith("_test"), "tests wipe the database they run on"
+
+
+ALEMBIC = Config(BACKEND / "alembic.ini")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema():
+    """The tables as the migrations make them, which is how the real ones are made."""
+    with engine.begin() as c:
+        c.execute(text("drop schema public cascade"))
+        c.execute(text("create schema public"))
+    command.upgrade(ALEMBIC, "head")
+
+
+@pytest.fixture(autouse=True)
+def clean(schema):
+    accounts.logins._failures.clear()
+    inbox.sends._failures.clear()
+    blog.forget_authors()
+    names = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    with engine.begin() as c:
+        c.execute(text(f"truncate {names} restart identity cascade"))
+
+
+@pytest.fixture
+def db():
+    with SessionLocal() as session:
+        yield session
+
+
+@pytest.fixture
+def anon():
+    return TestClient(app)
+
+
+@pytest.fixture
+def join():
+    """Signs somebody up and returns a client that is signed in as them."""
+
+    def make(handle: str) -> TestClient:
+        client = TestClient(app)
+        r = client.post(
+            "/auth/signup",
+            json={
+                "handle": handle,
+                "firstName": handle.title(),
+                "password": "correct horse",
+            },
+        )
+        assert r.status_code == 201, r.text
+        return client
+
+    return make
+
+
+@pytest.fixture
+def ann(join):
+    return join("ann")
+
+
+@pytest.fixture
+def bob(join):
+    return join("bob")
+
+
+@pytest.fixture
+def entry(ann):
+    return ann.post("/posts", json={"title": "Hello", "body": "First **entry**."}).json()

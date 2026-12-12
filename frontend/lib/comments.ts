@@ -1,37 +1,32 @@
 /**
- * Comments written here: a new one as the record the thread renders, a reply
- * put into its place, what is typed into each box, and which box is open.
- * Nothing is sent anywhere; the component above only draws what this keeps.
+ * The state around a thread: putting a comment in its place, what is typed
+ * into each box, and which box is open.
  */
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { now, type Comment } from "./content";
-import { parseMarkdown } from "./markdown";
-import { ACCOUNT } from "./profile";
+import type { Comment } from "./content";
 import { useDraft } from "./drafts";
 
-/** Ids only have to be unique within the page, since none of this is sent anywhere. */
-let seq = 0;
-
-export const newComment = (text: string): Comment => ({
-  id: `local-${++seq}`,
-  // authorship follows the account, not the display handle — see lib/profile
-  author: ACCOUNT,
-  date: now(),
-  up: 0,
-  down: 0,
-  body: parseMarkdown(text),
-  replies: [],
-});
-
-/** Rebuilds the branch down to `parentId` and leaves the rest of the tree alone. */
-export function withReply(list: Comment[], parentId: string, reply: Comment): Comment[] {
+/** Changes one comment, wherever in the tree it is. */
+export function withComment(
+  list: Comment[],
+  id: string,
+  change: (c: Comment) => Comment,
+): Comment[] {
   return list.map((c) =>
-    c.id === parentId
-      ? { ...c, replies: [...c.replies, reply] }
-      : { ...c, replies: withReply(c.replies, parentId, reply) },
+    c.id === id ? change(c) : { ...c, replies: withComment(c.replies, id, change) },
   );
+}
+
+/** Takes one comment out. It stays as a gap while something living answers it, as the API keeps it. */
+export function without(list: Comment[], id: string): Comment[] {
+  return list.flatMap((c) => {
+    const replies = without(c.replies, id);
+    const gone = c.deleted || c.id === id;
+    if (gone && replies.length === 0) return [];
+    return [gone ? { ...c, deleted: true, author: null, body: "", replies } : { ...c, replies }];
+  });
 }
 
 /*

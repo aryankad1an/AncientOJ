@@ -1,0 +1,258 @@
+"""What goes over the wire. Python names here, camelCase there."""
+
+import re
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, PlainSerializer, StringConstraints
+from pydantic.alias_generators import to_camel
+
+
+def _storable(s: str) -> str:
+    """Refuses what Postgres cannot keep: NUL, and half of a surrogate pair."""
+    if "\x00" in s:
+        raise ValueError("contains a character that cannot be stored")
+    try:
+        s.encode()
+    except UnicodeEncodeError:
+        raise ValueError("contains a character that cannot be stored") from None
+    return s
+
+
+HANDLE = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,22}[A-Za-z0-9_])")
+HANDLE_RULE = "2 to 24 letters, digits, dots, dashes or underscores, not ending in a dot or dash"
+
+
+def _handle(s: str) -> str:
+    if not HANDLE.fullmatch(s):
+        raise ValueError(HANDLE_RULE)
+    return s
+
+
+def _password(s: str) -> str:
+    if not 8 <= len(s) <= 128:
+        raise ValueError("8 to 128 characters")
+    return s
+
+
+def _one_line(s: str) -> str:
+    s = " ".join(s.split())
+    if not s:
+        raise ValueError("cannot be empty")
+    return s
+
+
+def text(min: int, max: int):
+    return Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=min, max_length=max),
+        AfterValidator(_storable),
+    ]
+
+
+Handle = Annotated[text(1, 24), AfterValidator(_handle)]
+Title = Annotated[text(1, 120), AfterValidator(_one_line)]
+Password = Annotated[str, AfterValidator(_storable), AfterValidator(_password)]
+Vote = Literal[-1, 0, 1]
+
+Iso = Annotated[
+    datetime,
+    PlainSerializer(
+        lambda d: d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str
+    ),
+]
+
+
+class Wire(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+# ------------------------------------------------------------------ accounts
+
+
+class SignUp(Wire):
+    handle: Handle
+    first_name: text(1, 40)
+    last_name: text(0, 40) = ""
+    password: Password
+
+
+class SignIn(Wire):
+    # not `Handle` and `Password`: wrong ones should read as wrong, not as badly formed
+    handle: text(1, 254)
+    password: Annotated[str, StringConstraints(max_length=1024), AfterValidator(_storable)]
+
+
+class PasswordChange(Wire):
+    # as at sign-in: a wrong one should read as wrong, not as badly formed
+    current: Annotated[str, StringConstraints(max_length=1024), AfterValidator(_storable)]
+    new: Password
+
+
+class HandleCheck(Wire):
+    handle: str
+    available: bool
+    # why not, when it is not
+    reason: str | None = None
+
+
+class ProfileEdit(Wire):
+    username: Handle
+    first_name: text(1, 40)
+    last_name: text(0, 40)
+    bio: text(0, 400)
+
+
+class ProfileOut(Wire):
+    username: str
+    first_name: str
+    last_name: str
+    joined: Iso
+    last_visit: Iso
+    avatar: str | None
+    bio: str
+    archive: str | None
+
+
+class MeOut(ProfileOut):
+    """Your own profile, with what only you learn about it."""
+
+    # who runs the site is not on show
+    operator: bool
+
+
+# ---------------------------------------------------------------------- blog
+
+
+class PostIn(Wire):
+    title: Title
+    body: text(1, 100_000)
+
+
+class PlacementIn(Wire):
+    """Where an operator puts an entry. Pinning one puts it on the home page too."""
+
+    home: bool
+    pinned: bool = False
+
+
+class CommentEdit(Wire):
+    body: text(1, 10_000)
+
+
+class CommentIn(CommentEdit):
+    parent: str | None = None
+
+
+class VoteIn(Wire):
+    value: Vote
+
+
+class Tally(Wire):
+    up: int
+    down: int
+    vote: Vote
+
+
+class PostOut(Tally):
+    code: str
+    title: str
+    author: str
+    date: Iso
+    edited: Iso | None
+    featured: bool
+    pinned: bool
+    body: str
+    mentions: list[str]
+    comments: int
+
+
+class CommentOut(Tally):
+    id: str
+    parent: str | None
+    author: str | None
+    date: Iso
+    edited: Iso | None
+    deleted: bool
+    body: str
+    mentions: list[str]
+    replies: list["CommentOut"]
+
+
+class AuthorCount(Wire):
+    handle: str
+    count: int
+
+
+class PostPage(Wire):
+    items: list[PostOut]
+    page: int
+    pages: int
+    total: int
+    authors: list[AuthorCount]
+
+
+# --------------------------------------------------------------------- inbox
+
+
+class Who(Wire):
+    """Somebody, as a line in a list shows them."""
+
+    handle: str
+    first_name: str
+    last_name: str
+    avatar: str | None
+
+
+AlertKind = Literal["mention", "comment", "reply"]
+
+
+class AlertOut(Wire):
+    id: str
+    kind: AlertKind
+    actor: Who
+    # the entry it happened under, and the comment, if it was one
+    post: str
+    title: str
+    comment: str | None
+    excerpt: str
+    date: Iso
+    read: bool
+
+
+class AlertPage(Wire):
+    items: list[AlertOut]
+    # whether there is more past the last one, asked for with `before`
+    more: bool
+
+
+class Unread(Wire):
+    alerts: int
+    messages: int
+
+
+class ReadUpTo(Wire):
+    up_to: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,18}$")]
+
+
+class MessageIn(Wire):
+    body: text(1, 4000)
+
+
+class MessageOut(Wire):
+    id: str
+    mine: bool
+    body: str
+    date: Iso
+
+
+class ChatOut(Wire):
+    peer: Who
+    last: MessageOut
+    unread: int
+
+
+class ChatPage(Wire):
+    peer: Who
+    items: list[MessageOut]
+    more: bool

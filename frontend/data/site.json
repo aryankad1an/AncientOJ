@@ -13,24 +13,20 @@
       "label": "Problemset"
     },
     {
-      "href": "/labs",
-      "label": "Labs"
+      "href": "/blog",
+      "label": "Blog"
     },
     {
       "href": "/edu",
       "label": "Edu"
     },
     {
-      "href": "/blog",
-      "label": "Blog"
-    },
-    {
-      "href": "/orgs",
-      "label": "Orgs"
-    },
-    {
       "href": "/profile",
       "label": "Profile"
+    },
+    {
+      "href": "/labs",
+      "label": "Labs"
     },
     {
       "href": "/help",

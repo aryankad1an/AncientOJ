@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** A small test file drawn inside the declared ranges, standing in until a judge runs the real script. */
 import type { Bound, Field } from "./model";
 import { boundMap, nameList, repeatAt, whole } from "./quantities";

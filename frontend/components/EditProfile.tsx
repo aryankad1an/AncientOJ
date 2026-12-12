@@ -1,63 +1,104 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, BarButton, FormFoot, FormGrid, FormRow, TextArea, TextField, useFilePicker } from "./ui";
-import { useProfile, resetProfile, saveProfile } from "@/lib/profile";
-import { initialsOf } from "@/lib/content";
+import { useRouter } from "next/navigation";
+import {
+  Avatar,
+  BarButton,
+  ErrorBox,
+  FormFoot,
+  FormGrid,
+  FormRow,
+  TextArea,
+  TextField,
+  toast,
+  useFilePicker,
+} from "./ui";
+import { HandleRow, handleProblem } from "./AccountFields";
+import { api } from "@/lib/api";
+import { initialsOf, type Profile } from "@/lib/content";
+import { remember, useHandleCheck } from "@/lib/handles";
+import { setMe, useSend } from "@/lib/session";
 
-/** A picture is inlined as a data URL, so anything large is refused up front. */
+/** The API's limits, checked here so nobody waits for an upload to be refused. */
 const MAX_AVATAR_BYTES = 512 * 1024;
+const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
-/** Editing the account. Saves to browser storage — see `lib/profile`. */
-export function EditProfile({ onDone }: { onDone: () => void }) {
-  const p = useProfile();
+/** Editing your own account. */
+export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: () => void }) {
+  const router = useRouter();
   const [username, setUsername] = useState(p.username);
   const [firstName, setFirstName] = useState(p.firstName);
   const [lastName, setLastName] = useState(p.lastName);
   const [bio, setBio] = useState(p.bio);
   const [avatar, setAvatar] = useState(p.avatar);
-  const [error, setError] = useState<string | null>(null);
+  /** a picture chosen but not sent yet */
+  const [picked, setPicked] = useState<File | null>(null);
+  const [bad, setBad] = useState<string | null>(null);
+  const { busy, error, send } = useSend();
 
   const initials = initialsOf({ firstName, lastName, username });
-  const problem =
-    username.trim() === ""
-      ? "a handle is required"
-      : /\s/.test(username.trim())
-        ? "a handle cannot contain spaces"
-        : null;
+  const check = useHandleCheck(username, p.username);
+  /** what is wrong, said once in the box; a field it names is edged. Emptying a
+   *  field that had something in it is a mistake to say, not a form unfinished. */
+  const problems = [
+    check.state === "empty" ? { on: "Handle", text: "a handle is required" } : handleProblem(check),
+    firstName.trim() === "" && { on: "First name", text: "a first name is required" },
+    bad && { on: "Picture", text: bad },
+    error && { text: error },
+  ];
+  const blocked = check.state === "empty" || handleProblem(check) !== null || firstName.trim() === "";
 
   const pick = (f: File | undefined) => {
     if (!f) return;
-    if (!f.type.startsWith("image/")) {
-      setError(`${f.name} is not an image`);
+    if (!PICTURES.includes(f.type)) {
+      setBad(`${f.name} is not a PNG, JPEG, GIF or WebP`);
       return;
     }
     if (f.size > MAX_AVATAR_BYTES) {
-      setError(
+      setBad(
         `${f.name} is ${Math.ceil(f.size / 1024)} kB — the limit is ${MAX_AVATAR_BYTES / 1024} kB`,
       );
       return;
     }
-    const r = new FileReader();
-    r.onload = () => {
-      setError(null);
-      setAvatar(String(r.result));
-    };
-    r.onerror = () => setError(`could not read ${f.name}`);
-    r.readAsDataURL(f);
+    setBad(null);
+    setPicked(f);
+    setAvatar(URL.createObjectURL(f));
   };
-  const picker = useFilePicker({ accept: "image/*", onFiles: ([f]) => pick(f) });
+  const picker = useFilePicker({ accept: PICTURES.join(","), onFiles: ([f]) => pick(f) });
 
   const save = () => {
-    if (problem) return;
-    saveProfile({
-      username: username.trim(),
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      bio: bio.trim(),
-      avatar,
+    if (blocked) return;
+    send(async () => {
+      let saved = await api.saveProfile({
+        username: username.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        bio: bio.trim(),
+      });
+      // the name has changed already, whatever becomes of the picture
+      setMe(saved);
+      if (saved.username !== p.username) {
+        remember({ handle: p.username, available: true, reason: null });
+        remember({ handle: saved.username, available: false, reason: "that handle is taken" });
+      }
+      // one line for one press, saying as much as was saved
+      let said = "Profile saved";
+      try {
+        if (picked) {
+          saved = await api.setAvatar(picked);
+          said = "Profile and picture saved";
+        } else if (p.avatar && !avatar) {
+          saved = await api.dropAvatar();
+          said = "Profile saved, picture removed";
+        }
+        setMe(saved);
+      } finally {
+        toast(said);
+        router.refresh();
+      }
+      onDone();
     });
-    onDone();
   };
 
   return (
@@ -67,38 +108,43 @@ export function EditProfile({ onDone }: { onDone: () => void }) {
         {picker.input}
         <div className="edit__picacts">
           <BarButton onClick={picker.open}>upload picture</BarButton>
-          {avatar && <BarButton onClick={() => setAvatar(null)}>use initials</BarButton>}
+          {avatar && (
+            <BarButton
+              onClick={() => {
+                setAvatar(null);
+                setPicked(null);
+              }}
+            >
+              use initials
+            </BarButton>
+          )}
         </div>
       </div>
 
       <FormGrid>
-        <FormRow label="Handle">
-          <TextField value={username} onChange={setUsername} variant="mono" />
-        </FormRow>
-        <FormRow label="First name">
-          <TextField value={firstName} onChange={setFirstName} />
+        <HandleRow
+          value={username}
+          onChange={setUsername}
+          check={check}
+          hint="what you sign in with"
+          bad={check.state === "empty"}
+        />
+        <FormRow label="First name" bad={firstName.trim() === ""}>
+          <TextField value={firstName} onChange={setFirstName} maxLength={40} />
         </FormRow>
         <FormRow label="Last name">
-          <TextField value={lastName} onChange={setLastName} />
+          <TextField value={lastName} onChange={setLastName} maxLength={40} />
         </FormRow>
         <FormRow label="Bio">
-          <TextArea rows={3} value={bio} onChange={setBio} />
+          <TextArea rows={3} value={bio} onChange={setBio} maxLength={400} />
         </FormRow>
       </FormGrid>
 
-      <FormFoot note={error ?? problem ?? "changes save when you are done"}>
-        <BarButton
-          onClick={() => {
-            resetProfile();
-            onDone();
-          }}
-          title="discard every change"
-        >
-          revert
-        </BarButton>
+      <ErrorBox problems={problems} />
+      <FormFoot note="changes save when you are done">
         <BarButton onClick={onDone}>cancel</BarButton>
-        <BarButton on onClick={save} disabled={Boolean(problem)}>
-          save
+        <BarButton on onClick={save} disabled={busy || blocked}>
+          {busy ? "saving…" : "save"}
         </BarButton>
       </FormFoot>
     </div>

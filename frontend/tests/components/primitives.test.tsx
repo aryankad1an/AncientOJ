@@ -1,0 +1,119 @@
+/** The primitives the inbox brought: a count, a marked row, paging by "before", a conversation, a choice of pages. */
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ChatLine, ChatLog, Count, countText, Feed, FeedMore, FeedRow, Segmented } from "@/components/ui";
+
+describe("Count", () => {
+  const label = (n: number) => `${n} unread`;
+
+  it.each([
+    [1, "1"],
+    [99, "99"],
+    [100, "99+"],
+    [5000, "99+"],
+  ])("writes %i as %s", (n, said) => {
+    expect(countText(n)).toBe(said);
+    render(<Count n={n} label={label} />);
+    expect(screen.getByLabelText(`${n} unread`)).toHaveTextContent(said);
+  });
+
+  it("is not there at none", () => {
+    const { container } = render(<Count n={0} label={label} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("is a new element when what it says changes, so it steps up again", () => {
+    const { rerender } = render(<Count n={2} label={label} />);
+    const first = screen.getByLabelText("2 unread");
+    rerender(<Count n={3} label={label} />);
+    expect(screen.getByLabelText("3 unread")).not.toBe(first);
+    const third = screen.getByLabelText("3 unread");
+    rerender(<Count n={3} label={label} />);
+    expect(screen.getByLabelText("3 unread")).toBe(third);
+  });
+});
+
+describe("FeedRow", () => {
+  it("is marked only when asked", () => {
+    render(
+      <Feed>
+        <FeedRow lead="1" title="new" marked />
+        <FeedRow lead="2" title="old" />
+      </Feed>,
+    );
+    const rows = [...document.querySelectorAll(".row")];
+    expect(rows.map((r) => r.hasAttribute("data-marked"))).toEqual([true, false]);
+  });
+});
+
+describe("FeedMore", () => {
+  it("asks for more, and cannot be pressed twice while it does", async () => {
+    const more = vi.fn();
+    const { rerender } = render(<FeedMore more busy={false} error={null} onMore={more} />);
+    await userEvent.click(screen.getByRole("button", { name: "older" }));
+    expect(more).toHaveBeenCalledTimes(1);
+    rerender(<FeedMore more busy error={null} onMore={more} />);
+    expect(screen.getByRole("button", { name: "fetching…" })).toBeDisabled();
+  });
+
+  it("says why, and is gone when there is nothing more", () => {
+    const { container, rerender } = render(<FeedMore more={false} busy={false} error="no answer" onMore={() => {}} />);
+    expect(screen.getByText("no answer")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<FeedMore more={false} busy={false} error={null} onMore={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("a conversation", () => {
+  it("sets each line on its writer's side, with when it was said", () => {
+    render(
+      <ChatLog count={2}>
+        <ChatLine mine={false} date="2026-12-01T10:00:00Z">hi</ChatLine>
+        <ChatLine mine date="2026-12-01T10:01:00Z">hello</ChatLine>
+      </ChatLog>,
+    );
+    const lines = [...document.querySelectorAll(".chat__line")];
+    expect(lines.map((l) => [l.querySelector(".chat__body")!.textContent, l.getAttribute("data-mine")])).toEqual([
+      ["hi", "false"],
+      ["hello", "true"],
+    ]);
+    expect(lines[1].querySelector("time")).toHaveAttribute("dateTime", "2026-12-01T10:01:00Z");
+  });
+
+  it("keeps its newest line in view as lines come", () => {
+    const seen = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { rerender } = render(<ChatLog count={1}>{null}</ChatLog>);
+    expect(seen).toHaveBeenCalledTimes(1);
+    rerender(<ChatLog count={1}>{null}</ChatLog>);
+    expect(seen).toHaveBeenCalledTimes(1);
+    rerender(<ChatLog count={2}>{null}</ChatLog>);
+    expect(seen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Segmented", () => {
+  it("is buttons that choose, by default", async () => {
+    const chose = vi.fn();
+    render(<Segmented options={["newest", "top"] as const} value="newest" onChange={chose} />);
+    await userEvent.click(screen.getByRole("button", { name: "top" }));
+    expect(chose).toHaveBeenCalledExactlyOnceWith("top");
+  });
+
+  it("is links with href, each saying what it likes", () => {
+    render(
+      <Segmented
+        options={["a", "b"] as const}
+        value="a"
+        href={(o) => `/${o}`}
+        label={(o) => o.toUpperCase()}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("href", "/a");
+    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("data-on", "true");
+    fireEvent.click(screen.getByRole("link", { name: "B" }));
+    expect(screen.getByRole("link", { name: "B" })).toHaveAttribute("data-on", "true");
+    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("aria-current", "page");
+  });
+});

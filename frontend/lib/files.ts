@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** The pictures a project carries. Reading and validating live here, not in the upload surface. */
 "use client";
 

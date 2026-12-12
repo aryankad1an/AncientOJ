@@ -2,7 +2,7 @@ import { BarLink } from "@/components/ui";
 
 export const metadata = { title: "Not found — AncientOJ" };
 
-/** Any address nothing answers to: a handle nobody holds, a problem that was never set. */
+/** Any address nothing answers to: a handle nobody holds, a page that never was. */
 export default function NotFound() {
   return (
     <div className="done">
@@ -15,7 +15,6 @@ export default function NotFound() {
         <BarLink href="/" on>
           home
         </BarLink>
-        <BarLink href="/problemset">problemset</BarLink>
         <BarLink href="/blog">blog</BarLink>
         <BarLink href="/help">help</BarLink>
       </div>

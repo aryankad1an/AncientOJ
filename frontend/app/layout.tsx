@@ -4,6 +4,7 @@ import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
 import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
+import { Toaster } from "@/components/ui/Toast";
 import { SITE } from "@/lib/content";
 
 const sans = Archivo({
@@ -16,7 +17,8 @@ const sans = Archivo({
 /** one display serif, used by the wordmark and by entry titles */
 const brand = Playfair_Display({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  // variable, not ["400", "500"]: Google serves those as /l/font?…&… URLs, which Turbopack cannot parse
+  weight: "variable",
   variable: "--font-brand",
   display: "swap",
 });
@@ -46,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
             <Footer />
           </div>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

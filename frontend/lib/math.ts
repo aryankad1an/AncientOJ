@@ -164,7 +164,17 @@ function lex(src: string): Tok[] {
 
 /* ------------------------------------------------------------------ parser */
 
-type Cursor = { toks: Tok[]; at: number };
+type Cursor = { toks: Tok[]; at: number; depth: number };
+
+/**
+ * How far notation may nest. Far past any formula, and well short of the stack:
+ * the source is a stranger's, and one that overflowed would take the page with it.
+ */
+const MAX_DEPTH = 100;
+
+/** A table's own entry: `\constructor` names something every object has. */
+const own = <T,>(table: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
 
 const peek = (c: Cursor) => c.toks[c.at];
 
@@ -178,7 +188,13 @@ function argument(c: Cursor): MathNode[] {
     if (peek(c)?.k === "close") c.at += 1;
     return body;
   }
+  if (c.depth >= MAX_DEPTH) {
+    c.at += 1;
+    return [];
+  }
+  c.depth += 1;
   const one = atom(c);
+  c.depth -= 1;
   return one ? [one] : [];
 }
 
@@ -235,9 +251,11 @@ function atom(c: Cursor): MathNode | null {
   if (name === "quad" || name === "qquad") return { k: "space", wide: true };
   if (name === "!") return null; // a negative thin space has no place here
 
-  if (BIG[name]) return { k: "sym", t: BIG[name], big: true };
-  if (NAMES.has(name)) return { k: "txt", t: MACROS[name] ?? name };
-  if (MACROS[name]) return sym(MACROS[name]);
+  const big = own(BIG, name);
+  if (big) return { k: "sym", t: big, big: true };
+  if (NAMES.has(name)) return { k: "txt", t: name };
+  const macro = own(MACROS, name);
+  if (macro) return sym(macro);
 
   // unknown: set what was typed, upright, rather than drop it
   return { k: "txt", t: name };
@@ -249,14 +267,16 @@ function delim(c: Cursor, closing = false): string {
   if (!tok) return "";
   c.at += 1;
   const table = closing ? FENCE_CLOSE : FENCE_OPEN;
-  if (tok.k === "chr") return table[tok.v] ?? MACROS[tok.v] ?? tok.v;
-  if (tok.k === "cmd") return table[`\\${tok.v}`] ?? MACROS[tok.v] ?? tok.v;
+  if (tok.k === "chr") return own(table, tok.v) ?? tok.v;
+  if (tok.k === "cmd") return own(table, `\\${tok.v}`) ?? own(MACROS, tok.v) ?? tok.v;
   return "";
 }
 
 /** A run of atoms, with `^` and `_` folded onto the atom before them. */
 function row(c: Cursor, inGroup = false, untilRight = false): MathNode[] {
   const out: MathNode[] = [];
+  if (c.depth >= MAX_DEPTH) return out;
+  c.depth += 1;
 
   while (c.at < c.toks.length) {
     const tok = peek(c) as Tok;
@@ -281,12 +301,13 @@ function row(c: Cursor, inGroup = false, untilRight = false): MathNode[] {
     if (c.at === before) c.at += 1; // never spin on a token nothing consumed
   }
 
+  c.depth -= 1;
   return out;
 }
 
 /** `x^2 + \frac{n}{2}` as a tree. */
 export function parseMath(src: string): MathNode[] {
-  return row({ toks: lex(src), at: 0 });
+  return row({ toks: lex(src), at: 0, depth: 0 });
 }
 
 /* -------------------------------------------------------------- plain text */

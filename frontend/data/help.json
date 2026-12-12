@@ -105,6 +105,7 @@
             "`⌘B` bold, `⌘I` italic, `⌘E` inline code, `⌘K` link (ctrl on Windows and Linux)",
             "press a tool again on marked text to take the mark off",
             "`↵` in a list or a quote carries the marker to the next line; `↵` on an empty item ends the list",
+            "`⇧↵` in a quote is a new line that stays in the quote; on an empty `> ` line it starts a second paragraph inside it",
             "`⌘↵` sends a comment, or publishes an entry once it has a title",
             "`esc` closes a comment box — the draft stays for when you reopen it"
           ],

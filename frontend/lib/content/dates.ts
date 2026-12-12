@@ -6,16 +6,17 @@ const when = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : 
 /** Today, as the data stores a day: `2026-09-28`. */
 export const today = () => new Date().toISOString().slice(0, 10);
 
-/** Now, to the second, as the data stores a moment: `2026-09-28T14:03:00Z`. */
-export const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export const fmt = (iso: string) =>
-  when(iso).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+/**
+ * A date as a reader sees it: `24 Sep 2026`. Spelled out here rather than by
+ * `toLocaleDateString`: Node says "Sept" where Safari says "Sep", and text that
+ * differs between server and browser fails hydration.
+ */
+export const fmt = (iso: string) => {
+  const d = when(iso);
+  return `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
 
 /**
  * How long ago, as a reader says it. A moment reads "just now", "12 minutes

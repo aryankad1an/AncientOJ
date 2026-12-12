@@ -1,3 +1,4 @@
+// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 /**
  * The judge client — the seam: nothing else knows how a verdict is produced.
  *
@@ -12,6 +13,9 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 /** Which side answers a call: the named judge, or the local one. */
 const REMOTE = API !== "";
+
+/** Whether there is a judge to ask. The local one only makes verdicts up, so it is not offered. */
+export const JUDGE_READY = REMOTE;
 
 /** Case id reserved for a run against the reader's own input. */
 export const CUSTOM = "custom";

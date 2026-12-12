@@ -1,0 +1,102 @@
+/** The things the tests pass around, and how they stand up a page. */
+import { act } from "react";
+import type { Comment, Post, PostHead, PostPage, Profile } from "@/lib/content";
+import { setMe } from "@/lib/session";
+
+export const profile = (over: Partial<Profile> = {}): Profile => ({
+  username: "ann",
+  firstName: "Ann",
+  lastName: "Lee",
+  joined: "2026-01-05T10:00:00Z",
+  lastVisit: "2026-02-05T10:00:00Z",
+  avatar: null,
+  bio: "",
+  ...over,
+});
+
+export const post = (over: Partial<Post> = {}): Post => ({
+  code: "AOJ-B029",
+  title: "A title",
+  author: "bob",
+  date: "2026-01-10T10:00:00Z",
+  edited: null,
+  featured: false,
+  pinned: false,
+  body: "First words.",
+  mentions: [],
+  comments: 0,
+  up: 5,
+  down: 2,
+  vote: 0,
+  ...over,
+});
+
+/** An entry as a list has it while it is closed. */
+export const head = (over: Partial<PostHead> = {}): PostHead => {
+  const { body, ...rest } = post();
+  return { ...rest, excerpt: body, ...over };
+};
+
+export const comment = (over: Partial<Comment> = {}): Comment => ({
+  id: "1",
+  parent: null,
+  author: "bob",
+  deleted: false,
+  date: "2026-01-11T10:00:00Z",
+  edited: null,
+  body: "A remark.",
+  mentions: [],
+  up: 1,
+  down: 0,
+  vote: 0,
+  replies: [],
+  ...over,
+});
+
+export const pageOf = (items: Post[], over: Partial<PostPage> = {}): PostPage => ({
+  items,
+  page: 1,
+  pages: 1,
+  total: items.length,
+  authors: [],
+  ...over,
+});
+
+/** Who the browser thinks is reading: somebody, or nobody. */
+export const reader = (who: Profile | null) => act(() => setMe(who));
+
+/** A promise to be settled by hand, for looking at what happens meanwhile. */
+export function later<T>() {
+  let answer!: (v: T) => void;
+  let refuse!: (e: unknown) => void;
+  const promise = new Promise<T>((a, r) => {
+    answer = a;
+    refuse = r;
+  });
+  return { promise, answer, refuse };
+}
+
+/** The Markdown editor as a plain box: the real one is a page of `contenteditable`. */
+export function MarkdownEditor({
+  label,
+  value,
+  onChange,
+  placeholder,
+  onKeyDown,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  onKeyDown?: React.KeyboardEventHandler;
+}) {
+  return (
+    <textarea
+      aria-label={label}
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
+    />
+  );
+}

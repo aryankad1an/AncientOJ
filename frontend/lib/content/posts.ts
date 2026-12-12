@@ -1,23 +1,13 @@
-/** The blog archive and the arithmetic every entry and comment shares. */
-import postsJson from "@/data/posts.json";
-import { countBy } from "./count";
-import type { Comment, Post, Tally } from "./model";
+/** Naming entries, and counting what is under one. */
+import type { Comment } from "./model";
 
-export const POSTS = postsJson as Post[];
+/** `AOJ-B029` as a reader sees it, `B029`, and as an address spells it, `b029`. */
+export const entryNo = (code: string) => code.replace("AOJ-", "");
+export const entrySlug = (code: string) => entryNo(code).toLowerCase();
 
-/** Everything flagged for the front page, newest first. */
-export const FEATURED = POSTS.filter((p) => p.featured).sort((a, b) =>
-  b.date.localeCompare(a.date),
-);
+/** The entry, open, on the blog. */
+export const entryHref = (code: string) => `/blog?read=${entrySlug(code)}`;
 
-/** Who to offer in a filter — only authors the list can actually filter down to. */
-export const POST_AUTHORS = Array.from(new Set(POSTS.map((p) => p.author))).sort();
-
-export const POSTS_PER_AUTHOR = countBy(POSTS, (p) => p.author);
-
-/** Up less down: what "top" sorts by, since it is the number a reader can see. */
-export const net = (t: Tally) => t.up - t.down;
-
-/** Every comment in a thread, replies included. */
+/** Every comment in a thread, replies included. One that was deleted is only a gap. */
 export const countComments = (list: Comment[]): number =>
-  list.reduce((n, c) => n + 1 + countComments(c.replies), 0);
+  list.reduce((n, c) => n + (c.deleted ? 0 : 1) + countComments(c.replies), 0);

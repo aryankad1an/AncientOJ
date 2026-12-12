@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
 import { cx } from "@/lib/cx";
 import { useCopy } from "@/lib/clipboard";
@@ -13,6 +13,8 @@ export function FormRow({
   label,
   hint,
   as = "label",
+  bad = false,
+  live = false,
   children,
 }: {
   label: string;
@@ -20,28 +22,57 @@ export function FormRow({
   hint?: ReactNode;
   /** `group` for a control a `label` cannot own — a menu is a button, not an input */
   as?: "label" | "group";
+  /** what is in it would be refused: the field is edged in the accent */
+  bad?: boolean;
+  /** the hint answers what is typed, so a screen reader hears it change */
+  live?: boolean;
   children: ReactNode;
 }) {
   const inside = (
     <>
       <span className="mono dim">{label}</span>
       {children}
-      {hint && <span className="mono dim frm__hint">{hint}</span>}
+      {(hint || live) && (
+        <span className="mono dim frm__hint" aria-live={live ? "polite" : undefined}>
+          {hint}
+        </span>
+      )}
     </>
   );
 
   return as === "label" ? (
-    <label className="frm__row">{inside}</label>
+    <label className="frm__row" data-bad={bad || undefined}>
+      {inside}
+    </label>
   ) : (
-    <div className="frm__row" role="group" aria-label={label}>
+    <div className="frm__row" role="group" aria-label={label} data-bad={bad || undefined}>
       {inside}
     </div>
   );
 }
 
-/** A stack of rows. `cols` puts short fields side by side once there is room. */
-export function FormGrid({ cols = false, children }: { cols?: boolean; children: ReactNode }) {
-  return <div className={cx("frm", cols && "frm--cols")}>{children}</div>;
+/**
+ * A stack of rows. `cols` puts short fields side by side once there is room.
+ * `legend` makes the stack a group of its own, named and ruled off from the
+ * rest, for fields that must not be mistaken for each other.
+ */
+export function FormGrid({
+  cols = false,
+  legend,
+  children,
+}: {
+  cols?: boolean;
+  legend?: string;
+  children: ReactNode;
+}) {
+  const grid = <div className={cx("frm", cols && "frm--cols")}>{children}</div>;
+  if (!legend) return grid;
+  return (
+    <fieldset className="frm__set">
+      <legend className="mono frm__legend">{legend}</legend>
+      {grid}
+    </fieldset>
+  );
 }
 
 type TextProps = {
@@ -61,6 +92,13 @@ export function TextField({
   variant = "text",
   ...rest
 }: TextProps & {
+  type?: "text" | "password";
+  /** what a password manager goes by */
+  name?: string;
+  autoComplete?: string;
+  autoCapitalize?: string;
+  required?: boolean;
+  minLength?: number;
   /** what Enter does in a field that is finished by it, like a rename */
   onEnter?: () => void;
 }) {
@@ -75,6 +113,45 @@ export function TextField({
       }}
       {...rest}
     />
+  );
+}
+
+/**
+ * A password, hidden until it is asked to be seen. It is set in mono, which
+ * tells l from 1, and which keeps a spelling checker from reading what is shown.
+ */
+export function PasswordField(
+  props: Pick<TextProps, "value" | "onChange" | "maxLength"> & {
+    name?: string;
+    autoComplete: "current-password" | "new-password";
+  },
+) {
+  const [shown, setShown] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+
+  // sent hidden, so a browser never remembers it among ordinary text
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    const hide = () => setShown(false);
+    form?.addEventListener("submit", hide);
+    return () => form?.removeEventListener("submit", hide);
+  }, []);
+
+  return (
+    <span className="frm__join" ref={box}>
+      <TextField
+        {...props}
+        type={shown ? "text" : "password"}
+        variant="mono"
+        autoCapitalize="none"
+      />
+      <BarButton
+        onClick={() => setShown((s) => !s)}
+        title={shown ? "hide the password" : "show the password"}
+      >
+        {shown ? "hide" : "show"}
+      </BarButton>
+    </span>
   );
 }
 
@@ -107,7 +184,7 @@ export function StaticField({ value, copy = false }: { value: string; copy?: boo
   const clip = useCopy(value);
 
   return (
-    <span className="frm__fixed">
+    <span className="frm__join frm__fixed">
       <input
         className="frm__in frm__in--mono"
         readOnly
@@ -151,8 +228,8 @@ export function NumberField({
   );
 }
 
-/** The foot of a form: what is stopping it on the left, the buttons on the right. */
-export function FormFoot({ note, children }: { note: ReactNode; children: ReactNode }) {
+/** The foot of a form: a word about sending on the left, the buttons on the right. */
+export function FormFoot({ note, children }: { note?: ReactNode; children: ReactNode }) {
   return (
     <div className="frm__foot">
       <span className="mono dim">{note}</span>

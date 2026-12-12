@@ -1,3 +1,4 @@
+// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -24,6 +25,7 @@ import {
   type FullProblem,
   type VerdictCode,
 } from "@/lib/content";
+import { JUDGE_READY } from "@/lib/judge";
 import { useJudgeRunner, useSolutionDraft } from "@/lib/solution";
 
 export type Status = { verdict: VerdictCode | null; busy: boolean };
@@ -63,6 +65,7 @@ export function Workbench({
      the reader is not looking. */
   const send = useCallback(
     (what: "run" | "submit", src: string, langId: string) => {
+      if (!JUDGE_READY) return;
       setSheet(true);
       void (what === "run" ? judge.doRun(src, langId) : judge.doSubmit(src, langId));
     },
@@ -94,16 +97,16 @@ export function Workbench({
           <>
             <BarButton
               onClick={() => send("run", source, language.id)}
-              disabled={busy !== null}
-              title="⌘↵"
+              disabled={busy !== null || !JUDGE_READY}
+              title={JUDGE_READY ? "⌘↵" : "in progress"}
             >
               {busy === "run" ? "running…" : useCustom ? "run input" : "run samples"}
             </BarButton>
             <BarButton
               on
               onClick={() => send("submit", source, language.id)}
-              disabled={busy !== null}
-              title="⇧⌘↵"
+              disabled={busy !== null || !JUDGE_READY}
+              title={JUDGE_READY ? "⇧⌘↵" : "in progress"}
             >
               {busy === "submit" ? "judging…" : "submit"}
             </BarButton>
@@ -124,8 +127,8 @@ export function Workbench({
         </BarButton>
         <BarButton
           onClick={() => file.pick("submit")}
-          disabled={busy !== null}
-          title="choose a file and submit it"
+          disabled={busy !== null || !JUDGE_READY}
+          title={JUDGE_READY ? "choose a file and submit it" : "in progress"}
         >
           submit file
         </BarButton>
@@ -190,7 +193,7 @@ export function Workbench({
         ) : latest ? (
           <VerdictMark code={latest} full />
         ) : (
-          <span className="mono dim">not run yet</span>
+          <span className="mono dim">{JUDGE_READY ? "not run yet" : "judging is in progress"}</span>
         )}
         <span className="wb__status-end">
           {judge.submissions.length > 0 && (
@@ -223,12 +226,14 @@ export function Workbench({
           hint={language.extensions.slice(0, 3).join("  ")}
           onFile={(f) => void file.take(f, "load")}
         />
-        <DropZone
-          label="load and submit"
-          hint="straight to the judge"
-          tone="go"
-          onFile={(f) => void file.take(f, "submit")}
-        />
+        {JUDGE_READY && (
+          <DropZone
+            label="load and submit"
+            hint="straight to the judge"
+            tone="go"
+            onFile={(f) => void file.take(f, "submit")}
+          />
+        )}
       </DropZones>
     </div>
   );

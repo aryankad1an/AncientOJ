@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   BarButton,
   BarLink,
@@ -10,11 +11,13 @@ import {
   MarkdownEditor,
   PageBar,
   SectionBar,
+  toast,
 } from "./ui";
-import { now, slugify, type Post } from "@/lib/content";
-import { excerpt, parseMarkdown, readingMinutes, words } from "@/lib/markdown";
-import { ACCOUNT } from "@/lib/profile";
-import { addPost, draftCode, hasDraft, usePostDraft, usePublished } from "@/lib/posts";
+import { api } from "@/lib/api";
+import { entryHref, entryNo, type Post } from "@/lib/content";
+import { readingMinutes, words } from "@/lib/markdown";
+import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
+import { useSend } from "@/lib/session";
 
 /**
  * Grows the title's box to its text where `field-sizing` is not supported. A
@@ -27,14 +30,23 @@ const fitTitle = (el: HTMLTextAreaElement | null) => {
 };
 
 /**
- * Writing a blog entry. Title and body are one draft that survives a
- * reload, and the entry it builds is a real `Post`, so it renders through the
- * same row as everything already in the archive.
+ * Writing a blog entry, or changing `entry`. A new one is a draft that
+ * survives a reload; a change is only kept once it is saved.
  */
-export function PostEditor() {
-  const { value: draft, patch, reset, ready } = usePostDraft();
-  const published = usePublished();
+export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) {
+  const router = useRouter();
+  const stored = usePostDraft();
+  const [changed, setChanged] = useState<PostDraft>({
+    title: entry?.title ?? "",
+    body: entry?.body ?? "",
+  });
   const [filed, setFiled] = useState<Post | null>(null);
+  const { busy, error, send } = useSend();
+
+  const draft = entry ? changed : stored.value;
+  const patch = entry
+    ? (p: Partial<PostDraft>) => setChanged((d) => ({ ...d, ...p }))
+    : stored.patch;
 
   const title = draft.title.trim();
   const count = words(draft.body);
@@ -44,40 +56,35 @@ export function PostEditor() {
 
   const publish = () => {
     if (missing) return;
-    const code = draftCode(published);
-    const content = parseMarkdown(draft.body);
-    const post: Post = {
-      code,
-      slug: `${code.toLowerCase()}-${slugify(title)}`,
-      title,
-      // authorship follows the account, not the display handle — see lib/profile
-      author: ACCOUNT,
-      // to the second, as the archive's entries are, so it can read "just now"
-      date: now(),
-      up: 0,
-      down: 0,
-      featured: false,
-      excerpt: excerpt(content),
-      content,
-      comments: [],
-    };
-    addPost(post);
-    reset();
-    setFiled(post);
-    // the form was long; the confirmation replaces it from the top
-    window.scrollTo({ top: 0 });
+    send(async () => {
+      if (entry) {
+        const saved = await api.savePost(entry.code, { title, body: draft.body });
+        toast("Entry saved");
+        router.push(entryHref(saved.code));
+        router.refresh();
+        return;
+      }
+      const post = await api.publish({ title, body: draft.body });
+      stored.reset();
+      setFiled(post);
+      toast(`Published ${entryNo(post.code)}`);
+      // lists already visited do not have it
+      router.refresh();
+      // the form was long; the confirmation replaces it from the top
+      window.scrollTo({ top: 0 });
+    });
   };
 
   if (filed) {
     return (
       <div className="done">
-        <span className="mono dim">Published · {filed.code.replace("AOJ-", "")}</span>
+        <span className="mono dim">Published · {entryNo(filed.code)}</span>
         <h1 className="pgtitle">{filed.title}</h1>
         <p className="pcard__bio">
           It is at the top of the blog, and listed on your profile.
         </p>
         <div className="done__acts">
-          <BarLink href={`/blog?read=${filed.code.replace("AOJ-", "").toLowerCase()}`} on>
+          <BarLink href={entryHref(filed.code)} on>
             read it on the blog
           </BarLink>
           <BarLink href="/profile">your profile</BarLink>
@@ -89,9 +96,15 @@ export function PostEditor() {
 
   return (
     <>
-      <PageBar back={{ href: "/blog", label: "blog" }}>
-        <span className="mono dim">new entry</span>
-        <span className="mono dim">{ready ? "draft saved as you type" : "reading any saved draft…"}</span>
+      <PageBar back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}>
+        <span className="mono dim">{entry ? `editing ${entryNo(entry.code)}` : "new entry"}</span>
+        <span className="mono dim">
+          {entry
+            ? "not saved until you say so"
+            : stored.ready
+              ? "draft saved as you type"
+              : "reading any saved draft…"}
+        </span>
       </PageBar>
 
       <Block>
@@ -139,19 +152,30 @@ export function PostEditor() {
 
       <Block>
         <FormFoot
-          note={missing ? `still needs ${missing}` : `ready · published as ${ACCOUNT} · ⌘↵ publishes`}
+          note={
+            error ??
+            (missing
+              ? `still needs ${missing}`
+              : entry
+                ? "ready · ⌘↵ saves"
+                : `ready · published as ${handle} · ⌘↵ publishes`)
+          }
         >
-          <ConfirmButton
-            onConfirm={reset}
-            question="Discard this draft?"
-            detail="The title and body both go. This cannot be undone."
-            confirm="discard"
-            disabled={!hasDraft(draft)}
-          >
-            discard
-          </ConfirmButton>
-          <BarButton on onClick={publish} disabled={Boolean(missing)}>
-            publish entry
+          {entry ? (
+            <BarLink href={entryHref(entry.code)}>cancel</BarLink>
+          ) : (
+            <ConfirmButton
+              onConfirm={stored.reset}
+              question="Discard this draft?"
+              detail="The title and body both go. This cannot be undone."
+              confirm="discard"
+              disabled={!hasDraft(draft)}
+            >
+              discard
+            </ConfirmButton>
+          )}
+          <BarButton on onClick={publish} disabled={busy || Boolean(missing)}>
+            {busy ? "sending…" : entry ? "save entry" : "publish entry"}
           </BarButton>
         </FormFoot>
       </Block>

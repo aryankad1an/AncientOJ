@@ -1,12 +1,10 @@
-/** The problemset: the list, the statements behind it, and the lookups the pages make. */
-import problemsJson from "@/data/problems.json";
-import statementsJson from "@/data/statements.json";
+// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
+/** The problemset: the list, and the lookups the pages make. */
 import { countBy } from "./count";
-import type { FullProblem, Problem, ProblemStatement } from "./model";
+import type { Problem } from "./model";
 
-export const PROBLEMS = problemsJson as Problem[];
-
-const STATEMENTS = statementsJson as Record<string, ProblemStatement>;
+/** None, until the problemset is built and the API has them. */
+export const PROBLEMS: Problem[] = [];
 
 /** Organisation slugs that have published at least one problem. */
 export const ORGS = Array.from(
@@ -22,16 +20,6 @@ export const problemSlug = (code: string) =>
   code.replace(/^AOJ-/, "").toLowerCase();
 
 export const problemHref = (code: string) => `/problemset/${problemSlug(code)}`;
-
-/** The problem page's only lookup. Returns null so the route can 404 cleanly. */
-export function findProblem(slug: string): FullProblem | null {
-  const wanted = slug.toLowerCase();
-  const problem = PROBLEMS.find((p) => problemSlug(p.code) === wanted);
-  if (!problem) return null;
-  const statement = STATEMENTS[problem.code];
-  if (!statement) return null;
-  return { ...problem, ...statement };
-}
 
 export const problemsBy = (author: string) =>
   PROBLEMS.filter((p) => p.author === author);

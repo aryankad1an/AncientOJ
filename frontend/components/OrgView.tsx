@@ -1,3 +1,4 @@
+// TBD in other phases: Orgs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { JoinControl } from "./JoinControl";
@@ -12,19 +13,18 @@ import {
   UserList,
 } from "./ui";
 import { problemsInOrg, type Org } from "@/lib/content";
-import { useOrgState } from "@/lib/orgs";
+import { useJoined } from "@/lib/orgs";
 
 /** One organisation: who runs it, how you get in, and what it has published. */
 export function OrgView({ org }: { org: Org }) {
-  const { joined } = useOrgState();
-  const standing = joined[org.slug];
+  const member = useJoined().has(org.slug);
   const problems = problemsInOrg(org.slug);
 
   return (
     <article>
       <PageBar
         back={{ href: "/orgs", label: "organisations" }}
-        end={<JoinControl org={org} standing={standing} />}
+        end={<JoinControl org={org} member={member} />}
       >
         <span className="mono dim">{org.kind}</span>
       </PageBar>
@@ -35,8 +35,8 @@ export function OrgView({ org }: { org: Org }) {
         </span>
         <h1 className="pgtitle">{org.name}</h1>
         <div className="art-head__meta">
-          <span className="mono stand" data-in={standing === "member" || undefined}>
-            {standing ?? `${org.access} to join`}
+          <span className="mono stand" data-in={member || undefined}>
+            {member ? "member" : `${org.access} to join`}
           </span>
           <span className="mono dim">
             {org.members.toLocaleString("en-GB")} members
@@ -62,9 +62,9 @@ export function OrgView({ org }: { org: Org }) {
         </div>
       </Block>
 
-      <SectionBar label="Invite code" meta={standing === "member" ? undefined : "members only"} />
+      <SectionBar label="Invite code" meta={member ? undefined : "members only"} />
       <Block>
-        {standing === "member" ? (
+        {member ? (
           <CodePane label={`${org.name} invite`} text={org.code} />
         ) : (
           <p className="mono dim frm__hint">

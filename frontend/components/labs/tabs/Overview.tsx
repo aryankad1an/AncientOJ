@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import {
@@ -10,27 +11,27 @@ import {
   TextField,
 } from "../../ui";
 import { Group } from "../Group";
-import { LEVELS, PEOPLE, type Difficulty } from "@/lib/content";
+import { LEVELS, ORGANISATIONS, type Difficulty } from "@/lib/content";
 import { patchProject, type Project } from "@/lib/projects";
-import { useOrgState, useOrgs } from "@/lib/orgs";
-import { useProfile } from "@/lib/profile";
+import { useJoined } from "@/lib/orgs";
+import { useHandle } from "@/lib/session";
 
 /** The title, who filed it, where it sits, and what it costs to run. */
 export function Overview({ project }: { project: Project }) {
-  const orgs = useOrgs();
-  const { joined } = useOrgState();
-  const me = useProfile();
+  const orgs = ORGANISATIONS;
+  const joined = useJoined();
+  const me = useHandle();
   const meta = project.meta;
   const set = (patch: Partial<Project["meta"]>) =>
     patchProject(project.id, { meta: { ...meta, ...patch } });
 
   /** You publish under an organisation you are in, or in the open. */
-  const mine = orgs.filter((o) => joined[o.slug] === "member").map((o) => o.slug);
+  const mine = orgs.filter((o) => joined.has(o.slug)).map((o) => o.slug);
   const orgNames = Object.fromEntries(orgs.map((o) => [o.slug, o.name]));
 
-  /* `data/people.json` is the register of who exists; you are already credited */
-  const others = PEOPLE.filter((p) => p.handle !== me.username).map((p) => p.handle);
-  const coauthors = meta.coauthors.filter((h) => h !== me.username);
+  /* nobody to choose from until Labs is built and can ask the API who there is */
+  const others: string[] = [];
+  const coauthors = meta.coauthors.filter((h) => h !== me);
 
   const toggle = (handle: string) =>
     set({
@@ -78,7 +79,7 @@ export function Overview({ project }: { project: Project }) {
           <Group label="Credit">
             <FormGrid>
               <FormRow label="Author" hint="the project is yours">
-                <span className="mono frm__static">{me.username}</span>
+                <span className="mono frm__static">{me}</span>
               </FormRow>
 
               <FormRow

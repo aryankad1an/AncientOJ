@@ -1,0 +1,862 @@
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EditProfile } from "@/components/EditProfile";
+import { Toaster } from "@/components/ui/Toast";
+import { Masthead } from "@/components/Masthead";
+import { PersonView, ProfileView } from "@/components/ProfileView";
+import { SignInForm, SignUpForm } from "@/components/SignForm";
+import { SignInFirst } from "@/components/SignInFirst";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { Unreachable } from "@/components/Unreachable";
+import { mismatch } from "@/components/ChangePassword";
+import { ApiError, api } from "@/lib/api";
+import type { Profile } from "@/lib/content";
+import { useMe } from "@/lib/session";
+import { router, visit } from "../navigation";
+import { later, pageOf, post, profile, reader } from "../things";
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const field = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
+const password = () => document.querySelector<HTMLInputElement>('input[type="password"]')!;
+const me = () => renderHook(() => useMe()).result.current;
+/** the form's one error box, and each thing it says, as "Field: words" */
+const box = () => screen.queryByRole("alert");
+const said = () =>
+  [...(box()?.querySelectorAll(".errbox__item") ?? [])].flatMap((li) => {
+    const on = li.querySelector(".dim")?.textContent;
+    return [...li.querySelectorAll(".errbox__text")].map((t) => (on ? `${on}: ${t.textContent}` : t.textContent));
+  });
+/** whether a field is edged as refused */
+const edged = (el: HTMLElement) => el.closest(".frm__row")?.hasAttribute("data-bad");
+
+/** what this file's API says of handles: "taken" is, everything else is free */
+const handles = () =>
+  vi.spyOn(api, "handle").mockImplementation(async (handle) => ({
+    handle,
+    available: handle !== "taken",
+    reason: handle === "taken" ? "that handle is taken" : null,
+  }));
+const STRONG = "plum violin quarry";
+/** the estimator's dictionaries take a moment to load the first time */
+const slow = { timeout: 5000 };
+
+beforeEach(() => {
+  reader(null);
+  handles();
+});
+
+/** a sign-up form, filled in and sent */
+const fill = async () => {
+  await userEvent.type(field("Handle"), "ann");
+  await userEvent.type(field("First name"), "Ann");
+  await userEvent.type(password(), STRONG);
+  await screen.findByText("strong enough", {}, slow);
+  await userEvent.type(password(), "{Enter}");
+};
+
+describe("signing in", () => {
+  beforeEach(() => visit("/signin"));
+
+  it("needs both", async () => {
+    render(<SignInForm next="/" />);
+    expect(button("sign in")).toBeDisabled();
+    await userEvent.type(field("Handle"), "ann");
+    expect(button("sign in")).toBeDisabled();
+    await userEvent.type(password(), "secret");
+    expect(button("sign in")).toBeEnabled();
+  });
+
+  it("goes back to where it was asked for", async () => {
+    const signIn = vi.spyOn(api, "signIn").mockResolvedValue(profile());
+    render(<SignInForm next="/blog?read=b029" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(password(), "a secret {Enter}");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/blog?read=b029"));
+    // a space in a password is part of it
+    expect(signIn).toHaveBeenCalledExactlyOnceWith({ handle: "ann", password: "a secret " });
+    expect(router.refresh).toHaveBeenCalled();
+    expect(me()?.username).toBe("ann");
+  });
+
+  it("says a wrong password is wrong, and stays", async () => {
+    vi.spyOn(api, "signIn").mockRejectedValue(new ApiError(401, "wrong handle or password"));
+    render(<SignInForm next="/blog" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(password(), "guess{Enter}");
+    await screen.findByText("wrong handle or password");
+    expect(said()).toEqual(["wrong handle or password"]);
+    expect(window.location.pathname).toBe("/signin");
+    expect(field("Handle")).toHaveValue("ann");
+    expect(me()).toBeNull();
+  });
+
+  it("is tried once at a time", async () => {
+    const signIn = vi.spyOn(api, "signIn").mockReturnValue(later<Profile>().promise);
+    render(<SignInForm next="/" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(password(), "secret{Enter}{Enter}");
+    expect(button("signing in…")).toBeDisabled();
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("helps a password manager, and hides what is typed", () => {
+    render(<SignInForm next="/" />);
+    expect(field("Handle")).toHaveAttribute("autocomplete", "username");
+    expect(password()).toHaveAttribute("autocomplete", "current-password");
+  });
+
+  it("carries the way back on to the other form", () => {
+    render(<SignInForm next="/blog?a=b" />);
+    expect(screen.getByRole("link", { name: "create an account" })).toHaveAttribute(
+      "href",
+      "/signup?next=%2Fblog%3Fa%3Db",
+    );
+  });
+});
+
+describe("signing up", () => {
+  it("waits until it is filled in, and calls nothing unfinished an error", async () => {
+    render(<SignUpForm next="/" />);
+    expect(button("create account")).toBeDisabled();
+    await userEvent.type(field("Handle"), "ann");
+    expect(button("create account")).toBeDisabled();
+    await userEvent.type(field("First name"), "Ann");
+    expect(button("create account")).toBeDisabled();
+    await userEvent.type(password(), "1234567");
+    expect(button("create account")).toBeDisabled();
+    expect(box()).toBeNull();
+    expect(screen.queryByText(/still needs|^ready$/)).toBeNull();
+    await userEvent.clear(password());
+    await userEvent.type(password(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    expect(button("create account")).toBeEnabled();
+    expect(box()).toBeNull();
+  });
+
+  it("puts everything wrong in one box", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "taken");
+    await userEvent.type(password(), "12345678");
+    await waitFor(() => expect(said()).toHaveLength(2), slow);
+    expect(said()[0]).toBe("Handle: that handle is taken");
+    expect(said()[1]).toMatch(/^Password: too easy to guess\./);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(edged(field("Handle"))).toBe(true);
+    expect(edged(password())).toBe(true);
+    expect(edged(field("First name"))).toBe(false);
+  });
+
+  it.each([
+    ["signing in", <SignInForm key="in" next="/" />],
+    ["signing up", <SignUpForm key="up" next="/" />],
+  ])("does not ask for an email, %s", (_, form) => {
+    render(form);
+    expect(screen.queryByText(/e-?mail/i)).toBeNull();
+    expect(document.querySelector('input[type="email"]')).toBeNull();
+  });
+
+  it("makes the account and is signed in to it", async () => {
+    const signUp = vi.spyOn(api, "signUp").mockResolvedValue(profile());
+    render(<SignUpForm next="/blog/new" />);
+    await fill();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/blog/new"));
+    expect(signUp).toHaveBeenCalledExactlyOnceWith({
+      handle: "ann",
+      firstName: "Ann",
+      lastName: "",
+      password: STRONG,
+    });
+    expect(me()?.username).toBe("ann");
+  });
+
+  it("says when a handle is taken, and keeps the rest", async () => {
+    vi.spyOn(api, "signUp").mockRejectedValue(new ApiError(409, "that handle is taken"));
+    render(<SignUpForm next="/" />);
+    await fill();
+    // what the API said, and what the field now knows, are said once
+    await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
+    expect(edged(field("Handle"))).toBe(true);
+    expect(field("First name")).toHaveValue("Ann");
+    expect(me()).toBeNull();
+  });
+
+  it("is not sent by Enter before it is ready", async () => {
+    const signUp = vi.spyOn(api, "signUp");
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "ann{Enter}");
+    expect(signUp).not.toHaveBeenCalled();
+  });
+});
+
+describe("a password", () => {
+  const typed = () => document.querySelector<HTMLInputElement>('input[name$="password"]')!;
+
+  it.each([
+    ["signing in", <SignInForm key="in" next="/" />],
+    ["signing up", <SignUpForm key="up" next="/" />],
+  ])("can be seen, and hidden again, %s", async (_, form) => {
+    render(form);
+    await userEvent.type(typed(), "a secret");
+    expect(typed()).toHaveAttribute("type", "password");
+    await userEvent.click(button("show"));
+    expect(typed()).toHaveAttribute("type", "text");
+    expect(typed()).toHaveValue("a secret");
+    // what is in the open is not for a spelling checker
+    expect(typed()).toHaveAttribute("spellcheck", "false");
+    await userEvent.click(button("hide"));
+    expect(typed()).toHaveAttribute("type", "password");
+    expect(typed()).toHaveValue("a secret");
+  });
+
+  it("is not sent by being shown, and is hidden once it is", async () => {
+    const signIn = vi.spyOn(api, "signIn").mockRejectedValue(new ApiError(401, "wrong"));
+    render(<SignInForm next="/" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(typed(), "guess");
+    await userEvent.click(button("show"));
+    expect(signIn).not.toHaveBeenCalled();
+    await userEvent.type(typed(), "{Enter}");
+    await screen.findByText("wrong");
+    expect(typed()).toHaveAttribute("type", "password");
+    expect(typed()).toHaveValue("guess");
+  });
+});
+
+describe("EditProfile", () => {
+  const onDone = vi.fn();
+  const p = profile({ firstName: "Ann", lastName: "Lee", bio: "hi" });
+  const show = (over: Partial<Profile> = {}) => {
+    reader(p);
+    const { container } = render(<EditProfile profile={{ ...p, ...over }} onDone={onDone} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    return (file: File) => userEvent.upload(input, file, { applyAccept: false });
+  };
+  const png = (kb = 1) => new File([new Uint8Array(kb * 1024)], "a.png", { type: "image/png" });
+
+  it("saves what is typed, trimmed", async () => {
+    const saved = profile({ username: "anna" });
+    const save = vi.spyOn(api, "saveProfile").mockResolvedValue(saved);
+    show();
+    await userEvent.type(field("Handle"), "a ");
+    await userEvent.clear(field("Last name"));
+    await userEvent.type(field("Bio"), " there ");
+    await userEvent.click(button("save"));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      username: "anna",
+      firstName: "Ann",
+      lastName: "",
+      bio: "hi there",
+    });
+    expect(me()).toEqual(saved);
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Handle", "{Backspace}{Backspace}{Backspace}", "a handle is required"],
+    ["First name", "{Backspace}{Backspace}{Backspace}", "a first name is required"],
+  ])("%s: %s", async (name, typed, why) => {
+    show();
+    await userEvent.type(field(name), typed);
+    expect(said()).toEqual([`${name}: ${why}`]);
+    expect(edged(field(name))).toBe(true);
+    expect(button("save")).toBeDisabled();
+  });
+
+  it("says a handle that does not fit the rule in the box, once", async () => {
+    show();
+    await userEvent.type(field("Handle"), " b");
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toMatch(/^Handle: 2 to 24 letters/);
+    expect(screen.getAllByText(/^2 to 24 letters/)).toHaveLength(1);
+    // the field keeps its own hint, and the foot its word about saving
+    expect(screen.getByText("what you sign in with")).toBeInTheDocument();
+    expect(screen.getByText("changes save when you are done")).toBeInTheDocument();
+    expect(button("save")).toBeDisabled();
+  });
+
+  it("stays open, and says why, when it is refused", async () => {
+    vi.spyOn(api, "saveProfile").mockRejectedValue(new ApiError(409, "that handle is taken"));
+    show();
+    await userEvent.click(button("save"));
+    await screen.findByText("that handle is taken");
+    expect(onDone).not.toHaveBeenCalled();
+    expect(me()).toEqual(p);
+  });
+
+  it("sends a new picture after the rest", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
+    const set = vi.spyOn(api, "setAvatar").mockResolvedValue({ ...p, avatar: "/api/avatars/1/1" });
+    const choose = show();
+    await choose(png());
+    expect(document.querySelector(".avatar__img")).toHaveAttribute("src", "blob:picture");
+    expect(set).not.toHaveBeenCalled();
+    await userEvent.click(button("save"));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(me()?.avatar).toBe("/api/avatars/1/1");
+  });
+
+  it("keeps the new name when only the picture is refused", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue({ ...p, username: "anna" });
+    vi.spyOn(api, "setAvatar").mockRejectedValue(new ApiError(415, "not a picture"));
+    const choose = show();
+    await choose(png());
+    await userEvent.click(button("save"));
+    await screen.findByText("not a picture");
+    expect(me()?.username).toBe("anna");
+    expect(router.refresh).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("takes a picture away", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
+    const drop = vi.spyOn(api, "dropAvatar").mockResolvedValue(p);
+    show({ avatar: "/api/avatars/1/1" });
+    await userEvent.click(button("use initials"));
+    expect(screen.getByText("AL")).toBeInTheDocument();
+    await userEvent.click(button("save"));
+    await waitFor(() => expect(drop).toHaveBeenCalledTimes(1));
+  });
+
+  it("leaves a picture alone that was not touched", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
+    const calls = [vi.spyOn(api, "dropAvatar"), vi.spyOn(api, "setAvatar")];
+    show({ avatar: "/api/avatars/1/1" });
+    await userEvent.click(button("save"));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    for (const c of calls) expect(c).not.toHaveBeenCalled();
+  });
+
+  it("drops a picture that was chosen and thought better of", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
+    const calls = [vi.spyOn(api, "dropAvatar"), vi.spyOn(api, "setAvatar")];
+    const choose = show();
+    await choose(png());
+    await userEvent.click(button("use initials"));
+    await userEvent.click(button("save"));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    for (const c of calls) expect(c).not.toHaveBeenCalled();
+  });
+
+  it("does not send a picture that would be refused", async () => {
+    const choose = show();
+    await choose(png(513));
+    expect(screen.getByText("a.png is 513 kB — the limit is 512 kB")).toBeInTheDocument();
+    await choose(new File(["<svg/>"], "a.svg", { type: "image/svg+xml" }));
+    expect(screen.getByText("a.svg is not a PNG, JPEG, GIF or WebP")).toBeInTheDocument();
+    expect(document.querySelector(".avatar__img")).toBeNull();
+    await choose(png(512));
+    expect(document.querySelector(".avatar__img")).not.toBeNull();
+    expect(screen.queryByText(/limit|not a PNG/)).toBeNull();
+  });
+
+  it("changes nothing when it is cancelled", async () => {
+    const save = vi.spyOn(api, "saveProfile");
+    show();
+    await userEvent.type(field("Handle"), "x");
+    await userEvent.click(button("cancel"));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("a profile", () => {
+  const p = profile({ bio: "About me." });
+  beforeEach(() => void vi.spyOn(api, "thread").mockResolvedValue([]));
+
+  it("of your own opens to be edited, and closes again", async () => {
+    render(<ProfileView profile={p} writing={pageOf([])} />);
+    await userEvent.click(button("edit profile"));
+    expect(field("Handle")).toHaveValue("ann");
+    await userEvent.click(button("cancel"));
+    expect(screen.getByRole("heading", { name: "ann" })).toBeInTheDocument();
+  });
+
+  it("signs out", async () => {
+    reader(p);
+    const out = vi.spyOn(api, "signOut").mockResolvedValue();
+    render(<ProfileView profile={p} writing={pageOf([])} />);
+    await userEvent.click(button("sign out"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(me()).toBeNull();
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("is still signed in when signing out fails", async () => {
+    reader(p);
+    vi.spyOn(api, "signOut").mockRejectedValue(new ApiError(0, "could not reach the server"));
+    render(<ProfileView profile={p} writing={pageOf([])} />);
+    await userEvent.click(button("sign out"));
+    await screen.findByText("could not reach the server");
+    expect(me()?.username).toBe("ann");
+  });
+
+  it("of somebody else is only to look at", () => {
+    render(<PersonView profile={p} writing={pageOf([])} />);
+    expect(screen.getByText("About me.")).toBeInTheDocument();
+    for (const name of ["edit profile", "sign out"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByText("ann has not written anything yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "write an entry" })).toBeNull();
+  });
+
+  it("lists what they wrote, and links to the rest", () => {
+    render(<PersonView profile={p} writing={pageOf([post({ author: "ann" })], { total: 12 })} />);
+    expect(screen.getByText("A title")).toBeInTheDocument();
+    expect(screen.getByText("12 entries")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "all of them" })).toHaveAttribute("href", "/blog?author=ann");
+  });
+
+  it("holds nothing of the sections that are not built", () => {
+    render(<PersonView profile={p} writing={pageOf([])} />);
+    for (const gone of [/in progress/i, /organisation/i, /problem/i, /submission/i])
+      expect(screen.queryByText(gone)).toBeNull();
+  });
+});
+
+describe("Masthead", () => {
+  const show = () => {
+    render(
+      <ThemeProvider>
+        <Masthead />
+      </ThemeProvider>,
+    );
+    return [...document.querySelectorAll<HTMLAnchorElement>("header nav.nav a")];
+  };
+
+  it("offers signing in to nobody, and a profile to somebody", () => {
+    const hrefs = () => show().map((a) => a.getAttribute("href"));
+    expect(hrefs()).toContain("/signin");
+    cleanup();
+    reader(profile());
+    const now = hrefs();
+    expect(now).toContain("/profile");
+    expect(now).not.toContain("/signin");
+  });
+
+  it("marks where you are, and nothing else", () => {
+    visit("/blog/new");
+    const links = show();
+    expect(links.filter((a) => a.dataset.on === "true").map((a) => a.textContent)).toEqual(["Blog"]);
+    expect(links.map((a) => a.textContent)).toEqual(expect.arrayContaining(["Problemset", "Labs", "Edu"]));
+  });
+
+  it("goes in the site's order, with no Orgs for now", () => {
+    const labels = () => show().map((a) => a.textContent);
+    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Sign in", "Labs", "Help"]);
+    cleanup();
+    reader(profile());
+    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Profile", "Inbox", "Labs", "Help"]);
+  });
+});
+
+it("tries again when nothing answered", async () => {
+  render(<Unreachable />);
+  await userEvent.click(button("try again"));
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it("shows the way in, and back", () => {
+  render(<SignInFirst next="/blog/new">Sign in to write.</SignInFirst>);
+  expect(screen.getByRole("link", { name: "sign in" })).toHaveAttribute("href", "/signin?next=%2Fblog%2Fnew");
+  expect(screen.getByRole("link", { name: "create an account" })).toHaveAttribute("href", "/signup?next=%2Fblog%2Fnew");
+});
+
+describe("a handle, while it is typed", () => {
+  it("says whether it is free, once typing pauses", async () => {
+    const asked = handles();
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "annie");
+    expect(await screen.findByText("annie is free")).toBeInTheDocument();
+    // one question for the whole word, not one a letter
+    expect(asked).toHaveBeenCalledExactlyOnceWith("annie");
+  });
+
+  it("says when somebody has it, and will not send it", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "taken");
+    await userEvent.type(field("First name"), "Ann");
+    await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
+    expect(screen.getAllByText("that handle is taken")).toHaveLength(1);
+    expect(screen.queryByText(/still needs/)).toBeNull();
+    expect(button("create account")).toBeDisabled();
+  });
+
+  it("states the rule without asking, for a handle that could never be had", async () => {
+    const asked = handles();
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "a b");
+    expect(said()[0]).toMatch(/^Handle: 2 to 24 letters/);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("asks once about a handle, whatever its case, however often it comes back", async () => {
+    const asked = handles();
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "annie");
+    await screen.findByText("annie is free");
+    await userEvent.type(field("Handle"), "x");
+    await screen.findByText("anniex is free");
+    await userEvent.clear(field("Handle"));
+    await userEvent.type(field("Handle"), "ANNIE");
+    // known already: said at once
+    expect(screen.getByText("ANNIE is free")).toBeInTheDocument();
+    expect(asked.mock.calls).toEqual([["annie"], ["anniex"]]);
+  });
+
+  it("does not take a late answer for a handle no longer typed", async () => {
+    const first = later<Awaited<ReturnType<typeof api.handle>>>();
+    vi.spyOn(api, "handle")
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ handle: "bob", available: true, reason: null });
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "taken");
+    await new Promise((r) => setTimeout(r, 350));
+    await userEvent.clear(field("Handle"));
+    await userEvent.type(field("Handle"), "bob");
+    await screen.findByText("bob is free");
+    first.answer({ handle: "taken", available: false, reason: "that handle is taken" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("that handle is taken")).toBeNull();
+  });
+
+  it("leaves it to sign-up when nothing answers", async () => {
+    vi.spyOn(api, "handle").mockRejectedValue(new ApiError(0, "could not reach the server"));
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "annie");
+    await waitFor(() => expect(screen.queryByText("checking…")).toBeNull());
+    expect(screen.getByText(/^what you sign in with/)).toBeInTheDocument();
+  });
+
+  it("remembers a handle sign-up found taken", async () => {
+    vi.spyOn(api, "signUp").mockRejectedValue(new ApiError(409, "that handle is taken"));
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(field("First name"), "Ann");
+    await userEvent.type(password(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    await userEvent.click(button("create account"));
+    // said once, by the box
+    await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
+    expect(button("create account")).toBeDisabled();
+  });
+});
+
+describe("a new password", () => {
+  it("that is easy to guess says why, and what would help", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(password(), "12345678");
+    const why = await screen.findByText(/^too easy to guess\./, {}, slow);
+    expect(why).toHaveClass("errbox__text");
+    expect(box()).toContainElement(why);
+    expect(why).toHaveTextContent(/heavily used password/i);
+    expect(why).toHaveTextContent(/add more words/i);
+  });
+
+  it("that is easy to guess is said in the box only, and holds the form", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(field("First name"), "Ann");
+    await userEvent.type(password(), "12345678");
+    await screen.findByText(/^too easy to guess\./, {}, slow);
+    expect(said()).toHaveLength(1);
+    expect(screen.getAllByText(/too easy to guess/)).toHaveLength(1);
+    // the field is edged, and keeps the rule under it
+    expect(edged(password())).toBe(true);
+    expect(screen.getByText("8 characters or more; a few uncommon words work well")).toBeInTheDocument();
+    expect(button("create account")).toBeDisabled();
+  });
+
+  it("leaves the box once it is made strong", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(password(), "12345678");
+    await screen.findByText(/^too easy to guess\./, {}, slow);
+    await userEvent.clear(password());
+    await userEvent.type(password(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    expect(box()).toBeNull();
+    expect(edged(password())).toBe(false);
+  });
+
+  it("made of the person's own handle is easy to guess", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(field("Handle"), "quarrytoad");
+    await userEvent.type(password(), "quarrytoad7");
+    expect(await screen.findByText(/^too easy to guess\./, {}, slow)).toBeInTheDocument();
+  });
+
+  it("is said to be strong enough when it is", async () => {
+    render(<SignUpForm next="/" />);
+    await userEvent.type(password(), STRONG);
+    expect(await screen.findByText("strong enough", {}, slow)).toBeInTheDocument();
+  });
+});
+
+describe("changing your password", () => {
+  const p = profile({ firstName: "Ann", lastName: "Lee" });
+  const current = () => document.querySelector<HTMLInputElement>('input[name="current-password"]')!;
+  const next = () => document.querySelector<HTMLInputElement>('input[name="new-password"]')!;
+  const again = () => document.querySelector<HTMLInputElement>('input[name="confirm-password"]')!;
+  const open = async () => {
+    reader(p);
+    vi.spyOn(api, "thread").mockResolvedValue([]);
+    render(
+      <>
+        <ProfileView profile={p} writing={pageOf([])} />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(button("change password"));
+  };
+
+  it("needs the one you have and a strong new one", async () => {
+    const change = vi.spyOn(api, "changePassword").mockResolvedValue();
+    await open();
+    expect(button("change password")).toBeDisabled();
+    expect(box()).toBeNull();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), "annlee12");
+    expect(await screen.findByText(/^too easy to guess\./, {}, slow)).toBeInTheDocument();
+    expect(said()).toEqual([expect.stringMatching(/^New password: too easy to guess\./)]);
+    expect(edged(next())).toBe(true);
+    expect(screen.getByText("other browsers will be signed out")).toBeInTheDocument();
+    expect(button("change password")).toBeDisabled();
+    await userEvent.clear(next());
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    // not until it is typed again
+    expect(button("change password")).toBeDisabled();
+    await userEvent.type(again(), `${STRONG}{Enter}`);
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledExactlyOnceWith({ current: "the old one", new: STRONG }),
+    );
+    expect(await screen.findByText("Password changed")).toBeInTheDocument();
+    // back to the card
+    expect(screen.getByRole("heading", { name: "ann" })).toBeInTheDocument();
+  });
+
+  it("stays open and says so when the current one is wrong", async () => {
+    vi.spyOn(api, "changePassword").mockRejectedValue(
+      new ApiError(403, "that is not your current password"),
+    );
+    await open();
+    await userEvent.type(current(), "a guess");
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    await userEvent.type(again(), STRONG);
+    await userEvent.click(button("change password"));
+    await screen.findByText("that is not your current password");
+    expect(said()).toEqual(["Current password: that is not your current password"]);
+    expect(edged(current())).toBe(true);
+    expect(edged(next())).toBe(false);
+    expect(next()).toHaveValue(STRONG);
+    expect(screen.queryByRole("status")?.textContent ?? "").not.toMatch(/changed/);
+  });
+
+  it("leaves it to the API whether the new one is the one you have", async () => {
+    const change = vi
+      .spyOn(api, "changePassword")
+      .mockRejectedValue(new ApiError(422, "new: that is the password you have"));
+    await open();
+    // the boxes alike say nothing: what is in the current one may be a password manager's
+    await userEvent.type(current(), STRONG);
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    await userEvent.type(again(), STRONG);
+    expect(box()).toBeNull();
+    expect(button("change password")).toBeEnabled();
+    await userEvent.click(button("change password"));
+    await waitFor(() => expect(said()).toEqual(["New password: that is the password you have"]));
+    expect(change).toHaveBeenCalledOnce();
+    expect(edged(next())).toBe(true);
+    expect(edged(current())).toBe(false);
+  }, 10_000);
+
+  it("says what the API found too easy under the new password, without its prefix", async () => {
+    vi.spyOn(api, "changePassword").mockRejectedValue(
+      new ApiError(422, "password: too easy to guess. Add another word."),
+    );
+    await open();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    await userEvent.type(again(), STRONG);
+    await userEvent.click(button("change password"));
+    await waitFor(() => expect(said()).toEqual(["New password: too easy to guess. Add another word."]));
+  }, 10_000);
+
+  it("names no field for a refusal that is about none", async () => {
+    vi.spyOn(api, "changePassword").mockRejectedValue(new ApiError(429, "too many tries; wait a while"));
+    await open();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    await userEvent.type(again(), STRONG);
+    await userEvent.click(button("change password"));
+    await waitFor(() => expect(said()).toEqual(["too many tries; wait a while"]));
+    expect(edged(current())).toBe(false);
+    expect(edged(next())).toBe(false);
+  }, 10_000);
+
+  it("waits for a longer new password without calling it an error", async () => {
+    await open();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), "short");
+    expect(box()).toBeNull();
+    expect(screen.queryByText(/still needs/)).toBeNull();
+    expect(button("change password")).toBeDisabled();
+  });
+
+  it("keeps the password you have apart from the new one", async () => {
+    await open();
+    const [have, choose] = screen.getAllByRole("group");
+    expect(have).toHaveAccessibleName("The password you have");
+    expect(choose).toHaveAccessibleName("Your new password");
+    expect(have).toContainElement(current());
+    expect(have).not.toContainElement(next());
+    expect(choose).toContainElement(next());
+    expect(choose).toContainElement(again());
+    // a password manager is told which is which
+    expect(current()).toHaveAttribute("autocomplete", "current-password");
+    expect(next()).toHaveAttribute("autocomplete", "new-password");
+    expect(again()).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("says when the new one, typed again, does not match", async () => {
+    const change = vi.spyOn(api, "changePassword");
+    await open();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), STRONG);
+    await screen.findByText("strong enough", {}, slow);
+    // part of the way there is not wrong yet
+    await userEvent.type(again(), "plum vio");
+    expect(box()).toBeNull();
+    expect(button("change password")).toBeDisabled();
+    await userEvent.type(again(), "x");
+    expect(said()).toEqual(["Confirm new password: does not match the new password"]);
+    expect(edged(again())).toBe(true);
+    expect(edged(next())).toBe(false);
+    await userEvent.type(again(), "{Enter}");
+    expect(change).not.toHaveBeenCalled();
+    await userEvent.clear(again());
+    await userEvent.type(again(), STRONG);
+    expect(box()).toBeNull();
+    expect(screen.getByText("matches")).toBeInTheDocument();
+    expect(button("change password")).toBeEnabled();
+  }, 10_000);
+
+  it("waits again when the new one is changed after it was typed twice", async () => {
+    await open();
+    await userEvent.type(current(), "the old one");
+    await userEvent.type(next(), STRONG);
+    await userEvent.type(again(), STRONG);
+    expect(screen.getByText("matches")).toBeInTheDocument();
+    // longer now: what was typed again is short of it, so it waits for more
+    await userEvent.type(next(), "s");
+    expect(screen.queryByText("matches")).toBeNull();
+    expect(button("change password")).toBeDisabled();
+    // changed where it was typed again: wrong
+    await userEvent.clear(next());
+    await userEvent.type(next(), "tangerine oboe glacier");
+    expect(said()).toEqual(["Confirm new password: does not match the new password"]);
+  });
+
+  it("is offered only on your own profile", () => {
+    render(<PersonView profile={p} writing={pageOf([])} />);
+    expect(screen.queryByRole("button", { name: "change password" })).toBeNull();
+  });
+
+  it("can be thought better of", async () => {
+    const change = vi.spyOn(api, "changePassword");
+    await open();
+    await userEvent.click(button("cancel"));
+    expect(change).not.toHaveBeenCalled();
+    expect(button("change password")).toBeInTheDocument();
+  });
+});
+
+describe("mismatch", () => {
+  it.each([
+    ["plum", "", false],
+    ["plum", "pl", false],
+    ["plum", "plum", false],
+    ["plum", "px", true],
+    ["plum", "plums", true],
+    ["plum", "PLUM", true],
+    ["", "a", true],
+  ])("%j typed again as %j: %s", (chosen, again, wrong) => {
+    expect(mismatch(chosen, again)).toBe(wrong);
+  });
+});
+
+describe("saving, said in a toast", () => {
+  it("for a new account", async () => {
+    vi.spyOn(api, "signUp").mockResolvedValue(profile());
+    render(
+      <>
+        <SignUpForm next="/" />
+        <Toaster />
+      </>,
+    );
+    await fill();
+    expect(await screen.findByText("Account created. Welcome, ann")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["nothing but the profile", undefined, "Profile saved"],
+    ["a new picture", "upload", "Profile and picture saved"],
+  ])("for a profile, with %s", async (_, picture, said) => {
+    const p = profile({ firstName: "Ann" });
+    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
+    vi.spyOn(api, "setAvatar").mockResolvedValue(p);
+    reader(p);
+    const { container } = render(
+      <>
+        <EditProfile profile={p} onDone={() => {}} />
+        <Toaster />
+      </>,
+    );
+    if (picture) {
+      const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+      await userEvent.upload(input, new File(["x"], "a.png", { type: "image/png" }), { applyAccept: false });
+    }
+    await userEvent.click(button("save"));
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  it("not when it was not saved", async () => {
+    vi.spyOn(api, "saveProfile").mockRejectedValue(new ApiError(409, "that handle is taken"));
+    const p = profile({ firstName: "Ann" });
+    reader(p);
+    render(
+      <>
+        <EditProfile profile={p} onDone={() => {}} />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(button("save"));
+    await screen.findByText("that handle is taken");
+    expect(screen.queryByText("Profile saved")).toBeNull();
+  });
+});
+
+it("keeps what sign-up found, over an availability answer that arrives after it", async () => {
+  const answer = later<Awaited<ReturnType<typeof api.handle>>>();
+  vi.spyOn(api, "handle").mockReturnValue(answer.promise);
+  vi.spyOn(api, "signUp").mockRejectedValue(new ApiError(409, "that handle is taken"));
+  render(<SignUpForm next="/" />);
+  await userEvent.type(field("Handle"), "ann");
+  await new Promise((r) => setTimeout(r, 350));
+  await userEvent.type(field("First name"), "Ann");
+  await userEvent.type(password(), STRONG);
+  await screen.findByText("strong enough", {}, slow);
+  await userEvent.click(button("create account"));
+  await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
+  answer.answer({ handle: "ann", available: true, reason: null });
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.queryByText("ann is free")).toBeNull();
+});

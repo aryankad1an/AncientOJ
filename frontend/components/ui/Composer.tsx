@@ -16,6 +16,8 @@ export function Composer({
   placeholder = "Say something…",
   submitLabel = "post",
   autoFocus = false,
+  busy = false,
+  error = null,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -27,11 +29,15 @@ export function Composer({
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
+  /** on its way: it cannot be sent twice */
+  busy?: boolean;
+  /** why it was not sent */
+  error?: string | null;
 }) {
   const empty = value.trim() === "";
 
   const send = () => {
-    if (!empty) onSubmit(value.trim());
+    if (!empty && !busy) onSubmit(value.trim());
   };
 
   return (
@@ -57,12 +63,12 @@ export function Composer({
 
       <div className="composer__foot">
         <span className="mono dim plain">
-          {empty ? "Markdown works here" : "⌘↵ to send · esc closes, the draft stays"}
+          {error ?? (empty ? "Markdown works here" : "⌘↵ to send · esc closes, the draft stays")}
         </span>
         <span className="composer__acts">
           {onClose && <BarButton onClick={onClose}>close</BarButton>}
-          <BarButton on onClick={send} disabled={empty} title="⌘↵">
-            {submitLabel}
+          <BarButton on onClick={send} disabled={empty || busy} title="⌘↵">
+            {busy ? "sending…" : submitLabel}
           </BarButton>
         </span>
       </div>

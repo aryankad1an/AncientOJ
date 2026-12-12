@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 import type { Issue } from "@/lib/labs";
 
 /** What a verifier found: clean, or one line per thing to fix. */

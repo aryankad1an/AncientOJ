@@ -32,13 +32,19 @@ export function useUrlState() {
   /** A repeated key, e.g. `?tag=dp&tag=greedy`. */
   const all = useCallback((key: string) => params.getAll(key), [params]);
 
+  /**
+   * `shallow` changes the address and nothing else: for state the page already
+   * has in hand, where the router would go and ask the server for it again.
+   */
   const setAll = useCallback(
-    (key: string, values: string[]) => {
+    (key: string, values: string[], shallow = false) => {
       const next = new URLSearchParams(params.toString());
       next.delete(key);
       values.forEach((v) => next.append(key, v));
       const q = next.toString();
-      router.replace(q ? `${path}?${q}` : path, { scroll: false });
+      const href = q ? `${path}?${q}` : path;
+      if (shallow) window.history.replaceState(null, "", href);
+      else router.replace(href, { scroll: false });
     },
     [params, path, router],
   );

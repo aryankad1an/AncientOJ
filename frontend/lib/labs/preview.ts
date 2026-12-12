@@ -1,3 +1,4 @@
+// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** How a format and a test describe themselves before anything is run. */
 import type { Field } from "./model";
 import { baseName, repeatAt } from "./quantities";
