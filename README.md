@@ -45,8 +45,9 @@ docker compose down                            # stop; `down -v` also drops the 
 | `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000)  |
 
 The containers have a database of their own, which starts empty. Set
-`WEB_PORT=3200` to run them beside `./dev.sh`, and `POSTGRES_PASSWORD` for
-anything but this machine. The site's own commands run in the API container:
+`WEB_PORT=3200` to run them beside `./dev.sh`. On a server, set
+`POSTGRES_PASSWORD`, `SITE_ORIGINS` to the site's https address and
+`COOKIE_SECURE=true`, in a `.env` next to `compose.yaml`. The site's own commands run in the API container:
 
 ```bash
 docker compose run --rm api python -m app.cli operator HANDLE

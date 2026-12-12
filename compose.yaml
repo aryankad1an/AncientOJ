@@ -43,8 +43,10 @@ services:
     image: ancientoj/api
     environment:
       <<: *database
-      # writes are only taken from the site the browser is on
-      SITE_ORIGINS: http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}
+      # writes are only taken from the site the browser is on; on the web, its
+      # https address, with COOKIE_SECURE=true
+      SITE_ORIGINS: ${SITE_ORIGINS:-http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     depends_on:
       migrate:
         condition: service_completed_successfully
