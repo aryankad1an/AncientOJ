@@ -7,9 +7,10 @@ import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/Toast";
 import { SITE } from "@/lib/content";
 
+/** one variable file serves every weight the styles ask for, 600 included */
 const sans = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "700", "800"],
+  weight: "variable",
   variable: "--font-sans",
   display: "swap",
 });

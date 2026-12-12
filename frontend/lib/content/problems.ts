@@ -21,9 +21,6 @@ export const problemSlug = (code: string) =>
 
 export const problemHref = (code: string) => `/problemset/${problemSlug(code)}`;
 
-export const problemsBy = (author: string) =>
-  PROBLEMS.filter((p) => p.author === author);
-
 export const PROBLEMS_PER_AUTHOR = countBy(PROBLEMS, (p) => p.author);
 
 export const PROBLEMS_PER_ORG = countBy(

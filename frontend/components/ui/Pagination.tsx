@@ -36,10 +36,3 @@ export function Pagination({
     </nav>
   );
 }
-
-/** Slice a list for the current page. */
-export function paginate<T>(items: T[], page: number, per: number) {
-  const pages = Math.max(1, Math.ceil(items.length / per));
-  const safe = Math.min(Math.max(1, page), pages);
-  return { pages, page: safe, slice: items.slice((safe - 1) * per, safe * per) };
-}
