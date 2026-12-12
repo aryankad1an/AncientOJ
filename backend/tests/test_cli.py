@@ -29,17 +29,6 @@ def sample(db):
 PW = "correct horse"
 
 
-def test_claiming(run, sample, anon):
-    login = {"handle": "cy", "password": PW}
-    assert anon.post("/auth/login", json=login).status_code == 401
-    code, said = run("claim", "cy", secret=["short", PW, "other one", PW, PW])
-    assert code == 0 and "Cy can sign in" in said
-    assert "8 to 128" in said and "differ" in said
-    assert PW not in said
-    assert anon.post("/auth/login", json=login).json()["archive"] == "Cy"
-
-    code, said = run("claim", "cy")
-    assert code == 1 and "already claimed" in said
 
 
 def test_a_new_password(run, ann, anon, db):
@@ -53,12 +42,23 @@ def test_a_new_password(run, ann, anon, db):
 
 def test_a_password_for_an_account_nobody_has(run, sample):
     code, said = run("password", "cy")
-    assert code == 1 and "use `claim`" in said
+    assert code == 1 and "has no password and is not meant to have one" in said
 
 
-@pytest.mark.parametrize("what", ["claim", "password"])
-def test_nobody(run, what):
-    code, said = run(what, "nobody")
+def test_an_operator_cannot_set_a_weak_password_either(run, ann, anon):
+    code, said = run("password", "ann", secret=["12345678", "another horse", "another horse"])
+    assert code == 0 and "too easy to guess" in said
+    assert anon.post("/auth/login", json={"handle": "ann", "password": "another horse"}).status_code == 200
+
+
+def test_the_sample_loader_is_gone(run):
+    for gone in ("import", "claim"):
+        with pytest.raises(SystemExit):
+            run(gone, "cy")
+
+
+def test_nobody(run):
+    code, said = run("password", "nobody")
     assert code == 1 and "nobody has that handle" in said
 
 
@@ -73,18 +73,8 @@ def test_featuring(run, entry, anon):
     assert code == 1 and "no such entry" in said
 
 
-def test_importing(run, db):
-    assert "imported" in run("import")[1]
-    n = len(db.scalars(select(Post)).all())
-    code, said = run("import")
-    assert code == 0 and "already there" in said
-    assert len(db.scalars(select(Post)).all()) == n > 0
 
 
-def test_an_operator_cannot_set_a_weak_password_either(run, sample, anon):
-    code, said = run("claim", "cy", secret=["12345678", PW, PW])
-    assert code == 0 and "too easy to guess" in said
-    assert anon.post("/auth/login", json={"handle": "cy", "password": PW}).status_code == 200
 
 
 def test_pinning(run, entry, anon):

@@ -1,13 +1,9 @@
 """Mentions, deep threads, and who may do what to whose."""
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import select
 
-from app.main import app
 from app.models.tables import User
 from app.services import blog
-from app.services.importing import _moment
 
 
 def say(client, entry, body="x", parent=None):
@@ -255,26 +251,3 @@ def test_an_account_nobody_has_claimed_is_shut(anon, db):
     for password in ("", "None", "correct horse"):
         assert anon.post("/auth/login", json={"handle": "cy", "password": password}).status_code == 401
     assert anon.get("/profiles/cy").status_code == 200
-
-
-# ------------------------------------------------------------------ importing
-
-
-def test_dates_in_the_samples():
-    assert _moment("2026-09-26T07:44:00Z").isoformat() == "2026-09-26T07:44:00+00:00"
-    assert _moment("2026-09-26").isoformat() == "2026-09-26T12:00:00+00:00"
-
-
-def test_everything_in_the_samples_can_be_read(anon, db):
-    from app.services import importing
-
-    importing.run(db)
-    page = anon.get("/posts?per=100").json()
-    assert page["total"] == len(page["items"]) > 0
-    for p in page["items"]:
-        items = thread(anon, p)
-        n = lambda cs: sum(1 + n(c["replies"]) for c in cs)  # noqa: E731
-        assert n(items) == p["comments"]
-        assert depth(items) <= blog.MAX_DEPTH
-    for u in db.scalars(select(User)):
-        assert TestClient(app).get(f"/profiles/{u.handle}").json()["archive"] == u.handle

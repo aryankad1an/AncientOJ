@@ -19,7 +19,6 @@ Needs Python 3.12 and a Postgres install (any since 14). Postgres can be somewhe
 
 ## By hand
 
-    .venv/bin/python -m app.cli claim HANDLE           give a sample account a password
     .venv/bin/python -m app.cli password HANDLE        reset a password
     .venv/bin/python -m app.cli feature CODE [--off]   put an entry on the home page, or take it off
     .venv/bin/python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it

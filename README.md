@@ -55,9 +55,10 @@ works: its navigation, the help pages, and the judge's and Labs' vocabulary.
 A page asks the API for what it shows and nothing more. A list carries an entry's opening words;
 the entry itself is fetched when it is opened, and its comments when they are.
 
-The sample content is in `backend/seed/`. A new database starts with its 38 people, 30 entries and
-220 comments. The problems, statements, organisations and curriculum beside them wait for their
-sections to be built. `npm run data:check` verifies that every reference between the files resolves.
+A new database starts empty: people sign up, and `app.cli testers` makes accounts to mention while
+trying things out. `backend/seed/` holds the sample problems, statements, organisations, curriculum
+and the people they name, waiting for their sections to be built. `npm run data:check` verifies that
+every reference between those files resolves.
 
 Entries and comments are written in Markdown and parsed by `frontend/lib/markdown.ts`.
 

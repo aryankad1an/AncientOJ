@@ -23,7 +23,6 @@ const people = seed("people").items;
 const orgs = seed("orgs");
 const problems = seed("problems");
 const statements = seed("statements");
-const posts = seed("posts");
 const edu = seed("edu");
 const profile = seed("profile");
 const site = read("site");
@@ -54,7 +53,6 @@ unique("people", people.map((p) => p.handle));
 unique("orgs", orgs.items.map((o) => o.slug));
 unique("orgs", orgs.items.map((o) => o.code));
 unique("problems", problems.map((p) => p.code));
-unique("posts", posts.map((p) => p.code));
 unique("edu", edu.articles.map((a) => a.id));
 
 unique("labs", labs.tabs.map((t) => t.id));
@@ -126,40 +124,6 @@ Object.keys(statements).forEach((code) => {
   if (!codes.has(code)) fail(`statements/${code}`, "no problem carries this code");
 });
 
-/** A tally is two counts, never a stored score that could disagree with them. */
-const tally = (at, x) => {
-  if (!Number.isInteger(x.up) || !Number.isInteger(x.down) || x.up < 0 || x.down < 0)
-    fail(at, "up and down are not both whole numbers");
-  if ("score" in x) fail(at, "stores a score; it is derived from up and down");
-};
-
-/** Entries and comments carry a moment, not a day, so a page can say "3 hours ago". */
-const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-
-const moment = (at, iso) => {
-  if (!MOMENT.test(iso) || Number.isNaN(Date.parse(iso))) fail(at, `date ${iso} is not a UTC timestamp`);
-};
-
-const walk = (list, at, parent) =>
-  list.forEach((c, i) => {
-    const here = `${at}/${i + 1}`;
-    if (!handles.has(c.author)) fail(here, `author ${c.author} is not in people.json`);
-    tally(here, c);
-    moment(here, c.date);
-    // a reply cannot be older than what it answers
-    if (c.date < parent) fail(here, `dated ${c.date}, before ${parent} which it answers`);
-    if (typeof c.body !== "string" || !c.body.trim()) fail(here, "says nothing");
-    walk(c.replies ?? [], here, c.date);
-  });
-
-posts.forEach((p) => {
-  if (!handles.has(p.author)) fail(`posts/${p.code}`, `author ${p.author} is not in people.json`);
-  tally(`posts/${p.code}`, p);
-  moment(`posts/${p.code}`, p.date);
-  if (typeof p.body !== "string" || !p.body.trim()) fail(`posts/${p.code}`, "says nothing");
-  walk(p.comments, `posts/${p.code}`, p.date);
-});
-
 unique("edu", edu.categories.map((c) => c.id));
 unique("edu", edu.categories.flatMap((c) => c.sections.map((s) => s.id)));
 unique("edu", edu.articles.map((a) => a.n));
@@ -218,7 +182,7 @@ site.nav.forEach((n) => {
 
 if (problems_.length === 0) {
   console.log(
-    `data ok — ${problems.length} problems, ${posts.length} entries, ` +
+    `data ok — ${problems.length} problems, ` +
       `${edu.articles.length} articles, ${orgs.items.length} organisations, ` +
       `${people.length} people`,
   );

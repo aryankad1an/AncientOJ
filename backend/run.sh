@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything the API needs, then the API: venv, database, migrations, starting content.
+# Everything the API needs, then the API: venv, database, migrations.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,6 +18,5 @@ fi
 
 ./db.sh start
 .venv/bin/alembic -q upgrade head
-.venv/bin/python -m app.cli import
 
 exec .venv/bin/uvicorn app.main:app --reload --reload-dir app --port "${PORT:-8000}"

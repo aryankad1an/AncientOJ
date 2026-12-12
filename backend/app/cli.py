@@ -1,7 +1,5 @@
 """What an operator does by hand.
 
-    python -m app.cli import                 load the starting content, once
-    python -m app.cli claim HANDLE           give a sample account a password
     python -m app.cli password HANDLE        reset a password
     python -m app.cli feature CODE [--off]   put an entry on the home page, or take it off
     python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
@@ -22,7 +20,7 @@ from app.core.db import SessionLocal
 from app.core.errors import Refusal
 from app.core.security import weakness
 from app.models.schemas import Password
-from app.services import accounts, blog, importing, profiles, testers
+from app.services import accounts, blog, profiles, testers
 
 
 def ask_password(about: list[str]) -> str:
@@ -43,9 +41,7 @@ def ask_password(about: list[str]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="what", required=True)
-    sub.add_parser("import")
-    for name in ("claim", "password"):
-        sub.add_parser(name).add_argument("handle")
+    sub.add_parser("password").add_argument("handle")
     for name in ("feature", "pin"):
         place = sub.add_parser(name)
         place.add_argument("code")
@@ -60,9 +56,7 @@ def main() -> int:
 
     with SessionLocal() as db:
         try:
-            if args.what == "import":
-                print(f"→ {importing.run(db)}")
-            elif args.what == "feature":
+            if args.what == "feature":
                 post = blog.find_post(db, args.code)
                 # taken off, it is unpinned too; put on, a pin stays
                 blog.place_post(db, post, not args.off, not args.off and post.pinned_at is not None)
@@ -89,12 +83,9 @@ def main() -> int:
                 print(f"{user.handle} {'is no longer' if args.off else 'is now'} an operator")
             else:
                 user = profiles.get(db, args.handle)
-                if args.what == "claim":
-                    if user.password_hash:
-                        print(f"{user.handle} is already claimed; use `password`", file=sys.stderr)
-                        return 1
-                elif not user.password_hash:
-                    print(f"{user.handle} is unclaimed; use `claim`", file=sys.stderr)
+                # a tester, made to be mentioned, is never one to sign in as
+                if not user.password_hash:
+                    print(f"{user.handle} has no password and is not meant to have one", file=sys.stderr)
                     return 1
                 accounts.set_password(
                     db, user, ask_password([user.handle, user.first_name, user.last_name])
