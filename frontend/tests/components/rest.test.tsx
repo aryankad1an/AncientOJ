@@ -73,6 +73,19 @@ describe("Pagination", () => {
     expect(first.onPage.mock.calls).toEqual([[2], [3]]);
   });
 
+  it("keeps its place on screen as the page under it changes", async () => {
+    let top = 600;
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
+    const scroll = vi.spyOn(window, "scrollBy");
+    const onPage = vi.fn();
+    const { rerender } = render(<Pagination page={1} pages={3} onPage={onPage} />);
+    await userEvent.click(button("2"));
+    top = 1400;
+    rerender(<Pagination page={2} pages={3} onPage={onPage} />);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 800);
+  });
+
   it("does not pass the last", async () => {
     const { onPage } = show(3, 3);
     await userEvent.click(button("next →"));

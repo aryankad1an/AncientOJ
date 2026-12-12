@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useHold } from "@/lib/hold";
 import { BarButton, Segmented } from "./BarButton";
 
 /** Page picker built from the bar controls. Pins its own screen position across a page change. */
@@ -14,22 +14,13 @@ export function Pagination({
   pages: number;
   onPage: (p: number) => void;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  const anchor = useRef<number | null>(null);
+  const { ref, hold } = useHold<HTMLElement>(page);
 
   const change = (p: number) => {
     if (p === page) return;
-    anchor.current = ref.current?.getBoundingClientRect().top ?? null;
+    hold();
     onPage(p);
   };
-
-  // runs after the DOM updates but before paint, so there is no visible jump
-  useLayoutEffect(() => {
-    if (anchor.current === null) return;
-    const now = ref.current?.getBoundingClientRect().top ?? 0;
-    window.scrollBy(0, now - anchor.current);
-    anchor.current = null;
-  }, [page]);
 
   if (pages < 2) return null;
 

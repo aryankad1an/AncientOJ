@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { PostList } from "@/components/PostList";
 import { PostRow } from "@/components/PostRow";
@@ -459,6 +459,56 @@ describe("FeaturedFeed", () => {
     render(<FeaturedFeed posts={pageOf([post({ featured: true, pinned: true })])} />);
     await userEvent.click(button("unpin"));
     await waitFor(() => expect(document.querySelector(".row__pin")).toBeNull());
+  });
+
+  describe("keeps the entry under the pointer as the list moves it", () => {
+    // jsdom lays nothing out: each row stands 500px below the one before it
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+        return ((this as HTMLElement).hidden ? [] : [{}]) as unknown as DOMRectList;
+      });
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        const row = this.closest(".row");
+        const at = row ? [...row.parentElement!.children].indexOf(row) : 0;
+        return { top: 100 + at * 500 } as DOMRect;
+      });
+      reader(profile({ username: "opal", operator: true }));
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const a = post({ code: "AOJ-B001", title: "First", featured: true });
+    const b = post({ code: "AOJ-B002", title: "Second", featured: true });
+    const pinButton = () =>
+      within([...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes("Second"))!)
+        .getByRole("button", { name: /pin/ });
+
+    it("following it to the top when it is pinned, and back down when it is not", async () => {
+      const scroll = vi.spyOn(window, "scrollBy");
+      vi.spyOn(api, "placePost").mockResolvedValueOnce(post({ ...b, pinned: true }));
+      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
+      await userEvent.click(pinButton());
+      await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+      expect(scroll).not.toHaveBeenCalled();
+      // the home page comes back with it on top
+      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
+      expect(scroll).toHaveBeenCalledExactlyOnceWith(0, -500);
+
+      vi.mocked(api.placePost).mockResolvedValueOnce(post({ ...b, pinned: false }));
+      await userEvent.click(pinButton());
+      await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
+      rerender(<FeaturedFeed posts={pageOf([a, b])} />);
+      expect(scroll).toHaveBeenLastCalledWith(0, 500);
+    });
+
+    it("but not when it was refused", async () => {
+      const scroll = vi.spyOn(window, "scrollBy");
+      vi.spyOn(api, "placePost").mockRejectedValue(new ApiError(403, "only an operator can do that"));
+      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
+      await userEvent.click(pinButton());
+      await screen.findByText("only an operator can do that");
+      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
+      expect(scroll).not.toHaveBeenCalled();
+    });
   });
 
   it("says so when there is nothing", () => {

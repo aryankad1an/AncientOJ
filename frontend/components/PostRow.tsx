@@ -21,6 +21,7 @@ import {
 import { api, postPath } from "@/lib/api";
 import { entryNo, entrySlug, type Comment, type Post, type PostHead } from "@/lib/content";
 import { excerpt, parseMarkdown } from "@/lib/markdown";
+import { useHold } from "@/lib/hold";
 import { useMe, useSend } from "@/lib/session";
 
 /** The anchor an entry's row carries, so `?read=` can bring it into view. */
@@ -161,7 +162,12 @@ export function PostRow({
           <>
             {own && <OwnActions code={post.code} />}
             {me?.operator && (
-              <PlaceActions code={post.code} place={place} onPlaced={setPlaced} />
+              <PlaceActions
+                code={post.code}
+                place={place}
+                listed={`${post.featured}:${post.pinned}`}
+                onPlaced={setPlaced}
+              />
             )}
           </>
         )
@@ -211,25 +217,38 @@ type Placement = Pick<Post, "featured" | "pinned">;
 function PlaceActions({
   code,
   place,
+  listed,
   onPlaced,
 }: {
   code: string;
   place: Placement;
+  /** where the list it is in has it: when that catches up, the list may have moved it */
+  listed: string;
   onPlaced: (p: Placement) => void;
 }) {
   const router = useRouter();
   const { busy, error, send } = useSend();
+  // pinned, it goes to the top; unpinned, back down the list. The page follows it,
+  // so the entry and the button just pressed stay under the pointer
+  const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
-      const { featured, pinned: now } = await api.placePost(code, { home, pinned });
-      onPlaced({ featured, pinned: now });
-      toast(said);
-      // the home page is fetched again, in its new order
-      router.refresh();
+      try {
+        const { featured, pinned: now } = await api.placePost(code, { home, pinned });
+        hold();
+        onPlaced({ featured, pinned: now });
+        toast(said);
+        // the home page is fetched again, in its new order
+        router.refresh();
+      } catch (e) {
+        release();
+        throw e;
+      }
     });
 
   return (
     <>
+      <span ref={ref} hidden />
       {place.featured ? (
         <>
           <BarButton
