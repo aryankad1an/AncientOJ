@@ -25,7 +25,7 @@ import { PersonView, ProfileView } from "@/components/ProfileView";
 import { SignInFirst } from "@/components/SignInFirst";
 import { SignInForm, SignUpForm } from "@/components/SignForm";
 import { Unreachable } from "@/components/Unreachable";
-import { head, pageOf, post, profile } from "../things";
+import { comment, head, pageOf, post, profile } from "../things";
 
 /** What the API has to say, by path; anything it was not told about does not answer. */
 const api = vi.hoisted(() => ({ said: {} as Record<string, unknown>, asked: [] as string[] }));
@@ -66,6 +66,21 @@ describe("home", () => {
     api.said["/posts"] = posts;
     expect(await home({ page: "2" })).toMatchObject({ type: FeaturedFeed, props: { posts } });
     expect(asked("/posts")).toMatchObject({ featured: "true", page: "2" });
+  });
+
+  it("brings every thread with the page, and asks for none that is empty", async () => {
+    const talked = post({ code: "AOJ-B002", comments: 2 });
+    const quiet = post({ code: "AOJ-B003", comments: 0 });
+    const lost = post({ code: "AOJ-B004", comments: 1 });
+    const said = [comment()];
+    api.said["/posts"] = pageOf([talked, quiet, lost]);
+    api.said["/posts/AOJ-B002/comments"] = said;
+    const { props } = await home();
+    expect(props.threads).toEqual({ "AOJ-B002": said, "AOJ-B004": null });
+    expect(api.asked.filter((a) => a.endsWith("/comments"))).toEqual([
+      "/posts/AOJ-B002/comments",
+      "/posts/AOJ-B004/comments",
+    ]);
   });
 
   it("says when nothing answered", async () => expect((await home()).type).toBe(Unreachable));

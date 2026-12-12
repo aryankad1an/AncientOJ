@@ -9,7 +9,6 @@ export function PostBody({
   blocks,
   actions,
   thread,
-  commentsOpen = true,
 }: {
   post: Post;
   /** its body, parsed */
@@ -18,7 +17,6 @@ export function PostBody({
   actions?: ReactNode;
   /** its comments, if they came with it */
   thread?: Comment[] | null;
-  commentsOpen?: boolean;
 }) {
   return (
     <div className="post">
@@ -28,7 +26,6 @@ export function PostBody({
         entry={post.code}
         count={post.comments}
         thread={thread}
-        defaultOpen={commentsOpen}
       />
     </div>
   );

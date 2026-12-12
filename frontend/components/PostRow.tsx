@@ -33,17 +33,17 @@ const PATIENCE = 200;
 type Got = { as: string | null; post: Post | null; thread: Comment[] | null };
 
 /**
- * The whole of an entry the list may only have the head of, and its thread if
- * that will be open. Asked for the first time it is wanted, and again if the
+ * The whole of an entry the list may only have the head of, and its thread,
+ * which opens with it. Asked for the first time it is wanted, and again if the
  * list says it has been edited since.
  */
-function useWhole(post: Post | PostHead, wanted: boolean, threaded: boolean) {
+function useWhole(post: Post | PostHead, wanted: boolean) {
   const [got, setGot] = useState<Got | null>(null);
   const mine = got && got.as === post.edited ? got : null;
   const whole = "body" in post ? post : (mine?.post ?? null);
   const ask = wanted && !whole && !mine;
   const { code, edited } = post;
-  const both = threaded && post.comments > 0;
+  const both = post.comments > 0;
 
   useEffect(() => {
     if (!ask) return;
@@ -98,14 +98,15 @@ function useUnfolded(open: boolean, ready: boolean) {
 export function PostRow({
   post,
   collapsible = true,
-  commentsOpen = true,
+  thread: given,
   open: opened,
   onToggle,
   pins = false,
 }: {
   post: Post | PostHead;
   collapsible?: boolean;
-  commentsOpen?: boolean;
+  /** its comments, when the page brought them */
+  thread?: Comment[] | null;
   open?: boolean;
   onToggle?: () => void;
   /** says so when it is pinned: the home page, where pins are what lead it */
@@ -125,7 +126,8 @@ export function PostRow({
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
 
-  const { whole, thread, failed, retry } = useWhole(post, seen, commentsOpen);
+  const { whole, thread: fetched, failed, retry } = useWhole(post, seen);
+  const thread = given ?? fetched;
   const unfolded = useUnfolded(open, seen && (whole !== null || failed));
   const text = whole?.body;
   const blocks = useMemo(() => (text === undefined ? [] : parseMarkdown(text)), [text]);
@@ -156,7 +158,6 @@ export function PostRow({
       post={whole}
       blocks={blocks}
       thread={thread}
-      commentsOpen={commentsOpen}
       actions={
         (own || me?.operator) && (
           <>

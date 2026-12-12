@@ -439,11 +439,29 @@ describe("PostList", () => {
 });
 
 describe("FeaturedFeed", () => {
-  it("shows entries in full, with their comments folded", () => {
-    render(<FeaturedFeed posts={pageOf([post({ comments: 4 })])} />);
+  it("shows entries in full, with their comments open as the page brought them", () => {
+    const said = [comment({ body: "Came with the page." })];
+    const ask = vi.spyOn(api, "post");
+    render(<FeaturedFeed posts={pageOf([post({ comments: 1 })])} threads={{ "AOJ-B029": said }} />);
     expect(screen.getByText("First words.")).toBeInTheDocument();
-    expect(button("4 comments")).toHaveAttribute("aria-expanded", "false");
+    expect(button("1 comment")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Came with the page.")).toBeVisible();
+    // nothing is fetched one entry at a time
     expect(api.thread).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("fetches a thread itself only when the page could not bring it", async () => {
+    vi.mocked(api.thread).mockResolvedValue([comment({ body: "Asked again." })]);
+    render(
+      <FeaturedFeed
+        posts={pageOf([post({ code: "AOJ-B001", comments: 1 }), post({ code: "AOJ-B002", title: "Two", comments: 1 })])}
+        threads={{ "AOJ-B001": [comment({ body: "Brought." })], "AOJ-B002": null }}
+      />,
+    );
+    expect(await screen.findByText("Asked again.")).toBeInTheDocument();
+    expect(screen.getByText("Brought.")).toBeInTheDocument();
+    expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B002");
   });
 
   it("turns pages in the address", async () => {
