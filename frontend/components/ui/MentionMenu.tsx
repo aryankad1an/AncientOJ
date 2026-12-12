@@ -41,7 +41,8 @@ export function useMentions(put: (from: number, to: number, text: string) => voi
   const look = (src: string, at: number) => {
     caret.current = at;
     const m = mentionAt(src, at);
-    if (!m || !m.typed) return close();
+    // an @ alone is enough: the menu opens on it and narrows with each letter
+    if (!m) return close();
     const n = ++asked.current;
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {

@@ -53,7 +53,8 @@ def _excerpt(text: str) -> str:
 
 def suggest(db: Session, viewer: User | None, typed: str) -> list[Who]:
     """Who a half-typed `@typed` could be: handles that start so, in order,
-    the exact one first. Yourself is left out; there is no point naming you."""
+    the exact one first. Nothing typed yet, that is everybody, from the top.
+    Yourself is left out; there is no point naming you."""
     # `_` matches any one character in LIKE; a handle's own underscore is literal
     prefix = re.sub(r"([\\_%])", r"\\\1", typed.lower()) + "%"
     handle = func.lower(User.handle)

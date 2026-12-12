@@ -21,8 +21,10 @@ Before = Annotated[int | None, Query(ge=1, lt=2**63)]
 
 
 @router.get("/users")
-def suggest(q: Annotated[str, Query(pattern=r"^[A-Za-z0-9_.-]{1,24}$")], db: Db, me: Reader) -> list[Who]:
-    """Who a half-typed mention could be."""
+def suggest(
+    db: Db, me: Reader, q: Annotated[str, Query(pattern=r"^[A-Za-z0-9_.-]{0,24}$")] = ""
+) -> list[Who]:
+    """Who a half-typed mention could be; for an `@` alone, the first few by handle."""
     return inbox.suggest(db, me, q)
 
 

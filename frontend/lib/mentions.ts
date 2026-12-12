@@ -20,10 +20,9 @@ export function mentionAt(src: string, caret: number): { from: number; typed: st
 const found = new Map<string, Promise<Who[]>>();
 const KEPT = 200;
 
-/** Who `typed` could be. Nothing is asked for until a first character is typed. */
+/** Who `typed` could be; for an `@` alone, the first few people there are. */
 export function whoCouldBe(typed: string): Promise<Who[]> {
   const key = typed.toLowerCase();
-  if (!key) return Promise.resolve([]);
   let p = found.get(key);
   if (!p) {
     p = api.users(key).catch(() => {

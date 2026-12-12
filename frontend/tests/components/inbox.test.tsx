@@ -83,15 +83,17 @@ describe("the mention menu", () => {
     } as unknown as Selection);
   });
 
-  it("offers people once a letter follows the @, and puts the one chosen in", async () => {
-    const ask = vi.spyOn(api, "users").mockResolvedValue([who("aryan"), who("arya", { lastName: "Stark" })]);
+  it("opens on the @ itself, narrows as letters follow, and puts the one chosen in", async () => {
+    const ask = vi.spyOn(api, "users").mockImplementation(async (q) =>
+      q ? [who("aryan"), who("arya", { lastName: "Stark" })] : [who("ann"), who("aryan"), who("bob")],
+    );
     render(<Box />);
     await userEvent.type(box(), "hi @");
-    expect(screen.queryByRole("listbox")).toBeNull();
+    await waitFor(() => expect(options()).toEqual(["@annAnn", "@aryanAryan", "@bobBob"]));
     await userEvent.type(box(), "ar");
     await waitFor(() => expect(options()).toEqual(["@aryanAryan", "@aryaArya Stark"]));
-    // asked once, for what was there when typing paused
-    expect(ask).toHaveBeenCalledExactlyOnceWith("ar");
+    // asked for the @ alone, then once more for what was there when typing paused
+    expect(ask.mock.calls).toEqual([[""], ["ar"]]);
     expect(screen.getByRole("listbox")).toHaveStyle({ top: "104px", left: "40px" });
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
 

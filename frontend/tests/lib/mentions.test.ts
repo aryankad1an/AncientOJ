@@ -33,10 +33,11 @@ describe("mentionAt", () => {
 describe("whoCouldBe", () => {
   const aryan = { handle: "aryan", firstName: "Aryan", lastName: "", avatar: null };
 
-  it("asks nothing for an @ alone", async () => {
-    const ask = vi.spyOn(api, "users");
-    expect(await whoCouldBe("")).toEqual([]);
-    expect(ask).not.toHaveBeenCalled();
+  it("asks for the first few on an @ alone, and only once", async () => {
+    const ask = vi.spyOn(api, "users").mockResolvedValue([aryan]);
+    expect(await whoCouldBe("")).toEqual([aryan]);
+    expect(await whoCouldBe("")).toEqual([aryan]);
+    expect(ask).toHaveBeenCalledExactlyOnceWith("");
   });
 
   it("asks once a prefix, whatever its case", async () => {

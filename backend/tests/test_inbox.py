@@ -64,7 +64,16 @@ def test_eight_at_most(join, anon):
     assert len(anon.get("/users?q=user").json()) == inbox.SUGGESTED == 8
 
 
-@pytest.mark.parametrize("q", ["", "a b", "a%", "x" * 25, "@ann"])
+def test_an_at_alone_offers_the_first_few(join, anon):
+    for h in ("zed", "bo", "al", "cy"):
+        join(h)
+    me = join("ann")
+    assert [w["handle"] for w in anon.get("/users?q=").json()] == ["al", "ann", "bo", "cy", "zed"]
+    assert [w["handle"] for w in anon.get("/users").json()] == ["al", "ann", "bo", "cy", "zed"]
+    assert [w["handle"] for w in me.get("/users?q=").json()] == ["al", "bo", "cy", "zed"]
+
+
+@pytest.mark.parametrize("q", ["a b", "a%", "x" * 25, "@ann"])
 def test_a_bad_prefix(anon, q):
     assert anon.get("/users", params={"q": q}).status_code == 422
 
