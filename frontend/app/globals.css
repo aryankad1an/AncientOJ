@@ -5649,7 +5649,8 @@ html[data-shift]::after {
   bottom: var(--gut);
   z-index: 70;
   display: grid;
-  justify-items: end;
+  /* every toast the stack's width, whatever it says */
+  justify-items: stretch;
   gap: 8px;
   width: min(380px, calc(100vw - 2 * var(--gut)));
   pointer-events: none;
@@ -5698,7 +5699,6 @@ html[data-shift]::after {
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
     width: auto;
-    justify-items: stretch;
   }
 }
 
