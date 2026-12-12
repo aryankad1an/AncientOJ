@@ -29,6 +29,12 @@ export const router = {
 };
 
 export const useRouter = () => router;
+
+/** How often the page was fetched again where it stands, as `useRefresh` does it: never with a scroll. */
+export const refreshes = () =>
+  router.replace.mock.calls.filter(
+    ([href, how]) => (how as { scroll?: boolean } | undefined)?.scroll === false && href === location.pathname + location.search + location.hash,
+  ).length;
 export const usePathname = () => useSyncExternalStore(subscribe, () => window.location.pathname);
 
 let params = new URLSearchParams();

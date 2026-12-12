@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/lib/refresh";
 import {
   Avatar,
   BarButton,
@@ -26,7 +26,7 @@ const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** Editing your own account. */
 export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: () => void }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const [username, setUsername] = useState(p.username);
   const [firstName, setFirstName] = useState(p.firstName);
   const [lastName, setLastName] = useState(p.lastName);
@@ -95,7 +95,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
         setMe(saved);
       } finally {
         toast(said);
-        router.refresh();
+        refresh();
       }
       onDone();
     });

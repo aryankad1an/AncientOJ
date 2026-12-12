@@ -7,7 +7,7 @@ import { PostRow } from "@/components/PostRow";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
 import type { Comment } from "@/lib/content";
-import { router, visit } from "../navigation";
+import { refreshes, router, visit } from "../navigation";
 import { comment, head, later, pageOf, post, profile, reader } from "../things";
 
 beforeEach(() => {
@@ -199,10 +199,10 @@ describe("PostRow", () => {
       await userEvent.click(within(asked).getByRole("button", { name: "delete" }));
       expect(drop).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
       expect(button("delete")).toBeDisabled();
-      expect(router.refresh).not.toHaveBeenCalled();
+      expect(refreshes()).toBe(0);
       expect(screen.queryByText("Entry deleted")).toBeNull();
       gone.answer();
-      await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(refreshes()).toBe(1));
       expect(screen.getByText("Entry deleted")).toBeInTheDocument();
     });
 
@@ -225,7 +225,7 @@ describe("PostRow", () => {
       await userEvent.click(button("delete"));
       await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
       await screen.findByText("could not reach the server");
-      expect(router.refresh).not.toHaveBeenCalled();
+      expect(refreshes()).toBe(0);
     });
   });
 });
@@ -316,7 +316,7 @@ describe("an operator's controls", () => {
     expect(await screen.findByText(said)).toBeInTheDocument();
     // the buttons follow straight away, before the list is fetched again
     expect(named()).toEqual(after);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(refreshes()).toBe(1);
   });
 
   it("wait while it is being placed", async () => {
@@ -337,7 +337,7 @@ describe("an operator's controls", () => {
     await userEvent.click(button("put on home"));
     expect(await screen.findByText("only an operator can do that")).toBeInTheDocument();
     expect(named()).toEqual(["put on home"]);
-    expect(router.refresh).not.toHaveBeenCalled();
+    expect(refreshes()).toBe(0);
   });
 });
 
@@ -371,6 +371,24 @@ describe("PostList", () => {
     expect(open()).toEqual(["entry-b002"]);
     // which the server need not hear of
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("puts an entry on the home page without losing the reader's place, with others open", async () => {
+    reader(profile({ username: "opal", operator: true }));
+    vi.spyOn(api, "placePost").mockResolvedValue(post({ code: "AOJ-B001", title: "One", featured: true }));
+    visit("/blog?page=2");
+    render(<PostList posts={list} linked={[]} />);
+    // opened in the page only: the router never heard of either
+    await userEvent.click(screen.getByText("Two"));
+    await userEvent.click(screen.getByText("One"));
+    expect(router.replace).not.toHaveBeenCalled();
+    const one = document.getElementById("entry-b001")!;
+    await userEvent.click(await within(one).findByRole("button", { name: "put on home" }));
+    // fetched again at the address as it really is, and never with a scroll
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith("/blog?page=2&read=b002&read=b001", { scroll: false }),
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("brings a linked entry into view, wherever in the list it would be", () => {
@@ -487,7 +505,7 @@ describe("FeaturedFeed", () => {
       vi.spyOn(api, "placePost").mockResolvedValueOnce(post({ ...b, pinned: true }));
       const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
       await userEvent.click(pinButton());
-      await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+      await waitFor(() => expect(refreshes()).toBe(1));
       expect(scroll).not.toHaveBeenCalled();
       // the home page comes back with it on top
       rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
@@ -495,7 +513,7 @@ describe("FeaturedFeed", () => {
 
       vi.mocked(api.placePost).mockResolvedValueOnce(post({ ...b, pinned: false }));
       await userEvent.click(pinButton());
-      await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(refreshes()).toBe(2));
       rerender(<FeaturedFeed posts={pageOf([a, b])} />);
       expect(scroll).toHaveBeenLastCalledWith(0, 500);
     });

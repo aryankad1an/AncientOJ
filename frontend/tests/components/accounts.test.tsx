@@ -13,7 +13,7 @@ import { mismatch } from "@/components/ChangePassword";
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
 import { useMe } from "@/lib/session";
-import { router, visit } from "../navigation";
+import { refreshes, router, visit } from "../navigation";
 import { later, pageOf, post, profile, reader } from "../things";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -250,7 +250,7 @@ describe("EditProfile", () => {
       bio: "hi there",
     });
     expect(me()).toEqual(saved);
-    expect(router.refresh).toHaveBeenCalled();
+    expect(refreshes()).toBe(1);
   });
 
   it.each([
@@ -306,7 +306,7 @@ describe("EditProfile", () => {
     await userEvent.click(button("save"));
     await screen.findByText("not a picture");
     expect(me()?.username).toBe("anna");
-    expect(router.refresh).toHaveBeenCalled();
+    expect(refreshes()).toBe(1);
     expect(onDone).not.toHaveBeenCalled();
   });
 
@@ -456,7 +456,7 @@ describe("Masthead", () => {
 it("tries again when nothing answered", async () => {
   render(<Unreachable />);
   await userEvent.click(button("try again"));
-  expect(router.refresh).toHaveBeenCalledTimes(1);
+  expect(refreshes()).toBe(1);
 });
 
 it("shows the way in, and back", () => {

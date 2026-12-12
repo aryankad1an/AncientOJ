@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/lib/refresh";
 import {
   BarButton,
   BarLink,
@@ -226,7 +226,7 @@ function PlaceActions({
   listed: string;
   onPlaced: (p: Placement) => void;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { busy, error, send } = useSend();
   // pinned, it goes to the top; unpinned, back down the list. The page follows it,
   // so the entry and the button just pressed stay under the pointer
@@ -239,7 +239,7 @@ function PlaceActions({
         onPlaced({ featured, pinned: now });
         toast(said);
         // the home page is fetched again, in its new order
-        router.refresh();
+        refresh();
       } catch (e) {
         release();
         throw e;
@@ -277,7 +277,7 @@ function PlaceActions({
 
 /** What its author can do with an entry. */
 function OwnActions({ code }: { code: string }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   const { busy, error, send } = useSend();
 
   return (
@@ -293,7 +293,7 @@ function OwnActions({ code }: { code: string }) {
             await api.deletePost(code);
             toast("Entry deleted");
             // whichever list this is in is fetched again without it
-            router.refresh();
+            refresh();
           })
         }
       >
