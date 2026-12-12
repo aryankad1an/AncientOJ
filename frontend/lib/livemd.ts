@@ -383,6 +383,10 @@ function pointOf(el: HTMLElement, pos: number): [Node, number] {
 export function placeLive(el: HTMLElement, start: number, end = start) {
   const sel = window.getSelection();
   if (!sel) return;
+  // the marks first: a caret put inside a hidden mark (just after a typed `>`,
+  // `# ` or `- `) is moved by WebKit to the line's start, and what is typed
+  // next lands before the mark
+  showMarks(el, start, end);
   const r = document.createRange();
   const [a, ao] = pointOf(el, start);
   r.setStart(a, ao);
@@ -392,7 +396,6 @@ export function placeLive(el: HTMLElement, start: number, end = start) {
   }
   sel.removeAllRanges();
   sel.addRange(r);
-  showMarks(el, start, end);
 }
 
 /** Marks the lines the selection touches, which show their marks; every other line reads as the page. */

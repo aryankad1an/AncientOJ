@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { paintLive, placeLive, selectionOf } from "@/lib/livemd";
+
+/**
+ * WebKit will not keep a caret inside text that is display:none: it moves it to
+ * the start of the line. A mark is hidden until its line carries data-on, so a
+ * caret put just after a fresh `>`, `# ` or `- ` must find the line already on,
+ * or what is typed next lands before the mark ("> hello" came out " hello>").
+ */
+describe("placing the caret in the live editor", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  /** Whether each line was showing its marks at the moment the caret was put down. */
+  function onWhenPlaced(src: string, at: number) {
+    const el = document.createElement("div");
+    document.body.append(el);
+    paintLive(el, src);
+    let seen: boolean[] = [];
+    vi.spyOn(Selection.prototype, "addRange").mockImplementation(() => {
+      seen = [...el.querySelectorAll(".lv")].map((l) => l.hasAttribute("data-on"));
+    });
+    placeLive(el, at);
+    return seen;
+  }
+
+  it.each([">", "> ", "# ", "## ", "- ", "1. "])("shows the marks of a line opened by %j before the caret goes in", (src) => {
+    expect(onWhenPlaced(src, src.length)).toEqual([true]);
+  });
+
+  it("shows only the caret's line", () => {
+    expect(onWhenPlaced("> a\n> b\nplain", 5)).toEqual([false, true, false]);
+  });
+
+  it("still puts the caret where it was asked", () => {
+    const el = document.createElement("div");
+    document.body.append(el);
+    paintLive(el, "> hello");
+    placeLive(el, 2);
+    expect(selectionOf(el)).toEqual({ start: 2, end: 2 });
+    placeLive(el, 1, 4);
+    expect(selectionOf(el)).toEqual({ start: 1, end: 4 });
+  });
+});
