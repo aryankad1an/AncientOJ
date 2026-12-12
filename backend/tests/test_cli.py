@@ -1,8 +1,8 @@
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app import cli
-from app.models.tables import LoginSession, Post, User
+from app.models.tables import Alert, LoginSession, Post, User
 
 
 @pytest.fixture
@@ -123,3 +123,68 @@ def test_making_an_operator(run, ann):
     assert ann.get("/auth/me").json()["operator"] is False
     code, said = run("operator", "nobody")
     assert code == 1 and "nobody has that handle" in said
+
+
+def test_making_testers(run, db, ann, anon):
+    code, said = run("testers", "12")
+    assert code == 0 and "12 testers made" in said and "tester_012" in said
+    made = db.scalars(select(User).where(User.handle.like("tester\\_%")).order_by(User.handle)).all()
+    assert [u.handle for u in made] == [f"tester_{n:03d}" for n in range(1, 13)]
+    # nobody can sign in as one, and each has a name of its own
+    assert all(u.password_hash is None for u in made)
+    assert len({(u.first_name, u.last_name) for u in made}) == 12
+    assert anon.post("/auth/login", json={"handle": "tester_001", "password": PW}).status_code == 401
+
+    # asked again, only the new ones are made
+    code, said = run("testers", "15")
+    assert code == 0 and "3 testers made" in said
+
+    # and they come up when somebody starts typing a mention
+    found = ann.get("/users", params={"q": "tester_00"}).json()
+    assert [w["handle"] for w in found] == [f"tester_{n:03d}" for n in range(1, 9)]
+
+
+def test_three_hundred_by_default_with_names_that_differ(run, db):
+    code, said = run("testers")
+    assert code == 0 and "300 testers made" in said
+    names = db.execute(select(User.first_name, User.last_name).where(User.handle.like("tester\\_%"))).all()
+    assert len(names) == 300 and len(set(names)) == 300
+
+
+def test_removing_testers(run, db, ann, anon):
+    run("testers", "5")
+    # mentioned, so there are alerts for them; those go too
+    ann.post("/posts", json={"title": "Hello", "body": "hi @tester_001 and @tester_002"})
+    assert db.scalar(select(func.count()).select_from(Alert)) == 2
+    code, said = run("testers", "--off")
+    assert code == 0 and "5 testers removed" in said
+    assert db.scalar(select(User).where(User.handle.like("tester\\_%"))) is None
+    assert db.scalar(select(User).where(User.handle == "ann")) is not None
+    assert db.scalar(select(Post).where(Post.title == "Hello")) is not None
+    assert db.scalar(select(func.count()).select_from(Alert)) == 0
+
+
+def test_a_tester_that_wrote_something_is_not_removed(run, db):
+    run("testers", "2")
+    t = db.scalar(select(User).where(User.handle == "tester_002"))
+    db.add(Post(author_id=t.id, title="Mine", body="words"))
+    db.commit()
+    code, said = run("testers", "--off")
+    assert code == 1 and "tester_002 has written on the blog" in said
+    assert db.scalar(select(User).where(User.handle == "tester_001")) is not None
+
+
+def test_making_a_sensible_number_of_testers(run):
+    for bad in ("0", "1000"):
+        code, said = run("testers", bad)
+        assert code == 1 and "between 1 and 999" in said
+
+
+def test_testers_leave_others_alone(run, db):
+    db.add(User(handle="tester", first_name="Not one"))
+    db.add(User(handle="testerx_1", first_name="Nor this"))
+    db.commit()
+    run("testers", "3")
+    code, said = run("testers", "--off")
+    assert "3 testers removed" in said
+    assert {u.handle for u in db.scalars(select(User))} >= {"tester", "testerx_1"}

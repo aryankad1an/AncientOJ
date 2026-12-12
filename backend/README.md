@@ -25,6 +25,9 @@ Needs Python 3.12 and a Postgres install (any since 14). Postgres can be somewhe
     .venv/bin/python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
     .venv/bin/python -m app.cli operator HANDLE [--off]
                                                        let somebody feature and pin from the site
+    .venv/bin/python -m app.cli testers [COUNT]        make tester_001 … (300 unless told): accounts to
+                                                       mention while trying things out; nobody can sign in
+    .venv/bin/python -m app.cli testers --off          remove them all
 
 A password set here has to pass the same strength check as one chosen on the site.
 

@@ -7,6 +7,9 @@
     python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
     python -m app.cli operator HANDLE [--off]
                                              let somebody feature and pin from the site, or stop them
+    python -m app.cli testers [COUNT] [--off]
+                                             make tester_001 … (300 unless told), accounts to
+                                             mention while trying things out; --off removes them
 """
 
 import argparse
@@ -19,7 +22,7 @@ from app.core.db import SessionLocal
 from app.core.errors import Refusal
 from app.core.security import weakness
 from app.models.schemas import Password
-from app.services import accounts, blog, importing, profiles
+from app.services import accounts, blog, importing, profiles, testers
 
 
 def ask_password(about: list[str]) -> str:
@@ -50,6 +53,9 @@ def main() -> int:
     operator = sub.add_parser("operator")
     operator.add_argument("handle")
     operator.add_argument("--off", action="store_true")
+    made = sub.add_parser("testers")
+    made.add_argument("count", nargs="?", type=int, default=300)
+    made.add_argument("--off", action="store_true")
     args = parser.parse_args()
 
     with SessionLocal() as db:
@@ -66,6 +72,16 @@ def main() -> int:
                 # unpinned, it stays on the home page
                 blog.place_post(db, post, post.featured if args.off else True, not args.off)
                 print(f"{args.code} {'unpinned' if args.off else 'pinned to the home page'}")
+            elif args.what == "testers":
+                if args.off:
+                    print(f"{testers.remove(db)} testers removed")
+                elif not 1 <= args.count <= testers.MOST:
+                    print(f"make between 1 and {testers.MOST}", file=sys.stderr)
+                    return 1
+                else:
+                    made = testers.make(db, args.count)
+                    last = testers.handle(args.count)
+                    print(f"{made} testers made; tester_001 to {last} are there to mention")
             elif args.what == "operator":
                 user = profiles.get(db, args.handle)
                 user.operator = not args.off
