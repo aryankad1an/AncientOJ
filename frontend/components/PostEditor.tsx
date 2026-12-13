@@ -41,6 +41,8 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
     body: entry?.body ?? "",
   });
   const [filed, setFiled] = useState<Post | null>(null);
+  // saved, and on the way to the entry: not to be sent again while the page changes
+  const [saved, setSaved] = useState(false);
   const { busy, error, send } = useSend();
 
   const draft = entry ? changed : stored.value;
@@ -55,12 +57,13 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
   const missing = title === "" ? "a title" : draft.body.trim() === "" ? "a body" : null;
 
   const publish = () => {
-    if (missing) return;
+    if (missing || saved) return;
     send(async () => {
       if (entry) {
-        const saved = await api.savePost(entry.code, { title, body: draft.body });
+        const done = await api.savePost(entry.code, { title, body: draft.body });
+        setSaved(true);
         toast("Entry saved");
-        router.push(entryHref(saved.code));
+        router.push(entryHref(done.code));
         router.refresh();
         return;
       }
@@ -174,8 +177,8 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
               discard
             </ConfirmButton>
           )}
-          <BarButton on onClick={publish} disabled={busy || Boolean(missing)}>
-            {busy ? "sending…" : entry ? "save entry" : "publish entry"}
+          <BarButton on onClick={publish} disabled={busy || saved || Boolean(missing)}>
+            {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
           </BarButton>
         </FormFoot>
       </Block>

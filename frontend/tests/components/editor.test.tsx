@@ -154,6 +154,19 @@ describe("an entry being changed", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Entry saved");
   });
 
+  it("is not sent again while the page moves to it", async () => {
+    const save = vi.spyOn(api, "savePost").mockResolvedValue(entry);
+    render(<PostEditor handle="ann" entry={entry} />);
+    await userEvent.type(body(), "!");
+    await userEvent.click(button("save entry"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    // the next page is still on its way from a slow server
+    expect(button("saved")).toBeDisabled();
+    await userEvent.click(button("saved"));
+    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("stays on the page with what was typed when it is refused", async () => {
     vi.spyOn(api, "savePost").mockRejectedValue(new ApiError(403, "that is somebody else's writing"));
     render(<PostEditor handle="ann" entry={entry} />);
