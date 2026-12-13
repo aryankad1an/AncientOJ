@@ -119,6 +119,9 @@ export function PostRow({
   const unfolded = useUnfolded(open, seen && (whole !== null || failed));
   const text = whole?.body;
   const blocks = useMemo(() => (text === undefined ? [] : parseMarkdown(text)), [text]);
+  // deleted: gone at once, not when the list fetched again without it arrives
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
 
   const cells = {
     className: "row--post",
@@ -148,7 +151,7 @@ export function PostRow({
       actions={
         (own || me?.operator) && (
           <>
-            {own && <OwnActions code={post.code} />}
+            {own && <OwnActions code={post.code} onDeleted={() => setGone(true)} />}
             {me?.operator && (
               <PlaceActions
                 code={post.code}
@@ -264,7 +267,7 @@ function PlaceActions({
 }
 
 /** What its author can do with an entry. */
-function OwnActions({ code }: { code: string }) {
+function OwnActions({ code, onDeleted }: { code: string; onDeleted: () => void }) {
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
 
@@ -279,6 +282,7 @@ function OwnActions({ code }: { code: string }) {
         onConfirm={() =>
           send(async () => {
             await api.deletePost(code);
+            onDeleted();
             toast("Entry deleted");
             // whichever list this is in is fetched again without it
             refresh();

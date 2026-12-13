@@ -214,6 +214,37 @@ describe("PostRow", () => {
       expect(screen.getByText("Entry deleted")).toBeInTheDocument();
     });
 
+    it("leaves the list as soon as it is deleted, not when the list comes back", async () => {
+      const gone = later<void>();
+      vi.spyOn(api, "deletePost").mockReturnValue(gone.promise);
+      render(
+        <>
+          <PostRow post={mine} collapsible={false} />
+          <PostRow post={post({ code: "AOJ-B030", title: "Another" })} collapsible={false} />
+        </>,
+      );
+      await userEvent.click(button("delete"));
+      await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+      // a slow server: still on its way, so still there to see
+      expect(screen.getByText(mine.title)).toBeInTheDocument();
+      gone.answer();
+      await waitFor(() => expect(screen.queryByText(mine.title)).toBeNull());
+      // nothing left of it to press a second time, while the list is fetched again
+      expect(screen.queryByRole("button", { name: "delete" })).toBeNull();
+      expect(screen.getByText("Another")).toBeInTheDocument();
+      expect(refreshes()).toBe(1);
+    });
+
+    it("stays when deleting it fails", async () => {
+      vi.spyOn(api, "deletePost").mockRejectedValue(new ApiError(500, "the server fell over"));
+      render(<PostRow post={mine} collapsible={false} />);
+      await userEvent.click(button("delete"));
+      await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+      await screen.findByText("the server fell over");
+      expect(screen.getByText(mine.title)).toBeInTheDocument();
+      expect(button("delete")).toBeEnabled();
+    });
+
     it.each(["{Escape}", "keep it", "scrim"])("is kept by %s", async (how) => {
       const drop = vi.spyOn(api, "deletePost");
       render(<PostRow post={mine} collapsible={false} />);
