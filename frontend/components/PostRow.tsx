@@ -94,6 +94,7 @@ export function PostRow({
   open: opened,
   onToggle,
   pins = false,
+  relist,
 }: {
   post: Post | PostHead;
   collapsible?: boolean;
@@ -101,6 +102,8 @@ export function PostRow({
   onToggle?: () => void;
   /** says so when it is pinned, and goes to the top when pinned: the home page, where pins lead */
   pins?: boolean;
+  /** fetches the list it is in again, when the list keeps its own; otherwise the page is */
+  relist?: Relist;
 }) {
   const [mine, setMine] = useState(false);
   const open = opened ?? mine;
@@ -152,13 +155,14 @@ export function PostRow({
       actions={
         (own || me?.operator) && (
           <>
-            {own && <OwnActions code={post.code} onDeleted={() => setGone(true)} />}
+            {own && <OwnActions code={post.code} onDeleted={() => setGone(true)} relist={relist} />}
             {me?.operator && (
               <PlaceActions
                 code={post.code}
                 place={place}
                 listed={`${post.featured}:${post.pinned}`}
                 rises={pins}
+                relist={relist}
                 onPlaced={setPlaced}
               />
             )}
@@ -206,12 +210,16 @@ export function PostRow({
 
 type Placement = Pick<Post, "featured" | "pinned">;
 
+/** Fetches a list again; given an entry just pinned, puts it at the top first. */
+export type Relist = (pinned?: Post) => Promise<void>;
+
 /** What an operator can do with an entry: put it on the home page, pin it there, or neither. */
 function PlaceActions({
   code,
   place,
   listed,
   rises = false,
+  relist,
   onPlaced,
 }: {
   code: string;
@@ -220,6 +228,7 @@ function PlaceActions({
   listed: string;
   /** pinned, it heads the list it is in, and the reader is taken up to it there */
   rises?: boolean;
+  relist?: Relist;
   onPlaced: (p: Placement) => void;
 }) {
   const refresh = useRefresh();
@@ -237,13 +246,15 @@ function PlaceActions({
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
       try {
-        const { featured, pinned: now } = await api.placePost(code, { home, pinned });
-        if (rises && now && !place.pinned) rising.current = true;
+        const placed = await api.placePost(code, { home, pinned });
+        const lifted = rises && placed.pinned && !place.pinned;
+        if (lifted) rising.current = true;
         else hold();
-        onPlaced({ featured, pinned: now });
+        onPlaced({ featured: placed.featured, pinned: placed.pinned });
         toast(said);
-        // the home page is fetched again, in its new order
-        refresh();
+        // the list is fetched again, in its new order: by itself where it can be
+        if (relist) await relist(lifted ? placed : undefined);
+        else refresh();
       } catch (e) {
         release();
         rising.current = false;
@@ -281,7 +292,15 @@ function PlaceActions({
 }
 
 /** What its author can do with an entry. */
-function OwnActions({ code, onDeleted }: { code: string; onDeleted: () => void }) {
+function OwnActions({
+  code,
+  onDeleted,
+  relist,
+}: {
+  code: string;
+  onDeleted: () => void;
+  relist?: Relist;
+}) {
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
 
@@ -299,7 +318,8 @@ function OwnActions({ code, onDeleted }: { code: string; onDeleted: () => void }
             onDeleted();
             toast("Entry deleted");
             // whichever list this is in is fetched again without it
-            refresh();
+            if (relist) await relist();
+            else refresh();
           })
         }
       >

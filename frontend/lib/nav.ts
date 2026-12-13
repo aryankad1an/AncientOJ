@@ -15,6 +15,9 @@ export const queryAll = (q: Query, key: string): string[] => [q[key] ?? []].flat
 
 export const queryOne = (q: Query, key: string): string => queryAll(q, key)[0] ?? "";
 
+/** A page of the home page, from the API: featured entries, what is pinned first. */
+export const homePath = (page: number, per: number) => `/posts?featured=true&per=${per}&page=${page}`;
+
 /** `?page=3`, or 1 for anything that is not a page. */
 export const queryPage = (q: Query): number => {
   const s = queryOne(q, "page");

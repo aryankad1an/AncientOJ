@@ -1,11 +1,14 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { PostList } from "@/components/PostList";
 import { PostRow } from "@/components/PostRow";
 import { Toaster } from "@/components/ui/Toast";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
+import type { PostPage } from "@/lib/content";
+import { makeQueryClient } from "@/lib/query";
 import { refreshes, router, visit } from "../navigation";
 import { comment, head, later, pageOf, post, profile, reader } from "../things";
 
@@ -476,48 +479,52 @@ describe("PostList", () => {
   });
 });
 
+/** The home feed, with a cache of its own as the site's layout gives it one. */
+function feed(page: PostPage) {
+  const client = makeQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } });
+  const view = (p: PostPage) => (
+    <QueryClientProvider client={client}>
+      <FeaturedFeed posts={p} />
+    </QueryClientProvider>
+  );
+  const shown = render(view(page));
+  return { rerender: (p: PostPage) => shown.rerender(view(p)) };
+}
+
 describe("FeaturedFeed", () => {
   it("shows entries in full, with their comments folded", () => {
-    render(<FeaturedFeed posts={pageOf([post({ comments: 4 })])} />);
+    feed(pageOf([post({ comments: 4 })]));
     expect(screen.getByText("First words.")).toBeInTheDocument();
     expect(button("4 comments")).toHaveAttribute("aria-expanded", "false");
     expect(api.thread).not.toHaveBeenCalled();
   });
 
   it("turns pages in the address", async () => {
-    render(<FeaturedFeed posts={pageOf([post()], { pages: 2, total: 9 })} />);
+    feed(pageOf([post()], { pages: 2, total: 9 }));
     await userEvent.click(button("next →"));
     expect(here()).toBe("/?page=2");
   });
 
   it("marks what is pinned, and nothing else", () => {
-    render(
-      <FeaturedFeed
-        posts={pageOf([
-          post({
-            code: "AOJ-B001",
-            title: "Held",
-            featured: true,
-            pinned: true,
-          }),
-          post({ code: "AOJ-B002", title: "Not", featured: true }),
-        ])}
-      />,
+    feed(
+      pageOf([
+        post({ code: "AOJ-B001", title: "Held", featured: true, pinned: true }),
+        post({ code: "AOJ-B002", title: "Not", featured: true }),
+      ]),
     );
     const marks = document.querySelectorAll(".pinmark");
     expect(marks).toHaveLength(1);
     expect(marks[0].closest(".row")).toHaveTextContent("Held");
   });
 
-  it("lets an operator unpin from the home page", async () => {
-    reader(profile({ username: "opal", operator: true }));
-    vi.spyOn(api, "placePost").mockResolvedValue(post({ featured: true }));
-    render(<FeaturedFeed posts={pageOf([post({ featured: true, pinned: true })])} />);
-    await userEvent.click(button("unpin"));
-    await waitFor(() => expect(document.querySelector(".pinmark")).toBeNull());
+  it("takes in the page the server renders again", () => {
+    const { rerender } = feed(pageOf([post({ title: "Before" })]));
+    rerender(pageOf([post({ title: "After" })]));
+    expect(screen.getByText("After")).toBeInTheDocument();
   });
 
-  describe("as the list moves an entry it pins or unpins", () => {
+  describe("as an operator pins and unpins", () => {
     // jsdom lays nothing out: each row stands 500px below the one before it
     beforeEach(() => {
       vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
@@ -534,54 +541,109 @@ describe("FeaturedFeed", () => {
 
     const a = post({ code: "AOJ-B001", title: "First", featured: true });
     const b = post({ code: "AOJ-B002", title: "Second", featured: true });
-    const pinButton = () =>
-      within([...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes("Second"))!)
-        .getByRole("button", { name: /pin/ });
+    /** The rows, top to bottom, with a pin where one is marked. */
+    const rows = () =>
+      [...document.querySelectorAll(".row")].map(
+        (r) => `${r.querySelector(".row__title")?.textContent}${r.querySelector(".pinmark") ? " 📌" : ""}`,
+      );
+    const press = (title: string, name: RegExp | string) =>
+      userEvent.click(
+        within([...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes(title))!)
+          .getByRole("button", { name }),
+      );
 
-    it("taking the reader up to it when it is pinned, as soon as the page comes again", async () => {
+    it("puts it at the top at once and takes the reader there, then fetches the list itself, not the page", async () => {
       const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
       const scroll = vi.spyOn(window, "scrollBy");
-      vi.spyOn(api, "placePost").mockResolvedValueOnce(post({ ...b, pinned: true }));
-      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
-      await userEvent.click(pinButton());
-      // fetched again at once; until it comes nothing moves
-      await waitFor(() => expect(refreshes()).toBe(1));
-      expect(top).not.toHaveBeenCalled();
-      // the home page comes back with it on top, and is shown from there
-      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
+      const list = later<PostPage>();
+      const fetched = vi.spyOn(api, "homePage").mockReturnValue(list.promise);
+      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: true });
+      feed(pageOf([a, b]));
+      await press("Second", "pin to home");
+      await waitFor(() => expect(rows()).toEqual(["Second 📌", "First"]));
       expect(top).toHaveBeenCalledExactlyOnceWith(0, 0);
+      expect(fetched).toHaveBeenCalledWith(1);
+      // the list comes saying the same: nothing moves again
+      await act(async () => list.answer(pageOf([{ ...b, pinned: true }, a])));
+      expect(rows()).toEqual(["Second 📌", "First"]);
+      expect(top).toHaveBeenCalledTimes(1);
       expect(scroll).not.toHaveBeenCalled();
-      expect(document.querySelector(".row")).toHaveTextContent("Second");
-      expect(document.querySelector(".row .pinmark")).not.toBeNull();
+      expect(refreshes()).toBe(0);
     });
 
-    it("and following it back down when it is unpinned", async () => {
+    it("follows it back down when it is unpinned, once the list says where", async () => {
       const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
       const scroll = vi.spyOn(window, "scrollBy");
-      vi.spyOn(api, "placePost").mockResolvedValueOnce(post({ ...b, pinned: false }));
-      const { rerender } = render(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
-      await userEvent.click(pinButton());
-      await waitFor(() => expect(refreshes()).toBe(1));
-      rerender(<FeaturedFeed posts={pageOf([a, b])} />);
+      vi.spyOn(api, "homePage").mockResolvedValue(pageOf([a, b]));
+      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: false });
+      feed(pageOf([{ ...b, pinned: true }, a]));
+      await press("Second", "unpin");
+      await waitFor(() => expect(rows()).toEqual(["First", "Second"]));
       expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 500);
       expect(top).not.toHaveBeenCalled();
+      expect(refreshes()).toBe(0);
     });
 
-    it("but not when it was refused", async () => {
+    it("leaves everything where it was when it is refused", async () => {
       const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
       const scroll = vi.spyOn(window, "scrollBy");
+      const fetched = vi.spyOn(api, "homePage");
       vi.spyOn(api, "placePost").mockRejectedValue(new ApiError(403, "only an operator can do that"));
-      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
-      await userEvent.click(pinButton());
+      feed(pageOf([a, b]));
+      await press("Second", "pin to home");
       await screen.findByText("only an operator can do that");
-      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
+      expect(rows()).toEqual(["First", "Second"]);
       expect(scroll).not.toHaveBeenCalled();
       expect(top).not.toHaveBeenCalled();
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it("keeps the list on screen when fetching it again fails, and never loads the whole page again", async () => {
+      vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+      vi.spyOn(api, "homePage").mockRejectedValue(new ApiError(0, "could not reach the server; try again"));
+      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: true });
+      feed(pageOf([a, b]));
+      await press("Second", "pin to home");
+      await waitFor(() => expect(api.homePage).toHaveBeenCalled());
+      await waitFor(() => expect(button("unpin")).toBeEnabled());
+      expect(rows()).toEqual(["Second 📌", "First"]);
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("shows the latest list when an older answer comes after it", async () => {
+      vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+      const first = later<PostPage>();
+      const second = later<PostPage>();
+      vi.spyOn(api, "homePage").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      vi.spyOn(api, "placePost")
+        .mockResolvedValueOnce({ ...a, pinned: true })
+        .mockResolvedValueOnce({ ...b, pinned: true });
+      feed(pageOf([a, b]));
+      await press("First", "pin to home");
+      await press("Second", "pin to home");
+      await act(async () => second.answer(pageOf([{ ...b, pinned: true }, { ...a, pinned: true }])));
+      // the first answer, from before the second pin, is not shown over it
+      await act(async () => first.answer(pageOf([{ ...a, pinned: true }, b])));
+      expect(rows()).toEqual(["Second 📌", "First 📌"]);
+    });
+
+    it("fetches the list itself again after a delete, not the page", async () => {
+      reader(profile({ username: "bob", operator: false }));
+      vi.spyOn(api, "deletePost").mockResolvedValue(undefined);
+      const fetched = vi.spyOn(api, "homePage").mockResolvedValue(pageOf([b]));
+      feed(pageOf([a, b]));
+      await press("First", "delete");
+      const first = document.querySelectorAll<HTMLElement>(".row")[0];
+      await userEvent.click(within(first).getAllByRole("button", { name: "delete" }).at(-1)!);
+      await waitFor(() => expect(fetched).toHaveBeenCalled());
+      expect(rows()).toEqual(["Second"]);
+      expect(refreshes()).toBe(0);
     });
   });
 
   it("says so when there is nothing", () => {
-    render(<FeaturedFeed posts={pageOf([])} />);
+    feed(pageOf([]));
     expect(screen.getByText("Nothing is featured yet.")).toBeInTheDocument();
   });
 });

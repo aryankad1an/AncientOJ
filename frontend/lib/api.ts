@@ -1,7 +1,8 @@
 /** Every call the browser makes to the API. */
 "use client";
 
-import type { Comment, Post, Profile, Tally, Vote } from "./content";
+import { SITE, type Comment, type Post, type PostPage, type Profile, type Tally, type Vote } from "./content";
+import { homePath } from "./nav";
 
 export class ApiError extends Error {
   /** `status` is 0 when nothing answered */
@@ -104,6 +105,7 @@ export const api = {
   /** an operator's: on the home page or not, pinned or not; pinning puts it there */
   placePost: (code: string, place: { home: boolean; pinned: boolean }) =>
     call<Post>("PUT", `${postPath(code)}/placement`, place),
+  homePage: (page: number) => call<PostPage>("GET", homePath(page, SITE.home.perPage)),
 
   thread: (code: string) => call<Comment[]>("GET", `${postPath(code)}/comments`),
   comment: (code: string, body: string, parent?: string) =>

@@ -5,6 +5,7 @@ import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
 import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/Toast";
+import { QueryProvider } from "@/lib/query";
 import { SITE } from "@/lib/content";
 
 /** one variable file serves every weight the styles ask for, 600 included */
@@ -44,12 +45,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <ThemeProvider>
-          <div className="wrap">
-            <Masthead />
-            {children}
-            <Footer />
-          </div>
-          <Toaster />
+          <QueryProvider>
+            <div className="wrap">
+              <Masthead />
+              {children}
+              <Footer />
+            </div>
+            <Toaster />
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>
