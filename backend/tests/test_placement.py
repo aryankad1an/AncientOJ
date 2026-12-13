@@ -48,51 +48,42 @@ def test_an_operator_puts_an_entry_on_the_home_page_and_takes_it_off(op, entry, 
     assert home(anon) == []
 
 
-def pins(client):
-    return [p["title"] for p in client.get("/posts?pinned=true").json()["items"]]
-
-
-def test_pins_are_listed_latest_pin_first(op, ann, anon):
+def test_pins_head_the_home_page_latest_pin_first(op, ann, anon):
     old, mid, new = (write(ann, t) for t in ("old", "mid", "new"))
     for c in (old, mid, new):
         place(op, c, True)
-    assert pins(anon) == []
+    assert [t for t, _ in home(anon)] == ["new", "mid", "old"]
 
     place(op, old, True, pinned=True)
     place(op, mid, True, pinned=True)
-    assert pins(anon) == ["mid", "old"]
+    assert home(anon) == [("mid", True), ("old", True), ("new", False)]
 
     # pinned again, a pin keeps its place
     place(op, old, True, pinned=True)
-    assert pins(anon) == ["mid", "old"]
+    assert [t for t, _ in home(anon)] == ["mid", "old", "new"]
 
     place(op, mid, True)
-    assert pins(anon) == ["old"]
+    assert home(anon) == [("old", True), ("new", False), ("mid", False)]
 
 
-def test_the_home_page_keeps_its_order_and_marks_its_pins(op, ann, anon):
-    old, mid, new = (write(ann, t) for t in ("old", "mid", "new"))
-    for c in (old, mid, new):
-        place(op, c, True)
-    place(op, old, True, pinned=True)
-    # pinned, it stays where it was as well as heading the page
-    assert home(anon) == [("new", False), ("mid", False), ("old", True)]
-    oldest = [p["title"] for p in anon.get("/posts?featured=true&sort=oldest").json()["items"]]
-    assert oldest == ["old", "mid", "new"]
+def test_pins_lead_whatever_the_order(op, ann, anon):
+    first, second = write(ann, "first"), write(ann, "second")
+    place(op, second, True)
+    place(op, first, True, pinned=True)
+    for sort in ("newest", "oldest", "top"):
+        got = anon.get(f"/posts?featured=true&sort={sort}").json()["items"]
+        assert got[0]["title"] == "first", sort
 
 
-def test_the_pins_are_a_list_of_their_own_in_pages(op, ann, anon):
+def test_pins_lead_the_first_page_only(op, ann, anon):
     codes = [write(ann, f"e{i}") for i in range(5)]
     for c in codes:
-        place(op, c, True, pinned=True)
-    page = lambda n: anon.get(f"/posts?pinned=true&per=2&page={n}").json()  # noqa: E731
-    assert [p["title"] for p in page(1)["items"]] == ["e4", "e3"]
-    assert page(1)["total"] == 5 and page(3)["pages"] == 3
-    # an unpinned entry on the home page is not among them, nor is one off it
-    place(op, codes[4], True)
-    place(op, codes[3], False)
-    assert pins(anon) == ["e2", "e1", "e0"]
-    assert [p["title"] for p in anon.get("/posts?pinned=false&featured=true").json()["items"]] == ["e4"]
+        place(op, c, True)
+    place(op, codes[0], True, pinned=True)
+    page = lambda n: [p["title"] for p in anon.get(f"/posts?featured=true&per=2&page={n}").json()["items"]]  # noqa: E731
+    assert page(1) == ["e0", "e4"]
+    assert page(2) == ["e3", "e2"]
+    assert page(3) == ["e1"]
 
 
 def test_pinning_puts_it_on_the_home_page(op, entry, anon):

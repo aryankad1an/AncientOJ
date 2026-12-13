@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRefresh } from "@/lib/refresh";
 import {
   BarButton,
@@ -94,21 +94,13 @@ export function PostRow({
   open: opened,
   onToggle,
   pins = false,
-  place: placedHere,
-  onPlaced,
-  copy,
 }: {
   post: Post | PostHead;
   collapsible?: boolean;
   open?: boolean;
   onToggle?: () => void;
-  /** says so when it is pinned: the home page, where pins are what lead it */
+  /** says so when it is pinned, and goes to the top when pinned: the home page, where pins lead */
   pins?: boolean;
-  /** where an operator last put it, kept by a list that shows it twice; otherwise the row keeps it */
-  place?: Placement;
-  onPlaced?: (p: Placement) => void;
-  /** which showing of it this is, where a page shows it twice */
-  copy?: string;
 }) {
   const [mine, setMine] = useState(false);
   const open = opened ?? mine;
@@ -118,7 +110,7 @@ export function PostRow({
   const own = me?.username === post.author;
   // where an operator last put it, until the list catches up
   const [placed, setPlaced] = useState<Placement | null>(null);
-  const place = placedHere ?? placed ?? post;
+  const place = placed ?? post;
   const shown = !collapsible || open;
   // once opened it stays, so a draft under it survives the fold
   const [seen, setSeen] = useState(shown);
@@ -157,7 +149,6 @@ export function PostRow({
     <PostBody
       post={whole}
       blocks={blocks}
-      copy={copy}
       actions={
         (own || me?.operator) && (
           <>
@@ -167,7 +158,8 @@ export function PostRow({
                 code={post.code}
                 place={place}
                 listed={`${post.featured}:${post.pinned}`}
-                onPlaced={onPlaced ?? setPlaced}
+                rises={pins}
+                onPlaced={setPlaced}
               />
             )}
           </>
@@ -212,38 +204,49 @@ export function PostRow({
   );
 }
 
-export type Placement = Pick<Post, "featured" | "pinned">;
+type Placement = Pick<Post, "featured" | "pinned">;
 
 /** What an operator can do with an entry: put it on the home page, pin it there, or neither. */
 function PlaceActions({
   code,
   place,
   listed,
+  rises = false,
   onPlaced,
 }: {
   code: string;
   place: Placement;
   /** where the list it is in has it: when that catches up, the list may have moved it */
   listed: string;
+  /** pinned, it heads the list it is in, and the reader is taken up to it there */
+  rises?: boolean;
   onPlaced: (p: Placement) => void;
 }) {
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
-  // the page changes round it: a copy of it joins the pins at the top, or leaves
-  // them; the list comes again. The page follows it, so the entry and the
-  // button just pressed stay under the pointer
-  const { ref, hold, release } = useHold<HTMLSpanElement>(`${listed} ${place.featured}:${place.pinned}`);
+  // unpinned, it goes back down the list, and the page follows it, so the entry
+  // and the button just pressed stay under the pointer
+  const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
+  // pinned, the page is fetched again at once, and shown from the top, where it now is
+  const rising = useRef(false);
+  useLayoutEffect(() => {
+    if (!rising.current) return;
+    rising.current = false;
+    window.scrollTo(0, 0);
+  }, [listed]);
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
       try {
         const { featured, pinned: now } = await api.placePost(code, { home, pinned });
-        hold();
+        if (rises && now && !place.pinned) rising.current = true;
+        else hold();
         onPlaced({ featured, pinned: now });
         toast(said);
         // the home page is fetched again, in its new order
         refresh();
       } catch (e) {
         release();
+        rising.current = false;
         throw e;
       }
     });

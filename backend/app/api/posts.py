@@ -24,13 +24,12 @@ def list_posts(
     reader: Reader,
     author: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_.-]{1,24}$")] = None,
     featured: bool | None = None,
-    pinned: bool | None = None,
     sort: blog.Sort = "newest",
     page: Annotated[int, Query(ge=1, le=1_000_000)] = 1,
     per: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> PostPage:
     return blog.page_of_posts(
-        db, reader, author=author, featured=featured, pinned=pinned, sort=sort, page=page, per=per
+        db, reader, author=author, featured=featured, sort=sort, page=page, per=per
     )
 
 
