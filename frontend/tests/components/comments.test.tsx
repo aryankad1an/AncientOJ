@@ -71,6 +71,32 @@ describe("the thread", () => {
     expect(thread).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps waiting on the same answer when it is shut and opened again before it comes", async () => {
+    const slow = later<Comment[]>();
+    const thread = vi.spyOn(api, "thread").mockReturnValue(slow.promise);
+    render(<Comments entry={entry} count={1} />);
+    await press("1 comment");
+    expect(screen.getByText("Fetching comments")).toBeInTheDocument();
+    await press("1 comment");
+    await press("1 comment");
+    expect(thread).toHaveBeenCalledTimes(1);
+    await act(async () => slow.answer([comment()]));
+    expect(said()).toEqual(["A remark."]);
+  });
+
+  it("is kept when it comes while it is shut, and shown when it is opened", async () => {
+    const slow = later<Comment[]>();
+    const thread = vi.spyOn(api, "thread").mockReturnValue(slow.promise);
+    render(<Comments entry={entry} count={1} />);
+    await press("1 comment");
+    await press("1 comment");
+    await act(async () => slow.answer([comment()]));
+    expect(button("1 comment")).toHaveAttribute("aria-expanded", "false");
+    await press("1 comment");
+    expect(said()).toEqual(["A remark."]);
+    expect(thread).toHaveBeenCalledTimes(1);
+  });
+
   it("is not asked for when there is nothing in it", async () => {
     const thread = await show([]);
     expect(thread).not.toHaveBeenCalled();

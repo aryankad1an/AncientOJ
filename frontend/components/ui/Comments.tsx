@@ -197,7 +197,11 @@ export function Comments({
   const count = list ? countComments(list) : told;
   const pending = !box.open && draft.text.trim() !== "";
 
-  const wanted = shown && open && told > 0 && list === null && !failed;
+  // asked for once it is open and on screen; folding it again does not call the
+  // request off, so reopening does not start the wait over
+  const [asked, setAsked] = useState(false);
+  if (shown && open && told > 0 && !asked) setAsked(true);
+  const wanted = asked && list === null && !failed;
   useEffect(() => {
     if (!wanted) return;
     let left = false;
