@@ -1,7 +1,7 @@
 /**
  * Keeps an element where it is on screen while the page changes around it: a
- * page of a list swapped under its pager, or an entry pinned and moved to the
- * top of the list it is in. Without it the reader is left looking at whatever
+ * page of a list swapped under its pager, or an entry put on or taken off
+ * the home page from a list that keeps it where it is. Without it the reader is left looking at whatever
  * slid into its place, and Safari, which does no scroll anchoring of its own,
  * can drop them somewhere else entirely.
  *

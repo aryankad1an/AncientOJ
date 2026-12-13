@@ -20,3 +20,15 @@ export function useRefresh() {
     router.replace(pathname + search + hash, { scroll: false });
   }, [router]);
 }
+
+/**
+ * Loads the whole page again, and opens it at its top. A browser puts a
+ * reloaded page back where it was scrolled to when it went, so it goes from
+ * the top.
+ */
+export const wholePage = {
+  reloadFromTop() {
+    window.scrollTo(0, 0);
+    window.location.reload();
+  },
+};

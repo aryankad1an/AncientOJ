@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRefresh } from "@/lib/refresh";
+import { useEffect, useMemo, useState } from "react";
+import { useRefresh, wholePage } from "@/lib/refresh";
+import { useHold } from "@/lib/hold";
 import {
   BarButton,
   BarLink,
@@ -17,12 +18,12 @@ import {
   Votes,
   When,
   toast,
+  toastAfterReload,
   useVote,
 } from "./ui";
 import { api, postPath } from "@/lib/api";
 import { entryNo, entrySlug, type Post, type PostHead } from "@/lib/content";
 import { excerpt, parseMarkdown } from "@/lib/markdown";
-import { useHold } from "@/lib/hold";
 import { useMe, useSend } from "@/lib/session";
 
 /** The anchor an entry's row carries, so `?read=` can bring it into view. */
@@ -100,7 +101,7 @@ export function PostRow({
   collapsible?: boolean;
   open?: boolean;
   onToggle?: () => void;
-  /** says so when it is pinned, and goes to the top when pinned: the home page, where pins lead */
+  /** says so when it is pinned: the home page, where pins lead */
   pins?: boolean;
   /** fetches the list it is in again, when the list keeps its own; otherwise the page is */
   relist?: Relist;
@@ -161,8 +162,7 @@ export function PostRow({
                 code={post.code}
                 place={place}
                 listed={`${post.featured}:${post.pinned}`}
-                rises={pins}
-                relist={relist}
+                reloads={pins}
                 onPlaced={setPlaced}
               />
             )}
@@ -210,54 +210,53 @@ export function PostRow({
 
 type Placement = Pick<Post, "featured" | "pinned">;
 
-/** Fetches a list again; given an entry just pinned, puts it at the top first. */
-export type Relist = (pinned?: Post) => Promise<void>;
+/** Fetches the list it is in again, where the list keeps its own. */
+export type Relist = () => Promise<void>;
 
-/** What an operator can do with an entry: put it on the home page, pin it there, or neither. */
+/**
+ * What an operator can do with an entry: put it on the home page, pin it there,
+ * or neither. On the home page each loads the whole page again, from its top,
+ * as the list is now in a new order; anywhere else the list stays as it is,
+ * and the entry and the button just pressed stay under the pointer.
+ */
 function PlaceActions({
   code,
   place,
   listed,
-  rises = false,
-  relist,
+  reloads = false,
   onPlaced,
 }: {
   code: string;
   place: Placement;
-  /** where the list it is in has it: when that catches up, the list may have moved it */
+  /** where the list it is in has it: when that catches up, the page may have moved */
   listed: string;
-  /** pinned, it heads the list it is in, and the reader is taken up to it there */
-  rises?: boolean;
-  relist?: Relist;
+  /** the list it is in is ordered by where operators put things: the home page */
+  reloads?: boolean;
   onPlaced: (p: Placement) => void;
 }) {
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
-  // unpinned, it goes back down the list, and the page follows it, so the entry
-  // and the button just pressed stay under the pointer
   const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
-  // pinned, the page is fetched again at once, and shown from the top, where it now is
-  const rising = useRef(false);
-  useLayoutEffect(() => {
-    if (!rising.current) return;
-    rising.current = false;
-    window.scrollTo(0, 0);
-  }, [listed]);
+  // off from the press until the page is gone
+  const [leaving, setLeaving] = useState(false);
+  const off = busy || leaving;
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
+      if (reloads) {
+        await api.placePost(code, { home, pinned });
+        setLeaving(true);
+        toastAfterReload(said);
+        wholePage.reloadFromTop();
+        return;
+      }
       try {
         const placed = await api.placePost(code, { home, pinned });
-        const lifted = rises && placed.pinned && !place.pinned;
-        if (lifted) rising.current = true;
-        else hold();
+        hold();
         onPlaced({ featured: placed.featured, pinned: placed.pinned });
         toast(said);
-        // the list is fetched again, in its new order: by itself where it can be
-        if (relist) await relist(lifted ? placed : undefined);
-        else refresh();
+        refresh();
       } catch (e) {
         release();
-        rising.current = false;
         throw e;
       }
     });
@@ -268,7 +267,7 @@ function PlaceActions({
       {place.featured ? (
         <>
           <BarButton
-            disabled={busy}
+            disabled={off}
             onClick={() =>
               place.pinned
                 ? go(true, false, "Unpinned")
@@ -277,12 +276,12 @@ function PlaceActions({
           >
             {place.pinned ? "unpin" : "pin to home"}
           </BarButton>
-          <BarButton disabled={busy} onClick={() => go(false, false, "Taken off the home page")}>
+          <BarButton disabled={off} onClick={() => go(false, false, "Taken off the home page")}>
             take off home
           </BarButton>
         </>
       ) : (
-        <BarButton disabled={busy} onClick={() => go(true, false, "Put on the home page")}>
+        <BarButton disabled={off} onClick={() => go(true, false, "Put on the home page")}>
           put on home
         </BarButton>
       )}

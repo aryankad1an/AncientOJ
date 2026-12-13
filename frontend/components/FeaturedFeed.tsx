@@ -12,7 +12,7 @@ import { useUrlState } from "@/lib/urlstate";
 /**
  * The home feed: featured entries in full, a page at a time, what is pinned
  * first, the latest pin first. The page the server rendered seeds the cache;
- * what an operator does to it is fetched again from there, not by the router.
+ * an entry deleted from it is fetched again from there, not by the router.
  */
 export function FeaturedFeed({ posts }: { posts: PostPage }) {
   const { set } = useUrlState();
@@ -32,19 +32,8 @@ export function FeaturedFeed({ posts }: { posts: PostPage }) {
     client.setQueryData(homeKey(posts.page), posts);
   }, [client, posts]);
 
-  const relist: Relist = async (pinned) => {
-    await client.cancelQueries({ queryKey: HOME });
-    if (pinned) {
-      // it heads the first page at once, the latest pin; from any other it is gone
-      client.setQueryData<PostPage>(key, (was) => {
-        if (!was) return was;
-        const rest = was.items.filter((p) => p.code !== pinned.code);
-        return { ...was, items: was.page === 1 ? [{ ...pinned }, ...rest] : rest };
-      });
-    }
-    // every page of it again, in its new order; this one is waited for
-    await client.invalidateQueries({ queryKey: HOME });
-  };
+  // a delete fetches the list again, not the page
+  const relist: Relist = () => client.invalidateQueries({ queryKey: HOME });
 
   return (
     <>

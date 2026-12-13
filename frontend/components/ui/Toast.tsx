@@ -50,6 +50,28 @@ export function toast(text: string) {
   change(shown.slice(-MOST));
 }
 
+const AFTER = "aoj:toast";
+
+/** Says something once the page has loaded again: it is about to be. */
+export function toastAfterReload(text: string) {
+  try {
+    sessionStorage.setItem(AFTER, text);
+  } catch {
+    // storage refused (private mode, say): it goes unsaid
+  }
+}
+
+/** What was left to say by the page before this one. */
+function sayLeftOver() {
+  try {
+    const text = sessionStorage.getItem(AFTER);
+    sessionStorage.removeItem(AFTER);
+    if (text) toast(text);
+  } catch {
+    // nothing kept, nothing said
+  }
+}
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => {
@@ -65,6 +87,7 @@ export function Toaster() {
     () => NONE,
   );
   const [held, setHeld] = useState(false);
+  useEffect(sayLeftOver, []);
 
   return (
     <div

@@ -26,6 +26,7 @@ afterEach(() => {
   cleanup();
   visit("/");
   localStorage.clear();
+  sessionStorage.clear();
   forgetHandles();
   forgetToasts();
   forgetMentions();

@@ -1,14 +1,15 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { PostList } from "@/components/PostList";
 import { PostRow } from "@/components/PostRow";
-import { Toaster } from "@/components/ui/Toast";
+import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
 import type { PostPage } from "@/lib/content";
 import { makeQueryClient } from "@/lib/query";
+import { wholePage } from "@/lib/refresh";
 import { refreshes, router, visit } from "../navigation";
 import { comment, head, later, pageOf, post, profile, reader } from "../things";
 
@@ -489,7 +490,7 @@ function feed(page: PostPage) {
     </QueryClientProvider>
   );
   const shown = render(view(page));
-  return { rerender: (p: PostPage) => shown.rerender(view(p)) };
+  return { rerender: (p: PostPage) => shown.rerender(view(p)), unmount: shown.unmount };
 }
 
 describe("FeaturedFeed", () => {
@@ -524,108 +525,51 @@ describe("FeaturedFeed", () => {
     expect(screen.getByText("After")).toBeInTheDocument();
   });
 
-  describe("as an operator pins and unpins", () => {
-    // jsdom lays nothing out: each row stands 500px below the one before it
-    beforeEach(() => {
-      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
-        return ((this as HTMLElement).hidden ? [] : [{}]) as unknown as DOMRectList;
-      });
-      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-        const row = this.closest(".row");
-        const at = row ? [...row.parentElement!.children].indexOf(row) : 0;
-        return { top: 100 + at * 500 } as DOMRect;
-      });
-      reader(profile({ username: "opal", operator: true }));
-    });
-    afterEach(() => vi.restoreAllMocks());
+  describe("as entries are pinned, unpinned and deleted", () => {
+    beforeEach(() => reader(profile({ username: "opal", operator: true })));
 
     const a = post({ code: "AOJ-B001", title: "First", featured: true });
     const b = post({ code: "AOJ-B002", title: "Second", featured: true });
-    /** The rows, top to bottom, with a pin where one is marked. */
-    const rows = () =>
-      [...document.querySelectorAll(".row")].map(
-        (r) => `${r.querySelector(".row__title")?.textContent}${r.querySelector(".pinmark") ? " 📌" : ""}`,
-      );
-    const press = (title: string, name: RegExp | string) =>
-      userEvent.click(
-        within([...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes(title))!)
-          .getByRole("button", { name }),
-      );
+    const row = (title: string) =>
+      [...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes(title))!;
+    const named = (title: string) => [...row(title).querySelectorAll<HTMLButtonElement>(".post__acts button")];
+    const rows = () => [...document.querySelectorAll(".row .row__title")].map((t) => t.textContent);
+    const press = (title: string, name: string) => userEvent.click(within(row(title)).getByRole("button", { name }));
 
-    it("puts it at the top at once and takes the reader there, then fetches the list itself, not the page", async () => {
-      const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-      const scroll = vi.spyOn(window, "scrollBy");
-      const list = later<PostPage>();
-      const fetched = vi.spyOn(api, "homePage").mockReturnValue(list.promise);
-      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: true });
-      feed(pageOf([a, b]));
-      await press("Second", "pin to home");
-      await waitFor(() => expect(rows()).toEqual(["Second 📌", "First"]));
-      expect(top).toHaveBeenCalledExactlyOnceWith(0, 0);
-      expect(fetched).toHaveBeenCalledWith(1);
-      // the list comes saying the same: nothing moves again
-      await act(async () => list.answer(pageOf([{ ...b, pinned: true }, a])));
-      expect(rows()).toEqual(["Second 📌", "First"]);
-      expect(top).toHaveBeenCalledTimes(1);
-      expect(scroll).not.toHaveBeenCalled();
-      expect(refreshes()).toBe(0);
-    });
-
-    it("follows it back down when it is unpinned, once the list says where", async () => {
-      const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-      const scroll = vi.spyOn(window, "scrollBy");
-      vi.spyOn(api, "homePage").mockResolvedValue(pageOf([a, b]));
-      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: false });
-      feed(pageOf([{ ...b, pinned: true }, a]));
-      await press("Second", "unpin");
-      await waitFor(() => expect(rows()).toEqual(["First", "Second"]));
-      expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 500);
-      expect(top).not.toHaveBeenCalled();
-      expect(refreshes()).toBe(0);
-    });
-
-    it("leaves everything where it was when it is refused", async () => {
-      const top = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-      const scroll = vi.spyOn(window, "scrollBy");
+    it.each([
+      [{ pinned: false }, "pin to home", { home: true, pinned: true }, "Pinned to the home page"],
+      [{ pinned: true }, "unpin", { home: true, pinned: false }, "Unpinned"],
+      [{ pinned: true }, "take off home", { home: false, pinned: false }, "Taken off the home page"],
+    ])("from %o, %s loads the whole page again from its top, and says so there once", async (from, name, asked, said) => {
+      const reload = vi.spyOn(wholePage, "reloadFromTop").mockImplementation(() => {});
       const fetched = vi.spyOn(api, "homePage");
+      const send = vi.spyOn(api, "placePost").mockResolvedValue({ ...b, ...asked, featured: asked.home });
+      const { unmount } = feed(pageOf([a, { ...b, ...from }]));
+      await press("Second", name);
+      await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-B002", asked);
+      // nothing more to press on it while the page goes, and nothing fetched in it
+      expect(named("Second").map((x) => x.disabled)).toEqual([true, true]);
+      expect(fetched).not.toHaveBeenCalled();
+      expect(refreshes()).toBe(0);
+      // the page that comes says what was done, and the one after that does not
+      unmount();
+      const again = render(<Toaster />);
+      expect(await screen.findByText(said)).toBeInTheDocument();
+      again.unmount();
+      forgetToasts();
+      render(<Toaster />);
+      expect(screen.queryByText(said)).toBeNull();
+    });
+
+    it("loads nothing again when it is refused, and says why", async () => {
+      const reload = vi.spyOn(wholePage, "reloadFromTop").mockImplementation(() => {});
       vi.spyOn(api, "placePost").mockRejectedValue(new ApiError(403, "only an operator can do that"));
       feed(pageOf([a, b]));
       await press("Second", "pin to home");
       await screen.findByText("only an operator can do that");
-      expect(rows()).toEqual(["First", "Second"]);
-      expect(scroll).not.toHaveBeenCalled();
-      expect(top).not.toHaveBeenCalled();
-      expect(fetched).not.toHaveBeenCalled();
-    });
-
-    it("keeps the list on screen when fetching it again fails, and never loads the whole page again", async () => {
-      vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-      vi.spyOn(api, "homePage").mockRejectedValue(new ApiError(0, "could not reach the server; try again"));
-      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: true });
-      feed(pageOf([a, b]));
-      await press("Second", "pin to home");
-      await waitFor(() => expect(api.homePage).toHaveBeenCalled());
-      await waitFor(() => expect(button("unpin")).toBeEnabled());
-      expect(rows()).toEqual(["Second 📌", "First"]);
-      expect(router.replace).not.toHaveBeenCalled();
-      expect(router.push).not.toHaveBeenCalled();
-    });
-
-    it("shows the latest list when an older answer comes after it", async () => {
-      vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-      const first = later<PostPage>();
-      const second = later<PostPage>();
-      vi.spyOn(api, "homePage").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-      vi.spyOn(api, "placePost")
-        .mockResolvedValueOnce({ ...a, pinned: true })
-        .mockResolvedValueOnce({ ...b, pinned: true });
-      feed(pageOf([a, b]));
-      await press("First", "pin to home");
-      await press("Second", "pin to home");
-      await act(async () => second.answer(pageOf([{ ...b, pinned: true }, { ...a, pinned: true }])));
-      // the first answer, from before the second pin, is not shown over it
-      await act(async () => first.answer(pageOf([{ ...a, pinned: true }, b])));
-      expect(rows()).toEqual(["Second 📌", "First 📌"]);
+      expect(reload).not.toHaveBeenCalled();
+      expect(named("Second").map((x) => x.disabled)).toEqual([false, false]);
     });
 
     it("fetches the list itself again after a delete, not the page", async () => {

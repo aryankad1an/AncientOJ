@@ -50,6 +50,6 @@ export { useReorder, Grip } from "./Reorder";
 export { useFileSource, DropZones, DropZone } from "./FileDrop";
 export { FilterBar, Field, ToggleChip, SelectField, SearchField, TagPicker, useTagFilter } from "./FilterBar";
 export { FormRow, FormGrid, FormFoot, TextField, TextArea, NumberField, PasswordField, StaticField } from "./Form";
-export { Toaster, toast, dismiss, TOAST_MS } from "./Toast";
+export { Toaster, toast, toastAfterReload, dismiss, TOAST_MS } from "./Toast";
 export { ErrorBox } from "./ErrorBox";
 export type { Problem } from "./ErrorBox";
