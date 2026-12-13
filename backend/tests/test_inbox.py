@@ -61,7 +61,7 @@ def test_you_are_not_offered_to_yourself(join):
 def test_eight_at_most(join, anon):
     for i in range(10):
         join(f"user{i}")
-    assert len(anon.get("/users?q=user").json()) == inbox.SUGGESTED == 8
+    assert len(anon.get("/users?q=user").json()) == inbox.SUGGESTED
 
 
 def test_an_at_alone_offers_the_first_few(join, anon):

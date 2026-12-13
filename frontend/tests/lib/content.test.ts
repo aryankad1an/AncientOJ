@@ -1,18 +1,11 @@
-import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  ARTICLES,
-  CATEGORIES,
-  ORGANISATIONS,
-  PROBLEMS,
-  SITE,
   ago,
   entryHref,
   entryNo,
   entrySlug,
   fmt,
   initialsOf,
-  profileHref,
   today,
 } from "@/lib/content";
 
@@ -60,14 +53,4 @@ describe("people", () => {
       initialsOf({ firstName, lastName, username });
     expect([of("ann", "lee"), of("Ann", ""), of("", "")]).toEqual(["AL", "A", "HA"]);
   });
-
-  it("links to a profile", () => expect(profileHref("a.b-c")).toBe("/profile/a.b-c"));
-});
-
-it("shows something on the home page", () => expect(SITE.home.perPage).toBeGreaterThan(0));
-
-it("carries no sample content of its own", () => {
-  // it is the API's to give; what is here only says how the site works
-  expect(readdirSync("data").sort()).toEqual(["help.json", "judge.json", "labs.json", "site.json"]);
-  expect([PROBLEMS, ORGANISATIONS, ARTICLES, CATEGORIES]).toEqual([[], [], [], []]);
 });

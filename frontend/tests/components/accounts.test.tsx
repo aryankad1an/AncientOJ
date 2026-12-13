@@ -178,6 +178,7 @@ describe("signing up", () => {
     await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
     expect(edged(field("Handle"))).toBe(true);
     expect(field("First name")).toHaveValue("Ann");
+    expect(button("create account")).toBeDisabled();
     expect(me()).toBeNull();
   });
 
@@ -397,7 +398,7 @@ describe("a profile", () => {
   it("of somebody else is only to look at", () => {
     render(<PersonView profile={p} writing={pageOf([])} />);
     expect(screen.getByText("About me.")).toBeInTheDocument();
-    for (const name of ["edit profile", "sign out"])
+    for (const name of ["edit profile", "sign out", "change password"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.getByText("ann has not written anything yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "write an entry" })).toBeNull();
@@ -408,12 +409,6 @@ describe("a profile", () => {
     expect(screen.getByText("A title")).toBeInTheDocument();
     expect(screen.getByText("12 entries")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "all of them" })).toHaveAttribute("href", "/blog?author=ann");
-  });
-
-  it("holds nothing of the sections that are not built", () => {
-    render(<PersonView profile={p} writing={pageOf([])} />);
-    for (const gone of [/in progress/i, /organisation/i, /problem/i, /submission/i])
-      expect(screen.queryByText(gone)).toBeNull();
   });
 });
 
@@ -427,21 +422,10 @@ describe("Masthead", () => {
     return [...document.querySelectorAll<HTMLAnchorElement>("header nav.nav a")];
   };
 
-  it("offers signing in to nobody, and a profile to somebody", () => {
-    const hrefs = () => show().map((a) => a.getAttribute("href"));
-    expect(hrefs()).toContain("/signin");
-    cleanup();
-    reader(profile());
-    const now = hrefs();
-    expect(now).toContain("/profile");
-    expect(now).not.toContain("/signin");
-  });
-
   it("marks where you are, and nothing else", () => {
     visit("/blog/new");
     const links = show();
     expect(links.filter((a) => a.dataset.on === "true").map((a) => a.textContent)).toEqual(["Blog"]);
-    expect(links.map((a) => a.textContent)).toEqual(expect.arrayContaining(["Problemset", "Labs", "Edu"]));
   });
 
   it("goes in the site's order, with no Orgs for now", () => {
@@ -532,31 +516,9 @@ describe("a handle, while it is typed", () => {
     expect(screen.getByText(/^what you sign in with/)).toBeInTheDocument();
   });
 
-  it("remembers a handle sign-up found taken", async () => {
-    vi.spyOn(api, "signUp").mockRejectedValue(new ApiError(409, "that handle is taken"));
-    render(<SignUpForm next="/" />);
-    await userEvent.type(field("Handle"), "ann");
-    await userEvent.type(field("First name"), "Ann");
-    await userEvent.type(password(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
-    await userEvent.click(button("create account"));
-    // said once, by the box
-    await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
-    expect(button("create account")).toBeDisabled();
-  });
 });
 
 describe("a new password", () => {
-  it("that is easy to guess says why, and what would help", async () => {
-    render(<SignUpForm next="/" />);
-    await userEvent.type(password(), "12345678");
-    const why = await screen.findByText(/^too easy to guess\./, {}, slow);
-    expect(why).toHaveClass("errbox__text");
-    expect(box()).toContainElement(why);
-    expect(why).toHaveTextContent(/heavily used password/i);
-    expect(why).toHaveTextContent(/add more words/i);
-  });
-
   it("that is easy to guess is said in the box only, and holds the form", async () => {
     render(<SignUpForm next="/" />);
     await userEvent.type(field("Handle"), "ann");
@@ -587,12 +549,6 @@ describe("a new password", () => {
     await userEvent.type(field("Handle"), "quarrytoad");
     await userEvent.type(password(), "quarrytoad7");
     expect(await screen.findByText(/^too easy to guess\./, {}, slow)).toBeInTheDocument();
-  });
-
-  it("is said to be strong enough when it is", async () => {
-    render(<SignUpForm next="/" />);
-    await userEvent.type(password(), STRONG);
-    expect(await screen.findByText("strong enough", {}, slow)).toBeInTheDocument();
   });
 });
 
@@ -763,11 +719,6 @@ describe("changing your password", () => {
     await userEvent.clear(next());
     await userEvent.type(next(), "tangerine oboe glacier");
     expect(said()).toEqual(["Confirm new password: does not match the new password"]);
-  });
-
-  it("is offered only on your own profile", () => {
-    render(<PersonView profile={p} writing={pageOf([])} />);
-    expect(screen.queryByRole("button", { name: "change password" })).toBeNull();
   });
 
   it("can be thought better of", async () => {

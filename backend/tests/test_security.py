@@ -85,10 +85,9 @@ class TestThrottle:
         assert t.blocked("ann")
 
 
-def test_weakness():
-    assert security.weakness("plum violin quarry", []) is None
-    assert security.weakness("12345678", []).startswith("too easy to guess. This is a top-10")
-    # what is said about the person counts against them
-    assert security.weakness("annabel1990", ["annabel"]) is not None
-    # past what zxcvbn reads is not an error
-    assert security.weakness("plum violin quarry " * 10, []) is None
+
+
+def test_a_weakness_with_no_warning_reads_cleanly():
+    # zxcvbn has only a suggestion here, no warning: the empty warning leaves no gap
+    said = security.weakness("annabel1990", ["annabel"])
+    assert said.startswith("too easy to guess. Add") and "  " not in said

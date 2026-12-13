@@ -8,10 +8,8 @@ describe("Count", () => {
   const label = (n: number) => `${n} unread`;
 
   it.each([
-    [1, "1"],
     [99, "99"],
     [100, "99+"],
-    [5000, "99+"],
   ])("writes %i as %s", (n, said) => {
     expect(countText(n)).toBe(said);
     render(<Count n={n} label={label} />);

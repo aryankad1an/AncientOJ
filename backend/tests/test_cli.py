@@ -29,8 +29,6 @@ def sample(db):
 PW = "correct horse"
 
 
-
-
 def test_a_new_password(run, ann, anon, db):
     code, _ = run("password", "ANN", secret=["another horse", "another horse"])
     assert code == 0
@@ -51,12 +49,6 @@ def test_an_operator_cannot_set_a_weak_password_either(run, ann, anon):
     assert anon.post("/auth/login", json={"handle": "ann", "password": "another horse"}).status_code == 200
 
 
-def test_the_sample_loader_is_gone(run):
-    for gone in ("import", "claim"):
-        with pytest.raises(SystemExit):
-            run(gone, "cy")
-
-
 def test_nobody(run):
     code, said = run("password", "nobody")
     assert code == 1 and "nobody has that handle" in said
@@ -71,10 +63,6 @@ def test_featuring(run, entry, anon):
     assert featured() == []
     code, said = run("feature", "b999")
     assert code == 1 and "no such entry" in said
-
-
-
-
 
 
 def test_pinning(run, entry, anon):

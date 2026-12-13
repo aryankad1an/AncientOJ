@@ -49,3 +49,12 @@ If a persona notices itself about to do the next stage's job "just to save time,
 ## Slug handling
 
 When a persona command starts and no slug is obvious from context or from an existing `docs/<slug>/` folder, ask the user for one short kebab-case slug and reuse it for the rest of the pipeline. Don't invent a new slug at each stage.
+
+## Tests
+
+Every test pins one behaviour that no other test pins.
+
+- Before adding a test, look for one that already covers that behaviour and extend it instead.
+- Don't test static text, constants, mocks on their own, third-party libraries, or features that have been removed.
+- A test must fail on the bug it was written for, and its assertions must be as strong as its name says.
+- When cutting tests, keep coverage where it was. Re-measure, and if a cut drops a line or branch, add one narrow test for it.

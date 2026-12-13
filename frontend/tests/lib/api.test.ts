@@ -69,11 +69,6 @@ describe("what comes back", () => {
     expect(await api.vote("/posts/x", 1)).toEqual({ up: 1, down: 0, vote: 1 });
   });
 
-  it("is null for nobody", async () => {
-    answer(200, null);
-    expect(await api.me()).toBeNull();
-  });
-
   it("is nothing for a 204", async () => {
     answer(204);
     expect(await api.deletePost("AOJ-B1")).toBeUndefined();

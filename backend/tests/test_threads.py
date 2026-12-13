@@ -131,6 +131,7 @@ def test_everything_under_a_deleted_entry_is_gone(ann, bob, anon, entry):
     assert anon.get(f"/posts/{code}/comments").status_code == 404
     assert bob.put(f"/posts/{code}/vote", json={"value": 1}).status_code == 404
     assert bob.put(f"/comments/{c['id']}/vote", json={"value": 0}).status_code == 404
+    assert bob.patch(f"/comments/{c['id']}", json={"body": "y"}).status_code == 404
     assert ann.patch(f"/posts/{code}", json={"title": "t", "body": "b"}).status_code == 404
     assert anon.get("/posts").json() == {"items": [], "page": 1, "pages": 1, "total": 0, "authors": []}
 

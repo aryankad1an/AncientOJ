@@ -55,10 +55,4 @@ describe("ErrorBox", () => {
     ]);
     expect(screen.getAllByText("New password")).toHaveLength(1);
   });
-
-  it("is one box, however many things are wrong", () => {
-    render(<ErrorBox problems={[{ text: "one" }, { text: "two" }, { text: "three" }]} />);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(document.querySelectorAll(".errbox__text")).toHaveLength(3);
-  });
 });

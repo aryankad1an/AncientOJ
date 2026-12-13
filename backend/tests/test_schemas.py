@@ -3,7 +3,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.models.schemas import Handle, Password, PostIn, SignUp, Title, VoteIn
+from app.models.schemas import Handle, Password, PostIn, SignUp, Title
 
 
 def ok(kind, value):
@@ -54,13 +54,6 @@ def test_a_body_keeps_its_lines():
     for body in (" \n ", "x" * 100_001):
         with pytest.raises(ValidationError):
             PostIn(title="t", body=body)
-
-
-def test_a_vote_is_a_whole_number():
-    assert [VoteIn(value=v).value for v in (-1, 0, 1)] == [-1, 0, 1]
-    for v in (2, -2, "1", None, 0.5):
-        with pytest.raises(ValidationError):
-            VoteIn(value=v)
 
 
 def test_names_are_camel_case_outside():

@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.core.config import settings
 from app.main import MAX_BODY, app
-from app.models.tables import LoginSession, PostVote, User
+from app.models.tables import PostVote, User
 
 JSON = {"content-type": "application/json"}
 
@@ -49,7 +49,7 @@ def test_votes_that_make_no_sense(entry, bob, value):
 @pytest.mark.parametrize(
     "path",
     [
-        "/posts/B2147483648", "/posts/B999999999", "/posts/-1", "/posts/B%00", "/posts/B٣", "/posts/B1%0A",
+        "/posts/AOJ-B999", "/posts/B2147483648", "/posts/B999999999", "/posts/-1", "/posts/B%00", "/posts/B٣", "/posts/B1%0A",
         "/posts/%FF", "/profiles/%00", "/profiles/%FF", "/profiles/" + "x" * 5000, "/posts/b001/comments",
         "/avatars/1/0", "/avatars/1/99999999999999999999",
     ],
@@ -184,12 +184,6 @@ def test_the_cookie_is_only_for_https_where_there_is_some(anon, join, monkeypatc
     assert "secure" in r.headers["set-cookie"].lower()
 
 
-def test_only_a_hash_of_the_token_is_kept(ann, db):
-    token = ann.cookies["aoj_session"]
-    kept = db.scalars(select(LoginSession.token_hash)).all()
-    assert len(kept) == 1 and token not in kept
-
-
 def test_signing_out_is_for_this_browser_only(ann, anon):
     other = TestClient(app)
     other.post("/auth/login", json={"handle": "ann", "password": "correct horse"})
@@ -199,21 +193,6 @@ def test_signing_out_is_for_this_browser_only(ann, anon):
     assert anon.get("/auth/me", headers={"cookie": f"aoj_session={token}"}).json() is None
     assert other.get("/auth/me").json()["username"] == "ann"
     assert anon.post("/auth/logout").status_code == 204
-
-
-def test_a_visit_is_noted_now_and_then(ann, db):
-    from datetime import timedelta
-
-    user = db.scalar(select(User))
-    just_now = user.last_seen_at
-    ann.get("/auth/me")
-    db.refresh(user)
-    assert user.last_seen_at == just_now
-    user.last_seen_at = old = just_now - timedelta(hours=1)
-    db.commit()
-    ann.get("/auth/me")
-    db.refresh(user)
-    assert user.last_seen_at > old + timedelta(minutes=59)
 
 
 # ------------------------------------------------------------------ other sites

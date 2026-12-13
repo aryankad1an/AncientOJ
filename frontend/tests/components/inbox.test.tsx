@@ -407,12 +407,6 @@ describe("the inbox in the masthead", () => {
     expect(inbox()!.querySelector(".count")).toHaveAttribute("aria-label", "3 unread");
   });
 
-  it("says 99+ past what is counted", async () => {
-    vi.mocked(api.unread).mockResolvedValue({ alerts: 100, messages: 4 });
-    show();
-    await waitFor(() => expect(inbox()).toHaveTextContent("99+"));
-  });
-
   it("asks again each minute, and stops for nobody", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

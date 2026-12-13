@@ -1,6 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { JUDGE_READY } from "@/lib/judge";
 import { useUrlState } from "@/lib/urlstate";
 import { router, visit } from "../navigation";
 
@@ -52,5 +51,3 @@ describe("useUrlState", () => {
     expect(here()).toBe("/blog");
   });
 });
-
-it("does not offer a judge that only makes verdicts up", () => expect(JUDGE_READY).toBe(false));
