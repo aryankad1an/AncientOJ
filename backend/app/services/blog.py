@@ -154,6 +154,7 @@ def page_of_posts(
     sort: Sort,
     page: int,
     per: int,
+    pinned: bool | None = None,
 ) -> PostPage:
     q, up, down = _select_posts(viewer)
     # counted without the votes and comments each row carries
@@ -165,6 +166,10 @@ def page_of_posts(
     if featured is not None:
         q = q.where(Post.featured.is_(featured))
         counted = counted.where(Post.featured.is_(featured))
+    if pinned is not None:
+        held = Post.pinned_at.is_not(None) if pinned else Post.pinned_at.is_(None)
+        q = q.where(held)
+        counted = counted.where(held)
 
     total = db.scalar(counted) or 0
     pages = max(1, -(-total // per))
@@ -175,9 +180,10 @@ def page_of_posts(
         "oldest": (Post.created_at.asc(), Post.id.asc()),
         "top": ((up - down).desc(), Post.created_at.desc(), Post.id.desc()),
     }[sort]
-    if featured:
-        # the home page: what is pinned heads it, the latest pin first
-        order = (Post.pinned_at.desc().nulls_last(), *order)
+    if pinned:
+        # what heads the home page: the latest pin first. The home page's own
+        # list keeps its order, pinned entries in their places as well
+        order = (Post.pinned_at.desc(), *order)
     rows = db.execute(q.order_by(*order).limit(per).offset((page - 1) * per))
 
     return PostPage(

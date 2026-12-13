@@ -11,18 +11,21 @@ export function PostBody({
   post,
   blocks,
   actions,
+  copy,
 }: {
   post: Post;
   /** its body, parsed */
   blocks: Block[];
   /** what its author can do with it */
   actions?: ReactNode;
+  /** which showing of it this is, where a page shows it twice */
+  copy?: string;
 }) {
   return (
     <div className="post">
       <RichText blocks={blocks} known={post.mentions} />
       {actions && <div className="post__acts">{actions}</div>}
-      <Comments entry={post.code} count={post.comments} />
+      <Comments entry={post.code} count={post.comments} copy={copy} />
     </div>
   );
 }

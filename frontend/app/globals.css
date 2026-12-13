@@ -1164,7 +1164,17 @@ pre.pipe__out {
 
 .row__sub { display: block; margin-top: 8px; }
 /* on the home page, a pin says so in the accent: it is why the entry leads */
-.row__pin { color: var(--accent); }
+/* a pinned entry, at the top of the home page and in its own place too */
+.pinmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--accent);
+  vertical-align: -2px;
+}
+
+.pinmark svg { flex: none; }
 
 .row__panel {
   grid-column: 2 / -1;

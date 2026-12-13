@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { Tally, Vote } from "@/lib/content";
 import { useGate, useMe } from "@/lib/session";
@@ -29,6 +29,21 @@ function remember(key: string, said: string, held: Tally) {
   answered.set(key, { held, outdated });
 }
 
+type Standing = { given: string; held: Tally; vote: Vote };
+
+/**
+ * Everything showing one reader's vote on one item: a page may show an entry
+ * twice, pinned at the top and in its place, and both say the same. Their
+ * votes go out one at a time, in the order pressed, whichever was pressed.
+ */
+const shared = new Map<string, { line: Promise<void>; latest: number; peers: Set<(f: (s: Standing) => Standing) => void> }>();
+
+function sharedBy(key: string) {
+  let one = shared.get(key);
+  if (!one) shared.set(key, (one = { line: Promise.resolve(), latest: 0, peers: new Set() }));
+  return one;
+}
+
 /**
  * A vote on one entry or comment, at `path`. It shows at once and goes back
  * if the API refuses it.
@@ -40,9 +55,21 @@ export function useVote(item: Tally, path: string) {
   const given = `${key} ${said}`;
   const held0 = standing(key, item);
   /** `held` is what the API last said; `vote` is what was last pressed */
-  const [state, setState] = useState({ given, held: held0, vote: held0.vote });
-  const line = useRef(Promise.resolve());
-  const latest = useRef(0);
+  const [state, setState] = useState<Standing>({ given, held: held0, vote: held0.vote });
+  const all = sharedBy(key);
+
+  useEffect(() => {
+    const peers = sharedBy(key).peers;
+    peers.add(setState);
+    return () => {
+      peers.delete(setState);
+    };
+  }, [key]);
+
+  const tell = (f: (s: Standing) => Standing) => {
+    if (all.peers.size === 0) setState(f);
+    else all.peers.forEach((p) => p(f));
+  };
 
   // the page fetched the item again, so what it says now is what stands
   if (state.given !== given) setState({ given, held: held0, vote: held0.vote });
@@ -51,19 +78,19 @@ export function useVote(item: Tally, path: string) {
   const cast = (dir: 1 | -1) => {
     if (!gate()) return;
     const vote: Vote = state.vote === dir ? 0 : dir;
-    setState((s) => ({ ...s, vote }));
+    tell((s) => ({ ...s, vote }));
 
     // one request at a time, in the order they were pressed, skipping any already pressed past
-    const n = ++latest.current;
-    line.current = line.current.then(async () => {
-      if (n !== latest.current) return;
+    const n = ++all.latest;
+    all.line = all.line.then(async () => {
+      if (n !== all.latest) return;
       try {
         const held = await api.vote(path, vote);
         remember(key, said, held);
-        setState((s) => ({ ...s, held, vote: n === latest.current ? held.vote : s.vote }));
+        tell((s) => ({ ...s, held, vote: n === all.latest ? held.vote : s.vote }));
       } catch (e) {
-        if (n !== latest.current) return;
-        setState((s) => ({ ...s, vote: s.held.vote }));
+        if (n !== all.latest) return;
+        tell((s) => ({ ...s, vote: s.held.vote }));
         if (e instanceof ApiError && e.status === 401) signIn();
       }
     });

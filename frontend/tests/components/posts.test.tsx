@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
@@ -6,7 +6,7 @@ import { PostList } from "@/components/PostList";
 import { PostRow } from "@/components/PostRow";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
-import type { Comment } from "@/lib/content";
+import type { Post } from "@/lib/content";
 import { refreshes, router, visit } from "../navigation";
 import { comment, head, later, pageOf, post, profile, reader } from "../things";
 
@@ -491,34 +491,101 @@ describe("FeaturedFeed", () => {
     expect(here()).toBe("/?page=2");
   });
 
-  it("marks what is pinned, and nothing else", () => {
-    render(
-      <FeaturedFeed
-        posts={pageOf([
-          post({
-            code: "AOJ-B001",
-            title: "Held",
-            featured: true,
-            pinned: true,
-          }),
-          post({ code: "AOJ-B002", title: "Not", featured: true }),
-        ])}
-      />,
+  /** The rows, top to bottom: title, and whether it is marked pinned. */
+  const rows = () =>
+    [...document.querySelectorAll(".row")].map(
+      (r) => `${r.querySelector(".row__title")?.textContent}${r.querySelector(".pinmark") ? " 📌" : ""}`,
     );
-    const marks = document.querySelectorAll(".row__pin");
-    expect(marks).toHaveLength(1);
-    expect(marks[0].closest(".row")).toHaveTextContent("Held");
+
+  const held = post({ code: "AOJ-B001", title: "Held", featured: true, pinned: true });
+  const not = post({ code: "AOJ-B002", title: "Not", featured: true });
+
+  it("heads the page with what is pinned, and leaves it in its place as well, marked both times", () => {
+    render(<FeaturedFeed posts={pageOf([not, held])} pinned={[held]} />);
+    expect(rows()).toEqual(["Held 📌", "Not", "Held 📌"]);
+    expect(screen.getAllByText("pinned")).toHaveLength(2);
   });
 
-  it("lets an operator unpin from the home page", async () => {
-    reader(profile({ username: "opal", operator: true }));
-    vi.spyOn(api, "placePost").mockResolvedValue(post({ featured: true }));
-    render(<FeaturedFeed posts={pageOf([post({ featured: true, pinned: true })])} />);
-    await userEvent.click(button("unpin"));
-    await waitFor(() => expect(document.querySelector(".row__pin")).toBeNull());
+  it("shows the pins on the first page only", () => {
+    render(<FeaturedFeed posts={pageOf([held], { page: 2, pages: 2, total: 9 })} pinned={[]} />);
+    expect(rows()).toEqual(["Held 📌"]);
   });
 
-  describe("keeps the entry under the pointer as the list moves it", () => {
+  describe("as an operator pins and unpins", () => {
+    beforeEach(() => reader(profile({ username: "opal", operator: true })));
+    const a = post({ code: "AOJ-B001", title: "First", featured: true });
+    const b = post({ code: "AOJ-B002", title: "Second", featured: true });
+    /** a button of the row at `i`, counted from the top */
+    const pressIn = (i: number, name: string | RegExp) =>
+      userEvent.click(within(document.querySelectorAll<HTMLElement>(".row")[i]).getByRole("button", { name }));
+
+    it("puts a copy at the top at once, and leaves the entry where it was, marked", async () => {
+      const told = later<Post>();
+      vi.spyOn(api, "placePost").mockReturnValue(told.promise);
+      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} pinned={[]} />);
+      await pressIn(1, "pin to home");
+      // nothing moves until the server agrees
+      expect(rows()).toEqual(["First", "Second"]);
+      await act(async () => told.answer({ ...b, pinned: true }));
+      expect(rows()).toEqual(["Second 📌", "First", "Second 📌"]);
+      expect(refreshes()).toBe(1);
+      // the lists come again saying the same: nothing moves
+      rerender(<FeaturedFeed posts={pageOf([a, { ...b, pinned: true }])} pinned={[{ ...b, pinned: true }]} />);
+      expect(rows()).toEqual(["Second 📌", "First", "Second 📌"]);
+    });
+
+    it("puts the latest pin first", async () => {
+      vi.spyOn(api, "placePost").mockResolvedValue({ ...a, pinned: true });
+      const pinnedB = { ...b, pinned: true };
+      render(<FeaturedFeed posts={pageOf([a, pinnedB])} pinned={[pinnedB]} />);
+      expect(rows()).toEqual(["Second 📌", "First", "Second 📌"]);
+      await pressIn(1, "pin to home");
+      await waitFor(() => expect(rows()).toEqual(["First 📌", "Second 📌", "First 📌", "Second 📌"]));
+    });
+
+    it("takes the copy away at once when it is unpinned, from either", async () => {
+      const pinnedB = { ...b, pinned: true };
+      vi.spyOn(api, "placePost").mockResolvedValue({ ...b, pinned: false });
+      render(<FeaturedFeed posts={pageOf([a, pinnedB])} pinned={[pinnedB]} />);
+      await pressIn(2, "unpin");
+      await waitFor(() => expect(rows()).toEqual(["First", "Second"]));
+      expect(screen.queryByText("pinned")).toBeNull();
+    });
+
+    it("has both copies say the same, whichever was pressed", async () => {
+      const pinnedB = { ...b, pinned: true };
+      vi.spyOn(api, "placePost").mockResolvedValue({ ...b, pinned: false });
+      render(<FeaturedFeed posts={pageOf([pinnedB])} pinned={[pinnedB]} />);
+      expect(screen.getAllByRole("button", { name: "unpin" })).toHaveLength(2);
+      await pressIn(0, "unpin");
+      await waitFor(() => expect(rows()).toEqual(["Second"]));
+      expect(screen.getByRole("button", { name: "pin to home" })).toBeInTheDocument();
+    });
+
+    it("leaves everything where it was when it is refused", async () => {
+      vi.spyOn(api, "placePost").mockRejectedValue(new ApiError(403, "only an operator can do that"));
+      render(<FeaturedFeed posts={pageOf([a, b])} pinned={[]} />);
+      await pressIn(1, "pin to home");
+      await screen.findByText("only an operator can do that");
+      expect(rows()).toEqual(["First", "Second"]);
+    });
+
+    it("gives each copy its own comment box, and one vote between them", async () => {
+      const pinnedB = { ...b, pinned: true, comments: 0, up: 3, down: 0, vote: 0 as const };
+      const vote = vi.spyOn(api, "vote").mockResolvedValue({ up: 4, down: 0, vote: 1 });
+      render(<FeaturedFeed posts={pageOf([pinnedB])} pinned={[pinnedB]} />);
+      const [top, inPlace] = document.querySelectorAll<HTMLElement>(".row");
+      await userEvent.click(within(inPlace).getByRole("button", { name: "add comment" }));
+      expect(within(inPlace).queryAllByLabelText("Comment").length).toBeGreaterThan(0);
+      expect(within(top).queryAllByLabelText("Comment")).toHaveLength(0);
+      await userEvent.click(within(top).getByRole("button", { name: /^Upvote/ }));
+      await waitFor(() => expect(within(inPlace).getByRole("button", { name: /^Upvote/ })).toHaveAccessibleName("Upvote · 4"));
+      expect(within(top).getByRole("button", { name: /^Upvote/ })).toHaveAccessibleName("Upvote · 4");
+      expect(vote).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("keeps the entry under the pointer as the page changes round it", () => {
     // jsdom lays nothing out: each row stands 500px below the one before it
     beforeEach(() => {
       vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
@@ -535,35 +602,27 @@ describe("FeaturedFeed", () => {
 
     const a = post({ code: "AOJ-B001", title: "First", featured: true });
     const b = post({ code: "AOJ-B002", title: "Second", featured: true });
-    const pinButton = () =>
-      within([...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes("Second"))!)
-        .getByRole("button", { name: /pin/ });
+    const inPlace = () => [...document.querySelectorAll<HTMLElement>(".row")].at(-1)!;
 
-    it("following it to the top when it is pinned, and back down when it is not", async () => {
+    it("as its copy joins the top, and as it leaves", async () => {
       const scroll = vi.spyOn(window, "scrollBy");
-      vi.spyOn(api, "placePost").mockResolvedValueOnce(post({ ...b, pinned: true }));
-      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
-      await userEvent.click(pinButton());
-      await waitFor(() => expect(refreshes()).toBe(1));
-      expect(scroll).not.toHaveBeenCalled();
-      // the home page comes back with it on top
-      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
-      expect(scroll).toHaveBeenCalledExactlyOnceWith(0, -500);
+      vi.spyOn(api, "placePost").mockResolvedValueOnce({ ...b, pinned: true });
+      render(<FeaturedFeed posts={pageOf([a, b])} pinned={[]} />);
+      await userEvent.click(within(inPlace()).getByRole("button", { name: "pin to home" }));
+      // a row came in above it: the page goes down with it
+      await waitFor(() => expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 500));
 
-      vi.mocked(api.placePost).mockResolvedValueOnce(post({ ...b, pinned: false }));
-      await userEvent.click(pinButton());
-      await waitFor(() => expect(refreshes()).toBe(2));
-      rerender(<FeaturedFeed posts={pageOf([a, b])} />);
-      expect(scroll).toHaveBeenLastCalledWith(0, 500);
+      vi.mocked(api.placePost).mockResolvedValueOnce({ ...b, pinned: false });
+      await userEvent.click(within(inPlace()).getByRole("button", { name: "unpin" }));
+      await waitFor(() => expect(scroll).toHaveBeenLastCalledWith(0, -500));
     });
 
     it("but not when it was refused", async () => {
       const scroll = vi.spyOn(window, "scrollBy");
       vi.spyOn(api, "placePost").mockRejectedValue(new ApiError(403, "only an operator can do that"));
-      const { rerender } = render(<FeaturedFeed posts={pageOf([a, b])} />);
-      await userEvent.click(pinButton());
+      render(<FeaturedFeed posts={pageOf([a, b])} pinned={[]} />);
+      await userEvent.click(within(inPlace()).getByRole("button", { name: "pin to home" }));
       await screen.findByText("only an operator can do that");
-      rerender(<FeaturedFeed posts={pageOf([{ ...b, pinned: true }, a])} />);
       expect(scroll).not.toHaveBeenCalled();
     });
   });

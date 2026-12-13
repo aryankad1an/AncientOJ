@@ -7,6 +7,7 @@ import {
   BarLink,
   ConfirmButton,
   Disclosure,
+  PinMark,
   FeedEmpty,
   FeedRowExpandable,
   FeedRowPanel,
@@ -93,6 +94,9 @@ export function PostRow({
   open: opened,
   onToggle,
   pins = false,
+  place: placedHere,
+  onPlaced,
+  copy,
 }: {
   post: Post | PostHead;
   collapsible?: boolean;
@@ -100,6 +104,11 @@ export function PostRow({
   onToggle?: () => void;
   /** says so when it is pinned: the home page, where pins are what lead it */
   pins?: boolean;
+  /** where an operator last put it, kept by a list that shows it twice; otherwise the row keeps it */
+  place?: Placement;
+  onPlaced?: (p: Placement) => void;
+  /** which showing of it this is, where a page shows it twice */
+  copy?: string;
 }) {
   const [mine, setMine] = useState(false);
   const open = opened ?? mine;
@@ -109,7 +118,7 @@ export function PostRow({
   const own = me?.username === post.author;
   // where an operator last put it, until the list catches up
   const [placed, setPlaced] = useState<Placement | null>(null);
-  const place = placed ?? post;
+  const place = placedHere ?? placed ?? post;
   const shown = !collapsible || open;
   // once opened it stays, so a draft under it survives the fold
   const [seen, setSeen] = useState(shown);
@@ -140,7 +149,7 @@ export function PostRow({
       {/* who and when; the comment count heads the thread itself */}
       <UserLink handle={post.author} /> — <When iso={post.date} />
       {post.edited && " · edited"}
-      {pins && place.pinned && <span className="row__pin"> · pinned</span>}
+      {pins && place.pinned && <PinMark />}
     </>
   );
 
@@ -148,6 +157,7 @@ export function PostRow({
     <PostBody
       post={whole}
       blocks={blocks}
+      copy={copy}
       actions={
         (own || me?.operator) && (
           <>
@@ -157,7 +167,7 @@ export function PostRow({
                 code={post.code}
                 place={place}
                 listed={`${post.featured}:${post.pinned}`}
-                onPlaced={setPlaced}
+                onPlaced={onPlaced ?? setPlaced}
               />
             )}
           </>
@@ -202,7 +212,7 @@ export function PostRow({
   );
 }
 
-type Placement = Pick<Post, "featured" | "pinned">;
+export type Placement = Pick<Post, "featured" | "pinned">;
 
 /** What an operator can do with an entry: put it on the home page, pin it there, or neither. */
 function PlaceActions({
@@ -219,9 +229,10 @@ function PlaceActions({
 }) {
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
-  // pinned, it goes to the top; unpinned, back down the list. The page follows it,
-  // so the entry and the button just pressed stay under the pointer
-  const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
+  // the page changes round it: a copy of it joins the pins at the top, or leaves
+  // them; the list comes again. The page follows it, so the entry and the
+  // button just pressed stay under the pointer
+  const { ref, hold, release } = useHold<HTMLSpanElement>(`${listed} ${place.featured}:${place.pinned}`);
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
       try {

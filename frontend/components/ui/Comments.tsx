@@ -28,9 +28,9 @@ type Acts = {
 };
 
 /** What a comment says, and everything a reader or its writer does with it. */
-function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts: Acts }) {
-  const box = useCommentBox(`reply:${entry}:${comment.id}`);
-  const editor = useCommentBox(`edit:${entry}:${comment.id}`);
+function Said({ comment, entry, boxes, acts }: { comment: Comment; entry: string; boxes: string; acts: Acts }) {
+  const box = useCommentBox(`reply:${boxes}:${comment.id}`);
+  const editor = useCommentBox(`edit:${boxes}:${comment.id}`);
   const draft = useCommentDraft(`aoj:reply:${entry}:${comment.id}`);
   const [text, setText] = useState(comment.body);
   const { tally, cast } = useVote(comment, commentPath(comment.id));
@@ -122,7 +122,7 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
   );
 }
 
-function Thread({ comment, entry, acts }: { comment: Comment; entry: string; acts: Acts }) {
+function Thread({ comment, entry, boxes, acts }: { comment: Comment; entry: string; boxes: string; acts: Acts }) {
   const [open, setOpen] = useState(true);
   const id = useId();
   const hidden = countComments(comment.replies);
@@ -155,12 +155,12 @@ function Thread({ comment, entry, acts }: { comment: Comment; entry: string; act
       <div id={id}>
         <Disclosure open={open}>
           <div className="cmt__inner">
-            {!comment.deleted && <Said comment={comment} entry={entry} acts={acts} />}
+            {!comment.deleted && <Said comment={comment} entry={entry} boxes={boxes} acts={acts} />}
 
             {comment.replies.length > 0 && (
               <ul className="cmt__replies">
                 {comment.replies.map((r) => (
-                  <Thread key={r.id} comment={r} entry={entry} acts={acts} />
+                  <Thread key={r.id} comment={r} entry={entry} boxes={boxes} acts={acts} />
                 ))}
               </ul>
             )}
@@ -176,6 +176,7 @@ export function Comments({
   count: told,
   shown = true,
   defaultOpen = false,
+  copy,
 }: {
   /** the entry's code */
   entry: string;
@@ -185,11 +186,15 @@ export function Comments({
   shown?: boolean;
   /** folded until a reader opens it, and fetched only then, each thread by itself */
   defaultOpen?: boolean;
+  /** which showing of the entry this is, where one page shows it twice: each has its own boxes */
+  copy?: string;
 }) {
+  // one box is open on a page at a time, by name; drafts are the entry's, wherever it is shown
+  const boxes = copy ? `${copy}:${entry}` : entry;
   const [open, setOpen] = useState(defaultOpen);
   const [list, setList] = useState<Comment[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const box = useCommentBox(`comment:${entry}`);
+  const box = useCommentBox(`comment:${boxes}`);
   const draft = useCommentDraft(`aoj:comment:${entry}`);
   const { gate } = useGate();
   const { busy, error, send } = useSend();
@@ -313,7 +318,7 @@ export function Comments({
           {list ? (
             <ul>
               {list.map((c) => (
-                <Thread key={c.id} comment={c} entry={entry} acts={acts} />
+                <Thread key={c.id} comment={c} entry={entry} boxes={boxes} acts={acts} />
               ))}
             </ul>
           ) : failed ? (

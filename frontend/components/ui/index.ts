@@ -35,6 +35,7 @@ export type { MenuOption, MenuProps } from "./Menu";
 export { Comments } from "./Comments";
 export { CollapseButton } from "./CollapseButton";
 export { PostBody } from "./PostBody";
+export { PinMark } from "./PinMark";
 export { CodeEditor } from "./CodeEditor";
 export { FindBar, useFind } from "./FindBar";
 export { CompletionMenu, useCompletion } from "./Completions";
