@@ -3,12 +3,12 @@ import { BackLink, Block, RichLine, SectionBar } from "../ui";
 import { Recipes, Spec } from "../labs/Recipes";
 import { SyntaxRows } from "./SyntaxRows";
 import { Specimen } from "./Specimen";
-import { KeyTable, ToolTable } from "./HelpKeys";
+import { Reference } from "./Reference";
 import { GUIDES, SYNTAX, toolkitOf } from "@/lib/labs";
 import { LANGUAGES } from "@/lib/content";
 import { spans } from "@/lib/markdown";
-import { HELP_GROUPS, helpHref, syntaxMode, type HelpTopic } from "@/lib/help";
-import { isProseMode } from "@/lib/prose";
+import { HELP_GROUPS, helpHref, type HelpTopic } from "@/lib/help";
+import { isProseMode, type ProseMode } from "@/lib/prose";
 
 /** One help page: what the thing is, what it is handed, and a worked example. */
 export function HelpView({ topic }: { topic: HelpTopic }) {
@@ -42,8 +42,6 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
                 ))}
               </ul>
             )}
-            {s.tools && <ToolTable />}
-            {s.keys && <KeyTable rows={s.keys} />}
             {s.example &&
               (isProseMode(s.example.lang) ? (
                 <div className="hlp__ex">
@@ -58,11 +56,13 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
         </section>
       ))}
 
-      {topic.kind === "guide" ? null : topic.kind === "syntax" ? (
+      {topic.kind === "guide" ? null : topic.kind === "reference" ? (
+        <Reference rows={SYNTAX[topic.syntax] ?? []} />
+      ) : topic.kind === "syntax" ? (
         <>
           <SectionBar label="Everything that reads" />
           <div className="syn">
-            <SyntaxRows rows={SYNTAX[topic.syntax] ?? []} mode={syntaxMode(topic.syntax)} />
+            <SyntaxRows rows={SYNTAX[topic.syntax] ?? []} mode={topic.syntax as ProseMode} />
           </div>
         </>
       ) : (

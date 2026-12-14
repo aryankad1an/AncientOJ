@@ -103,8 +103,10 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
             label={`Reply to ${comment.author}`}
             submitLabel="reply"
             placeholder={`Reply to ${comment.author}…`}
+            noun="reply"
             value={draft.text}
             onChange={draft.set}
+            onDiscard={draft.clear}
             busy={busy}
             error={error}
             onClose={() => box.set(false)}
@@ -292,6 +294,7 @@ export function Comments({
             submitLabel="comment"
             value={draft.text}
             onChange={draft.set}
+            onDiscard={draft.clear}
             busy={busy}
             error={error}
             onClose={() => box.set(false)}

@@ -10,7 +10,6 @@ import {
   Feed,
   FeedEmpty,
   FeedRowPanel,
-  Field,
   FilterBar,
   FormFoot,
   Loading,
@@ -18,27 +17,18 @@ import {
   PageBar,
   RichText,
   SectionBar,
-  Segmented,
   UserLink,
+  ViewSwitch,
   When,
   toast,
+  type WriteView,
 } from "./ui";
 import { api } from "@/lib/api";
 import { entryHref, entryNo, type Post } from "@/lib/content";
 import { parseMarkdown, readingMinutes, words } from "@/lib/markdown";
-import { hasDraft, usePostDraft, type DraftStatus, type PostDraft } from "@/lib/posts";
+import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
+import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
 import { useSend } from "@/lib/session";
-
-const VIEWS = ["write", "preview"] as const;
-type View = (typeof VIEWS)[number];
-
-/** What the bar says of the draft: only that it is being kept, or is kept. */
-const DRAFT_SAYS: Record<DraftStatus, string | null> = {
-  idle: null,
-  saving: "saving draft…",
-  saved: "draft saved",
-  failed: "draft not saved",
-};
 
 /**
  * Grows the title's box to its text where `field-sizing` is not supported. A
@@ -88,7 +78,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
     title: entry?.title ?? "",
     body: entry?.body ?? "",
   });
-  const [view, setView] = useState<View>("write");
+  const [view, setView] = useState<WriteView>("write");
   const [filed, setFiled] = useState<Post | null>(null);
   // saved, and on the way to the entry: not to be sent again while the page changes
   const [saved, setSaved] = useState(false);
@@ -106,9 +96,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
   const count = words(body);
   const minutes = readingMinutes(body);
 
-  const missing = [title === "" && "title missing", body.trim() === "" && "body missing"]
-    .filter(Boolean)
-    .join(" · ");
+  const missing = missingNote({ title, body });
 
   const publish = () => {
     if (!draft || missing || saved) return;
@@ -193,9 +181,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       {bar}
 
       <FilterBar>
-        <Field label="View">
-          <Segmented options={VIEWS} value={view} onChange={setView} />
-        </Field>
+        <ViewSwitch value={view} onChange={setView} />
       </FilterBar>
 
       {view === "preview" ? (

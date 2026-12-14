@@ -6,17 +6,12 @@
  */
 import helpJson from "@/data/help.json";
 import type { ProgramKind } from "./labs";
-import { isProseMode, type ProseMode } from "./prose";
 
 export type HelpSection = {
   heading: string;
   body?: string;
   /** points under the body, each one line of its own */
   list?: string[];
-  /** keys and what each does, set as caps; `mod` is ⌘ or ctrl */
-  keys?: { keys: string[]; does: string }[];
-  /** draws the Markdown editor's tools, each with the Markdown it writes */
-  tools?: boolean;
   /** a worked example, in the language it is written in */
   example: { lang: string; code: string } | null;
 };
@@ -34,6 +29,8 @@ export type HelpTopic = {
 } & (
   | { kind: "guide" }
   | { kind: "syntax"; syntax: string }
+  /** what the writing box reads, as live examples; `syntax` names the samples */
+  | { kind: "reference"; syntax: string }
   | { kind: "program"; program: ProgramKind }
 );
 
@@ -46,9 +43,6 @@ export const HELP_GROUPS = file.groups.map((g) => ({
   ...g,
   topics: HELP.filter((t) => t.group === g.id),
 }));
-
-/** The language a syntax topic's samples are read in: its own, or Markdown for a set of samples, like the blog's. */
-export const syntaxMode = (syntax: string): ProseMode => (isProseMode(syntax) ? syntax : "markdown");
 
 export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 

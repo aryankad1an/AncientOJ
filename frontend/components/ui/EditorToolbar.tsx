@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ToolIcon } from "./EditorIcons";
 import { TOOL_GROUPS, type Tool } from "@/lib/mdedit";
 import { helpHref } from "@/lib/help";
-import { useModKey } from "./Keys";
+import { Keys, useModKey } from "./Keys";
 
 const GROUPS = TOOL_GROUPS;
 const TOOLS = GROUPS.flat();
@@ -55,13 +55,21 @@ export function EditorToolbar({
                   tabIndex={i === cur ? 0 : -1}
                   aria-label={t.label}
                   aria-pressed={pressed === t.tool}
-                  title={t.key ? `${t.label} · ${mod}${mod === "⌘" ? "" : " "}${t.key}` : t.label}
+                  aria-keyshortcuts={t.key ? `${mod === "⌘" ? "Meta" : "Control"}+${t.key}` : undefined}
                   // the caret stays in the text; a click that took focus would lose the selection
                   onMouseDown={(e) => e.preventDefault()}
                   onFocus={() => setCur(i)}
                   onClick={() => onTool(t.tool)}
                 >
                   <ToolIcon tool={t.tool} />
+                  {/* what the tool is, on hover or keyboard focus; the button's label already says it aloud */}
+                  <span className="mde__tip" aria-hidden>
+                    <span className="mde__tip-name">
+                      {t.label}
+                      {t.key && <Keys keys={["mod", t.key]} />}
+                    </span>
+                    <code className="mde__tip-md">{t.writes}</code>
+                  </span>
                 </button>
               );
             })}

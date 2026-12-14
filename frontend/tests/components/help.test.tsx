@@ -1,35 +1,98 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HelpView } from "@/components/help/HelpView";
+import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { helpTopic } from "@/lib/help";
 import { TOOL_GROUPS } from "@/lib/mdedit";
+import { visit } from "../navigation";
 
 const writing = () => render(<HelpView topic={helpTopic("writing")!} />);
+/** One example: the box it is typed in, and the page it makes. */
+const example = (what: string) => {
+  const box = screen.getByRole("textbox", { name: `${what}, as typed` });
+  const row = box.closest(".syn__row") as HTMLElement;
+  return { box, row, page: () => within(row).getByRole("group", { name: `${what}, as it reads` }) };
+};
+/** Writes `src` over what the box holds, as typing does. */
+const write = (box: HTMLElement, src: string) => {
+  box.textContent = src;
+  fireEvent.input(box);
+};
 
 describe("the writing help", () => {
+  it("sets what is typed as the page sets it, and follows it as it changes", () => {
+    writing();
+    const { box, page } = example("bold and italic");
+    expect(box.textContent).toBe("Print **-1** when there is *no* answer.");
+    expect(page().querySelector("strong")?.textContent).toBe("-1");
+
+    write(box, "Now *only* this.");
+    expect(page().textContent).toBe("Now only this.");
+    expect(page().querySelector("em")?.textContent).toBe("only");
+  });
+
+  it("puts an example back, and undo brings back what was written over it", async () => {
+    writing();
+    const { box, row, page } = example("bold and italic");
+    write(box, "Mine.");
+
+    await userEvent.click(within(row).getByRole("button", { name: "reset" }));
+    expect(box.textContent).toBe("Print **-1** when there is *no* answer.");
+    expect(within(row).queryByRole("button", { name: "reset" })).toBeNull();
+
+    act(() => box.focus());
+    fireEvent.keyDown(box, { key: "z", metaKey: true });
+    expect(box.textContent).toBe("Mine.");
+    expect(page().textContent).toBe("Mine.");
+  });
+
+  it("shows the group the address asks for, and keeps what was tried in the others", async () => {
+    visit("/help/writing?show=maths");
+    writing();
+    const shown = () =>
+      [...document.querySelectorAll<HTMLElement>("section[aria-label]")].filter((s) => !s.hidden).map((s) => s.ariaLabel);
+    expect(shown()).toEqual(["Maths"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "all" }));
+    expect(location.search).toBe("");
+    expect(shown()).toEqual(["Structure", "Text", "Lists", "Tables", "Code", "Maths"]);
+    write(example("bold and italic").box, "Kept.");
+    await userEvent.click(screen.getByRole("button", { name: "maths" }));
+    await userEvent.click(screen.getByRole("button", { name: "all" }));
+    expect(example("bold and italic").box.textContent).toBe("Kept.");
+  });
+});
+
+describe("the editor's tools", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("reads out the toolbar's own tools, each with its keys and what it writes", () => {
-    writing();
-    const table = screen.getByRole("columnheader", { name: "writes" }).closest("table")!;
-    const rows = within(table).getAllByRole("rowheader").map((th) => th.textContent);
-    expect(rows).toEqual(TOOL_GROUPS.flat().map((t) => t.label));
+  const tools = () => render(<EditorToolbar label="Body" onTool={() => {}} />);
+  /** What a tool's label says: its name, its keys, and the Markdown it writes. */
+  const tip = (name: string) => {
+    const t = screen.getByRole("button", { name }).querySelector(".mde__tip")!;
+    return [
+      t.querySelector(".mde__tip-name")?.firstChild?.textContent,
+      [...t.querySelectorAll(".keys__k")].map((k) => k.textContent),
+      t.querySelector(".mde__tip-md")?.textContent,
+    ];
+  };
 
-    const bold = within(table).getByRole("rowheader", { name: "Bold" }).closest("tr")!;
-    expect([...bold.querySelectorAll(".keys__k")].map((k) => k.textContent)).toEqual(["ctrl", "B"]);
-    expect(bold.querySelector("code")?.textContent).toBe("**words**");
+  it("each say what they are, the keys for them, and what they write", () => {
+    tools();
+    const said = TOOL_GROUPS.flat().map((t) => [
+      t.label,
+      screen.getByRole("button", { name: t.label }).getAttribute("aria-keyshortcuts"),
+    ]);
+    expect(said).toEqual(TOOL_GROUPS.flat().map((t) => [t.label, t.key ? `Control+${t.key}` : null]));
+    expect(tip("Bold")).toEqual(["Bold", ["ctrl", "B"], "**words**"]);
+    expect(tip("Quote")).toEqual(["Quote", [], "> "]);
   });
 
-  it("puts ⌘ on the keys for a Mac", () => {
+  it("put ⌘ on the keys for a Mac", () => {
     vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
-    writing();
-    const bold = screen.getByRole("rowheader", { name: "Bold" }).closest("tr")!;
-    expect([...bold.querySelectorAll(".keys__k")].map((k) => k.textContent)).toEqual(["⌘", "B"]);
-  });
-
-  it("sets an example beside its source, through the page's own renderer", () => {
-    writing();
-    const pair = screen.getByText(/Thanks to @aryan/).closest(".smp")!;
-    expect(within(pair as HTMLElement).getByRole("link", { name: "on the blog" })).toHaveAttribute("href", "/blog");
+    tools();
+    expect(tip("Bold")[1]).toEqual(["⌘", "B"]);
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-keyshortcuts", "Meta+B");
   });
 });

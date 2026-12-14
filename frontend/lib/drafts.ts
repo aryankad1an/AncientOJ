@@ -136,3 +136,23 @@ export function useDraft<T extends object>(key: string, empty: T) {
 
   return { value, patch, reset, ready: useHydrated() };
 }
+
+/* ------------------------------------------------------ what a box says */
+
+/** Where a draft is: being sent, kept, or refused. `idle` is nothing to say. */
+export type DraftStatus = "idle" | "saving" | "saved" | "failed";
+
+/** What a writing box says of its draft: only that it is being kept, or is kept. */
+export const DRAFT_SAYS: Record<DraftStatus, string | null> = {
+  idle: null,
+  saving: "saving draft…",
+  saved: "draft saved",
+  failed: "draft not saved",
+};
+
+/** Why a box cannot be sent yet: each field still empty, by name — "title missing · body missing". */
+export const missingNote = (fields: Record<string, string>) =>
+  Object.entries(fields)
+    .filter(([, v]) => v.trim() === "")
+    .map(([name]) => `${name} missing`)
+    .join(" · ");

@@ -262,49 +262,6 @@ button {
   max-width: 96ch;
 }
 
-/* a table under a section's text: the tools, the keys */
-.rt__tw.hlp__tbl { margin: 16px 0 0; max-width: 96ch; }
-
-.rt__tw.hlp__tbl:first-child { margin-top: 0; }
-
-.hlp__tbl th { text-align: left; }
-
-/* the keys column is as wide as its widest chord, and never breaks one */
-.hlp__keys { width: 1%; white-space: nowrap; }
-
-/* a tool's name heads its row, but reads as the cells beside it do */
-.rt__t th.hlp__tool {
-  background: none;
-  border-bottom: 1px solid var(--line);
-  font-family: inherit;
-  font-size: inherit;
-  letter-spacing: normal;
-  text-transform: none;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.hlp__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  margin-right: 10px;
-  vertical-align: -3px;
-  color: var(--ink-50);
-}
-
-/* the toolbar's three groups, kept apart as they are on the bar */
-.hlp__tgrp:not(:last-child) tr:last-child > * { border-bottom: 1px solid var(--line-2); }
-
-.hlp__tgrp:last-child tr:last-child > * { border-bottom: none; }
-
-/* on a phone the icon is the name's first word, and the name may wrap */
-@media (max-width: 480px) {
-  .rt__t th.hlp__tool { white-space: normal; }
-
-  .hlp__tbl .rt__t :is(th, td) { padding-inline: 10px; }
-}
-
 .hlp__code {
   margin: 16px 0 0;
   padding: 14px 16px;
@@ -882,14 +839,25 @@ pre.pipe__out {
   margin-left: auto;
 }
 
-.seg { display: flex; }
+/*
+ * Cells share their hairlines: each one sits a pixel up and left over its
+ * neighbours, and the strip gives that pixel back. So a switch with more
+ * options than a phone has room for wraps into a second row of the same grid
+ * instead of pushing the page sideways.
+ */
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 1px 0 0 1px;
+}
 
 .seg > :is(button, a) {
   display: inline-flex;
   align-items: center;
   padding: 5px 11px;
   border: 1px solid var(--line-2);
-  margin-left: -1px;
+  margin: -1px 0 0 -1px;
   color: var(--ink-70);
   font-family: var(--font-mono), monospace;
   font-size: 10.5px;
@@ -898,7 +866,8 @@ pre.pipe__out {
   white-space: nowrap;
 }
 
-.seg > :is(button, a):first-child { margin-left: 0; }
+/* a marked or pointed-at cell's whole frame shows over the neighbours it overlaps */
+.seg > :is(button, a):is(:hover, :focus-visible, [data-on="true"]) { position: relative; }
 .seg > :is(button, a):hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
 
 .seg > :is(button, a):disabled { opacity: 0.4; cursor: default; }
@@ -3176,6 +3145,32 @@ pre.pipe__out {
 
 .frm__in::placeholder { color: var(--ink-30); }
 
+/* the view switch, and on the right what has become of the draft */
+.composer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+/* what readers will get, in the writing box's own frame so nothing jumps */
+/* the editor and its preview share one cell; the one not shown keeps its room */
+.composer__body { display: grid; }
+.composer__body > * { grid-area: 1 / 1; min-width: 0; }
+.composer__body > [data-off] { visibility: hidden; }
+
+.composer__preview {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.composer__preview .rt { max-width: none; }
+.composer__preview .rt > :first-child { margin-top: 0; }
+.composer__preview .rt > :last-child { margin-bottom: 0; }
+
 .composer__foot {
   display: flex;
   align-items: center;
@@ -3246,6 +3241,89 @@ pre.pipe__out {
 }
 
 .mde__ico { width: 16px; height: 16px; }
+
+/*
+ * A tool's name, its keys and the Markdown it writes, under it on hover or
+ * keyboard focus: ink on paper inverted, the way a chosen segment is. It rises
+ * into place after a beat, so a pointer crossing the bar does not set off a
+ * row of them, and fades as soon as the pointer leaves. The tools at either end of the bar hang it
+ * from their outer edge, so it never runs past the box.
+ */
+.mde__tool { position: relative; }
+
+.mde__tip {
+  --tx: -50%;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 6;
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 7px 9px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(var(--tx), -4px);
+  transition:
+    opacity var(--t-1) var(--ease),
+    transform var(--t-2) var(--ease-snap),
+    visibility 0s linear var(--t-1);
+}
+
+.mde__grp:first-child > .mde__tool:first-child > .mde__tip { --tx: 0%; left: 0; }
+.mde__grp:last-child > .mde__tool:last-child > .mde__tip { --tx: -100%; left: 100%; }
+
+.mde__tip-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mde__tip .keys__k {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+  background: transparent;
+  color: var(--paper);
+  font-size: 10.5px;
+  text-transform: none;
+}
+
+.mde__tip-md {
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+
+.mde__tool:focus-visible > .mde__tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(var(--tx), 0);
+  transition-delay: 0s;
+}
+
+@media (hover: hover) {
+  .mde__tool:hover > .mde__tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(var(--tx), 0);
+    transition-delay: 200ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mde__tip,
+  .mde__tool:is(:hover, :focus-visible) > .mde__tip { transform: translate(var(--tx), 0); }
+}
 
 /* a phone wraps the tools, and a group's hairline would start the new line;
    there the groups are told apart by space alone */
@@ -4855,6 +4933,9 @@ pre.pipe__out {
  * media query, so a row answers the width it actually has.
  */
 .syn {
+  /* the margin the names hang in: one length, so the heading's column names
+     and the rows below agree whatever size each is set in */
+  --syn-what: 10.5rem;
   container-type: inline-size;
   padding: 0 var(--gut) 40px;
 }
@@ -4891,7 +4972,7 @@ pre.pipe__out {
 
 @container (min-width: 720px) {
   .syn__h,
-  .syn__row { grid-template-columns: 17ch minmax(0, 1fr); column-gap: 14px; }
+  .syn__row { grid-template-columns: var(--syn-what) minmax(0, 1fr); column-gap: 14px; }
 
   /* the margin name sits on the first line of the source beside it */
   .syn__what { padding-top: 11px; }
@@ -4899,6 +4980,64 @@ pre.pipe__out {
   .syn__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .syn__cols > span { padding-inline: 14px; }
+}
+
+/*
+ * The writing help's ledger: the left half is the writing box itself — its
+ * frame, its type, every mark dimmed beside the words it marks — and it can be
+ * typed in; the right half is the page, set as a published entry sets it, with
+ * no frame at all. A box beside a page is the comparison the reader makes.
+ */
+.ref__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.ref__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.ref__half { display: grid; gap: 6px; align-content: start; min-width: 0; }
+
+/* a long line of maths or code scrolls inside its own block, as it does in the
+   editor, rather than pushing the box past its column */
+.ref__half > * { min-width: 0; }
+
+.ref__src { transition: border-color var(--t-1) var(--ease); }
+
+@media (hover: hover) {
+  .ref__src:hover:not(:focus-within) { border-color: var(--line-2); }
+}
+
+/* the page; beside the box, its text starts on the line the box's text starts on */
+.ref__out {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+.ref__out > .rt { max-width: none; }
+.ref__out > .rt > :first-child { margin-top: 0; }
+.ref__out > .rt > :last-child { margin-bottom: 0; }
+
+/* the pair's queries ask the ledger (.syn), the nearest container */
+@container (min-width: 520px) {
+  .ref__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+}
+
+/* once the heading names the two columns, the halves do not need to */
+@container (min-width: 720px) {
+  .ref .ref__cap { display: none; }
+
+  .ref .ref__out { padding-top: 13px; }
+
+  .ref .syn__cols { column-gap: 22px; }
+
+  .ref .syn__cols > span:last-child { padding-inline: 0; }
 }
 
 /*

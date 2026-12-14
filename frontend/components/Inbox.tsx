@@ -229,6 +229,7 @@ export function ThreadView({ page }: { page: ChatPage }) {
         )}
         <Composer
           label={`Message to ${handle}`}
+          noun="message"
           placeholder={`Write to ${nameOf(page.peer)}…`}
           value={draft}
           onChange={setDraft}

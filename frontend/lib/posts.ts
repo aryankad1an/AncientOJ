@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Draft } from "./api";
-import { readStored } from "./drafts";
+import { readStored, type DraftStatus } from "./drafts";
 
 export type PostDraft = { title: string; body: string };
 
@@ -52,8 +52,6 @@ export function useHasDraft(signedIn: boolean) {
   return Boolean(data && hasDraft(data));
 }
 
-/** Where the draft is: being sent, kept, or refused. `idle` is nothing to say. */
-export type DraftStatus = "idle" | "saving" | "saved" | "failed";
 
 /**
  * The draft being written. What is typed shows at once and is sent once typing

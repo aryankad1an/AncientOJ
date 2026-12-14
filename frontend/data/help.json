@@ -88,101 +88,11 @@
     {
       "id": "writing",
       "label": "Writing on the blog",
-      "kind": "syntax",
+      "kind": "reference",
       "syntax": "blog",
       "group": "site",
-      "blurb": "Entries and comments are written in Markdown. The tools above the box write it for you, and typing it yourself does the same.",
-      "sections": [
-        {
-          "heading": "The box",
-          "body": "Every box you write in — an entry, a comment, a reply — sets the text the way readers will see it, while you type.",
-          "list": [
-            "the line the caret is on keeps its marks, dimmed, so you can edit them: `**done**` shows its stars until you move off the line",
-            "every other line is set: headings sized, maths typeset, links live",
-            "a new entry also has **write** and **preview** above it; preview shows the whole entry as it will be published"
-          ],
-          "example": null
-        },
-        {
-          "heading": "Tools",
-          "body": "Each tool writes the Markdown you could have typed, round the selected words or at the caret. Pressed again on marked words, it takes the mark off.",
-          "tools": true,
-          "example": null
-        },
-        {
-          "heading": "Keys",
-          "keys": [
-            {
-              "keys": [
-                "↵"
-              ],
-              "does": "in a list or a quote, carries the marker to the next line; on an empty item, ends the list"
-            },
-            {
-              "keys": [
-                "⇧",
-                "↵"
-              ],
-              "does": "a new line inside the same block: the quote or the list item goes on"
-            },
-            {
-              "keys": [
-                "mod",
-                "Z"
-              ],
-              "does": "takes back the last word you typed"
-            },
-            {
-              "keys": [
-                "mod",
-                "⇧",
-                "Z"
-              ],
-              "does": "puts it back"
-            },
-            {
-              "keys": [
-                "mod",
-                "↵"
-              ],
-              "does": "publishes the entry, saves the one you are editing, or sends the comment"
-            },
-            {
-              "keys": [
-                "esc"
-              ],
-              "does": "leaves the box; a comment box closes, and what you wrote is still there when you open it"
-            }
-          ],
-          "example": null
-        },
-        {
-          "heading": "Maths",
-          "body": "Maths is LaTeX between dollars, set by KaTeX: `$…$` inside a line, and `$$` on a line of its own above and below for a block. Fractions, matrices, `cases` and `aligned` all set as they would in a paper.",
-          "example": {
-            "lang": "markdown",
-            "code": "The sum telescopes to $a_{n+1} - a_1$.\n\n$$\nf(n) = \\begin{cases} 1 & n = 0 \\\\ n \\cdot f(n - 1) & n > 0 \\end{cases}\n$$"
-          }
-        },
-        {
-          "heading": "People and links",
-          "body": "`@` and a handle mentions somebody and links to their profile. A link is `[words](address)`, where the address is a web address, a mail address, or a path on this site such as `/problemset`. Any other address is printed as you typed it.",
-          "example": {
-            "lang": "markdown",
-            "code": "Thanks to @aryan for testing.\nThe editorial is [on the blog](/blog)."
-          }
-        },
-        {
-          "heading": "Drafts",
-          "list": [
-            "the entry you are writing is kept in your account as you type, so it waits on any device; the bar says `saving draft…`, then `draft saved`",
-            "**save draft** saves now, without waiting for you to stop typing",
-            "**publish entry** needs a title and a body; until it has both, the bar says which is missing",
-            "publishing clears the draft; **discard** throws it away, and asks first"
-          ],
-          "example": null
-        }
-      ]
+      "blurb": "Entries, comments, replies and messages are all written in Markdown, in the same box. Every example below is live: change what is typed and the page beside it follows.",
+      "sections": []
     },
     {
       "id": "organisations",

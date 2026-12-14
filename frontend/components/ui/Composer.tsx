@@ -1,18 +1,28 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { BarButton } from "./BarButton";
+import { ConfirmButton } from "./ConfirmButton";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { RichText } from "./RichText";
+import { ViewSwitch, type WriteView } from "./ViewSwitch";
+import { parseMarkdown } from "@/lib/markdown";
+import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
 
 /**
- * The writing surface for comments and replies: the Markdown editor, and a foot
- * that says how to send. The text is the host's, so a draft outlives the box.
+ * The writing surface for comments, replies and messages, written the way an
+ * entry is: the same editor, a preview of what readers will get, a line that
+ * says the draft is kept, what is still missing, and a discard that asks. The
+ * text is the host's, so a draft outlives the box.
  */
 export function Composer({
   value,
   onChange,
   onSubmit,
   onClose,
+  onDiscard,
   label,
+  noun = "comment",
   placeholder = "Say something…",
   submitLabel = "post",
   autoFocus = false,
@@ -25,7 +35,11 @@ export function Composer({
   onSubmit: (text: string) => void;
   /** hides the box; what was typed stays in the draft */
   onClose?: () => void;
+  /** throws the kept draft away; given only where the text is a draft kept as it is typed */
+  onDiscard?: () => void;
   label: string;
+  /** what is written, for the note that says it is still missing: "comment", "reply" */
+  noun?: string;
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
@@ -34,40 +48,77 @@ export function Composer({
   /** why it was not sent */
   error?: string | null;
 }) {
-  const empty = value.trim() === "";
+  const [view, setView] = useState<WriteView>("write");
+  const blocks = useMemo(() => (view === "preview" ? parseMarkdown(value) : []), [view, value]);
+  const missing = missingNote({ [noun]: value });
 
   const send = () => {
-    if (!empty && !busy) onSubmit(value.trim());
+    if (!missing && !busy) onSubmit(value.trim());
   };
 
   return (
-    <div className="composer">
-      <MarkdownEditor
-        label={label}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        onKeyDown={(e) => {
-          // ⌘↵ / ctrl↵ sends, matching the workbench
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            send();
-          }
-          if (e.key === "Escape" && onClose) {
-            e.preventDefault();
-            onClose();
-          }
-        }}
-      />
+    <div
+      className="composer"
+      onKeyDown={(e) => {
+        // ⌘↵ / ctrl↵ sends, matching the workbench, from the text or the preview
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          send();
+        }
+        if (e.key === "Escape" && onClose && !e.defaultPrevented) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
+    >
+      <div className="composer__head">
+        <ViewSwitch value={view} onChange={setView} />
+        <span className="mono dim" role="status">
+          {onDiscard && !missing ? DRAFT_SAYS.saved : null}
+        </span>
+      </div>
+
+      {/* both in one cell: the box keeps the taller one's height, and the editor,
+          its caret and its undo stay where they were while the preview is up */}
+      <div className="composer__body">
+        <div inert={view === "preview"} data-off={view === "preview" || undefined}>
+          <MarkdownEditor
+            label={label}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            autoFocus={autoFocus}
+          />
+        </div>
+        {view === "preview" && (
+          <div className="composer__preview" role="group" aria-label={`${label}, as it will read`}>
+            {blocks.length > 0 ? (
+              <RichText blocks={blocks} />
+            ) : (
+              <p className="mono dim plain">Nothing written yet.</p>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="composer__foot">
         <span className="mono dim plain">
-          {error ?? (empty ? "Markdown works here" : "⌘↵ to send · esc closes, the draft stays")}
+          {error ?? (missing || `ready · ⌘↵ sends${onClose ? " · esc closes, the draft stays" : ""}`)}
         </span>
         <span className="composer__acts">
+          {onDiscard && (
+            <ConfirmButton
+              onConfirm={onDiscard}
+              question="Discard this draft?"
+              detail="What you wrote goes. This cannot be undone."
+              confirm="discard"
+              disabled={busy || Boolean(missing)}
+            >
+              discard
+            </ConfirmButton>
+          )}
           {onClose && <BarButton onClick={onClose}>close</BarButton>}
-          <BarButton on onClick={send} disabled={empty || busy} title="⌘↵">
+          <BarButton on onClick={send} disabled={Boolean(missing) || busy} title="⌘↵">
             {busy ? "sending…" : submitLabel}
           </BarButton>
         </span>

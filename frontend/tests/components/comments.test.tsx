@@ -236,13 +236,39 @@ describe("adding one", () => {
     expect(screen.queryByLabelText("Comment")).toBeNull();
   });
 
-  it("keeps a draft through closing the box", async () => {
+  it("keeps a draft through closing the box, until it is thrown away twice over", async () => {
     await show([]);
     await press("add comment");
     await userEvent.type(screen.getByLabelText("Comment"), "Half a{Escape}");
     expect(screen.queryByLabelText("Comment")).toBeNull();
     await press("add comment · draft");
     expect(screen.getByLabelText("Comment")).toHaveValue("Half a");
+    const kept = () => document.querySelector(".composer__head [role=status]");
+    expect(kept()).toHaveTextContent("draft saved");
+
+    await press("discard");
+    await press("keep it");
+    expect(screen.getByLabelText("Comment")).toHaveValue("Half a");
+    await press("discard");
+    await userEvent.click(screen.getAllByRole("button", { name: "discard" }).at(-1)!);
+    expect(screen.getByLabelText("Comment")).toHaveValue("");
+    expect(kept()).toBeEmptyDOMElement();
+    expect(screen.getByText("comment missing")).toBeInTheDocument();
+    expect(button("discard")).toBeDisabled();
+  });
+
+  it("is read as it will print before it goes, and can be sent from there", async () => {
+    await show([]);
+    const send = vi.spyOn(api, "comment").mockResolvedValue(comment({ id: "9", body: "**Sure.**" }));
+    await press("add comment");
+    await userEvent.type(screen.getByLabelText("Comment"), "**Sure.**");
+    await press("preview");
+
+    const page = screen.getByRole("group", { name: "Comment, as it will read" });
+    expect(page.querySelector("strong")).toHaveTextContent("Sure.");
+    // the switch still has the keys
+    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(send).toHaveBeenCalledExactlyOnceWith(entry, "**Sure.**");
   });
 });
 
