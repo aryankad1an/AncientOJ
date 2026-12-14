@@ -30,6 +30,31 @@ export type Tool =
   | "link"
   | "mention";
 
+/** A tool as the toolbar shows it: its name, its letter with ⌘ or ctrl, and the Markdown it writes. */
+export type ToolDef = { tool: Tool; label: string; key?: string; writes: string };
+
+/** Three groups, in the order a writer reaches for them: marks, blocks, inserts. */
+export const TOOL_GROUPS: ToolDef[][] = [
+  [
+    { tool: "bold", label: "Bold", key: "B", writes: "**words**" },
+    { tool: "italic", label: "Italic", key: "I", writes: "*words*" },
+    { tool: "code", label: "Inline code", key: "E", writes: "`code`" },
+    { tool: "link", label: "Link", key: "K", writes: "[words](url)" },
+  ],
+  [
+    { tool: "heading", label: "Heading", writes: "## " },
+    { tool: "quote", label: "Quote", writes: "> " },
+    { tool: "bullets", label: "Bulleted list", writes: "- " },
+    { tool: "numbers", label: "Numbered list", writes: "1. " },
+  ],
+  [
+    { tool: "block", label: "Code block", writes: "```" },
+    { tool: "maths", label: "Inline maths", writes: "$x^2$" },
+    { tool: "mathblock", label: "Maths block", writes: "$$" },
+    { tool: "mention", label: "Mention someone", writes: "@handle" },
+  ],
+];
+
 /** Start of the line `at` is on, and the end of the line `to` is on. */
 function lines(v: string, at: number, to: number) {
   const from = v.lastIndexOf("\n", at - 1) + 1;
@@ -128,12 +153,9 @@ export function applyTool(tool: Tool, sel: Sel): Edit {
 }
 
 /** The shortcut each tool answers to, with ⌘ on a Mac and ctrl elsewhere. */
-export const SHORTCUT: Partial<Record<string, Tool>> = {
-  b: "bold",
-  i: "italic",
-  e: "code",
-  k: "link",
-};
+export const SHORTCUT: Partial<Record<string, Tool>> = Object.fromEntries(
+  TOOL_GROUPS.flat().flatMap((t) => (t.key ? [[t.key.toLowerCase(), t.tool]] : [])),
+);
 
 /** A list item or a quote line, to the caret. A quote needs no space after its `>`; an item does. */
 const ITEM = /^(\s*)([-*+]|\d+[.)]|>)(\s+|(?<=>))(.*)$/;

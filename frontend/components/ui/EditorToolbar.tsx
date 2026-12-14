@@ -3,39 +3,12 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ToolIcon } from "./EditorIcons";
-import type { Tool } from "@/lib/mdedit";
+import { TOOL_GROUPS, type Tool } from "@/lib/mdedit";
 import { helpHref } from "@/lib/help";
-import { useHydrated } from "@/lib/drafts";
+import { useModKey } from "./Keys";
 
-type ToolDef = { tool: Tool; label: string; key?: string };
-
-/** Three groups, in the order a writer reaches for them: marks, blocks, inserts. */
-const GROUPS: ToolDef[][] = [
-  [
-    { tool: "bold", label: "Bold", key: "B" },
-    { tool: "italic", label: "Italic", key: "I" },
-    { tool: "code", label: "Inline code", key: "E" },
-    { tool: "link", label: "Link", key: "K" },
-  ],
-  [
-    { tool: "heading", label: "Heading" },
-    { tool: "quote", label: "Quote" },
-    { tool: "bullets", label: "Bulleted list" },
-    { tool: "numbers", label: "Numbered list" },
-  ],
-  [
-    { tool: "block", label: "Code block" },
-    { tool: "maths", label: "Inline maths" },
-    { tool: "mathblock", label: "Maths block" },
-    { tool: "mention", label: "Mention someone" },
-  ],
-];
-
+const GROUPS = TOOL_GROUPS;
 const TOOLS = GROUPS.flat();
-
-/** ⌘ on a Mac, ctrl elsewhere — asked only once the browser has taken over, so the server's answer matches. */
-const modKey = (hydrated: boolean) =>
-  hydrated && /Mac|iP(hone|ad)/.test(navigator.platform) ? "⌘" : "ctrl ";
 
 /**
  * The Markdown editor's tools, then the way to the help. One tab stop: the
@@ -54,7 +27,7 @@ export function EditorToolbar({
 }) {
   const [cur, setCur] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
-  const mod = modKey(useHydrated());
+  const mod = useModKey();
 
   const rove = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -82,7 +55,7 @@ export function EditorToolbar({
                   tabIndex={i === cur ? 0 : -1}
                   aria-label={t.label}
                   aria-pressed={pressed === t.tool}
-                  title={t.key ? `${t.label} · ${mod}${t.key}` : t.label}
+                  title={t.key ? `${t.label} · ${mod}${mod === "⌘" ? "" : " "}${t.key}` : t.label}
                   // the caret stays in the text; a click that took focus would lose the selection
                   onMouseDown={(e) => e.preventDefault()}
                   onFocus={() => setCur(i)}

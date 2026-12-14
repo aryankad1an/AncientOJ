@@ -89,39 +89,97 @@
       "id": "writing",
       "label": "Writing on the blog",
       "kind": "syntax",
-      "syntax": "markdown",
+      "syntax": "blog",
       "group": "site",
-      "blurb": "Entries and comments are Markdown. Use the tools above the box, or type it — both write the same text.",
+      "blurb": "Entries and comments are written in Markdown. The tools above the box write it for you, and typing it yourself does the same.",
       "sections": [
         {
-          "heading": "Two ways in",
-          "body": "Every box you write in — a new entry, a comment, a reply — has the same tools along its top. Each button writes the Markdown you could have typed, so you can start with the buttons and end up typing, and nothing ever disagrees. There is no separate preview: the text is set as readers will see it while you type, the way Obsidian's live preview works. The Markdown marks stay visible but dimmed on the line you are on — type `# ` and the `#` greys out as the line becomes a heading; delete the space and it is plain text again. `**done**` is bold with its stars dimmed, `` `x` `` is code, and `$x^2$` is maths. On every other line the marks step aside and formulas are set. Starting a line with `- ` or `1. ` makes a list, `> ` a quote, and ` ``` ` then Enter a code block (Enter on an empty last line leaves it). Shift+Enter starts a new line inside the same block, and ⌘Z steps back a word at a time.",
-          "example": null
-        },
-        {
-          "heading": "Shortcuts",
-          "body": "With the caret in the text:",
+          "heading": "The box",
+          "body": "Every box you write in — an entry, a comment, a reply — sets the text the way readers will see it, while you type.",
           "list": [
-            "`⌘B` bold, `⌘I` italic, `⌘E` inline code, `⌘K` link (ctrl on Windows and Linux)",
-            "press a tool again on marked text to take the mark off",
-            "`↵` in a list or a quote carries the marker to the next line; `↵` on an empty item ends the list",
-            "`⇧↵` in a quote is a new line that stays in the quote; on an empty `> ` line it starts a second paragraph inside it",
-            "`⌘↵` sends a comment, or publishes an entry once it has a title",
-            "`esc` closes a comment box — the draft stays for when you reopen it"
+            "the line the caret is on keeps its marks, dimmed, so you can edit them: `**done**` shows its stars until you move off the line",
+            "every other line is set: headings sized, maths typeset, links live",
+            "a new entry also has **write** and **preview** above it; preview shows the whole entry as it will be published"
           ],
           "example": null
         },
         {
-          "heading": "People and links",
-          "body": "Write `@` and a handle to mention somebody; it becomes a link to their profile. A link is `[the words](https://address)`, or a path on this site such as `[the problemset](/problemset)`. Only web, mail and on-site addresses become links; anything else is printed as you typed it.",
+          "heading": "Tools",
+          "body": "Each tool writes the Markdown you could have typed, round the selected words or at the caret. Pressed again on marked words, it takes the mark off.",
+          "tools": true,
+          "example": null
+        },
+        {
+          "heading": "Keys",
+          "keys": [
+            {
+              "keys": [
+                "↵"
+              ],
+              "does": "in a list or a quote, carries the marker to the next line; on an empty item, ends the list"
+            },
+            {
+              "keys": [
+                "⇧",
+                "↵"
+              ],
+              "does": "a new line inside the same block: the quote or the list item goes on"
+            },
+            {
+              "keys": [
+                "mod",
+                "Z"
+              ],
+              "does": "takes back the last word you typed"
+            },
+            {
+              "keys": [
+                "mod",
+                "⇧",
+                "Z"
+              ],
+              "does": "puts it back"
+            },
+            {
+              "keys": [
+                "mod",
+                "↵"
+              ],
+              "does": "publishes the entry, saves the one you are editing, or sends the comment"
+            },
+            {
+              "keys": [
+                "esc"
+              ],
+              "does": "leaves the box; a comment box closes, and what you wrote is still there when you open it"
+            }
+          ],
+          "example": null
+        },
+        {
+          "heading": "Maths",
+          "body": "Maths is LaTeX between dollars, set by KaTeX: `$…$` inside a line, and `$$` on a line of its own above and below for a block. Fractions, matrices, `cases` and `aligned` all set as they would in a paper.",
           "example": {
             "lang": "markdown",
-            "code": "Thanks to @orlov_s for testing. The full editorial is [on the blog](/blog)."
+            "code": "The sum telescopes to $a_{n+1} - a_1$.\n\n$$\nf(n) = \\begin{cases} 1 & n = 0 \\\\ n \\cdot f(n - 1) & n > 0 \\end{cases}\n$$"
           }
         },
         {
-          "heading": "Publishing",
-          "body": "An entry needs a title and a body. The draft is kept as you type, so you can close the tab and finish it later; `discard` is the only thing that throws it away, and it asks first.",
+          "heading": "People and links",
+          "body": "`@` and a handle mentions somebody and links to their profile. A link is `[words](address)`, where the address is a web address, a mail address, or a path on this site such as `/problemset`. Any other address is printed as you typed it.",
+          "example": {
+            "lang": "markdown",
+            "code": "Thanks to @aryan for testing.\nThe editorial is [on the blog](/blog)."
+          }
+        },
+        {
+          "heading": "Drafts",
+          "list": [
+            "the entry you are writing is kept in your account as you type, so it waits on any device; the bar says `saving draft…`, then `draft saved`",
+            "**save draft** saves now, without waiting for you to stop typing",
+            "**publish entry** needs a title and a body; until it has both, the bar says which is missing",
+            "publishing clears the draft; **discard** throws it away, and asks first"
+          ],
           "example": null
         }
       ]

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { BackLink, Block, RichLine, SectionBar } from "../ui";
 import { Recipes, Spec } from "../labs/Recipes";
 import { SyntaxRows } from "./SyntaxRows";
-import { GUIDES, toolkitOf } from "@/lib/labs";
+import { Specimen } from "./Specimen";
+import { KeyTable, ToolTable } from "./HelpKeys";
+import { GUIDES, SYNTAX, toolkitOf } from "@/lib/labs";
 import { LANGUAGES } from "@/lib/content";
 import { spans } from "@/lib/markdown";
-import { HELP_GROUPS, helpHref, type HelpTopic } from "@/lib/help";
-import type { ProseMode } from "@/lib/prose";
+import { HELP_GROUPS, helpHref, syntaxMode, type HelpTopic } from "@/lib/help";
+import { isProseMode } from "@/lib/prose";
 
 /** One help page: what the thing is, what it is handed, and a worked example. */
 export function HelpView({ topic }: { topic: HelpTopic }) {
@@ -26,9 +28,11 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
         <section key={s.heading}>
           <SectionBar label={s.heading} />
           <Block>
-            <p className="hlp__body">
-              <RichLine spans={spans(s.body)} />
-            </p>
+            {s.body && (
+              <p className="hlp__body">
+                <RichLine spans={spans(s.body)} />
+              </p>
+            )}
             {s.list && (
               <ul className="hlp__list">
                 {s.list.map((line) => (
@@ -38,11 +42,18 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
                 ))}
               </ul>
             )}
-            {s.example && (
-              <pre className="mono hlp__code">
-                <code>{s.example.code}</code>
-              </pre>
-            )}
+            {s.tools && <ToolTable />}
+            {s.keys && <KeyTable rows={s.keys} />}
+            {s.example &&
+              (isProseMode(s.example.lang) ? (
+                <div className="hlp__ex">
+                  <Specimen src={s.example.code} mode={s.example.lang} />
+                </div>
+              ) : (
+                <pre className="mono hlp__code">
+                  <code>{s.example.code}</code>
+                </pre>
+              ))}
           </Block>
         </section>
       ))}
@@ -51,7 +62,7 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
         <>
           <SectionBar label="Everything that reads" />
           <div className="syn">
-            <SyntaxRows mode={topic.syntax as ProseMode} />
+            <SyntaxRows rows={SYNTAX[topic.syntax] ?? []} mode={syntaxMode(topic.syntax)} />
           </div>
         </>
       ) : (

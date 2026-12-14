@@ -15,7 +15,7 @@
  * A set formula is a widget outside the text: `contenteditable=false`, marked
  * `data-w`, and never read.
  */
-import { INLINE, MARK, safeHref } from "./markdown";
+import { INLINE, MARK, codeFence, safeHref } from "./markdown";
 import { renderMath } from "./tex";
 
 type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence" | "code" | "math" | "table";
@@ -102,7 +102,10 @@ function inline(parent: HTMLElement, text: string) {
       parent.append(mark(open), node(tag, cls, tok.slice(open.length, tok.length - close.length)), mark(close));
     };
 
-    if (tok.startsWith("`")) wrap("`", "`", "code", "code-in");
+    if (tok.startsWith("`")) {
+      const run = codeFence(tok);
+      wrap(run, run, "code", "code-in");
+    }
     else if (tok.startsWith("**") || tok.startsWith("__")) wrap(tok.slice(0, 2), tok.slice(0, 2), "strong");
     else if (tok.startsWith("*")) wrap("*", "*", "em");
     else if (tok.startsWith("$")) {

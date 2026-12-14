@@ -519,6 +519,98 @@
         "what": "picture with a caption",
         "how": "\\begin{figure}\n  \\includegraphics{histogram.png}\n  \\caption{the largest rectangle spans bars 2 to 4}\n\\end{figure}"
       }
+    ],
+    "blog": [
+      {
+        "group": "Structure",
+        "what": "heading",
+        "how": "## What went wrong in round 12"
+      },
+      {
+        "group": "Structure",
+        "what": "sub-heading",
+        "how": "### The fix"
+      },
+      {
+        "group": "Structure",
+        "what": "paragraph",
+        "how": "A line break stays where you put it.\n\nA blank line starts the next paragraph."
+      },
+      {
+        "group": "Structure",
+        "what": "quote",
+        "how": "> Premature optimisation is the root of all evil."
+      },
+      {
+        "group": "Text",
+        "what": "bold and italic",
+        "how": "Print **-1** when there is *no* answer."
+      },
+      {
+        "group": "Text",
+        "what": "inline code",
+        "how": "Call `sync_with_stdio(false)` before reading."
+      },
+      {
+        "group": "Text",
+        "what": "code holding a backtick",
+        "how": "Wrap it in two: `` `x` `` prints `x` with its backticks."
+      },
+      {
+        "group": "Text",
+        "what": "a person",
+        "how": "Tested by @aryan."
+      },
+      {
+        "group": "Text",
+        "what": "link",
+        "how": "The [problemset](/problemset), or [a paper](https://arxiv.org)."
+      },
+      {
+        "group": "Lists",
+        "what": "bullet list",
+        "how": "- sort the queries\n- sweep once\n- answer offline"
+      },
+      {
+        "group": "Lists",
+        "what": "numbered list",
+        "how": "1. read n\n2. build the tree\n3. print the answer"
+      },
+      {
+        "group": "Tables",
+        "what": "table, with column alignment",
+        "how": "| n | time |\n| :-- | --: |\n| 10^5 | 0.02 s |\n| 10^6 | 0.31 s |"
+      },
+      {
+        "group": "Code",
+        "what": "code block",
+        "how": "```\nfor (int i = 0; i < n; i++)\n  ans = max(ans, a[i]);\n```"
+      },
+      {
+        "group": "Maths",
+        "what": "inline maths",
+        "how": "Each query takes $O(\\log n)$."
+      },
+      {
+        "group": "Maths",
+        "what": "maths block",
+        "how": "$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$"
+      },
+      {
+        "group": "Maths",
+        "what": "cases",
+        "how": "$$\nd(v) = \\begin{cases} 0 & v = s \\\\ \\infty & \\text{otherwise} \\end{cases}\n$$"
+      },
+      {
+        "group": "Maths",
+        "what": "aligned steps",
+        "how": "$$\n\\begin{aligned} T(n) &= 2T(n/2) + n \\\\ &= O(n \\log n) \\end{aligned}\n$$"
+      },
+      {
+        "group": "Maths",
+        "what": "matrix",
+        "how": "$$\n\\begin{pmatrix} 1 & 1 \\\\ 1 & 0 \\end{pmatrix}^n\n$$"
+      }
     ]
   },
   "guides": {

@@ -1,31 +1,31 @@
-"use client";
-
-import { RichText } from "../ui";
-import { SYNTAX, byGroup, sampleResolve } from "@/lib/labs";
-import { parseProse, type ProseMode } from "@/lib/prose";
+import { Specimen } from "./Specimen";
+import { byGroup, type Recipe } from "@/lib/labs";
+import type { ProseMode } from "@/lib/prose";
 
 /**
- * What can be written in a statement: every row is the source next to the same
- * source rendered, through the parser and the renderer a published problem
- * uses. Maths is not a separate table — it is written inside a statement, so it
- * is listed with everything else that goes there.
+ * What can be written, as a ledger: the name of each thing in the margin, then
+ * the source beside the same source rendered. Each group's heading stays at the
+ * top while its rows pass under it, and names the two columns once.
  */
-export function SyntaxRows({ mode }: { mode: ProseMode }) {
+export function SyntaxRows({ rows, mode }: { rows: Recipe[]; mode: ProseMode }) {
   return (
     <>
-      {byGroup(SYNTAX[mode] ?? []).map((g) => (
+      {byGroup(rows).map((g) => (
         <section className="syn__grp" key={g.group} aria-label={g.group}>
-          <h2 className="mono syn__h">{g.group}</h2>
+          <h2 className="mono syn__h">
+            <span className="syn__name">{g.group}</span>
+            <span className="dim syn__cols" aria-hidden>
+              <span>you type</span>
+              <span>readers see</span>
+            </span>
+          </h2>
 
           <dl className="syn__rows">
             {g.rows.map((r) => (
               <div key={r.what} className="syn__row">
                 <dt className="mono dim syn__what">{r.what}</dt>
-                <dd className="syn__src">
-                  <pre className="mono">{r.how}</pre>
-                </dd>
-                <dd className="syn__out">
-                  <RichText blocks={parseProse(r.how, mode, sampleResolve)} />
+                <dd className="syn__pair">
+                  <Specimen src={r.how} mode={mode} />
                 </dd>
               </div>
             ))}

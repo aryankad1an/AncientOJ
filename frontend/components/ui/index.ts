@@ -20,6 +20,7 @@ export { ProfileCard } from "./ProfileCard";
 export { Votes, useVote } from "./Votes";
 export { Composer } from "./Composer";
 export { MarkdownEditor } from "./MarkdownEditor";
+export { Keys, useModKey } from "./Keys";
 export { UserLink, UserList } from "./UserLink";
 export { When } from "./When";
 export { Popover } from "./Popover";

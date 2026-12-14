@@ -5,7 +5,7 @@
  * inside one, and where in the source a click on the rendered text lands — so
  * the editor component only has to keep focus and state.
  */
-import { INLINE, MARK } from "./markdown";
+import { INLINE, MARK, codeFence, codeText } from "./markdown";
 import { breakQuote, continueList, type Edit } from "./mdedit";
 
 const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
@@ -205,6 +205,11 @@ function visibleOffsets(block: string): number[] {
         for (let j = 0; j < token.length; j++) out.push(base + idx + j);
       } else if (token.startsWith("$")) {
         out.push(base + idx);
+      } else if (token.startsWith("`")) {
+        // the code inside its run of backticks, less a space each end when one was taken off
+        const shown = codeText(token);
+        const from = codeFence(token).length + (token.length - 2 * codeFence(token).length - shown.length) / 2;
+        for (let j = 0; j < shown.length; j++) out.push(base + idx + from + j);
       } else {
         const mark = token.startsWith("**") || token.startsWith("__") ? 2 : 1;
         for (let j = mark; j < token.length - mark; j++) out.push(base + idx + j);

@@ -17,9 +17,25 @@ import { latexToText } from "./math";
  * end of the text from every one of them.
  */
 export const INLINE =
-  /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\[\]\n]{1,500}\]\([^)\s]{1,2000}\)|(?<![\w@])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)/g;
+  /((?<!`)(`{1,8})(?!`)[^\n]*?[^`\n]\2(?!`)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|\$[^$\n]+\$|(?<!!)\[[^\[\]\n]{1,500}\]\([^)\s]{1,2000}\)|(?<![\w@])@[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)/g;
 
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
+
+/** The run of backticks a code span opens and closes with: one, or more when the code holds one. */
+export const codeFence = (tok: string) => /^`+/.exec(tok)?.[0] ?? "`";
+
+/**
+ * A code span's text, as CommonMark reads it: inside its runs of backticks,
+ * with one space taken off each end when both ends have one, so `` `x` ``
+ * reads as `x` with its backticks.
+ */
+export function codeText(tok: string) {
+  const n = codeFence(tok).length;
+  const inner = tok.slice(n, -n);
+  return inner.length > 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim() !== ""
+    ? inner.slice(1, -1)
+    : inner;
+}
 
 /** Where a link may point: the web, a mail address, or somewhere on this site. */
 export const safeHref = (href: string) => /^(https?:\/\/|mailto:|\/(?![/\\])|#)/i.test(href);
@@ -37,7 +53,7 @@ export function spans(text: string): Span[] {
     push({ t: text.slice(at, m.index) });
     at = (m.index ?? 0) + token.length;
 
-    if (token.startsWith("`")) push({ t: token.slice(1, -1), c: true });
+    if (token.startsWith("`")) push({ t: codeText(token), c: true });
     else if (token.startsWith("**") || token.startsWith("__"))
       push({ t: token.slice(2, -2), b: true });
     else if (token.startsWith("*")) push({ t: token.slice(1, -1), i: true });

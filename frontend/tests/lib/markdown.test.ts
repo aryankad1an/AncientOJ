@@ -27,6 +27,16 @@ describe("spans", () => {
       { t: "." },
     ]));
 
+  it("reads code that holds a backtick, inside a longer run of them", () => {
+    expect(spans("`` `x` `` and ``a`b``")).toEqual([
+      { t: "`x`", c: true },
+      { t: " and " },
+      { t: "a`b", c: true },
+    ]);
+    // a run is never split: with no run of its own length to close it, it is text
+    expect(spans("``open` alone")).toEqual([{ t: "``open` alone" }]);
+  });
+
   it.each(["https://x.y/z", "http://x", "mailto:a@b.c", "/blog", "#top"])("links to %s", (href) =>
     expect(spans(`[t](${href})`)).toEqual([{ t: "t", a: href }]),
   );

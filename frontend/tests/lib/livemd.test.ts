@@ -44,3 +44,15 @@ describe("placing the caret in the live editor", () => {
     expect(selectionOf(el)).toEqual({ start: 1, end: 4 });
   });
 });
+
+describe("code in the live editor", () => {
+  it("dims the whole run of backticks round code that holds one, and keeps every character", () => {
+    const el = document.createElement("div");
+    paintLive(el, "say `` `x` `` now");
+    const code = el.querySelector(".code-in")!;
+    expect(code.textContent).toBe(" `x` ");
+    expect(code.previousSibling?.textContent).toBe("``");
+    expect(code.nextSibling?.textContent).toBe("``");
+    expect(el.textContent).toBe("say `` `x` `` now");
+  });
+});
