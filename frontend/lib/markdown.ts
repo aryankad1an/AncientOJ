@@ -155,7 +155,7 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
       i += 1;
       while (i < lines.length && !lines[i].includes("$$")) body.push(lines[i++]);
       if (i < lines.length) body.push(lines[i].slice(0, lines[i].indexOf("$$")));
-      out.push({ k: "math", t: body.join(" ").trim() });
+      out.push({ k: "math", t: body.join("\n").trim() });
       continue;
     }
 

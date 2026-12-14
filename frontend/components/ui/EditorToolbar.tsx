@@ -25,7 +25,8 @@ const GROUPS: ToolDef[][] = [
   ],
   [
     { tool: "block", label: "Code block" },
-    { tool: "maths", label: "Maths" },
+    { tool: "maths", label: "Inline maths" },
+    { tool: "mathblock", label: "Maths block" },
     { tool: "mention", label: "Mention someone" },
   ],
 ];

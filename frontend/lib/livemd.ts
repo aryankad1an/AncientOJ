@@ -16,7 +16,7 @@
  * `data-w`, and never read.
  */
 import { INLINE, MARK, safeHref } from "./markdown";
-import { parseMath, latexToText, type MathNode } from "./math";
+import { renderMath } from "./tex";
 
 type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence" | "code" | "math" | "table";
 
@@ -157,90 +157,6 @@ export function paintLive(el: HTMLElement, src: string) {
 
 /* --------------------------------------------------------------- maths */
 
-const TALL = (nodes: MathNode[]): boolean =>
-  nodes.some(
-    (n) =>
-      n.k === "frac" ||
-      n.k === "sqrt" ||
-      (n.k === "sym" && Boolean(n.big)) ||
-      (n.k === "fence" && TALL(n.body)) ||
-      (n.k === "script" && TALL([n.base])),
-  );
-
-/** A formula set as the page's `<Math>` sets it — the same elements and classes, built without React. */
-function mathInto(parent: HTMLElement, nodes: MathNode[], display: boolean) {
-  nodes.forEach((n, i) => mathNode(parent, n, display, i === 0));
-}
-
-function mathNode(parent: HTMLElement, n: MathNode, display: boolean, first: boolean) {
-  const add = (tag: string, cls: string, text?: string) => {
-    const e = node(tag, cls, text);
-    parent.append(e);
-    return e;
-  };
-  switch (n.k) {
-    case "var":
-      add("span", "mth__v", n.t);
-      return;
-    case "num":
-      add("span", "mth__n", n.t);
-      return;
-    case "txt":
-      add("span", "mth__t", n.t);
-      return;
-    case "sym": {
-      const e = add("span", "mth__s", n.t);
-      if (!first && n.sp) e.dataset.sp = n.sp;
-      if (n.big) e.dataset.big = "";
-      return;
-    }
-    case "space": {
-      const e = add("span", "mth__sp");
-      if (n.wide) e.dataset.wide = "";
-      return;
-    }
-    case "frac": {
-      const e = add("span", "mth__frac");
-      mathInto(e.appendChild(node("span", "mth__num")), n.num, false);
-      mathInto(e.appendChild(node("span", "mth__den")), n.den, false);
-      return;
-    }
-    case "sqrt": {
-      const e = add("span", "mth__sqrt");
-      e.append(node("span", "mth__rad", "√"));
-      mathInto(e.appendChild(node("span", "mth__under")), n.body, false);
-      return;
-    }
-    case "fence": {
-      const e = add("span", "mth__fen");
-      if (TALL(n.body)) e.dataset.tall = "";
-      if (n.open) e.append(node("span", "mth__d", n.open));
-      mathInto(e, n.body, display);
-      if (n.close) e.append(node("span", "mth__d", n.close));
-      return;
-    }
-    case "script": {
-      if (display && n.base.k === "sym" && n.base.big) {
-        const e = add("span", "mth__lim");
-        if (n.sup) mathInto(e.appendChild(node("span", "mth__edge")), n.sup, false);
-        mathNode(e, n.base, display, first);
-        if (n.sub) mathInto(e.appendChild(node("span", "mth__edge")), n.sub, false);
-        return;
-      }
-      mathNode(parent, n.base, display, first);
-      if (n.sup && n.sub) {
-        const ss = add("span", "mth__ss");
-        mathInto(ss.appendChild(node("span")), n.sup, false);
-        mathInto(ss.appendChild(node("span")), n.sub, false);
-        return;
-      }
-      if (n.sup) mathInto(add("sup", "mth__up"), n.sup, false);
-      if (n.sub) mathInto(add("sub", "mth__lo"), n.sub, false);
-      return;
-    }
-  }
-}
-
 /** A set formula beside its source, shown off the caret's line. Outside the text, so it is never read. */
 function widget(src: string, display: boolean) {
   const w = node("span", "lv-w");
@@ -248,9 +164,8 @@ function widget(src: string, display: boolean) {
   w.dataset.w = "";
   const m = w.appendChild(node("span", "mth"));
   if (display) m.dataset.display = "";
-  m.setAttribute("role", "math");
-  m.setAttribute("aria-label", latexToText(src));
-  mathInto(m, parseMath(src), display);
+  // KaTeX's markup: it escapes what was typed and lets nothing through as a link
+  m.innerHTML = renderMath(src, display);
   return w;
 }
 

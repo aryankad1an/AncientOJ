@@ -26,6 +26,7 @@ export type Tool =
   | "quote"
   | "block"
   | "maths"
+  | "mathblock"
   | "link"
   | "mention";
 
@@ -71,12 +72,15 @@ function prefix({ value: v, start: s, end: e }: Sel, marker: (i: number) => stri
   return { from, to, text, select: [from, from + text.length] };
 }
 
-/** A fence on lines of its own, around the selection or an empty body. */
-function fence({ value: v, start: s, end: e }: Sel): Edit {
+/**
+ * A fence on lines of its own, around the selection or `placeholder`, which is
+ * left selected so typing replaces it.
+ */
+function fence({ value: v, start: s, end: e }: Sel, mark: string, placeholder = ""): Edit {
   const lead = s > 0 && v[s - 1] !== "\n" ? "\n" : "";
-  const body = v.slice(s, e);
-  const text = `${lead}\`\`\`\n${body}\n\`\`\`\n`;
-  const at = s + lead.length + 4;
+  const body = s === e ? placeholder : v.slice(s, e);
+  const text = `${lead}${mark}\n${body}\n${mark}\n`;
+  const at = s + lead.length + mark.length + 1;
   return { from: s, to: e, text, select: [at, at + body.length] };
 }
 
@@ -110,7 +114,9 @@ export function applyTool(tool: Tool, sel: Sel): Edit {
     case "quote":
       return prefix(sel, () => "> ", /^>\s?/);
     case "block":
-      return fence(sel);
+      return fence(sel, "```");
+    case "mathblock":
+      return fence(sel, "$$", "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}");
     case "link":
       return link(sel);
     case "mention": {

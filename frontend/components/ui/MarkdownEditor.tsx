@@ -27,6 +27,7 @@ const PRESSED: Partial<Record<Kind, Tool>> = {
   list: "bullets",
   olist: "numbers",
   code: "block",
+  math: "mathblock",
 };
 
 /** A block the caret can simply carry on in; after anything else a new line starts. */

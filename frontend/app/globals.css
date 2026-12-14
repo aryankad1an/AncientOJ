@@ -4147,97 +4147,14 @@ pre.pipe__out {
 /* ---------- MATHS ---------- */
 
 /*
- * Notation is set, not approximated. Everything here is inline-level, so a
- * formula wraps with its sentence and never widens the page.
+ * Set by KaTeX, in its own TeX faces (katex.css, loaded before this file).
+ * It draws in `currentColor`, so a formula takes the ink of the text it is in.
  */
-.mth {
-  font-family: var(--font-brand), Georgia, serif;
-  font-size: 1.05em;
-  line-height: 1.1;
-}
-
-.mth[data-display] {
-  display: block;
-  margin: 4px 0;
-  text-align: center;
-  font-size: 1.2em;
-}
-
-.mth__v { font-style: italic; }
-
-/* the display serif sets old-style figures, which read as prose, not as maths */
-.mth__n { font-variant-numeric: lining-nums; }
-
-.mth__n,
-.mth__t,
-.mth__s { font-style: normal; }
-/* the spaces inside `\text{…}` were written on purpose, so they are kept */
-.mth__t { padding: 0 0.08em; white-space: pre-wrap; }
-
-.mth__s[data-sp="rel"] { margin: 0 0.26em; }
-.mth__s[data-sp="bin"] { margin: 0 0.2em; }
-.mth__s[data-sp="dots"] { margin: 0 0.22em; }
-.mth__s[data-sp="punc"] { margin-right: 0.22em; }
-.mth__s[data-big] { font-size: 1.4em; line-height: 0.9; vertical-align: -0.14em; }
-
-.mth__sp { display: inline-block; width: 0.24em; }
-.mth__sp[data-wide] { width: 0.9em; }
-
-.mth__up,
-.mth__lo { font-size: 0.72em; }
-
-/* both scripts on one base: stacked, so neither pushes the other along */
-.mth__ss {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  font-size: 0.72em;
-  line-height: 1.06;
-  vertical-align: -0.42em;
-}
-
-/* the rule sits on the axis the relations sit on, so a formula reads level */
-.mth__frac {
-  display: inline-flex;
-  flex-direction: column;
-  text-align: center;
-  vertical-align: middle;
-  margin: 0 0.2em;
-  font-size: 0.94em;
-}
-
-.mth__num {
-  padding: 0 0.35em 0.1em;
-  border-bottom: 1px solid currentColor;
-}
-
-.mth__den { padding: 0.12em 0.35em 0; }
-
-.mth__sqrt { display: inline-flex; align-items: stretch; vertical-align: middle; }
-.mth__rad { font-size: 1.1em; }
-
-.mth__under {
-  border-top: 1px solid currentColor;
-  padding: 0.1em 0.25em 0 0.12em;
-  margin-left: -0.06em;
-}
-
-/* a bracket around something taller than a line grows to meet it */
-.mth__fen[data-tall] > .mth__d {
-  display: inline-block;
-  transform: scaleY(1.7);
-  margin: 0 0.12em;
-}
-
-.mth__lim {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  vertical-align: middle;
-  margin: 0 0.18em;
-}
-
-.mth__edge { font-size: 0.6em; line-height: 1.25; }
+.mth .katex { font-size: 1.12em; }
+.mth[data-display] { display: block; margin: 4px 0; }
+.mth .katex-display { margin: 0.4em 0; }
+/* a long inline formula breaks where TeX allows, rather than widen the page */
+.mth:not([data-display]) .katex { white-space: normal; }
 
 /* display maths can be wider than the column; it scrolls, the page does not */
 .rt__math {

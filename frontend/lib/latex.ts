@@ -52,6 +52,14 @@ const DEPTH: Record<string, number> = {
 const CODE = new Set(["verbatim", "lstlisting", "Verbatim", "minted"]);
 const MATHS = new Set(["equation", "equation*", "align", "align*", "displaymath", "gather", "gather*"]);
 
+/** A numbered environment's body, as the display-mode one that keeps its rows and columns. */
+const displayEnv = (name: string, body: string) =>
+  name.startsWith("align")
+    ? `\\begin{aligned}${body}\\end{aligned}`
+    : name.startsWith("gather")
+      ? `\\begin{gathered}${body}\\end{gathered}`
+      : body;
+
 /** `{…}` after a command, honouring the braces inside it. */
 function braced(src: string, at: number): [string, number] {
   while (src[at] === " ") at += 1;
@@ -273,7 +281,7 @@ export function parseLatex(text: string, resolve?: Resolve): Block[] {
       if (MATHS.has(name)) {
         flush();
         const [body, end] = until(name.replace("*", "\\*"), i + 1);
-        out.push({ k: "math", t: body.join(" ").replace(/\\\\/g, " ").trim() });
+        out.push({ k: "math", t: displayEnv(name, body.join("\n").trim()) });
         i = end;
         continue;
       }
@@ -340,7 +348,7 @@ export function parseLatex(text: string, resolve?: Resolve): Block[] {
       i += 1;
       while (i < lines.length && !lines[i].includes(close)) body.push(lines[i++]);
       if (i < lines.length) body.push(lines[i].slice(0, lines[i].indexOf(close)));
-      out.push({ k: "math", t: body.join(" ").trim() });
+      out.push({ k: "math", t: body.join("\n").trim() });
       continue;
     }
 

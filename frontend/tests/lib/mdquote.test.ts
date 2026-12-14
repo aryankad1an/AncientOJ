@@ -100,3 +100,20 @@ describe("the quote tool", () => {
     expect(made(src, applyTool("quote", { value: src, start: 0, end: 3 }))[0]).toBe("> a\n> b");
   });
 });
+
+describe("the maths block tool", () => {
+  const sel = (value: string, start: number, end = start) => ({ value, start, end });
+
+  it("opens a block on lines of its own, its example selected to be typed over", () => {
+    const e = applyTool("mathblock", sel("Sum:", 4));
+    const text = "Sum:" + e.text;
+    expect(text).toBe("Sum:\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n");
+    expect(text.slice(...e.select)).toBe("\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}");
+  });
+
+  it("sets apart what is selected, and leaves it selected", () => {
+    const e = applyTool("mathblock", sel("x^2", 0, 3));
+    expect(e.text).toBe("$$\nx^2\n$$\n");
+    expect(e.text.slice(...e.select)).toBe("x^2");
+  });
+});

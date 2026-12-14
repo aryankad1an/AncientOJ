@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Playfair_Display, Space_Mono } from "next/font/google";
+// before the site's own styles, so they can tune it
+import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";

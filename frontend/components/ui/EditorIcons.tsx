@@ -27,6 +27,8 @@ const PATHS: Record<Tool, ReactNode> = {
     <path d="M6 3.5c-1.25 0-1.5.75-1.5 2v.75C4.5 7.4 4 8 3 8c1 0 1.5.6 1.5 1.75v.75c0 1.25.25 2 1.5 2M10 3.5c1.25 0 1.5.75 1.5 2v.75C11.5 7.4 12 8 13 8c-1 0-1.5.6-1.5 1.75v.75c0 1.25-.25 2-1.5 2" />
   ),
   maths: <path d="M12 4V3.5H4l4.25 4.5L4 12.5h8V12" />,
+  // the same sigma, standing between the rules that set a block apart
+  mathblock: <path d="M2.5 2.5h11M2.5 13.5h11M10.5 5.5v-.25h-5l2.75 2.75-2.75 2.75h5v-.25" />,
   mention: (
     <path d="M10.25 8a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0zm0 0v.9a1.6 1.6 0 0 0 3.2 0V8a5.45 5.45 0 1 0-2.2 4.37" />
   ),
