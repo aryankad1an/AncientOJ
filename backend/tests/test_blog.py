@@ -94,3 +94,27 @@ def test_the_author_list_keeps_up_with_writing_and_renaming(ann, bob, anon):
     assert listed() == [{"handle": "ann", "count": 1}]
     ann.patch("/profile", json={"username": "anna", "firstName": "Ann", "lastName": "", "bio": ""})
     assert listed() == [{"handle": "anna", "count": 1}]
+
+
+def test_a_draft_is_kept_as_typed_for_its_writer_only(ann, bob, anon):
+    assert anon.get("/posts/draft").status_code == 401
+    assert ann.get("/posts/draft").json() == {"title": "", "body": "", "saved": None}
+    typed = {"title": "Half a ", "body": "first line\n\n  "}
+    kept = ann.put("/posts/draft", json=typed).json()
+    assert kept["saved"] and {k: kept[k] for k in typed} == typed
+    assert ann.get("/posts/draft").json() == kept
+    assert bob.get("/posts/draft").json()["saved"] is None
+
+
+def test_emptying_a_draft_drops_it(ann):
+    ann.put("/posts/draft", json={"title": "t", "body": "b"})
+    assert ann.put("/posts/draft", json={"title": " ", "body": "\n"}).json()["saved"] is None
+    ann.put("/posts/draft", json={"title": "t", "body": "b"})
+    assert ann.delete("/posts/draft").status_code == 204
+    assert ann.get("/posts/draft").json()["saved"] is None
+
+
+def test_publishing_clears_the_draft(ann):
+    ann.put("/posts/draft", json={"title": "Soon", "body": "out"})
+    ann.post("/posts", json={"title": "Soon", "body": "out"})
+    assert ann.get("/posts/draft").json()["saved"] is None

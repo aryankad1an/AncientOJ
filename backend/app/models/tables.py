@@ -98,6 +98,19 @@ class Post(Base):
         return f"AOJ-B{self.id:03d}"
 
 
+class PostDraft(Base):
+    """The entry somebody is writing and has not published yet: one each, kept as they type."""
+
+    __tablename__ = "post_drafts"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    saved_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+
+
 class Comment(Base):
     __tablename__ = "comments"
 

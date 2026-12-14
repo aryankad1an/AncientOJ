@@ -129,6 +129,21 @@ class PostIn(Wire):
     body: text(1, 100_000)
 
 
+def raw(max: int):
+    """Text kept exactly as typed: a draft is half-written, and its spaces are part of it."""
+    return Annotated[str, StringConstraints(max_length=max), AfterValidator(_storable)]
+
+
+class DraftIn(Wire):
+    title: raw(120) = ""
+    body: raw(100_000) = ""
+
+
+class DraftOut(DraftIn):
+    # when it was last kept; none when there is no draft
+    saved: Iso | None = None
+
+
 class PlacementIn(Wire):
     """Where an operator puts an entry. Pinning one puts it on the home page too."""
 

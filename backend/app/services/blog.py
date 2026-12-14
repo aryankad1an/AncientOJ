@@ -14,6 +14,8 @@ from app.models.schemas import (
     AuthorCount,
     CommentIn,
     CommentOut,
+    DraftIn,
+    DraftOut,
     PlacementIn,
     PostIn,
     PostOut,
@@ -21,7 +23,7 @@ from app.models.schemas import (
     Tally,
     Vote,
 )
-from app.models.tables import Comment, CommentVote, Post, PostVote, User
+from app.models.tables import Comment, CommentVote, Post, PostDraft, PostVote, User
 from app.services import inbox
 from app.services.accounts import now
 
@@ -269,9 +271,44 @@ def write_post(db: Session, viewer: User, form: PostIn) -> PostOut:
     db.add(post)
     db.flush()
     _mentions(db, viewer, post.id, None, form.body)
+    # what was being written is out now; the draft goes with the same commit
+    db.execute(delete(PostDraft).where(PostDraft.user_id == viewer.id))
     db.commit()
     forget_authors()
     return read_post(db, viewer, post.code)
+
+
+# --------------------------------------------------------------------- drafts
+
+
+def read_draft(db: Session, viewer: User) -> DraftOut:
+    draft = db.get(PostDraft, viewer.id)
+    if draft is None:
+        return DraftOut()
+    return DraftOut(title=draft.title, body=draft.body, saved=draft.saved_at)
+
+
+def save_draft(db: Session, viewer: User, form: DraftIn) -> DraftOut:
+    """Keeps the draft as sent. One with nothing in it is no draft, and is dropped."""
+    if not (form.title + form.body).strip():
+        drop_draft(db, viewer)
+        return DraftOut()
+    # two tabs can save at once; whichever lands last is the draft
+    db.execute(
+        insert(PostDraft)
+        .values(user_id=viewer.id, title=form.title, body=form.body)
+        .on_conflict_do_update(
+            index_elements=[PostDraft.user_id],
+            set_={"title": form.title, "body": form.body, "saved_at": func.now()},
+        )
+    )
+    db.commit()
+    return read_draft(db, viewer)
+
+
+def drop_draft(db: Session, viewer: User) -> None:
+    db.execute(delete(PostDraft).where(PostDraft.user_id == viewer.id))
+    db.commit()
 
 
 def edit_post(db: Session, viewer: User, code: str, form: PostIn) -> PostOut:

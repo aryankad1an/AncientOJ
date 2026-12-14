@@ -6,6 +6,8 @@ from app.api.deps import Db, Member, Reader
 from app.models.schemas import (
     CommentIn,
     CommentOut,
+    DraftIn,
+    DraftOut,
     PlacementIn,
     PostIn,
     PostOut,
@@ -36,6 +38,23 @@ def list_posts(
 @router.post("", status_code=201)
 def write_post(form: PostIn, db: Db, me: Member) -> PostOut:
     return blog.write_post(db, me, form)
+
+
+# before `/{code}`, which would otherwise take "draft" for an entry's code
+@router.get("/draft")
+def my_draft(db: Db, me: Member) -> DraftOut:
+    """The entry being written and not yet published, kept in the account."""
+    return blog.read_draft(db, me)
+
+
+@router.put("/draft")
+def keep_draft(form: DraftIn, db: Db, me: Member) -> DraftOut:
+    return blog.save_draft(db, me, form)
+
+
+@router.delete("/draft", status_code=204)
+def discard_draft(db: Db, me: Member) -> None:
+    blog.drop_draft(db, me)
 
 
 @router.get("/{code}")
