@@ -15,7 +15,8 @@ import {
   Segmented,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
-import { hasDraft, usePostDraft } from "@/lib/posts";
+import { useHasDraft } from "@/lib/posts";
+import { useMe } from "@/lib/session";
 
 const SORTS = ["newest", "oldest", "top"] as const;
 
@@ -29,7 +30,7 @@ export function PostList({
   linked: Post[];
 }) {
   const { get, set, all, setAll, clear } = useUrlState();
-  const draft = usePostDraft().value;
+  const drafting = useHasDraft(Boolean(useMe()));
 
   const author = get("author");
   const wanted = get("sort") as (typeof SORTS)[number];
@@ -59,7 +60,7 @@ export function PostList({
     <>
       <FilterBar
         end={
-          <BarLink href="/blog/new">{hasDraft(draft) ? "continue draft" : "write entry"}</BarLink>
+          <BarLink href="/blog/new">{drafting ? "continue draft" : "write entry"}</BarLink>
         }
         onReset={clear}
         fold

@@ -1,23 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BarButton,
   BarLink,
   Block,
   ConfirmButton,
+  Feed,
+  FeedEmpty,
+  FeedRowPanel,
+  Field,
+  FilterBar,
   FormFoot,
+  Loading,
   MarkdownEditor,
   PageBar,
+  RichText,
   SectionBar,
+  Segmented,
+  UserLink,
+  When,
   toast,
 } from "./ui";
 import { api } from "@/lib/api";
 import { entryHref, entryNo, type Post } from "@/lib/content";
-import { readingMinutes, words } from "@/lib/markdown";
-import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
+import { parseMarkdown, readingMinutes, words } from "@/lib/markdown";
+import { hasDraft, usePostDraft, type DraftStatus, type PostDraft } from "@/lib/posts";
 import { useSend } from "@/lib/session";
+
+const VIEWS = ["write", "preview"] as const;
+type View = (typeof VIEWS)[number];
+
+/** What the bar says of the draft: only that it is being kept, or is kept. */
+const DRAFT_SAYS: Record<DraftStatus, string | null> = {
+  idle: null,
+  saving: "saving draft…",
+  saved: "draft saved",
+  failed: "draft not saved",
+};
 
 /**
  * Grows the title's box to its text where `field-sizing` is not supported. A
@@ -29,47 +50,83 @@ const fitTitle = (el: HTMLTextAreaElement | null) => {
   el.style.height = `${el.scrollHeight}px`;
 };
 
+/** The entry as the blog will show it, opened. */
+function Preview({ draft, handle, entry }: { draft: PostDraft; handle: string; entry?: Post }) {
+  const blocks = useMemo(() => parseMarkdown(draft.body), [draft.body]);
+  return (
+    <Feed>
+      <FeedRowPanel
+        className="row--post"
+        lead={<span>{entry ? entryNo(entry.code) : "new"}</span>}
+        title={draft.title.trim() || "Untitled"}
+        sub={
+          <>
+            <UserLink handle={handle} /> — {entry ? <When iso={entry.date} /> : "not published yet"}
+          </>
+        }
+      >
+        <div className="post">
+          {blocks.length > 0 ? (
+            <RichText blocks={blocks} />
+          ) : (
+            <p className="mono dim plain">Nothing written yet.</p>
+          )}
+        </div>
+      </FeedRowPanel>
+    </Feed>
+  );
+}
+
 /**
- * Writing a blog entry, or changing `entry`. A new one is a draft that
- * survives a reload; a change is only kept once it is saved.
+ * Writing a blog entry, or changing `entry`. A new one is a draft kept in the
+ * account as it is typed; a change is only kept once it is saved.
  */
 export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) {
   const router = useRouter();
-  const stored = usePostDraft();
+  const stored = usePostDraft(!entry);
   const [changed, setChanged] = useState<PostDraft>({
     title: entry?.title ?? "",
     body: entry?.body ?? "",
   });
+  const [view, setView] = useState<View>("write");
   const [filed, setFiled] = useState<Post | null>(null);
   // saved, and on the way to the entry: not to be sent again while the page changes
   const [saved, setSaved] = useState(false);
   const { busy, error, send } = useSend();
+  // saving or discarding the draft, apart from publishing: each button says only what it does
+  const kept = useSend();
 
   const draft = entry ? changed : stored.value;
   const patch = entry
     ? (p: Partial<PostDraft>) => setChanged((d) => ({ ...d, ...p }))
     : stored.patch;
 
-  const title = draft.title.trim();
-  const count = words(draft.body);
-  const minutes = readingMinutes(draft.body);
+  const title = draft?.title.trim() ?? "";
+  const body = draft?.body ?? "";
+  const count = words(body);
+  const minutes = readingMinutes(body);
 
-  const missing = title === "" ? "a title" : draft.body.trim() === "" ? "a body" : null;
+  const missing = [title === "" && "title missing", body.trim() === "" && "body missing"]
+    .filter(Boolean)
+    .join(" · ");
 
   const publish = () => {
-    if (missing || saved) return;
+    if (!draft || missing || saved) return;
     send(async () => {
       if (entry) {
-        const done = await api.savePost(entry.code, { title, body: draft.body });
+        const done = await api.savePost(entry.code, { title, body });
         setSaved(true);
         toast("Entry saved");
         router.push(entryHref(done.code));
         router.refresh();
         return;
       }
-      const post = await api.publish({ title, body: draft.body });
-      stored.reset();
+      // a save still on its way must land before the entry, which clears the draft
+      await stored.flush().catch(() => {});
+      const post = await api.publish({ title, body });
+      stored.forget();
       setFiled(post);
+      setView("write");
       toast(`Published ${entryNo(post.code)}`);
       // lists already visited do not have it
       router.refresh();
@@ -77,6 +134,12 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       window.scrollTo({ top: 0 });
     });
   };
+
+  const keep = () =>
+    kept.send(async () => {
+      await stored.save();
+      toast("Draft saved");
+    });
 
   if (filed) {
     return (
@@ -97,85 +160,118 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
     );
   }
 
+  const bar = (
+    <PageBar back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}>
+      <span className="mono dim">{entry ? `editing ${entryNo(entry.code)}` : "new entry"}</span>
+      <span className="mono dim" role="status">
+        {entry
+          ? "not saved until you say so"
+          : draft && (stored.status === "saving" || hasDraft(draft))
+            ? DRAFT_SAYS[stored.status]
+            : null}
+      </span>
+    </PageBar>
+  );
+
+  if (!draft) {
+    return (
+      <>
+        {bar}
+        {stored.error ? (
+          <FeedEmpty action={<BarButton onClick={() => void stored.retry()}>try again</BarButton>}>
+            The draft could not be fetched.
+          </FeedEmpty>
+        ) : (
+          <Loading label="Opening the draft" />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
-      <PageBar back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}>
-        <span className="mono dim">{entry ? `editing ${entryNo(entry.code)}` : "new entry"}</span>
-        <span className="mono dim">
-          {entry
-            ? "not saved until you say so"
-            : stored.ready
-              ? "draft saved as you type"
-              : "reading any saved draft…"}
-        </span>
-      </PageBar>
+      {bar}
 
-      <Block>
-        <div className="desk">
-          {/* a textarea so a long title wraps at the size it is read at; it is still one line of text */}
-          <textarea
-            ref={fitTitle}
-            className="desk__title"
-            rows={1}
-            value={draft.title}
-            onChange={(e) => {
-              patch({ title: e.target.value.replace(/\s*\n\s*/g, " ") });
-              fitTitle(e.target);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            placeholder="Title"
-            aria-label="Entry title"
-            maxLength={120}
-            autoFocus
+      <FilterBar>
+        <Field label="View">
+          <Segmented options={VIEWS} value={view} onChange={setView} />
+        </Field>
+      </FilterBar>
+
+      {view === "preview" ? (
+        <Preview draft={draft} handle={handle} entry={entry} />
+      ) : (
+        <>
+          <Block>
+            <div className="desk">
+              {/* a textarea so a long title wraps at the size it is read at; it is still one line of text */}
+              <textarea
+                ref={fitTitle}
+                className="desk__title"
+                rows={1}
+                value={draft.title}
+                onChange={(e) => {
+                  patch({ title: e.target.value.replace(/\s*\n\s*/g, " ") });
+                  fitTitle(e.target);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault();
+                }}
+                placeholder="Title"
+                aria-label="Entry title"
+                maxLength={120}
+                autoFocus
+              />
+            </div>
+          </Block>
+
+          <SectionBar
+            label="Body"
+            meta={count === 0 ? "empty" : `${count} ${count === 1 ? "word" : "words"} · ${minutes} min read`}
           />
-        </div>
-      </Block>
-
-      <SectionBar
-        label="Body"
-        meta={count === 0 ? "empty" : `${count} ${count === 1 ? "word" : "words"} · ${minutes} min read`}
-      />
-      <Block>
-        <MarkdownEditor
-          variant="entry"
-          label="Entry body"
-          value={draft.body}
-          onChange={(v) => patch({ body: v })}
-          placeholder="Write in Markdown, or use the tools above. Enter finishes a line, and it reads as it will be published."
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              publish();
-            }
-          }}
-        />
-      </Block>
+          <Block>
+            <MarkdownEditor
+              variant="entry"
+              label="Entry body"
+              value={draft.body}
+              onChange={(v) => patch({ body: v })}
+              placeholder="Write in Markdown, or use the tools above. Enter finishes a line, and it reads as it will be published."
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  publish();
+                }
+              }}
+            />
+          </Block>
+        </>
+      )}
 
       <Block>
         <FormFoot
           note={
-            error ??
-            (missing
-              ? `still needs ${missing}`
-              : entry
-                ? "ready · ⌘↵ saves"
-                : `ready · published as ${handle} · ⌘↵ publishes`)
+            (error ?? kept.error) ??
+            (missing ||
+              (entry ? "ready · ⌘↵ saves" : `ready · published as ${handle} · ⌘↵ publishes`))
           }
         >
           {entry ? (
             <BarLink href={entryHref(entry.code)}>cancel</BarLink>
           ) : (
-            <ConfirmButton
-              onConfirm={stored.reset}
-              question="Discard this draft?"
-              detail="The title and body both go. This cannot be undone."
-              confirm="discard"
-              disabled={!hasDraft(draft)}
-            >
-              discard
-            </ConfirmButton>
+            <>
+              <ConfirmButton
+                onConfirm={() => kept.send(stored.discard)}
+                question="Discard this draft?"
+                detail="The title and body both go. This cannot be undone."
+                confirm="discard"
+                disabled={busy || kept.busy || !hasDraft(draft)}
+              >
+                discard
+              </ConfirmButton>
+              <BarButton onClick={keep} disabled={busy || kept.busy || !hasDraft(draft)}>
+                {kept.busy ? "saving…" : "save draft"}
+              </BarButton>
+            </>
           )}
           <BarButton on onClick={publish} disabled={busy || saved || Boolean(missing)}>
             {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}

@@ -1,71 +1,113 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { PostEditor } from "@/components/PostEditor";
 import { Toaster } from "@/components/ui/Toast";
-import { ApiError, api } from "@/lib/api";
-import { usePostDraft, type PostDraft } from "@/lib/posts";
+import { ApiError, api, type Draft } from "@/lib/api";
 import { router, visit } from "../navigation";
-import { later, post, profile, reader } from "../things";
+import { cached, later, post, profile, reader } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
-const draft = () => renderHook(() => usePostDraft()).result.current;
-const write = (words: Partial<PostDraft>) => {
-  const { patch } = draft();
-  act(() => patch(words));
-};
+const NONE: Draft = { title: "", body: "", saved: null };
+const kept = (title: string, body: string): Draft => ({ title, body, saved: "2026-01-10T10:00:00Z" });
+
+let saveDraft: MockInstance<typeof api.saveDraft>;
 
 beforeEach(() => {
   reader(profile());
-  const { reset } = draft();
-  act(reset);
+  vi.spyOn(api, "draft").mockResolvedValue(NONE);
+  saveDraft = vi.spyOn(api, "saveDraft").mockImplementation(async (w) => kept(w.title, w.body));
 });
+
+const open = (entry?: ReturnType<typeof post>) =>
+  render(
+    <>
+      <PostEditor handle="ann" entry={entry} />
+      <Toaster />
+    </>,
+    { wrapper: cached() },
+  );
+/** A new entry, once the account has answered with the draft there is. */
+const opened = async () => {
+  open();
+  await screen.findByLabelText("Entry title");
+};
 
 const title = () => screen.getByLabelText("Entry title");
 const body = () => screen.getByLabelText("Entry body");
 const button = (name: string) => screen.getByRole("button", { name });
+const says = () => document.querySelector("[role=status].mono.dim")?.textContent;
 
 describe("a new entry", () => {
   beforeEach(() => visit("/blog/new"));
 
-  it("says what it still needs", async () => {
-    render(<PostEditor handle="ann" />);
-    expect(screen.getByText("still needs a title")).toBeInTheDocument();
+  it("says only which part is missing", async () => {
+    await opened();
+    expect(screen.getByText("title missing · body missing")).toBeInTheDocument();
     expect(button("publish entry")).toBeDisabled();
     await userEvent.type(title(), "   ");
-    expect(screen.getByText("still needs a title")).toBeInTheDocument();
+    expect(screen.getByText("title missing · body missing")).toBeInTheDocument();
     await userEvent.type(title(), "T");
-    expect(screen.getByText("still needs a body")).toBeInTheDocument();
+    expect(screen.getByText("body missing")).toBeInTheDocument();
+    await userEvent.clear(title());
     await userEvent.type(body(), "B");
+    expect(screen.getByText("title missing")).toBeInTheDocument();
+    await userEvent.type(title(), "T");
     expect(screen.getByText(/^ready · published as ann/)).toBeInTheDocument();
     expect(button("publish entry")).toBeEnabled();
   });
 
+  it("is kept in the account once typing pauses, and says only that", async () => {
+    await opened();
+    expect(says()).toBe("");
+    await userEvent.type(title(), "Two");
+    expect(says()).toBe("saving draft…");
+    expect(saveDraft).not.toHaveBeenCalled();
+    await waitFor(() => expect(says()).toBe("draft saved"), { timeout: 2000 });
+    // one save for the whole word, not one a letter
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "Two", body: "" });
+  });
+
+  it("says so when the draft could not be kept", async () => {
+    saveDraft.mockRejectedValue(new ApiError(0, "could not reach the server; try again"));
+    await opened();
+    await userEvent.type(title(), "T");
+    await waitFor(() => expect(says()).toBe("draft not saved"), { timeout: 2000 });
+  });
+
+  it("saves the draft at once when asked", async () => {
+    await opened();
+    expect(button("save draft")).toBeDisabled();
+    await userEvent.type(body(), "Words");
+    await userEvent.click(button("save draft"));
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "", body: "Words" });
+    expect(await screen.findByText("Draft saved")).toBeInTheDocument();
+    expect(says()).toBe("draft saved");
+  });
+
   it("is published, and the draft goes", async () => {
     const publish = vi.spyOn(api, "publish").mockResolvedValue(post({ code: "AOJ-B031", title: "T" }));
-    render(
-      <>
-        <PostEditor handle="ann" />
-        <Toaster />
-      </>,
-    );
+    await opened();
     await userEvent.type(title(), "  T  ");
     await userEvent.type(body(), "Some words");
     await userEvent.click(button("publish entry"));
     await screen.findByText("Published · B031");
-    expect(screen.getByRole("status")).toHaveTextContent("Published B031");
+    expect(screen.getByText("Published B031")).toBeInTheDocument();
     expect(publish).toHaveBeenCalledExactlyOnceWith({ title: "T", body: "Some words" });
+    // what was typed went first, so nothing lands after the entry and brings the draft back
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "  T  ", body: "Some words" });
+    expect(saveDraft.mock.invocationCallOrder[0]).toBeLessThan(publish.mock.invocationCallOrder[0]);
     expect(screen.getByRole("link", { name: "read it on the blog" })).toHaveAttribute("href", "/blog?read=b031");
-    expect(draft().value).toEqual({ title: "", body: "" });
     expect(router.refresh).toHaveBeenCalled();
     await userEvent.click(button("write another"));
     expect(title()).toHaveValue("");
+    expect(body()).toHaveValue("");
   });
 
   it("is published from the keyboard", async () => {
     const publish = vi.spyOn(api, "publish").mockResolvedValue(post());
-    render(<PostEditor handle="ann" />);
+    await opened();
     await userEvent.type(body(), "B{Meta>}{Enter}{/Meta}");
     expect(publish).not.toHaveBeenCalled();
     await userEvent.type(title(), "T");
@@ -75,48 +117,86 @@ describe("a new entry", () => {
 
   it("is not published twice", async () => {
     const publish = vi.spyOn(api, "publish").mockReturnValue(later<ReturnType<typeof post>>().promise);
-    render(<PostEditor handle="ann" />);
+    await opened();
     await userEvent.type(title(), "T");
     await userEvent.type(body(), "B{Meta>}{Enter}{Enter}{/Meta}");
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
     expect(button("sending…")).toBeDisabled();
+    await userEvent.type(body(), "{Meta>}{Enter}{/Meta}");
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the draft, and says why, when it is refused", async () => {
     vi.spyOn(api, "publish").mockRejectedValue(new ApiError(422, "title: too long"));
-    render(<PostEditor handle="ann" />);
+    await opened();
     await userEvent.type(title(), "T");
     await userEvent.type(body(), "B");
     await userEvent.click(button("publish entry"));
     await screen.findByText("title: too long");
-    expect(draft().value).toEqual({ title: "T", body: "B" });
+    expect([title(), body()].map((e) => (e as HTMLTextAreaElement).value)).toEqual(["T", "B"]);
   });
 
   it("keeps the draft through signing in again", async () => {
     vi.spyOn(api, "publish").mockRejectedValue(new ApiError(401, "sign in first"));
-    render(<PostEditor handle="ann" />);
+    await opened();
     await userEvent.type(title(), "T");
     await userEvent.type(body(), "B");
     await userEvent.click(button("publish entry"));
     await waitFor(() => expect(window.location.pathname).toBe("/signin"));
     expect(window.location.search).toBe("?next=%2Fblog%2Fnew");
-    expect(draft().value).toEqual({ title: "T", body: "B" });
+    expect(saveDraft).toHaveBeenLastCalledWith({ title: "T", body: "B" });
   });
 
-  it("picks up a draft, or throws it away", async () => {
-    write({ title: "Kept", body: "Words" });
-    render(<PostEditor handle="ann" />);
+  it("picks up the account's draft, or throws it away", async () => {
+    vi.mocked(api.draft).mockResolvedValue(kept("Kept", "Words"));
+    const drop = vi.spyOn(api, "dropDraft").mockResolvedValue();
+    await opened();
     expect([title(), body()].map((e) => (e as HTMLTextAreaElement).value)).toEqual(["Kept", "Words"]);
+    expect(says()).toBe("draft saved");
     await userEvent.click(button("discard"));
     expect(title()).toHaveValue("Kept");
     await userEvent.click(screen.getAllByRole("button", { name: "discard" }).at(-1)!);
     expect(title()).toHaveValue("");
     expect(body()).toHaveValue("");
+    expect(drop).toHaveBeenCalledTimes(1);
     expect(button("discard")).toBeDisabled();
+    expect(says()).toBe("");
+  });
+
+  it("moves a draft this browser kept into the account", async () => {
+    localStorage.setItem("aoj:post-draft", JSON.stringify({ title: "Local", body: "words" }));
+    await opened();
+    await waitFor(() => expect(title()).toHaveValue("Local"));
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "Local", body: "words" });
+    expect(localStorage.getItem("aoj:post-draft")).toBeNull();
+  });
+
+  it("is not opened over a draft the account could not be asked for", async () => {
+    vi.mocked(api.draft).mockRejectedValueOnce(new ApiError(0, "could not reach the server; try again"));
+    open();
+    await screen.findByText("The draft could not be fetched.");
+    expect(screen.queryByLabelText("Entry title")).toBeNull();
+    await userEvent.click(button("try again"));
+    expect(await screen.findByLabelText("Entry title")).toBeInTheDocument();
+  });
+
+  it("shows the entry as it will be read, maths set", async () => {
+    await opened();
+    await userEvent.type(title(), "Sums");
+    fireEvent.change(body(), { target: { value: "Gauss:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$" } });
+    await userEvent.click(button("preview"));
+    expect(screen.queryByLabelText("Entry body")).toBeNull();
+    expect(document.querySelector(".row__title")).toHaveTextContent("Sums");
+    expect(screen.getByText("Gauss:")).toBeInTheDocument();
+    const set = document.querySelector(".rt__math .katex-display");
+    expect(set?.querySelector("math annotation")).toHaveTextContent("\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}");
+    expect(document.querySelector(".katex-error")).toBeNull();
+    await userEvent.click(button("write"));
+    expect(body()).toHaveValue("Gauss:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$");
   });
 
   it("has a title of one line, however it is pasted", async () => {
-    render(<PostEditor handle="ann" />);
+    await opened();
     fireEvent.change(title(), { target: { value: "one\n  two\r\nthree" } });
     expect(title()).toHaveValue("one two three");
     await userEvent.type(title(), "{Enter}");
@@ -128,35 +208,31 @@ describe("an entry being changed", () => {
   const entry = post({ author: "ann", title: "Old", body: "Old words" });
 
   it("starts as it is, and leaves the draft of a new one alone", async () => {
-    write({ title: "Unfinished" });
-    render(<PostEditor handle="ann" entry={entry} />);
+    open(entry);
     expect(title()).toHaveValue("Old");
     await userEvent.type(title(), "er");
     expect(title()).toHaveValue("Older");
-    expect(draft().value.title).toBe("Unfinished");
+    expect(api.draft).not.toHaveBeenCalled();
+    expect(saveDraft).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "save draft" })).toBeNull();
   });
 
   it("is saved, and shown", async () => {
     const save = vi.spyOn(api, "savePost").mockResolvedValue(entry);
     const publish = vi.spyOn(api, "publish");
-    render(
-      <>
-        <PostEditor handle="ann" entry={entry} />
-        <Toaster />
-      </>,
-    );
+    open(entry);
     await userEvent.type(body(), " and new");
     await userEvent.click(button("save entry"));
     await waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith("/blog?read=b029"));
     expect(save).toHaveBeenCalledExactlyOnceWith("AOJ-B029", { title: "Old", body: "Old words and new" });
     expect(router.refresh).toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent("Entry saved");
+    expect(screen.getByText("Entry saved")).toBeInTheDocument();
   });
 
   it("is not sent again while the page moves to it", async () => {
     const save = vi.spyOn(api, "savePost").mockResolvedValue(entry);
-    render(<PostEditor handle="ann" entry={entry} />);
+    open(entry);
     await userEvent.type(body(), "!");
     await userEvent.click(button("save entry"));
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
@@ -169,7 +245,7 @@ describe("an entry being changed", () => {
 
   it("stays on the page with what was typed when it is refused", async () => {
     vi.spyOn(api, "savePost").mockRejectedValue(new ApiError(403, "that is somebody else's writing"));
-    render(<PostEditor handle="ann" entry={entry} />);
+    open(entry);
     await userEvent.type(body(), "!");
     await userEvent.click(button("save entry"));
     await screen.findByText("that is somebody else's writing");
@@ -178,14 +254,14 @@ describe("an entry being changed", () => {
   });
 
   it("cannot be saved empty", async () => {
-    render(<PostEditor handle="ann" entry={entry} />);
+    open(entry);
     await userEvent.clear(body());
     expect(button("save entry")).toBeDisabled();
-    expect(screen.getByText("still needs a body")).toBeInTheDocument();
+    expect(screen.getByText("body missing")).toBeInTheDocument();
   });
 
   it("can be left as it was", () => {
-    render(<PostEditor handle="ann" entry={entry} />);
+    open(entry);
     expect(screen.getByRole("link", { name: "cancel" })).toHaveAttribute("href", "/blog?read=b029");
   });
 });

@@ -18,12 +18,19 @@ export class ApiError extends Error {
 export const reason = (e: unknown) =>
   e instanceof ApiError ? e.message : "something went wrong; try again";
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  /** finish even if the page is closed: a last save on the way out */
+  keepalive = false,
+): Promise<T> {
   const raw = body instanceof Blob;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
+      ...(keepalive && { keepalive }),
       ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
       headers:
         body === undefined || raw ? undefined : { "content-type": "application/json" },
@@ -49,6 +56,9 @@ export const postPath = (code: string) => `/posts/${code}`;
 export const commentPath = (id: string) => `/comments/${id}`;
 
 type Words = { title: string; body: string };
+
+/** The entry being written, as the account keeps it; `saved` is null when there is none. */
+export type Draft = Words & { saved: string | null };
 
 /** Somebody, as a line in a list shows them. */
 export type Who = { handle: string; firstName: string; lastName: string; avatar: string | null };
@@ -102,6 +112,11 @@ export const api = {
   publish: (words: Words) => call<Post>("POST", "/posts", words),
   savePost: (code: string, words: Words) => call<Post>("PATCH", postPath(code), words),
   deletePost: (code: string) => call<void>("DELETE", postPath(code)),
+  draft: () => call<Draft>("GET", "/posts/draft"),
+  /** an empty one is dropped; `keepalive` for the save made as the page closes */
+  saveDraft: (words: Words, keepalive = false) =>
+    call<Draft>("PUT", "/posts/draft", words, keepalive),
+  dropDraft: () => call<void>("DELETE", "/posts/draft"),
   /** an operator's: on the home page or not, pinned or not; pinning puts it there */
   placePost: (code: string, place: { home: boolean; pinned: boolean }) =>
     call<Post>("PUT", `${postPath(code)}/placement`, place),

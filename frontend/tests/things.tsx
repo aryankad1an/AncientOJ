@@ -2,6 +2,9 @@
 import { act } from "react";
 import type { Comment, Post, PostHead, PostPage, Profile } from "@/lib/content";
 import { setMe } from "@/lib/session";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { makeQueryClient } from "@/lib/query";
 
 export const profile = (over: Partial<Profile> = {}): Profile => ({
   username: "ann",
@@ -99,4 +102,13 @@ export function MarkdownEditor({
       onKeyDown={onKeyDown}
     />
   );
+}
+
+/** A cache of its own, as the site's layout gives a page one: `render(ui, { wrapper: cached() })`. */
+export function cached() {
+  const client = makeQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
+  return function Cached({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
 }

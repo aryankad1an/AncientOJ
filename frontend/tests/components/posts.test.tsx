@@ -11,7 +11,7 @@ import type { PostPage } from "@/lib/content";
 import { makeQueryClient } from "@/lib/query";
 import { wholePage } from "@/lib/refresh";
 import { refreshes, router, visit } from "../navigation";
-import { comment, head, later, pageOf, post, profile, reader } from "../things";
+import { cached, comment, head, later, pageOf, post, profile, reader } from "../things";
 
 beforeEach(() => {
   reader(profile());
@@ -397,14 +397,14 @@ describe("PostList", () => {
   const open = () => [...document.querySelectorAll('.row[aria-expanded="true"]')].map((e) => e.id);
 
   it("lists them as they came", () => {
-    render(<PostList posts={list} linked={[]} />);
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
     expect(titles()).toEqual(["Two", "One"]);
     expect(open()).toEqual([]);
   });
 
   it("opens what the address names, and puts in the address what is opened", async () => {
     visit("/blog?author=bob&read=b001");
-    render(<PostList posts={list} linked={[]} />);
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
     expect(open()).toEqual(["entry-b001"]);
     await userEvent.click(screen.getByText("Two"));
     expect(here()).toBe("/blog?author=bob&read=b001&read=b002");
@@ -419,7 +419,7 @@ describe("PostList", () => {
     reader(profile({ username: "opal", operator: true }));
     vi.spyOn(api, "placePost").mockResolvedValue(post({ code: "AOJ-B001", title: "One", featured: true }));
     visit("/blog?page=2");
-    render(<PostList posts={list} linked={[]} />);
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
     // opened in the page only: the router never heard of either
     await userEvent.click(screen.getByText("Two"));
     await userEvent.click(screen.getByText("One"));
@@ -436,7 +436,7 @@ describe("PostList", () => {
   it("brings a linked entry into view, wherever in the list it would be", () => {
     visit("/blog?read=b900");
     const into = vi.spyOn(Element.prototype, "scrollIntoView");
-    render(<PostList posts={list} linked={[post({ code: "AOJ-B900", title: "Far" })]} />);
+    render(<PostList posts={list} linked={[post({ code: "AOJ-B900", title: "Far" })]} />, { wrapper: cached() });
     expect(titles()).toEqual(["Far", "Two", "One"]);
     expect(open()).toEqual(["entry-b900"]);
     expect(into.mock.contexts).toEqual([document.getElementById("entry-b900")]);
@@ -444,7 +444,7 @@ describe("PostList", () => {
 
   it("sorts and turns pages from a clean start", async () => {
     visit("/blog?author=bob&page=2&read=b001");
-    render(<PostList posts={{ ...list, page: 2, pages: 3, total: 50 }} linked={[]} />);
+    render(<PostList posts={{ ...list, page: 2, pages: 3, total: 50 }} linked={[]} />, { wrapper: cached() });
     await userEvent.click(button("top"));
     expect(here()).toBe("/blog?author=bob&sort=top");
     await userEvent.click(button("3"));
@@ -457,7 +457,7 @@ describe("PostList", () => {
 
   it("narrows to one author", async () => {
     visit("/blog?page=2");
-    render(<PostList posts={list} linked={[]} />);
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
     await userEvent.click(button(/^any/));
     await userEvent.click(screen.getByRole("option", { name: /bob/ }));
     expect(here()).toBe("/blog?author=bob");
@@ -465,12 +465,19 @@ describe("PostList", () => {
 
   it("does not believe any old sort", () => {
     visit("/blog?sort=sideways");
-    render(<PostList posts={list} linked={[]} />);
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
     expect(button("newest")).toHaveAttribute("data-on", "true");
   });
 
+  it("offers to carry on with a draft the account keeps", async () => {
+    reader(profile());
+    vi.spyOn(api, "draft").mockResolvedValue({ title: "Half", body: "", saved: "2026-01-10T10:00:00Z" });
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
+    expect(await screen.findByRole("link", { name: "continue draft" })).toHaveAttribute("href", "/blog/new");
+  });
+
   it("says so when there is nothing", async () => {
-    const { rerender } = render(<PostList posts={pageOf([])} linked={[]} />);
+    const { rerender } = render(<PostList posts={pageOf([])} linked={[]} />, { wrapper: cached() });
     expect(screen.getByText("Nothing has been written yet.")).toBeInTheDocument();
     visit("/blog?author=cat");
     rerender(<PostList posts={pageOf([])} linked={[]} />);
