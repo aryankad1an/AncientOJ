@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { excerpt, parseMarkdown, readingMinutes, safeHref, spans, words } from "@/lib/markdown";
+import { excerpt, minutesFor, parseMarkdown, safeHref, spans, words } from "@/lib/markdown";
 import { latexToText, notation, parseMath } from "@/lib/math";
 
 const kinds = (src: string) => parseMarkdown(src).map((b) => b.k);
@@ -190,5 +190,5 @@ describe("excerpt", () => {
 
 it("counts the words and the minutes", () => {
   expect([words(""), words("  "), words("one two\nthree")]).toEqual([0, 0, 3]);
-  expect([readingMinutes(""), readingMinutes("w ".repeat(600))]).toEqual([1, 3]);
+  expect([minutesFor(words("")), minutesFor(words("w ".repeat(600)))]).toEqual([1, 3]);
 });

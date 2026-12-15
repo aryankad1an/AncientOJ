@@ -254,8 +254,8 @@ export const words = (text: string) =>
     .split(/\s+/)
     .filter(Boolean).length;
 
-/** Minutes to read a source, never less than one. */
-export const readingMinutes = (text: string) => Math.max(1, Math.round(words(text) / 200));
+/** Minutes to read so many words, never less than one. */
+export const minutesFor = (count: number) => Math.max(1, Math.round(count / 200));
 
 /**
  * The first block that reads as words, as spans to set on one line: a

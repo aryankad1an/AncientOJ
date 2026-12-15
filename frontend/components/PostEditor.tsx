@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BarButton,
@@ -25,7 +25,7 @@ import {
 } from "./ui";
 import { api } from "@/lib/api";
 import { entryHref, entryNo, type Post } from "@/lib/content";
-import { parseMarkdown, readingMinutes, words } from "@/lib/markdown";
+import { minutesFor, parseMarkdown, words } from "@/lib/markdown";
 import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
 import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
 import { useSend } from "@/lib/session";
@@ -93,8 +93,10 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
 
   const title = draft?.title.trim() ?? "";
   const body = draft?.body ?? "";
-  const count = words(body);
-  const minutes = readingMinutes(body);
+  // counted once, and behind the typing: a long entry's count waits for a free moment
+  const counted = useDeferredValue(body);
+  const count = useMemo(() => words(counted), [counted]);
+  const minutes = minutesFor(count);
 
   const missing = missingNote({ title, body });
 

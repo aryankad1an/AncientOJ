@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { createEvent, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { MarkdownEditor } from "@/components/ui/MarkdownEditor";
@@ -84,5 +84,35 @@ describe("select all", () => {
     expect(ed.source()).toBe(text);
     live().blur();
     await waitFor(() => expect(ed.kinds()).toEqual(["h2", "p", "p"]));
+  });
+});
+
+describe("a page pasted in", () => {
+  it("is split into its blocks at once, with the caret where the paste ended", () => {
+    const ed = open("");
+    const live = () => document.querySelector<HTMLElement>(".mde__doc [contenteditable=true]")!;
+    const paste = createEvent.paste(live(), { clipboardData: { getData: () => "one\n\n## Two\n\nthree" } });
+    fireEvent(live(), paste);
+    expect(ed.kinds()).toEqual(["p", "h3", "p"]);
+    expect(live()).toHaveTextContent(/^three$/);
+    expect(getSelection()!.anchorNode?.textContent).toBe("three");
+    expect(getSelection()!.anchorOffset).toBe(5);
+    expect(ed.source()).toBe("one\n\n## Two\n\nthree");
+  });
+});
+
+describe("undo", () => {
+  it("brings back a selection the browser deleted, all of it after select all", () => {
+    const ed = open("# One\n\ntwo");
+    const live = () => document.querySelector<HTMLElement>(".mde__doc [contenteditable=true]")!;
+    fireEvent.keyDown(live(), { key: "a", metaKey: true });
+    // what the browser does with Backspace on a selection: asks first, then empties the block
+    live().dispatchEvent(new InputEvent("beforeinput", { inputType: "deleteContentBackward", cancelable: true }));
+    live().innerHTML = '<div class="lv"><br></div>';
+    getSelection()!.collapse(live().firstChild, 0);
+    fireEvent.input(live());
+    expect(ed.source()).toBe("");
+    fireEvent.keyDown(live(), { key: "z", metaKey: true });
+    expect(ed.source()).toBe("# One\n\ntwo");
   });
 });

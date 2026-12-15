@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useLayoutEffect,
   useRef,
   useState,
@@ -47,6 +48,33 @@ function endOf(blocks: string[]): [string[], number] {
   const last = blocks.length - 1;
   if (last >= 0 && (blocks[last] === "" || CONTINUES.has(kindOf(blocks[last])))) return [blocks, last];
   return [[...blocks, ""], blocks.length];
+}
+
+/**
+ * A block as it reads. Drawn again only when its own source changes, so a
+ * keystroke in one block does not parse and draw every other block again.
+ */
+const View = memo(function View({ src }: { src: string }) {
+  return <RichText blocks={parseMarkdown(src)} />;
+});
+
+/**
+ * Where offset `at` of `src` falls once `src` is split into `parts`: which
+ * part, and how far into it. Each part is a run of `src`'s own lines, so it is
+ * found in order; a point in the blank lines between two parts goes to the
+ * end of the one before.
+ */
+function placeIn(src: string, parts: string[], at: number): [number, number] {
+  let from = 0;
+  for (let k = 0; k < parts.length; k++) {
+    const start = src.indexOf(parts[k], from);
+    const end = start + parts[k].length;
+    if (at <= end) return [k, Math.max(0, at - start)];
+    from = end;
+    if (k + 1 < parts.length && at < src.indexOf(parts[k + 1], from)) return [k, parts[k].length];
+  }
+  const last = parts.length - 1;
+  return [last, parts[last].length];
 }
 
 /** An edit applied to a source, as the new source. */
@@ -218,10 +246,11 @@ export function MarkdownEditor({
     undo: () => void;
     redo: () => void;
     enter: (shift: boolean) => void;
-  }>({ blocks, active, commit, undo, redo, enter: () => {} });
+    remember: () => void;
+  }>({ blocks, active, commit, undo, redo, enter: () => {}, remember: () => {} });
 
   useLayoutEffect(() => {
-    latest.current = { blocks, active, commit, undo, redo, enter };
+    latest.current = { blocks, active, commit, undo, redo, enter, remember };
   });
 
   // A block just opened, or brought back by undo, is drawn from its source and
@@ -273,7 +302,12 @@ export function MarkdownEditor({
     live.current = el;
     if (!el) return;
     const onBefore = (e: InputEvent) => {
-      const { undo: back, redo: again, enter: newline } = latest.current;
+      const { undo: back, redo: again, enter: newline, remember: keep } = latest.current;
+      // what is about to go is kept first: a selection typed over or deleted
+      // (all of it, after select all), or a word or a line taken at once
+      const sel = window.getSelection();
+      const ranged = sel !== null && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed;
+      if (!e.inputType.startsWith("history") && (ranged || /^delete(Word|Soft|Hard|Entire)/.test(e.inputType))) keep();
       if (e.inputType === "historyUndo") back();
       else if (e.inputType === "historyRedo") again();
       else if (e.inputType === "insertParagraph") newline(false);
@@ -300,12 +334,28 @@ export function MarkdownEditor({
     const sel = selectionOf(el) ?? { start: src.length, end: src.length };
     // a word is one step of undo
     if (word) remember();
+    if (settle(src, sel.start)) return;
     const next = [...blocks];
     next[active] = src;
     commit(next);
     paintLive(el, src);
     placeLive(el, sel.start, sel.end);
     mentions.look(src, sel.start);
+  };
+
+  /**
+   * The open block now holds several — a page pasted, or a blank line typed —
+   * so it is split into them at once, with the caret in the one it is in, and
+   * typing never has more than one block to draw. Leaving it would split it
+   * the same way. False when it is still one block.
+   */
+  const settle = (src: string, at: number) => {
+    if (active === null) return false;
+    const parts = segment(src);
+    if (parts.length < 2) return false;
+    const [k, off] = placeIn(src, parts, at);
+    go([...blocks.slice(0, active), ...parts, ...blocks.slice(active + 1)], active + k, off, null);
+    return true;
   };
 
   const pasted = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -315,7 +365,10 @@ export function MarkdownEditor({
     const text = e.clipboardData.getData("text/plain").replace(/\r\n/g, "\n");
     const src = blocks[active];
     const sel = selectionOf(el) ?? { start: src.length, end: src.length };
-    redraw(src.slice(0, sel.start) + text + src.slice(sel.end), sel.start + text.length);
+    const next = src.slice(0, sel.start) + text + src.slice(sel.end);
+    const at = sel.start + text.length;
+    remember();
+    if (!settle(next, at)) redraw(next, at);
   };
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -490,7 +543,7 @@ export function MarkdownEditor({
             />
           ) : src.trim() === "" ? null : (
             <div key={`view-${i}`} className="mde__blk" data-kind={kindOf(src)} onMouseDown={pick(i)}>
-              <RichText blocks={parseMarkdown(src)} />
+              <View src={src} />
             </div>
           ),
         )}
