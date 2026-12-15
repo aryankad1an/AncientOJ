@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeEditor } from "@/components/ui";
@@ -39,6 +39,22 @@ describe("the wheel over the code", () => {
     expect(fireEvent.wheel(el, { deltaY: -100 })).toBe(false);
     // a sideways flick is the CSS's to decide
     expect(fireEvent.wheel(el, { deltaX: 100, deltaY: 10 })).toBe(true);
+  });
+});
+
+describe("the caret's line", () => {
+  it("follows the caret while the button is still down, not from the release", async () => {
+    const { container } = render(
+      <CodeEditor value={"a\nb\nc"} onChange={() => {}} language={languageById("cpp20")} />,
+    );
+    const ta = screen.getByLabelText<HTMLTextAreaElement>("Solution source");
+    ta.focus();
+    // a press moves the caret as its default action; React hears nothing of it until mouseup
+    fireEvent.pointerDown(ta);
+    fireEvent.mouseDown(ta);
+    ta.setSelectionRange(4, 4);
+    await waitFor(() => expect(container.querySelector(".ed__foot")).toHaveTextContent("ln 3 · col 1"));
+    expect(container.querySelector(".ed__gut [data-on]")).toHaveTextContent("3");
   });
 });
 

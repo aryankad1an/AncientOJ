@@ -10,6 +10,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { CompletionMenu, useCompletion } from "./Completions";
 import { FindBar, useFind } from "./FindBar";
 import type { Language } from "@/lib/content";
@@ -165,6 +166,36 @@ export function CodeEditor({
     setCaret(old => old.at === pos && old.line === line + 1 && old.col === col
       ? old : { line: line + 1, col, at: pos });
   }, [value, starts]);
+
+  // A press moves the caret at once, and a drag moves it on every frame, but
+  // React's select event waits for the release. Follow the selection itself, in
+  // the frame the browser paints the caret, so the line band, the gutter number
+  // and the bracket marks never trail it. `flushSync`: a state update made
+  // outside React's own events would otherwise be painted a frame late.
+  const follow = useRef(track);
+  useLayoutEffect(() => {
+    follow.current = track;
+  }, [track]);
+  useLayoutEffect(() => {
+    const el = ta.current;
+    if (!el) return;
+    let frame = 0;
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => flushSync(follow.current));
+    };
+    const onSelection = () => document.activeElement === el && soon();
+    const onDrag = (e: PointerEvent) => e.buttons && soon();
+    document.addEventListener("selectionchange", onSelection);
+    el.addEventListener("pointerdown", soon);
+    el.addEventListener("pointermove", onDrag);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", onSelection);
+      el.removeEventListener("pointerdown", soon);
+      el.removeEventListener("pointermove", onDrag);
+    };
+  }, []);
 
   // Switching drafts, uploading or applying a template replaces the value
   // without firing an input event. Reset the scroll and active line together.
