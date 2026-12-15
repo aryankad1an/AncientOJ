@@ -1847,15 +1847,23 @@ pre.pipe__out {
 }
 
 .sp__main { flex: 1 1 0; min-width: 0; container: statement / inline-size; }
-/* the statement reads from the page's left edge, under the back link, and
-   stops at a reading width; the empty right is the editor's room */
+/* The statement reads from the page's left edge, under the back link. The
+   bands run the whole width, so none stops short in the middle of the page;
+   what sits in and between them ends at a reading width. A percentage in
+   padding is of the article's width, so the end gutter takes up the rest. */
 .sp__main article {
   --gut: clamp(16px, 5cqi, 44px);
-  max-width: 850px;
+  --measure-end: max(var(--gut), calc(100% - 850px + var(--gut)));
 }
-.pv .block { padding-block: 16px 22px; }
+.pv .block { padding-block: 16px 22px; padding-inline-end: var(--measure-end); }
 /* the fill is the band; rules above and below it said the same thing twice */
-.pv .sbar { background: var(--paper-2); color: var(--ink); font-weight: 700; border-block: none; }
+.pv .sbar {
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 700;
+  border-block: none;
+  padding-inline-end: var(--measure-end);
+}
 .pv .cpane { border: none; }
 .pv .phead { max-width: none; }
 .pv .phead > .mono:first-child { display: none; }
