@@ -1,5 +1,6 @@
-//! A worker takes one solution at a time: compiles it, runs every test, and
-//! reports each test as it lands.
+//! A worker takes one job at a time. A solution is compiled, run on every
+//! test and judged, each test reported as it lands; an execution is compiled
+//! and run on every input, and what it prints is kept.
 
 use std::fs;
 use std::io;
@@ -11,16 +12,33 @@ use std::thread;
 
 use crate::checker::check;
 use crate::lang::{COMPILE_LIMITS, Lang};
-use crate::model::{CaseResult, CheckerKind, Event, Submit, Verdict};
+use crate::model::{
+    CaseResult, CheckerKind, Ending, Event, Execute, Execution, RunOutput, Solution, Status, Submit,
+    TestCase, Verdict,
+};
 use crate::sandbox::{self, Cgroups, Exit, Limits, Outcome};
-use crate::store::{Queue, Store};
+use crate::store::{Queue, Store, Work};
 
 /// How much of a compiler's complaint a solver is shown.
 const COMPILE_MESSAGE: usize = 8 * 1024;
 /// How much of a test's stdout and stderr goes back with its verdict.
 const EXCERPT: usize = 1024;
+/// What an execution keeps of everything its runs print, together.
+const EXECUTION_OUTPUT: u64 = 64 << 20;
+/// A checker runs as its worker's uid plus this, so the solution, running as
+/// the worker's own, can neither read it nor what it is handed.
+const CHECKER_UID: u32 = 50_000;
+/// A setter's checker gets the room a helper program does, whatever the problem's limits.
+const CHECKER_LIMITS: Limits = Limits {
+    cpu_ms: 10_000,
+    wall_ms: 20_000,
+    memory_bytes: 1024 << 20,
+    output_bytes: 1 << 20,
+    pids: 16,
+};
 
 /// Where a worker judges, and as whom.
+#[derive(Clone, Copy)]
 pub struct Env<'a> {
     pub cgroups: &'a Cgroups,
     pub work: &'a Path,
@@ -29,7 +47,8 @@ pub struct Env<'a> {
 
 pub struct Pool {
     pub queue: Arc<Queue>,
-    pub store: Arc<Store>,
+    pub solutions: Arc<Store<Solution>>,
+    pub executions: Arc<Store<Execution>>,
     pub cgroups: Arc<Cgroups>,
     pub work: PathBuf,
     pub base_uid: u32,
@@ -51,19 +70,33 @@ pub fn spawn(n: usize, pool: Arc<Pool>) {
                         work: &pool.work,
                         uid,
                     };
-                    let store = &pool.store;
                     let id = job.id.as_str();
-                    let judged = catch_unwind(AssertUnwindSafe(|| {
-                        evaluate(&env, id, &job.submit, &mut |ev| {
-                            store.update(id, |s| s.apply(ev))
-                        })
-                    }));
-                    if judged.is_err() {
-                        store.update(id, |s| {
-                            s.apply(Event::Broken("judge error: the worker failed".into()))
-                        });
+                    match &job.work {
+                        Work::Submit(sub) => {
+                            let store = &pool.solutions;
+                            let judged = catch_unwind(AssertUnwindSafe(|| {
+                                evaluate(&env, id, sub, &mut |ev| store.update(id, |s| s.apply(ev)))
+                            }));
+                            if judged.is_err() {
+                                store.update(id, |s| {
+                                    s.apply(Event::Broken("judge error: the worker failed".into()))
+                                });
+                            }
+                            store.update(id, |s| s.finish());
+                        }
+                        Work::Execute(ex) => {
+                            let store = &pool.executions;
+                            let ran = catch_unwind(AssertUnwindSafe(|| {
+                                execute(&env, id, ex, &mut |f| store.update(id, f))
+                            }));
+                            if ran.is_err() {
+                                store.update(id, |e| {
+                                    e.broken = Some("judge error: the worker failed".into())
+                                });
+                            }
+                            store.update(id, |e| e.status = Status::Done);
+                        }
                     }
-                    store.update(id, |s| s.finish());
                 }
             })
             .expect("a worker thread starts");
@@ -79,52 +112,184 @@ pub fn evaluate(env: &Env, id: &str, sub: &Submit, publish: &mut dyn FnMut(Event
         publish(Event::Broken(format!("judge error: {e}")));
     }
     let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(checker_dir(&dir));
+}
+
+/// Where a solution's custom checker is built: beside it, never inside it,
+/// and as another uid, so the solution cannot read the checker or the answers
+/// it is handed.
+fn checker_dir(dir: &Path) -> PathBuf {
+    let mut name = dir.as_os_str().to_owned();
+    name.push(".checker");
+    PathBuf::from(name)
 }
 
 fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event)) -> io::Result<()> {
-    prepare(dir, env.uid, sub)?;
+    prepare(dir, env.uid, sub.language, &sub.source)?;
     if let Some(message) = compile(env, dir, sub.language)? {
         publish(Event::CompileError(message));
         return Ok(());
     }
     seal(dir, env.uid)?;
 
+    let checker = match (&sub.checker.kind, sub.checker.language, &sub.checker.source) {
+        (CheckerKind::Custom, Some(lang), Some(source)) => {
+            let cdir = checker_dir(dir);
+            let as_checker = Env { uid: env.uid + CHECKER_UID, ..*env };
+            prepare(&cdir, as_checker.uid, lang, source)?;
+            if let Some(message) = compile(&as_checker, &cdir, lang)? {
+                // the setter's fault, not the solver's: nothing is judged
+                publish(Event::Broken(format!("the checker does not compile:\n{message}")));
+                return Ok(());
+            }
+            seal(&cdir, as_checker.uid)?;
+            let argv = lang.run(&cdir);
+            Some((cdir, argv))
+        }
+        _ => None,
+    };
+
     let argv = sub.language.run(dir);
     let lim = Limits::for_test(sub.time_ms, sub.memory_mb);
     for (id, test) in sub.test_ids().into_iter().zip(&sub.tests) {
-        let case = match sandbox::run(
+        let out = sandbox::run(
             env.cgroups,
             &argv,
             dir,
             Some(test.input.as_bytes()),
             env.uid,
             &lim,
-        ) {
-            Ok(out) => classify(id, &out, test.answer.as_bytes(), &lim, sub.checker.kind),
-            Err(e) => {
-                eprintln!("judge: test {id}: {e}");
-                CaseResult {
-                    id,
-                    verdict: Verdict::RE,
-                    ms: 0,
-                    memory_kb: 0,
-                    message: Some(format!("judge error: {e}")),
-                    output: None,
-                }
-            }
-        };
+        )?;
+        let case = classify(id, &out, &lim, &mut |output| match &checker {
+            Some((cdir, argv)) => run_checker(env, cdir, argv, test, output),
+            None => Ok(if check(&sub.checker, output, test.answer.as_bytes()) {
+                Compared::Same
+            } else {
+                Compared::Differs
+            }),
+        })?;
         publish(Event::Case(case));
     }
     Ok(())
 }
 
+/// What a comparison of an output with its answer came to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Compared {
+    Same,
+    Differs,
+    /// the setter's checker did not answer either way
+    Failed(String),
+}
+
+/// The setter's checker on one test: it reads `input.txt`, `answer.txt` and
+/// `output.txt` beside it, and exits 0 to accept or 1 to reject.
+fn run_checker(env: &Env, cdir: &Path, argv: &[String], test: &TestCase, output: &[u8]) -> io::Result<Compared> {
+    let uid = env.uid + CHECKER_UID;
+    let files = [
+        ("input.txt", test.input.as_bytes()),
+        ("answer.txt", test.answer.as_bytes()),
+        ("output.txt", output),
+    ];
+    for (name, data) in files {
+        let path = cdir.join(name);
+        fs::write(&path, data)?;
+        lchown(&path, Some(0), Some(uid))?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640))?;
+    }
+    let out = sandbox::run(env.cgroups, argv, cdir, None, uid, &CHECKER_LIMITS);
+    for (name, _) in files {
+        let _ = fs::remove_file(cdir.join(name));
+    }
+    let out = out?;
+    Ok(if out.cpu_out || out.wall_out || out.oom {
+        Compared::Failed("the checker failed: it ran past its limits".into())
+    } else {
+        match out.exit {
+            Exit::Code(0) => Compared::Same,
+            Exit::Code(1) => Compared::Differs,
+            other => {
+                let said = excerpt(&out.stderr, EXCERPT);
+                let why = format!("the checker failed: {}", ended(other));
+                Compared::Failed(if said.trim().is_empty() { why } else { format!("{why}\n{said}") })
+            }
+        }
+    })
+}
+
+/// Runs a program on each input and keeps what it prints, reporting each run
+/// as it ends. Leaves nothing behind in `work`.
+pub fn execute(env: &Env, id: &str, ex: &Execute, update: &mut dyn FnMut(&mut dyn FnMut(&mut Execution))) {
+    update(&mut |e| e.status = Status::Running);
+    let dir = env.work.join(id);
+    if let Err(e) = execute_in(env, &dir, ex, update) {
+        eprintln!("judge: {id}: {e}");
+        update(&mut |x| x.broken = Some(format!("judge error: {e}")));
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn execute_in(
+    env: &Env,
+    dir: &Path,
+    ex: &Execute,
+    update: &mut dyn FnMut(&mut dyn FnMut(&mut Execution)),
+) -> io::Result<()> {
+    prepare(dir, env.uid, ex.language, &ex.source)?;
+    if let Some(message) = compile(env, dir, ex.language)? {
+        update(&mut |e| e.compile = Some(message.clone()));
+        return Ok(());
+    }
+    seal(dir, env.uid)?;
+    let argv = ex.language.run(dir);
+    let mut room = EXECUTION_OUTPUT;
+    for run in &ex.runs {
+        let lim = Limits {
+            output_bytes: room.max(1),
+            ..Limits::for_test(ex.time_ms, ex.memory_mb)
+        };
+        let out = sandbox::run(env.cgroups, &argv, dir, Some(run.input.as_bytes()), env.uid, &lim)?;
+        let got = ending(run.id.clone(), &out, &lim);
+        room = room.saturating_sub(got.stdout.len() as u64);
+        update(&mut |e| e.runs.push(got.clone()));
+    }
+    Ok(())
+}
+
+/// How one run of an execution ended. An exit code is the program's to give:
+/// a validator says no with 1, so only a signal is a crash.
+pub fn ending(id: String, out: &Outcome, lim: &Limits) -> RunOutput {
+    let (outcome, exit) = if out.output_out {
+        (Ending::Ole, None)
+    } else if out.oom {
+        (Ending::Mle, None)
+    } else if out.cpu_out || out.wall_out || out.cpu_ms > lim.cpu_ms {
+        (Ending::Tle, None)
+    } else {
+        match out.exit {
+            Exit::Code(c) => (Ending::Ok, Some(c)),
+            Exit::Signal(_) => (Ending::Re, None),
+        }
+    };
+    let keep = outcome == Ending::Ok;
+    RunOutput {
+        id,
+        outcome,
+        exit,
+        ms: out.cpu_ms,
+        memory_kb: out.memory_kb,
+        stdout: if keep { String::from_utf8_lossy(&out.stdout).into_owned() } else { String::new() },
+        stderr: excerpt(&out.stderr, EXCERPT),
+    }
+}
+
 /// A directory only this worker's uid can write, holding the source.
-fn prepare(dir: &Path, uid: u32, sub: &Submit) -> io::Result<()> {
+fn prepare(dir: &Path, uid: u32, lang: Lang, source: &str) -> io::Result<()> {
     if dir.exists() {
         fs::remove_dir_all(dir)?;
     }
     fs::create_dir(dir)?;
-    fs::write(dir.join(sub.language.file()), &sub.source)?;
+    fs::write(dir.join(lang.file()), source)?;
     lchown(dir, Some(uid), Some(uid))?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
 }
@@ -213,14 +378,14 @@ fn ended(exit: Exit) -> String {
     }
 }
 
-/// One test's verdict, from how its run ended (LLD `classify`).
+/// One test's verdict, from how its run ended (LLD `classify`); a run that
+/// ended cleanly is judged by `compare`.
 pub fn classify(
     id: String,
     out: &Outcome,
-    answer: &[u8],
     lim: &Limits,
-    kind: CheckerKind,
-) -> CaseResult {
+    compare: &mut dyn FnMut(&[u8]) -> io::Result<Compared>,
+) -> io::Result<CaseResult> {
     let mut c = CaseResult {
         id,
         verdict: Verdict::AC,
@@ -250,10 +415,17 @@ pub fn classify(
         c.ms = lim.cpu_ms;
     } else if out.exit != Exit::Code(0) {
         crashed(&mut c, ended(out.exit));
-    } else if !check(kind, &out.stdout, answer) {
-        c.verdict = Verdict::WA;
+    } else {
+        match compare(&out.stdout)? {
+            Compared::Same => {}
+            Compared::Differs => c.verdict = Verdict::WA,
+            Compared::Failed(why) => {
+                c.verdict = Verdict::RE;
+                c.message = Some(why);
+            }
+        }
     }
-    c
+    Ok(c)
 }
 
 #[cfg(test)]
@@ -276,13 +448,11 @@ mod tests {
     }
 
     fn verdict(out: &Outcome) -> CaseResult {
-        classify(
-            "1".into(),
-            out,
-            b"3",
-            &Limits::for_test(1000, 64),
-            CheckerKind::Tokens,
-        )
+        let spec = crate::model::CheckerSpec::default();
+        classify("1".into(), out, &Limits::for_test(1000, 64), &mut |o| {
+            Ok(if check(&spec, o, b"3") { Compared::Same } else { Compared::Differs })
+        })
+        .unwrap()
     }
 
     #[test]
@@ -366,5 +536,28 @@ mod tests {
             ..outcome()
         };
         assert_eq!(verdict(&wrong).verdict, Verdict::WA);
+    }
+
+    #[test]
+    fn a_checker_that_fails_is_re_with_its_reason() {
+        let c = classify("1".into(), &outcome(), &Limits::for_test(1000, 64), &mut |_| {
+            Ok(Compared::Failed("the checker failed: exit code 3".into()))
+        })
+        .unwrap();
+        assert_eq!((c.verdict, c.message.as_deref()), (Verdict::RE, Some("the checker failed: exit code 3")));
+    }
+
+    #[test]
+    fn an_execution_keeps_an_exit_code_and_counts_only_a_signal_as_a_crash() {
+        let lim = Limits::for_test(1000, 64);
+        let said = |out: Outcome| {
+            let r = ending("t".into(), &out, &lim);
+            (r.outcome, r.exit, r.stdout)
+        };
+        assert_eq!(said(outcome()), (Ending::Ok, Some(0), "3\n".into()));
+        assert_eq!(said(Outcome { exit: Exit::Code(1), ..outcome() }), (Ending::Ok, Some(1), "3\n".into()));
+        assert_eq!(said(Outcome { exit: Exit::Signal(libc::SIGSEGV), ..outcome() }), (Ending::Re, None, String::new()));
+        assert_eq!(said(Outcome { output_out: true, ..outcome() }), (Ending::Ole, None, String::new()));
+        assert_eq!(said(Outcome { cpu_ms: 1001, ..outcome() }), (Ending::Tle, None, String::new()));
     }
 }

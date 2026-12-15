@@ -34,12 +34,14 @@ fn main() {
     }
 
     let queue = Arc::new(Queue::new(cfg.queue));
-    let store = Arc::new(Store::new(cfg.keep));
+    let solutions = Arc::new(Store::new(cfg.keep));
+    let executions = Arc::new(Store::new(cfg.keep));
     worker::spawn(
         cfg.workers,
         Arc::new(Pool {
             queue: queue.clone(),
-            store: store.clone(),
+            solutions: solutions.clone(),
+            executions: executions.clone(),
             cgroups,
             work: cfg.work.clone(),
             base_uid: cfg.runner_uid,
@@ -48,7 +50,8 @@ fn main() {
 
     let app = router(App {
         queue,
-        store,
+        solutions,
+        executions,
         workers: cfg.workers,
     });
     let rt = tokio::runtime::Runtime::new().expect("a tokio runtime");

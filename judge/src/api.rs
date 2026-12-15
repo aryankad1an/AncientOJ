@@ -1,4 +1,4 @@
-//! The judge's HTTP front: queue a solution, then poll for it.
+//! The judge's HTTP front: queue a solution or an execution, then poll for it.
 
 use std::sync::Arc;
 
@@ -10,9 +10,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
-use crate::model::{Solution, Submit};
-use crate::store::{Job, Queue, Store, new_id};
-use crate::validate::validate;
+use crate::model::{Execute, Execution, Solution, Submit};
+use crate::store::{Job, Queue, Store, Work, new_id};
+use crate::validate::{validate, validate_execute};
 
 /// L1's 64 MB of tests, with room for the escaping JSON adds.
 const BODY_LIMIT: usize = 80 * 1024 * 1024;
@@ -20,7 +20,8 @@ const BODY_LIMIT: usize = 80 * 1024 * 1024;
 #[derive(Clone)]
 pub struct App {
     pub queue: Arc<Queue>,
-    pub store: Arc<Store>,
+    pub solutions: Arc<Store<Solution>>,
+    pub executions: Arc<Store<Execution>>,
     pub workers: usize,
 }
 
@@ -29,6 +30,8 @@ pub fn router(app: App) -> Router {
         .route("/health", get(health))
         .route("/submissions", post(submit))
         .route("/submissions/{id}", get(fetch))
+        .route("/executions", post(execute))
+        .route("/executions/{id}", get(fetch_execution))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(app)
 }
@@ -52,17 +55,15 @@ async fn submit(State(app): State<App>, body: Result<Json<Submit>, JsonRejection
     }
     let id = new_id();
     // stored first, so a worker that takes it at once has somewhere to report
-    app.store
-        .insert(Solution::new(id.clone(), sub.language, sub.tests.len()));
-    if app
-        .queue
-        .push(Job {
-            id: id.clone(),
-            submit: sub,
-        })
-        .is_err()
-    {
-        app.store.remove(&id);
+    app.solutions
+        .insert(&id, Solution::new(id.clone(), sub.language, sub.tests.len()));
+    queue(&app, id, Work::Submit(sub), |id| app.solutions.remove(id))
+}
+
+/// Queues stored work, or takes it back out of the store when the queue is full.
+fn queue(app: &App, id: String, work: Work, forget: impl FnOnce(&str)) -> Response {
+    if app.queue.push(Job { id: id.clone(), work }).is_err() {
+        forget(&id);
         return detail(
             StatusCode::SERVICE_UNAVAILABLE,
             "the queue is full; try again shortly",
@@ -76,8 +77,28 @@ async fn submit(State(app): State<App>, body: Result<Json<Submit>, JsonRejection
 }
 
 async fn fetch(State(app): State<App>, Path(id): Path<String>) -> Response {
-    match app.store.get(&id) {
+    match app.solutions.get(&id) {
         Some(s) => Json(s).into_response(),
         None => detail(StatusCode::NOT_FOUND, "no such submission"),
+    }
+}
+
+async fn execute(State(app): State<App>, body: Result<Json<Execute>, JsonRejection>) -> Response {
+    let ex = match body {
+        Ok(Json(ex)) => ex,
+        Err(e) => return detail(e.status(), e.body_text()),
+    };
+    if let Err(why) = validate_execute(&ex) {
+        return detail(StatusCode::UNPROCESSABLE_ENTITY, why);
+    }
+    let id = new_id();
+    app.executions.insert(&id, Execution::new(id.clone()));
+    queue(&app, id, Work::Execute(ex), |id| app.executions.remove(id))
+}
+
+async fn fetch_execution(State(app): State<App>, Path(id): Path<String>) -> Response {
+    match app.executions.get(&id) {
+        Some(e) => Json(e).into_response(),
+        None => detail(StatusCode::NOT_FOUND, "no such execution"),
     }
 }

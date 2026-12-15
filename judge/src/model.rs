@@ -38,11 +38,27 @@ pub enum CheckerKind {
     Exact,
     #[default]
     Tokens,
+    /// signed 64-bit integers, however they are spaced or zero-padded
+    Ints,
+    /// one YES or NO, in any case
+    Yesno,
+    /// reals within `eps`, absolutely or relatively
+    Float,
+    /// a program of the setter's, compiled beside the solution
+    Custom,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct CheckerSpec {
     pub kind: CheckerKind,
+    /// `float`: the tolerance
+    #[serde(default)]
+    pub eps: Option<f64>,
+    /// `custom`: what the checker is written in, and the whole program
+    #[serde(default)]
+    pub language: Option<Lang>,
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -103,6 +119,7 @@ pub struct CaseResult {
 pub struct Solution {
     pub id: String,
     pub status: Status,
+    pub broken: bool,
     pub language: Lang,
     /// how many tests there are, so a client can show progress
     pub tests: usize,
@@ -125,11 +142,79 @@ pub enum Event {
     Broken(String),
 }
 
+/// One program run on several inputs, keeping what it prints: how Labs
+/// generates tests and works out their answers.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Execute {
+    pub language: Lang,
+    pub source: String,
+    pub time_ms: u64,
+    pub memory_mb: u64,
+    pub runs: Vec<RunInput>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct RunInput {
+    pub id: String,
+    pub input: String,
+}
+
+/// How a run of an execution ended. Nothing is compared, so nothing is wrong.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Ending {
+    Ok,
+    Tle,
+    Mle,
+    Re,
+    /// printed more than the execution may keep
+    Ole,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunOutput {
+    pub id: String,
+    pub outcome: Ending,
+    /// the exit code, when it exited rather than being killed
+    pub exit: Option<i32>,
+    pub ms: u64,
+    pub memory_kb: u64,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Execution {
+    pub id: String,
+    pub status: Status,
+    /// why it did not compile
+    pub compile: Option<String>,
+    /// the judge itself failed; what ran before it did is kept
+    pub broken: Option<String>,
+    pub runs: Vec<RunOutput>,
+}
+
+impl Execution {
+    pub fn new(id: String) -> Execution {
+        Execution {
+            id,
+            status: Status::Queued,
+            compile: None,
+            broken: None,
+            runs: Vec::new(),
+        }
+    }
+}
+
 impl Solution {
     pub fn new(id: String, language: Lang, tests: usize) -> Solution {
         Solution {
             id,
             status: Status::Queued,
+            broken: false,
             language,
             tests,
             verdict: None,
@@ -150,7 +235,7 @@ impl Solution {
             }
             Event::Case(c) => self.cases.push(c),
             Event::Broken(m) => {
-                self.verdict = Some(Verdict::RE);
+                self.broken = true;
                 self.message = Some(m);
             }
         }
@@ -159,7 +244,7 @@ impl Solution {
     /// Done: the verdict is the worst test's, unless one was already given.
     pub fn finish(&mut self) {
         let vs: Vec<Verdict> = self.cases.iter().map(|c| c.verdict).collect();
-        if self.verdict.is_none() {
+        if !self.broken && self.verdict.is_none() {
             self.verdict = Some(worst(&vs));
         }
         self.failed_on = vs.iter().position(|v| *v != Verdict::AC).map(|i| i + 1);
@@ -205,6 +290,16 @@ mod tests {
         assert_eq!(s.failed_on, Some(2));
         assert_eq!((s.ms, s.memory_kb), (1000, 3000));
         assert_eq!(s.status, Status::Done);
+    }
+
+    #[test]
+    fn worker_failure_does_not_grade_a_partial_run() {
+        let mut s = Solution::new("x".into(), Lang::Cpp20, 2);
+        s.apply(Event::Case(case(Verdict::AC, 2, 100)));
+        s.apply(Event::Broken("worker unavailable".into()));
+        s.finish();
+        assert!(s.broken);
+        assert_eq!(s.verdict, None);
     }
 
     #[test]

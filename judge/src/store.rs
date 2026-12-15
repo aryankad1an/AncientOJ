@@ -1,11 +1,12 @@
-//! The queue solutions wait in, and the results kept for polling.
+//! The queue solutions and executions wait in, and what they come to, kept
+//! for polling.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{Solution, Submit};
+use crate::model::{Execute, Submit};
 
 /// A lock whose holder panicked is still usable: every update is a whole value.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -14,7 +15,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub struct Job {
     pub id: String,
-    pub submit: Submit,
+    pub work: Work,
+}
+
+/// What a worker is asked to do: judge a solution, or run a program and keep
+/// what it prints.
+pub enum Work {
+    Submit(Submit),
+    Execute(Execute),
 }
 
 #[derive(Debug)]
@@ -67,19 +75,19 @@ impl Queue {
     }
 }
 
-struct Kept {
-    map: HashMap<String, Solution>,
+struct Kept<T> {
+    map: HashMap<String, T>,
     order: VecDeque<String>,
 }
 
-/// The last `keep` solutions, queued, running or done.
-pub struct Store {
-    kept: Mutex<Kept>,
+/// The last `keep` of something, queued, running or done.
+pub struct Store<T> {
+    kept: Mutex<Kept<T>>,
     keep: usize,
 }
 
-impl Store {
-    pub fn new(keep: usize) -> Store {
+impl<T: Clone> Store<T> {
+    pub fn new(keep: usize) -> Store<T> {
         Store {
             kept: Mutex::new(Kept {
                 map: HashMap::new(),
@@ -89,10 +97,10 @@ impl Store {
         }
     }
 
-    pub fn insert(&self, s: Solution) {
+    pub fn insert(&self, id: &str, v: T) {
         let mut k = lock(&self.kept);
-        k.order.push_back(s.id.clone());
-        k.map.insert(s.id.clone(), s);
+        k.order.push_back(id.to_string());
+        k.map.insert(id.to_string(), v);
         while k.order.len() > self.keep {
             if let Some(old) = k.order.pop_front() {
                 k.map.remove(&old);
@@ -106,12 +114,12 @@ impl Store {
         k.order.retain(|x| x != id);
     }
 
-    pub fn get(&self, id: &str) -> Option<Solution> {
+    pub fn get(&self, id: &str) -> Option<T> {
         lock(&self.kept).map.get(id).cloned()
     }
 
-    /// Changes a solution in place; one that has been dropped is left alone.
-    pub fn update(&self, id: &str, f: impl FnOnce(&mut Solution)) {
+    /// Changes one in place; one that has been dropped is left alone.
+    pub fn update(&self, id: &str, f: impl FnOnce(&mut T)) {
         if let Some(s) = lock(&self.kept).map.get_mut(id) {
             f(s);
         }
@@ -133,19 +141,19 @@ pub fn new_id() -> String {
 mod tests {
     use super::*;
     use crate::lang::Lang;
-    use crate::model::CheckerSpec;
+    use crate::model::{CheckerSpec, Solution};
 
     fn job(id: &str) -> Job {
         Job {
             id: id.into(),
-            submit: Submit {
+            work: Work::Submit(Submit {
                 language: Lang::Python3,
                 source: String::new(),
                 time_ms: 1000,
                 memory_mb: 64,
                 checker: CheckerSpec::default(),
                 tests: vec![],
-            },
+            }),
         }
     }
 
@@ -173,7 +181,7 @@ mod tests {
     fn store_forgets_the_oldest_past_keep() {
         let s = Store::new(2);
         for id in ["a", "b", "c"] {
-            s.insert(Solution::new(id.into(), Lang::Cpp20, 1));
+            s.insert(id, Solution::new(id.into(), Lang::Cpp20, 1));
         }
         assert!(s.get("a").is_none());
         assert!(s.get("b").is_some() && s.get("c").is_some());

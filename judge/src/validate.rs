@@ -2,9 +2,11 @@
 
 use std::collections::HashSet;
 
-use crate::model::Submit;
+use crate::model::{CheckerKind, Execute, Submit};
 
 pub const MAX_SOURCE: usize = 64 * 1024;
+/// A setter's program comes wrapped in the harness that reads its input for it.
+pub const MAX_PROGRAM: usize = 256 * 1024;
 pub const MAX_TEST_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_TESTS: usize = 100;
 
@@ -12,12 +14,7 @@ pub fn validate(s: &Submit) -> Result<(), String> {
     if s.source.len() > MAX_SOURCE {
         return Err("source: at most 64 KB".into());
     }
-    if !(100..=10_000).contains(&s.time_ms) {
-        return Err("timeMs: between 100 and 10000".into());
-    }
-    if !(16..=1024).contains(&s.memory_mb) {
-        return Err("memoryMb: between 16 and 1024".into());
-    }
+    limits(s.time_ms, s.memory_mb)?;
     if s.tests.is_empty() || s.tests.len() > MAX_TESTS {
         return Err("tests: between 1 and 100".into());
     }
@@ -25,13 +22,54 @@ pub fn validate(s: &Submit) -> Result<(), String> {
     if bytes > MAX_TEST_BYTES {
         return Err("tests: inputs and answers come to more than 64 MB".into());
     }
+    unique(s.test_ids(), "tests")?;
+    let c = &s.checker;
+    match c.kind {
+        CheckerKind::Float if !c.eps.is_some_and(|e| e.is_finite() && e > 0.0) => {
+            Err("checker: a float checker needs an eps above 0".into())
+        }
+        CheckerKind::Custom => match (&c.language, &c.source) {
+            (Some(_), Some(src)) if !src.trim().is_empty() && src.len() <= MAX_PROGRAM => Ok(()),
+            (Some(_), Some(src)) if src.len() > MAX_PROGRAM => Err("checker: at most 256 KB".into()),
+            _ => Err("checker: a custom checker needs its language and source".into()),
+        },
+        _ => Ok(()),
+    }
+}
+
+/// What an execution has to be before it is queued.
+pub fn validate_execute(e: &Execute) -> Result<(), String> {
+    if e.source.len() > MAX_PROGRAM {
+        return Err("source: at most 256 KB".into());
+    }
+    limits(e.time_ms, e.memory_mb)?;
+    if e.runs.is_empty() || e.runs.len() > MAX_TESTS {
+        return Err("runs: between 1 and 100".into());
+    }
+    if e.runs.iter().map(|r| r.input.len()).sum::<usize>() > MAX_TEST_BYTES {
+        return Err("runs: inputs come to more than 64 MB".into());
+    }
+    unique(e.runs.iter().map(|r| r.id.clone()).collect(), "runs")
+}
+
+fn limits(time_ms: u64, memory_mb: u64) -> Result<(), String> {
+    if !(100..=10_000).contains(&time_ms) {
+        return Err("timeMs: between 100 and 10000".into());
+    }
+    if !(16..=1024).contains(&memory_mb) {
+        return Err("memoryMb: between 16 and 1024".into());
+    }
+    Ok(())
+}
+
+fn unique(ids: Vec<String>, what: &str) -> Result<(), String> {
     let mut seen = HashSet::new();
-    for id in s.test_ids() {
+    for id in ids {
         if id.is_empty() {
-            return Err("tests: an id cannot be empty".into());
+            return Err(format!("{what}: an id cannot be empty"));
         }
         if !seen.insert(id.clone()) {
-            return Err(format!("tests: two tests are called {id}"));
+            return Err(format!("{what}: two are called {id}"));
         }
     }
     Ok(())
@@ -41,7 +79,7 @@ pub fn validate(s: &Submit) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::lang::Lang;
-    use crate::model::{CheckerSpec, TestCase};
+    use crate::model::{CheckerSpec, RunInput, TestCase};
 
     fn test(id: Option<&str>, input: &str) -> TestCase {
         TestCase {
@@ -110,6 +148,37 @@ mod tests {
         let mut s = submit();
         // the second test, sent without an id, is numbered 2
         s.tests = vec![test(Some("2"), "1 2"), test(None, "1 2")];
-        assert_eq!(validate(&s), Err("tests: two tests are called 2".into()));
+        assert_eq!(validate(&s), Err("tests: two are called 2".into()));
+    }
+
+    #[test]
+    fn a_custom_checker_needs_its_program_and_a_float_one_its_eps() {
+        let mut s = submit();
+        s.checker = CheckerSpec { kind: CheckerKind::Custom, ..CheckerSpec::default() };
+        assert!(validate(&s).unwrap_err().contains("language and source"));
+        s.checker.language = Some(Lang::Python3);
+        s.checker.source = Some("x".repeat(MAX_PROGRAM + 1));
+        assert!(validate(&s).unwrap_err().contains("256 KB"));
+        s.checker.source = Some("print()".into());
+        assert_eq!(validate(&s), Ok(()));
+        s.checker = CheckerSpec { kind: CheckerKind::Float, eps: Some(0.0), ..CheckerSpec::default() };
+        assert!(validate(&s).unwrap_err().contains("eps"));
+    }
+
+    #[test]
+    fn an_execution_takes_a_harnessed_program_and_named_runs() {
+        let run = |id: &str| RunInput { id: id.into(), input: "1".into() };
+        let mut e = Execute {
+            language: Lang::Python3,
+            source: "x".repeat(MAX_PROGRAM),
+            time_ms: 10_000,
+            memory_mb: 1024,
+            runs: vec![run("a"), run("b")],
+        };
+        assert_eq!(validate_execute(&e), Ok(()));
+        e.runs.push(run("a"));
+        assert_eq!(validate_execute(&e), Err("runs: two are called a".into()));
+        e.runs.clear();
+        assert!(validate_execute(&e).is_err());
     }
 }
