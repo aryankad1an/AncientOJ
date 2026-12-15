@@ -23,6 +23,10 @@
   --gut: clamp(18px, 4vw, 52px);
   /* one control height, so a field and a menu in the same row line up */
   --ctl: 38px;
+  /* a ledger's columns: the hanging name, the gap, the text at a reading width */
+  --lsec-label: 8.5rem;
+  --lsec-gap: 28px;
+  --lsec-body: 46rem;
   --ease: cubic-bezier(0.33, 0.33, 0.4, 1);
   --fold: 220ms;          /* every expand/collapse on the site */
   /* the one shadow on the site: panels that genuinely float above the page */
@@ -1847,34 +1851,20 @@ pre.pipe__out {
 }
 
 .sp__main { flex: 1 1 0; min-width: 0; container: statement / inline-size; }
-/* The statement reads from the page's left edge, under the back link. The
-   bands run the whole width, so none stops short in the middle of the page;
-   what sits in and between them ends at a reading width. A percentage in
-   padding is of the article's width, so the end gutter takes up the rest. */
-.sp__main article {
-  --gut: clamp(16px, 5cqi, 44px);
-  --measure-end: max(var(--gut), calc(100% - 850px + var(--gut)));
-}
-.pv .block { padding-block: 16px 22px; padding-inline-end: var(--measure-end); }
-/* the fill is the band; rules above and below it said the same thing twice */
-.pv .sbar {
-  background: var(--paper-2);
-  color: var(--ink);
-  font-weight: 700;
-  border-block: none;
-  padding-inline-end: var(--measure-end);
-}
+/* Closed, the statement keeps the page's gutter, so it starts under the back
+   link; open, it has half the page, and that gutter is too wide for it. */
+.sp[data-open="true"] .sp__main .pst { --gut: clamp(16px, 5cqi, 44px); }
+/* the fill sets a sample apart; a frame round it said so twice */
 .pv .cpane { border: none; }
 .pv .phead { max-width: none; }
 .pv .phead > .mono:first-child { display: none; }
 .pv .phead__title { margin-top: 4px; overflow-wrap: anywhere; }
-.pv .phead__limits { margin-top: 16px; }
+.pv .phead__limits { margin-top: 20px; }
 .pv .deflist {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   grid-auto-flow: column;
   grid-template-rows: auto auto;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
+  row-gap: 4px;
 }
 .pv .deflist > * { padding: 0; border: none; animation: none; }
 .pv .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
@@ -1985,7 +1975,49 @@ pre.pipe__out {
 }
 
 
+/* ---------- LABELLED SECTION ---------- */
+
+/*
+ * A ledger: each section's name hangs in a narrow column, its text beside it
+ * at a reading width, a hairline between sections. Under 760px of container
+ * there is no room for the column, and the name sits over the text.
+ */
+.lsec {
+  display: grid;
+  gap: 10px;
+  padding: 18px var(--gut) 22px;
+  border-top: 1px solid var(--line);
+}
+
+.lsec__label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 400;
+  color: var(--ink-50);
+}
+
+.lsec__body { min-width: 0; }
+
+@container (min-width: 760px) {
+  .lsec {
+    grid-template-columns: var(--lsec-label) minmax(0, var(--lsec-body));
+    column-gap: var(--lsec-gap);
+    align-items: baseline;
+  }
+}
+
+
 /* ---------- STATEMENT ---------- */
+
+/* Left-aligned, and as wide as the ledger and no wider: a wide page keeps its
+   empty right rather than drawing rules across it. */
+.pst {
+  container-type: inline-size;
+  max-width: calc(var(--lsec-label) + var(--lsec-gap) + var(--lsec-body) + 2 * var(--gut));
+}
+
+.pst > .block { padding-block: 22px 26px; }
 
 .phead { max-width: 74ch; }
 

@@ -1,4 +1,5 @@
 export { SectionBar, Block } from "./SectionBar";
+export { LabelledSection } from "./LabelledSection";
 export { PageBar, SubBar, BackLink } from "./PageBar";
 export { AddRow } from "./AddRow";
 export { TextLink } from "./TextLink";

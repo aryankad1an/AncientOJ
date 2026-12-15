@@ -2,43 +2,38 @@ import {
   Block,
   CodePane,
   Constraints,
+  LabelledSection,
   RichLine,
   RichText,
-  SectionBar,
 } from "./ui";
 import { ProblemHead } from "./ProblemHead";
 import { type FullProblem } from "@/lib/content";
 
-/** The problem as it reads without an editor. */
+/** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({ problem }: { problem: FullProblem }) {
   return (
-    <article>
+    <article className="pst">
       <Block>
         <ProblemHead problem={problem} />
       </Block>
 
-      <SectionBar label="Statement" />
-      <Block>
+      <LabelledSection label="Statement">
         <RichText blocks={problem.statement} />
-      </Block>
+      </LabelledSection>
 
-      <SectionBar label="Input" />
-      <Block>
+      <LabelledSection label="Input">
         <RichText blocks={problem.input} />
-      </Block>
+      </LabelledSection>
 
-      <SectionBar label="Output" />
-      <Block>
+      <LabelledSection label="Output">
         <RichText blocks={problem.output} />
-      </Block>
+      </LabelledSection>
 
-      <SectionBar label="Constraints" meta={`${problem.constraints.length}`} />
-      <Block>
+      <LabelledSection label="Constraints" meta={problem.constraints.length}>
         <Constraints lines={problem.constraints} />
-      </Block>
+      </LabelledSection>
 
-      <SectionBar label="Samples" meta={`${problem.samples.length}`} />
-      <Block>
+      <LabelledSection label="Samples" meta={problem.samples.length}>
         <div className="samples">
           {problem.samples.map((s) => (
             <div key={s.id} className="sample">
@@ -50,24 +45,20 @@ export function ProblemStatement({ problem }: { problem: FullProblem }) {
             </div>
           ))}
         </div>
-      </Block>
+      </LabelledSection>
 
       {problem.notes && (
-        <>
-          <SectionBar label="Notes" />
-          <Block>
-            <RichText blocks={problem.notes} />
-          </Block>
-        </>
+        <LabelledSection label="Notes">
+          <RichText blocks={problem.notes} />
+        </LabelledSection>
       )}
 
       {/* an archive that does not say where a problem came from is not an archive */}
-      <SectionBar label="Source" />
-      <Block>
+      <LabelledSection label="Source">
         <p className="psrc">
           <RichLine spans={problem.origin} />
         </p>
-      </Block>
+      </LabelledSection>
     </article>
   );
 }

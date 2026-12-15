@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLine, ChatLog, CodePane, Count, countText, Feed, FeedMore, FeedRow, Segmented } from "@/components/ui";
+import { ChatLine, ChatLog, CodePane, Count, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -127,5 +127,14 @@ describe("a numbered code pane", () => {
     expect(container.querySelector(".cpane__body")).toHaveTextContent(/^3 1 2 3$/);
     await userEvent.click(screen.getByRole("button", { name: "copy" }));
     expect(writeText).toHaveBeenCalledWith("3\n1 2 3\n");
+  });
+});
+
+describe("a labelled section", () => {
+  it("is a heading over its text, and says a count of none rather than dropping it", () => {
+    render(<LabelledSection label="Samples" meta={0}><p>body</p></LabelledSection>);
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent(/^Samples0$/);
+    expect(heading.closest("section")).toContainElement(screen.getByText("body"));
   });
 });
