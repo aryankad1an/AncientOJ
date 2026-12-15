@@ -463,7 +463,10 @@ export function MarkdownEditor({
               aria-multiline="true"
               aria-label={label}
               data-ph={blocks.length === 1 ? placeholder : undefined}
+              // misspellings are underlined, never changed: the system's autocorrect
+              // would make a lone "i" an "I", and a handle or a term something else
               spellCheck
+              autoCorrect="off"
               onInput={(e) => {
                 const ev = e.nativeEvent as InputEvent;
                 if (ev.isComposing) return;

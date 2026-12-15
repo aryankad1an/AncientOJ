@@ -61,3 +61,12 @@ describe("a quote in the editor", () => {
     expect(ed.source()).toBe("words\n");
   });
 });
+
+describe("the editor's text", () => {
+  it("is left as written: misspellings are underlined, never corrected", () => {
+    open("so i think");
+    const live = document.querySelector(".mde__doc [contenteditable=true]");
+    expect(live).toHaveAttribute("autocorrect", "off");
+    expect(live).toHaveAttribute("spellcheck", "true");
+  });
+});

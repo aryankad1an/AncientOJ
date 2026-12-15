@@ -165,6 +165,7 @@ export function MarkdownSource({
         aria-label={label}
         data-ph={placeholder}
         spellCheck={false}
+        autoCorrect="off"
         onInput={(e) => {
           const ev = e.nativeEvent as InputEvent;
           if (ev.isComposing) return;

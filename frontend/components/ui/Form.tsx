@@ -106,6 +106,7 @@ export function TextField({
     <input
       className={cx("frm__in", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
+      autoCorrect="off"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
@@ -166,6 +167,8 @@ export function TextArea({
     <textarea
       className={cx("frm__in frm__in--area", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
+      // underlined, never changed: autocorrect would make a lone "i" an "I"
+      autoCorrect="off"
       rows={rows}
       value={value}
       onChange={(e) => onChange(e.target.value)}

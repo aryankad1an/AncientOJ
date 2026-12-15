@@ -42,6 +42,11 @@ const says = () => document.querySelector("[role=status].mono.dim")?.textContent
 describe("a new entry", () => {
   beforeEach(() => visit("/blog/new"));
 
+  it("leaves a title as written: the system's autocorrect is off", async () => {
+    await opened();
+    expect(title()).toHaveAttribute("autocorrect", "off");
+  });
+
   it("says only which part is missing", async () => {
     await opened();
     expect(screen.getByText("title missing · body missing")).toBeInTheDocument();

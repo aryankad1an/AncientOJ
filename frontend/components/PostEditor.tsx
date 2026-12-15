@@ -195,6 +195,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
                 ref={fitTitle}
                 className="desk__title"
                 rows={1}
+                autoCorrect="off"
                 value={draft.title}
                 onChange={(e) => {
                   patch({ title: e.target.value.replace(/\s*\n\s*/g, " ") });
