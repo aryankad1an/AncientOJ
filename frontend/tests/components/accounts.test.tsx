@@ -441,7 +441,7 @@ describe("Masthead", () => {
     expect(links.map(name)).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Inbox", "Profile, ann"]);
     expect(mine(links)).toEqual(["Inbox", "Profile, ann"]);
     // signed in, the profile link shows you: your handle, as you spell it
-    expect(links.at(-1)!.querySelector(".you__handle")).toHaveTextContent(/^ann$/);
+    expect(links.at(-1)).toHaveTextContent(/^ann$/);
   });
 });
 

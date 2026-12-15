@@ -468,12 +468,11 @@ pre.pipe__out {
 }
 .mobnav a:not([data-mine]) + a[data-mine] { margin-left: 9px; }
 
-/* signed in, the profile link is you: a small square picture and your handle
-   as you spell it, not shouted in the labels' capitals */
-.you { display: inline-flex; align-items: center; gap: 8px; }
-.you .avatar { display: grid; }
-.you .avatar__ini { font-family: var(--font-sans), system-ui, sans-serif; letter-spacing: 0; }
-.you__handle {
+/* signed in, the profile link is you: your handle as you spell it, not
+   shouted in the labels' capitals */
+.you {
+  display: inline-block;
+  vertical-align: bottom;
   max-width: 16ch;
   overflow: hidden;
   text-overflow: ellipsis;

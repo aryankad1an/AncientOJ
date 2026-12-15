@@ -21,8 +21,7 @@ export function Avatar({
         // eslint-disable-next-line @next/next/no-img-element
         <img className="avatar__img" src={src} alt="" width={size} height={size} />
       ) : (
-        // a small one still has to be read: its letters stop shrinking at 9px
-        <span className="avatar__ini" style={{ fontSize: Math.max(9, size * 0.3) }}>
+        <span className="avatar__ini" style={{ fontSize: size * 0.3 }}>
           {initials}
         </span>
       )}
