@@ -1,6 +1,7 @@
 """What is stored."""
 
 from datetime import date, datetime
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -298,4 +299,24 @@ class CodeTemplate(Base):
         Index(
             "uq_code_templates_name", "user_id", "language", text("lower(name)"), unique=True
         ),
+    )
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="RESTRICT"))
+    request_id: Mapped[UUID]
+    at: Mapped[datetime] = mapped_column(Moment)
+    language: Mapped[str] = mapped_column(String(16))
+    source: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(String(16))
+    report: Mapped[dict] = mapped_column(JSONB)
+
+    __table_args__ = (
+        Index("uq_submission_request", "user_id", "request_id", unique=True),
+        Index("ix_submission_profile", "user_id", "at", "id"),
+        Index("ix_submission_problem", "user_id", "problem_id", "at", "id"),
     )

@@ -8,7 +8,7 @@ import httpx
 from app.core.config import settings
 from app.core.errors import Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
-from app.services import problems
+from app.services import problems, submissions
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CHECKERS = {"exact", "tokens"}
@@ -45,11 +45,32 @@ def judge(body: dict) -> dict:
                 r.raise_for_status()
                 got = r.json()
                 if got["status"] == "done":
+                    _validate(got, body["tests"])
                     return got
                 time.sleep(POLL_S)
+    except (KeyError, TypeError, ValueError):
+        raise Unavailable("Judge unavailable. Try again shortly.") from None
     except (httpx.TransportError, httpx.HTTPStatusError):
         raise Unavailable("the judge is not running; try again shortly") from None
     raise Unavailable("the judge took too long; try again shortly")
+
+
+def _validate(result: dict, tests: list[dict]) -> None:
+    """Only complete, matching jobs are eligible for a verdict."""
+    cases = result.get("cases")
+    error = Unavailable("Judge unavailable. Try again shortly.")
+    if result.get("broken") or not isinstance(cases, list):
+        raise error
+    if result.get("verdict") == "CE" and not cases:
+        return
+    severity = ["AC", "WA", "TLE", "MLE", "RE"]
+    if len(cases) != len(tests):
+        raise error
+    for case, test in zip(cases, tests):
+        if case["id"] != test["id"] or case["verdict"] not in severity:
+            raise error
+    if max((c["verdict"] for c in cases), key=severity.index) != result.get("verdict"):
+        raise error
 
 
 def _terms(db, problem_code: str, language: str):
@@ -79,28 +100,40 @@ def _case(c: dict, **shown) -> CaseOut:
     )
 
 
+def _preview(value: str | None) -> str | None:
+    # Program output may contain NUL. JSONB cannot store that character.
+    return _clip(value.replace("\x00", "␀")) if value is not None else None
+
+
 def _tested(c: dict, test) -> CaseOut:
-    # the judge sends only the start of what was printed, and marks the cut the same way
+    if not test.sample:
+        return _case(c)
     return _case(c, input=_clip(test.input), expected=_clip(test.answer),
-                 output=c.get("output"), message=c.get("message"))
+                 output=_preview(c.get("output")), message=_preview(c.get("message")))
 
 
 def run(db, form: RunIn) -> RunOut:
-    """The source on the cases sent: the samples, or the solver's own input."""
-    _, terms = _terms(db, form.problem, form.language)
+    """Use the published samples or just the supplied custom input."""
+    problem, terms = _terms(db, form.problem, form.language)
     if not form.cases:
         raise Unprocessable("there is nothing to run it on")
     sent = {c.id: c for c in form.cases}
     if len(sent) != len(form.cases):
         raise Unprocessable("two cases have the same id")
-    got = judge(
-        {**terms, "source": form.source,
-         "tests": [{"id": c.id, "input": c.input, "answer": c.expected} for c in form.cases]}
-    )
+    if CUSTOM in sent:
+        if len(sent) != 1:
+            raise Unprocessable("run custom input separately")
+        tests = [{"id": CUSTOM, "input": sent[CUSTOM].input, "answer": ""}]
+    else:
+        tests = [{"id": t.name, "input": t.input, "answer": t.answer}
+                 for t in problems.tests_of(db, problem) if t.sample]
+        if not tests:
+            raise Unprocessable("this problem has no samples")
+    db.commit()
+    got = judge({**terms, "source": form.source, "tests": tests})
     cases = []
-    for c in got["cases"]:
-        s = sent[c["id"]]
-        case = _case(c, input=s.input, expected=None if s.id == CUSTOM else s.expected,
+    for c, test in zip(got["cases"], tests):
+        case = _case(c, input=test["input"], expected=None if c["id"] == CUSTOM else test["answer"],
                      output=c.get("output"), message=c.get("message"))
         if c["id"] == CUSTOM and case.verdict in ("AC", "WA"):
             case.verdict = "EX"
@@ -112,27 +145,25 @@ def run(db, form: RunIn) -> RunOut:
     return RunOut(id=got["id"], verdict=verdict, cases=cases, message=got.get("message"))
 
 
-def submit(db, form: SubmitIn) -> SubmissionOut:
+def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
     """The source on every test the problem has, the samples first."""
+    at = datetime.now(timezone.utc)
     p, terms = _terms(db, form.problem, form.language)
     tests = problems.tests_of(db, p)
     if not tests:
         raise Unprocessable("this problem has no tests yet")
-    by_id = {str(t.position): t for t in tests}
+    old = submissions.previous(db, user_id, form, p)
+    if old is not None:
+        return old
+    db.commit()
     got = judge(
         {**terms, "source": form.source,
          "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
     )
-    return SubmissionOut(
-        id=got["id"],
-        problem=p.code,
-        language=form.language,
-        verdict=got["verdict"],
-        failed_on=got.get("failedOn"),
-        ms=got["ms"],
-        memory_kb=got["memoryKb"],
-        at=datetime.now(timezone.utc),
-        # every test shows its input, its answer and what was printed, as the samples do
-        cases=[_tested(c, by_id[c["id"]]) for c in got["cases"]],
-        message=got.get("message"),
+    return submissions.save(
+        db, user_id, form, p, at, got["verdict"],
+        failedOn=next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
+        ms=got["ms"], memoryKb=got["memoryKb"],
+        cases=[_tested(c, t).model_dump(by_alias=True) for c, t in zip(got["cases"], tests)],
+        message=_preview(got.get("message")) if got["verdict"] == "CE" else None,
     )

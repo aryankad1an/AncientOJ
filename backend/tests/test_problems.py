@@ -1,6 +1,7 @@
 """The problemset: problems kept and served, and solutions judged through the API."""
 
 import json
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.errors import Refusal
-from app.models.tables import ProblemTest, User
+from app.models.tables import ProblemTest, Submission, User
 from app.services import judging, problems, testgen
 
 PEOPLE = {
@@ -264,20 +265,20 @@ def test_judging_is_for_members(seed, anon):
 
 
 @pytest.mark.parametrize("language", ["python3", "java17", "rust"])
-def test_a_run_is_judged_on_the_cases_sent_under_the_problems_terms(seed, ann, fake, language):
+def test_a_run_uses_the_stored_samples_even_if_the_client_changes_an_answer(seed, ann, fake, language):
     judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "WA"}], "WA"))
     got = ann.post("/run", json=run_body(("1", "1 2", "3"), ("2", "2 2", "5"), language=language)).json()
     assert judge.sent == {
         "language": language, "timeMs": 1000, "memoryMb": 64, "checker": {"kind": "tokens"},
         "source": SRC,
-        "tests": [{"id": "1", "input": "1 2", "answer": "3"}, {"id": "2", "input": "2 2", "answer": "5"}],
+        "tests": [{"id": "1", "input": "1 2", "answer": "3"}, {"id": "2", "input": "2 2", "answer": "4"}],
     }
     assert judge.polls == 3
     assert got == {
         "id": "J1", "verdict": "WA",
         "cases": [
             {"id": "1", "verdict": "AC", "ms": 5, "memoryKb": 900, "input": "1 2", "expected": "3", "output": "out"},
-            {"id": "2", "verdict": "WA", "ms": 5, "memoryKb": 900, "input": "2 2", "expected": "5", "output": "out"},
+            {"id": "2", "verdict": "WA", "ms": 5, "memoryKb": 900, "input": "2 2", "expected": "4", "output": "out"},
         ],
     }
 
@@ -292,36 +293,41 @@ def test_own_input_shows_what_it_printed_unless_it_failed(seed, ann, fake, judge
     assert got["cases"][0]["output"] == "out"
 
 
-def test_a_submission_is_judged_on_every_test_and_shows_each_one(seed, ann, db, fake, tmp_path):
+def submission(source=SRC):
+    return {"problem": "p001", "language": "cpp20", "source": source, "requestId": str(uuid4())}
+
+
+def test_a_submission_only_exposes_comparisons_for_samples(seed, ann, anon, db, fake, tmp_path):
     (tmp_path / "h.in").write_text("8 8")
     (tmp_path / "h.ans").write_text("16")
     problems.add_tests(db, "p001", tmp_path)
     judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"},
                             {"verdict": "RE", "message": "stderr: 8 8"}], "RE", failedOn=3))
-    got = ann.post("/submissions", json={"problem": "p001", "language": "cpp20", "source": SRC}).json()
+    got = ann.post("/submissions", json=submission()).json()
     assert [(t["id"], t["input"]) for t in judge.sent["tests"]] == [("1", "1 2"), ("2", "2 2"), ("3", "8 8")]
     assert got["problem"] == "AOJ-P001"
     assert (got["verdict"], got["failedOn"], got["ms"], got["memoryKb"]) == ("RE", 3, 5, 900)
-    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900, "input": "8 8",
-                               "expected": "16", "output": "out", "message": "stderr: 8 8"}
+    assert anon.get("/submissions/" + got["id"]).json() == got
+    report = anon.get(f"/submissions/{got['id']}/report").json()
+    assert report == {k: got[k] for k in ("cases", "failedOn", "ms", "memoryKb", "message")}
+    assert db.scalar(select(Submission.report))["cases"][2] == got["cases"][2]
+    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900}
 
 
-def test_a_long_test_shows_its_start_cut_at_a_line(seed, ann, db, fake, tmp_path):
+def test_a_long_public_sample_has_a_bounded_preview(seed, ann, fake):
     big = "\n".join("9" * 9 for _ in range(judging.SHOWN))
-    (tmp_path / "big.in").write_text(big)
-    (tmp_path / "big.ans").write_text("0")
-    problems.add_tests(db, "p001", tmp_path)
-    fake(FakeJudge([{"verdict": "AC"}] * 3, "AC"))
-    shown = ann.post("/submissions", json={"problem": "p001", "language": "cpp20",
-                                            "source": SRC}).json()["cases"][2]["input"]
-    head, more = shown.rsplit("\n", 1)
+    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "0"),))})
+    fake(FakeJudge([{"verdict": "AC", "output": "abc\x00def"}], "AC"))
+    case = ann.post("/submissions", json=submission("x")).json()["cases"][0]
+    assert case["output"] == "abc␀def"
+    head, more = case["input"].rsplit("\n", 1)
     assert more == "…"
     assert len(head) <= judging.SHOWN and big.startswith(head + "\n")
 
 
 def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
     fake(FakeJudge([], "CE", message="main.cpp:1: error"))
-    got = ann.post("/submissions", json={"problem": "p001", "language": "cpp20", "source": "x"}).json()
+    got = ann.post("/submissions", json=submission("x")).json()
     assert (got["verdict"], got["message"], got["cases"]) == ("CE", "main.cpp:1: error", [])
 
 
@@ -331,6 +337,9 @@ def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
         (run_body(("1", "", ""), language="unknown"), "the judge does not run unknown yet"),
         (run_body(("1", "", ""), problem="p002"), "this problem's checker (real numbers) is not on the judge yet"),
         (run_body(), "there is nothing to run it on"),
+        (run_body(("custom", "", ""), ("1", "", "")), "run custom input separately"),
+        ({"problem": "p001", "language": "cpp20", "source": SRC},
+         "Reload the page before submitting public code."),
         (run_body(("1", "", ""), ("1", "", "")), "two cases have the same id"),
         ({"problem": "p003", "language": "cpp20", "source": SRC}, "this problem has no tests yet"),
     ],
@@ -369,3 +378,70 @@ def test_a_judgement_that_never_ends_is_given_up_on(seed, ann, fake, monkeypatch
     monkeypatch.setattr(settings, "judge_wait_s", 0.05)
     r = ann.post("/run", json=run_body(("1", "1 2", "3")))
     assert (r.status_code, r.json()["detail"]) == (503, "the judge took too long; try again shortly")
+
+
+def test_public_history_follows_the_member_and_keeps_exact_source(seed, ann, anon, bob, fake):
+    fake(FakeJudge([], "CE", message="error"))
+    body = submission("   int x;\n\n")
+    saved = ann.post("/submissions", json=body).json()
+    assert saved["source"] == body["source"]
+    assert ann.patch("/profile", json={"username": "renamed", "firstName": "A",
+                                       "lastName": "", "bio": ""}).status_code == 200
+    seed(**{"AOJ-P001": doc("AOJ-P001")})
+    history = anon.get("/profiles/renamed/submissions").json()
+    assert history == ann.get("/problems/p001/submissions").json()
+    assert history["items"] == [{k: saved[k] for k in ("id", "title", "problem", "at", "language", "verdict")}]
+    assert anon.get("/submissions/" + saved["id"]).json() == saved
+    assert anon.get(f"/submissions/{saved['id']}/source").json() == body["source"]
+    assert anon.get("/problems/p001/submissions").status_code == 401
+    assert bob.get("/problems/p001/submissions").json()["items"] == []
+    lookup = "/submissions/requests/" + body["requestId"]
+    assert ann.get(lookup).json() == saved
+    assert bob.get(lookup).status_code == 404
+
+
+def test_replay_is_distinct_from_another_intentional_submission(seed, ann, fake):
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    body = submission()
+    saved = ann.post("/submissions", json=body).json()
+    judge.refuse = (503, "busy")
+    assert ann.post("/submissions", json=body).json() == saved
+    assert ann.post("/submissions", json={**body, "source": "different"}).status_code == 409
+    judge.refuse = None
+    assert ann.post("/submissions", json=submission()).json()["id"] != saved["id"]
+
+
+def test_new_submissions_do_not_shift_the_next_page(seed, ann, fake, monkeypatch):
+    monkeypatch.setattr("app.services.submissions.PAGE", 2)
+    fake(FakeJudge([], "CE"))
+    path = "/profiles/ann/submissions"
+    ids = [ann.post("/submissions", json=submission()).json()["id"] for _ in range(3)]
+    page = ann.get(path).json()
+    assert [r["id"] for r in page["items"]] == ids[:0:-1]
+    ann.post("/submissions", json=submission())
+    rest = ann.get(path, params={"before": page["next"]}).json()
+    assert [r["id"] for r in rest["items"]] == ids[:1]
+    assert rest["next"] is None
+
+
+def test_practice_and_failed_jobs_never_publish(seed, ann, fake):
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    assert ann.post("/run", json=run_body(("1", "", ""))).status_code == 200
+    judge.more["broken"] = True
+    assert ann.post("/submissions", json=submission()).status_code == 503
+    assert ann.get("/profiles/ann/submissions").json()["items"] == []
+
+
+def test_failed_commit_never_confirms_a_save(seed, ann, fake, monkeypatch):
+    from sqlalchemy.orm import Session
+    original = Session.commit
+
+    def reject(self):
+        if self.scalar(select(Submission.id)):
+            raise IntegrityError("write", {}, Exception())
+        original(self)
+
+    fake(FakeJudge([], "CE"))
+    monkeypatch.setattr(Session, "commit", reject)
+    assert ann.post("/submissions", json=submission()).status_code == 503
+    assert ann.get("/profiles/ann/submissions").json()["items"] == []

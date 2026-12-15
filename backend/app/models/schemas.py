@@ -3,6 +3,7 @@
 import re
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -326,7 +327,7 @@ class FullProblemOut(ProblemOut):
 Source = Annotated[str, AfterValidator(_storable)]
 
 
-class SubmitIn(Wire):
+class SolutionIn(Wire):
     problem: text(1, 16)
     language: text(1, 16)
     source: Source
@@ -338,7 +339,11 @@ class CaseIn(Wire):
     expected: Source
 
 
-class RunIn(SubmitIn):
+class SubmitIn(SolutionIn):
+    request_id: UUID | None = None
+
+
+class RunIn(SolutionIn):
     cases: list[CaseIn]
 
 
@@ -386,16 +391,29 @@ class RunOut(Sparse):
     message: str | None = None
 
 
-class SubmissionOut(Wire):
+class SubmissionSummary(Wire):
+    title: str
+    at: Iso
     id: str
     problem: str
     language: str
     verdict: str
+
+
+class SubmissionPage(Wire):
+    items: list[SubmissionSummary]
+    next: str | None
+
+
+class SubmissionReport(Wire):
     # null when every test passed
     failed_on: int | None
     ms: int
     memory_kb: int
-    at: Iso
     cases: list[CaseOut]
     # what the compiler said, on CE
     message: str | None = None
+
+
+class SubmissionOut(SubmissionSummary, SubmissionReport):
+    source: str
