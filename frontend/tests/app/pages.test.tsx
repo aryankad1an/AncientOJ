@@ -1,5 +1,5 @@
 /** What each page does with what the API answers: something, nothing there, or no answer. */
-import { isValidElement } from "react";
+import { isValidElement, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import Blog from "@/app/blog/page";
@@ -11,6 +11,7 @@ import SignIn from "@/app/signin/page";
 import SignUp from "@/app/signup/page";
 import Edu from "@/app/edu/[[...rest]]/page";
 import Labs from "@/app/labs/[[...rest]]/page";
+import { Labs as LabsApp } from "@/components/labs";
 import Orgs from "@/app/orgs/[[...rest]]/page";
 import Problemset from "@/app/problemset/page";
 import ProblemPage, { generateMetadata as problemMeta } from "@/app/problemset/[code]/page";
@@ -335,10 +336,15 @@ describe("the problemset", () => {
   });
 });
 
-it.each([["Labs", Labs], ["Edu", Edu], ["Organisations", Orgs]])(
+it.each([["Edu", Edu], ["Organisations", Orgs]])(
   "%s is under construction, and asks for nothing",
   (section, Page) => {
     expect(Page()).toMatchObject({ type: UnderConstruction, props: { section } });
     expect(api.asked).toEqual([]);
   },
 );
+
+it("Labs is the same page for everybody: who is signed in is read in the browser", () => {
+  expect(Labs()).toMatchObject({ type: Suspense, props: { children: { type: LabsApp } } });
+  expect(api.asked).toEqual([]);
+});

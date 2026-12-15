@@ -1,7 +1,9 @@
 # backend
 
-FastAPI and Postgres: accounts, the blog, and profiles. The browser never calls it directly; the
-Next.js site forwards `/api/*` here.
+FastAPI and Postgres: accounts, the blog, profiles, the problemset and submissions. The browser
+never calls it directly; the Next.js site forwards `/api/*` here. It sends runs and submissions to
+the judge (`JUDGE_URL`), and passes a member's `/labs/*` calls on to the labs service (`LABS_URL`,
+vouching for them with `LABS_KEY`). Publishing a Labs project is its own: it writes the problem.
 
     ./run.sh                        venv, database, migrations, starting content, then the API on :8000
     ./db.sh start | stop            the project's own Postgres: data in .pgdata, port 5433
@@ -23,7 +25,8 @@ Needs Python 3.12 and a Postgres install (any since 14). Postgres can be somewhe
     .venv/bin/python -m app.cli feature CODE [--off]   put an entry on the home page, or take it off
     .venv/bin/python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
     .venv/bin/python -m app.cli operator HANDLE [--off]
-                                                       let somebody feature and pin from the site
+                                                       let somebody feature and pin from the site,
+                                                       and approve problems published from Labs
     .venv/bin/python -m app.cli testers [COUNT]        make tester_001 … (300 unless told): accounts to
                                                        mention while trying things out; nobody can sign in
     .venv/bin/python -m app.cli testers --off          remove them all
