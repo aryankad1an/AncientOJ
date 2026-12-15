@@ -128,10 +128,14 @@ export function paintLive(el: HTMLElement, src: string) {
   el.replaceChildren();
   el.toggleAttribute("data-empty", src === "");
 
-  src.split("\n").forEach((line, i) => {
+  const lines = src.split("\n");
+  lines.forEach((line, i) => {
     const kind = kinds[i];
     const div = node("div", "lv");
     div.dataset.k = kind;
+    // a blank line between two lines of prose ends a block: drawn as the gap
+    // between blocks, so a page open at once (after select all) is spaced as it reads
+    if (kind === "p" && line.trim() === "" && i > 0 && i < lines.length - 1) div.dataset.gap = "";
 
     if (kind === "fence" || kind === "code" || kind === "table" || (kind === "math" && !line.trim().startsWith("$$"))) {
       if (line) div.append(line);

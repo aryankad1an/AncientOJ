@@ -3470,15 +3470,38 @@ pre.pipe__out {
   overflow-x: auto;
 }
 
-.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):first-child {
+/* the panel's edges: where it starts and ends, first in the block or among others after select all */
+.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):is(:first-child, .lv:not([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]) + *) {
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
 
-.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):last-child {
+.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):is(:last-child, :has(+ .lv:not([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]))) {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
+
+/*
+ * A blank line that ends a block, in a block holding several (after select
+ * all, or Enter on an empty line), is the gap the page leaves between blocks,
+ * by the same rules as .mde__doc above: 14px, 18px by a quote or a panel,
+ * 30/24/20 above a heading by its level, 10 under one. Where the caret sits
+ * alone it stays a whole line, to be typed on.
+ */
+.lv[data-gap]:is(:not([data-on]), .lv[data-on] + *) {
+  --gap: 14px;
+  height: var(--gap);
+  min-height: 0;
+  line-height: var(--gap);
+  overflow: hidden;
+}
+
+.lv[data-gap]:is(.lv:is([data-k="quote"], [data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]) + *, :has(+ .lv:is([data-k="quote"], [data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]))) { --gap: 18px; }
+.lv[data-gap]:has(+ .lv[data-k="h2"]) { --gap: 30px; }
+.lv[data-gap]:has(+ .lv[data-k="h3"]) { --gap: 24px; }
+.lv[data-gap]:has(+ .lv[data-k="h4"]) { --gap: 20px; }
+.lv[data-gap]:is(.lv:is([data-k="h2"], [data-k="h3"], [data-k="h4"]) + *) { --gap: 10px; }
+.lv[data-gap] + .lv[data-gap] { --gap: 0px; }
 
 /* the fence lines are marks too: dimmed, never hidden, since they hold the block open */
 .lv[data-k="fence"] { color: var(--ink-30); }

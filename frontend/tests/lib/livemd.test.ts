@@ -56,3 +56,13 @@ describe("code in the live editor", () => {
     expect(el.textContent).toBe("say `` `x` `` now");
   });
 });
+
+describe("a blank line in the live editor", () => {
+  it("is a gap between blocks only where it parts two lines of prose", () => {
+    const el = document.createElement("div");
+    paintLive(el, "\n# One\n\ntwo\n\n\n```\na\n\nb\n```\n");
+    const gaps = [...el.children].map((l, i) => ((l as HTMLElement).dataset.gap === undefined ? "" : i)).filter((i) => i !== "");
+    // not the leading or trailing line, which are typed on, nor the one inside the code
+    expect(gaps).toEqual([2, 4, 5]);
+  });
+});
