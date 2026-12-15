@@ -2,10 +2,13 @@
 
 ## Tables (migration 0006)
 - `problems`:
-  - `id`, `code` (unique), `title`, `difficulty`, `tags text[]`, `author`
-    (the seed handle), `org?`, `added date`, `solved`, `acceptance`;
+  - `id`, `code` (unique), `title`, `difficulty`, `tags text[]`,
+    `author_id` (foreign key to users, `RESTRICT`), `org?`, `added date`,
+    `solved`, `acceptance`;
   - `time_ms`, `memory_mb`, `checker jsonb`;
   - `doc jsonb`: origin, statement, input, output, constraints and notes.
+- `problem_coauthors`: `problem_id` (foreign key, cascading), `user_id` (foreign
+  key to users, `RESTRICT`), `position`.
 - `problem_tests`: `id`, `problem_id` (foreign key, cascading),
   `position`, `sample bool`, `name`, `input`, `answer`, `note`. It is unique on
   `(problem_id, position)`.
@@ -28,11 +31,16 @@ Refusals:
 - 503 when the judge is unreachable, or still not done after 10 minutes.
 
 ## Services
-- `problems.load_seed(db) -> int` upserts by code, replaces the samples, and
+- `problems.setters(db, handles) -> {handle: User}` finds each setter by
+  `archive_handle`. One that is missing is made from `seed/people.json`, with no
+  password. Refusals: 422 when they are not in that file; 409 when somebody
+  else's account has the handle.
+- `problems.load_seed(db) -> int` calls `setters` first, then upserts by code, replaces the samples, and
   keeps any tests that are not samples.
 - `problems.add_tests(db, code, folder) -> int` appends `*.in` files paired
   with `*.ans`, in name order, as tests that are not samples.
-- `problems.listing(db)`, `problems.full(db, code)`.
+- `problems.listing(db)`, `problems.full(db, code)`. These give the author and
+  coauthors by their current handles.
 - `judging.run(db, member, RunIn) -> RunResult`, `judging.submit(db, member,
   SubmitIn) -> Submission`. Both call `judge_client.judge(body) -> dict`, which
   POSTs to the judge, then GETs every 150 ms until `status` is done. It uses

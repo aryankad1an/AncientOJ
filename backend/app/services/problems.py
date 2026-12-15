@@ -2,16 +2,18 @@
 
 import json
 import re
-from datetime import date
+from collections import defaultdict
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import BACKEND
-from app.core.errors import NotFound, Unprocessable
+from app.core.errors import Conflict, NotFound, Unprocessable
 from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, SampleOut
-from app.models.tables import Problem, ProblemTest
+from app.models.tables import Problem, ProblemCoauthor, ProblemTest, User
+from app.services import accounts
 
 SEED = BACKEND / "seed"
 
@@ -39,34 +41,60 @@ def tests_of(db: Session, problem: Problem) -> list[ProblemTest]:
     )
 
 
-def row(p: Problem) -> ProblemOut:
-    return ProblemOut(
-        code=p.code,
-        title=p.title,
-        difficulty=p.difficulty,
-        tags=p.tags,
-        author=p.author,
-        coauthors=p.coauthors,
-        org=p.org,
-        added=p.added,
-        solved=p.solved,
-        acceptance=p.acceptance,
+def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:
+    """Each problem's coauthors, by their handles as they are now, in the order named."""
+    named = defaultdict(list)
+    rows = db.execute(
+        select(ProblemCoauthor.problem_id, User.handle)
+        .join(User, User.id == ProblemCoauthor.user_id)
+        .where(ProblemCoauthor.problem_id.in_(ids))
+        .order_by(ProblemCoauthor.position)
     )
+    for pid, handle in rows:
+        named[pid].append(handle)
+    return named
+
+
+def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
+    """The list's lines. Setters go by their handle now: a rename follows them here."""
+    co = _coauthors(db, [p.id for p, _ in problems])
+    return [
+        ProblemOut(
+            code=p.code,
+            title=p.title,
+            difficulty=p.difficulty,
+            tags=p.tags,
+            author=author,
+            coauthors=co[p.id],
+            org=p.org,
+            added=p.added,
+            solved=p.solved,
+            acceptance=p.acceptance,
+        )
+        for p, author in problems
+    ]
+
+
+def _with_author(query):
+    return query.add_columns(User.handle).join(User, User.id == Problem.author_id)
 
 
 def listing(db: Session) -> list[ProblemOut]:
-    return [row(p) for p in db.scalars(select(Problem).order_by(Problem.code))]
+    return _rows(db, list(db.execute(_with_author(select(Problem)).order_by(Problem.code))))
 
 
 def full(db: Session, code: str) -> FullProblemOut:
-    p = find(db, code)
+    got = db.execute(_with_author(select(Problem)).where(Problem.code == code_of(code))).first()
+    if got is None:
+        raise NotFound("there is no such problem")
+    p = got[0]
     samples = [
         SampleOut(id=t.name, input=t.input, output=t.answer, note=t.note)
         for t in tests_of(db, p)
         if t.sample
     ]
     return FullProblemOut(
-        **row(p).model_dump(),
+        **_rows(db, [tuple(got)])[0].model_dump(),
         origin=p.doc.get("origin", []),
         limits=LimitsOut(time_ms=p.time_ms, memory_mb=p.memory_mb),
         checker=p.checker,
@@ -82,11 +110,48 @@ def full(db: Session, code: str) -> FullProblemOut:
 DOC = ("origin", "statement", "input", "output", "constraints", "notes")
 
 
+def _day(s: str) -> datetime:
+    return datetime.combine(date.fromisoformat(s), time(12), timezone.utc)
+
+
+def setters(db: Session, handles: set[str], seed: Path = SEED) -> dict[str, User]:
+    """The account of each person the seed names as a setter, made if it is not there yet.
+    A made one has no password: it is somebody to credit and to link to, not to sign in as."""
+    people = {p["handle"]: p for p in json.loads((seed / "people.json").read_text())["items"]}
+    found = {
+        u.archive_handle: u
+        for u in db.scalars(select(User).where(User.archive_handle.in_(handles)))
+    }
+    for h in sorted(handles - found.keys()):
+        if h not in people:
+            raise Unprocessable(f"{h} sets problems in seed/ but is not in seed/people.json")
+        if accounts.by_handle(db, h) is not None:
+            raise Conflict(
+                f"{h} sets problems in seed/, but somebody else's account has that handle"
+            )
+        p = people[h]
+        first, _, last = p["name"].partition(" ")
+        joined = _day(p["joined"])
+        found[h] = User(
+            handle=h,
+            archive_handle=h,
+            first_name=first,
+            last_name=last,
+            bio=p["blurb"],
+            joined_at=joined,
+            last_seen_at=_day(p["lastVisit"]) if p.get("lastVisit") else joined,
+        )
+        db.add(found[h])
+    db.flush()
+    return found
+
+
 def load_seed(db: Session, seed: Path = SEED) -> int:
-    """Puts `seed/problems.json` and `statements.json` in, again if they are there.
-    Samples are replaced; tests added by hand stay, after them."""
+    """Puts `seed/problems.json` and `statements.json` in, again if they are there, and
+    whoever set them. Samples are replaced; tests added by hand stay, after them."""
     rows = json.loads((seed / "problems.json").read_text())
     docs = json.loads((seed / "statements.json").read_text())
+    who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
     for r in rows:
         d = docs[r["code"]]
         p = db.scalar(select(Problem).where(Problem.code == r["code"]))
@@ -96,8 +161,7 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
         p.title = r["title"]
         p.difficulty = r["difficulty"]
         p.tags = r["tags"]
-        p.author = r["author"]
-        p.coauthors = r.get("coauthors", [])
+        p.author_id = who[r["author"]].id
         p.org = r["org"]
         p.added = date.fromisoformat(r["added"])
         p.solved = r["solved"]
@@ -107,6 +171,9 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
         p.checker = d["checker"]
         p.doc = {k: d[k] for k in DOC if k in d}
         db.flush()
+        db.execute(delete(ProblemCoauthor).where(ProblemCoauthor.problem_id == p.id))
+        for i, h in enumerate(r.get("coauthors", []), 1):
+            db.add(ProblemCoauthor(problem_id=p.id, user_id=who[h].id, position=i))
 
         kept = [
             (t.name, t.input, t.answer, t.note) for t in tests_of(db, p) if not t.sample

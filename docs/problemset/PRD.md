@@ -41,6 +41,11 @@ test. That is also how the judge gets tried out.
 - T1. An operator loads the sample problems, and adds tests to one from a
   folder of `name.in` and `name.ans` files. A problem's tests are numbered
   in the order they were added.
+- T2. Whoever sets a problem, and whoever is credited beside them, always has an
+  account here, so their name links to a profile. A setter who has none yet gets
+  one when the problems are loaded, which nobody can sign in to. A setter's
+  account cannot be deleted while they have problems. When a setter renames
+  themselves, their problems show the new name.
 
 ## Not now
 Keeping submissions across a reload, "my submissions", solved marks, stopping

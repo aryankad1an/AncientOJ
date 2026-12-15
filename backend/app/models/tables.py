@@ -231,9 +231,10 @@ class Problem(Base):
     title: Mapped[str] = mapped_column(String(120))
     difficulty: Mapped[str] = mapped_column(String(16))
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
-    # the setter's handle as the archive has it; not every one has an account
-    author: Mapped[str] = mapped_column(String(24))
-    coauthors: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # an account, always: one that sets a problem cannot be deleted from under it
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
     org: Mapped[str | None] = mapped_column(String(64))
     added: Mapped[date] = mapped_column(Date)
     solved: Mapped[int] = mapped_column(server_default="0")
@@ -244,6 +245,20 @@ class Problem(Base):
     checker: Mapped[dict] = mapped_column(JSONB)
     # origin, statement, input, output, constraints, notes
     doc: Mapped[dict] = mapped_column(JSONB)
+
+
+class ProblemCoauthor(Base):
+    """Somebody credited beside a problem's author, in the order they are named."""
+
+    __tablename__ = "problem_coauthors"
+
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problems.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True, index=True
+    )
+    position: Mapped[int]
 
 
 class ProblemTest(Base):

@@ -4,9 +4,21 @@ import json
 
 import httpx
 import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
+from app.core.errors import Refusal
+from app.models.tables import User
 from app.services import judging, problems
+
+PEOPLE = {
+    "items": [
+        {"handle": "cy", "name": "Cy Twombly", "joined": "2026-01-14", "blurb": "Sets."},
+        {"handle": "di", "name": "Di", "joined": "2026-01-15", "blurb": "Also sets.",
+         "lastVisit": "2026-02-01"},
+    ]
+}
 
 
 def doc(code, checker="tokens", samples=(("1", "1 2", "3"),)):
@@ -26,7 +38,7 @@ def doc(code, checker="tokens", samples=(("1", "1 2", "3"),)):
 def row(code, **more):
     return {
         "code": code, "title": f"Problem {code}", "difficulty": "easy", "tags": ["math"],
-        "author": "ann", "org": None, "added": "2026-01-20", "solved": 3, "acceptance": 50,
+        "author": "cy", "coauthors": [], "org": None, "added": "2026-01-20", "solved": 3, "acceptance": 50,
         **more,
     }
 
@@ -35,8 +47,10 @@ def row(code, **more):
 def seed(tmp_path, db):
     """Three problems: two samples on P001, a float checker on P002, no tests on P003."""
 
-    def write(**docs):
-        rows = [row(c) for c in docs]
+    (tmp_path / "people.json").write_text(json.dumps(PEOPLE))
+
+    def write(rows=None, **docs):
+        rows = rows or [row(c) for c in docs]
         (tmp_path / "problems.json").write_text(json.dumps(rows))
         (tmp_path / "statements.json").write_text(json.dumps(docs))
         return problems.load_seed(db, tmp_path)
@@ -86,7 +100,55 @@ def test_an_input_without_its_answer_adds_nothing(seed, db, tmp_path):
 def test_the_list_is_every_problem_in_code_order(seed, anon):
     got = anon.get("/problems").json()
     assert [p["code"] for p in got] == ["AOJ-P001", "AOJ-P002", "AOJ-P003"]
-    assert got[0] == row("AOJ-P001", coauthors=[])
+    assert got[0] == row("AOJ-P001")
+
+
+def setter(db, handle):
+    db.expire_all()
+    return db.scalar(select(User).where(User.archive_handle == handle))
+
+
+def test_whoever_sets_a_problem_has_an_account_made_once_and_no_password(seed, db, anon):
+    seed([row("AOJ-P001", coauthors=["di"])], **{"AOJ-P001": doc("AOJ-P001")})
+    seed([row("AOJ-P001", coauthors=["di"])], **{"AOJ-P001": doc("AOJ-P001")})
+    assert db.scalars(select(User.handle).order_by(User.handle)).all() == ["cy", "di"]
+    di = setter(db, "di")
+    assert (di.first_name, di.last_name, di.bio, di.password_hash) == ("Di", "", "Also sets.", None)
+    assert di.last_seen_at.date().isoformat() == "2026-02-01"
+    assert anon.get("/profiles/di").status_code == 200
+
+
+def test_a_setter_goes_by_the_handle_they_have_now(seed, db, anon):
+    seed([row("AOJ-P001", coauthors=["di"])], **{"AOJ-P001": doc("AOJ-P001")})
+    cy, di = setter(db, "cy"), setter(db, "di")
+    cy.handle, di.handle = "cy2", "di2"
+    db.commit()
+    seed([row("AOJ-P001", coauthors=["di"])], **{"AOJ-P001": doc("AOJ-P001")})
+    got = anon.get("/problems/p001").json()
+    assert (got["author"], got["coauthors"]) == ("cy2", ["di2"])
+
+
+def test_a_setter_cannot_be_deleted_from_under_their_problems(seed, db):
+    seed([row("AOJ-P001", coauthors=["di"])], **{"AOJ-P001": doc("AOJ-P001")})
+    for who in ("cy", "di"):
+        with pytest.raises(IntegrityError):
+            db.execute(delete(User).where(User.archive_handle == who))
+        db.rollback()
+
+
+@pytest.mark.parametrize(
+    ("handle", "said"),
+    [
+        ("zed", "zed sets problems in seed/ but is not in seed/people.json"),
+        ("di", "di sets problems in seed/, but somebody else's account has that handle"),
+    ],
+)
+def test_problems_are_not_loaded_without_their_setter(seed, db, join, handle, said):
+    join("Di")
+    with pytest.raises(Refusal, match=said):
+        seed([row("AOJ-P009", author=handle)], **{"AOJ-P009": doc("AOJ-P009")})
+    db.rollback()
+    assert problems.listing(db)[-1].code == "AOJ-P003"
 
 
 def test_a_problem_is_its_statement_limits_checker_and_samples_by_either_code(seed, anon):
