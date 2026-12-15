@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import type { Who } from "@/lib/api";
 import { mentionAt, whoCouldBe } from "@/lib/mentions";
 
@@ -77,29 +78,35 @@ export function useMentions(put: (from: number, to: number, text: string) => voi
     return true;
   };
 
-  const menu = open && (
-    <ul
-      className="ed__ac mention"
-      role="listbox"
-      aria-label="People to mention"
-      style={{ top: open.y + 4, left: open.x }}
-    >
-      {open.people.map((w, i) => (
-        <li key={w.handle} role="option" aria-selected={i === pick} data-on={i === pick}>
-          <button
-            type="button"
-            tabIndex={-1}
-            // the editor keeps the focus, so the caret is still where the mention is
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => choose(w)}
-          >
-            <span className="ed__ac-l">@{w.handle}</span>
-            <span className="ed__ac-d dim">{`${w.firstName} ${w.lastName}`.trim()}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+  // placed by the caret on screen, so it is put in the body: a box with a
+  // transform or a container query between it and the page would otherwise be
+  // what its fixed position is measured from
+  const menu =
+    open &&
+    createPortal(
+      <ul
+        className="ed__ac mention"
+        role="listbox"
+        aria-label="People to mention"
+        style={{ top: open.y + 4, left: open.x }}
+      >
+        {open.people.map((w, i) => (
+          <li key={w.handle} role="option" aria-selected={i === pick} data-on={i === pick}>
+            <button
+              type="button"
+              tabIndex={-1}
+              // the editor keeps the focus, so the caret is still where the mention is
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(w)}
+            >
+              <span className="ed__ac-l">@{w.handle}</span>
+              <span className="ed__ac-d dim">{`${w.firstName} ${w.lastName}`.trim()}</span>
+            </button>
+          </li>
+        ))}
+      </ul>,
+      document.body,
+    );
 
   return { look, key, close, menu, open: open !== null };
 }

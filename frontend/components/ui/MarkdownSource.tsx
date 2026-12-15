@@ -3,14 +3,15 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
 import { useHistory } from "@/lib/history";
+import { useMentions } from "./MentionMenu";
 
 type Moment = { src: string; at: number };
 
 /**
  * Markdown as the editor draws the line being written, on every line at once:
  * the words styled as they read and every mark beside them, dimmed. It can be
- * typed in — Enter is a new line, a paste is plain text, ⌘Z steps back a word —
- * and hands back plain Markdown. For showing what is typed next to what it
+ * typed in — Enter is a new line, a paste is plain text, ⌘Z steps back a word,
+ * an @ offers handles as the editor does — and hands back plain Markdown. For showing what is typed next to what it
  * makes; the editor itself is `MarkdownEditor`.
  */
 export function MarkdownSource({
@@ -90,16 +91,23 @@ export function MarkdownSource({
     if (word || fresh.current) remember(sel.start - 1);
     fresh.current = false;
     redraw(node, src, sel.start, sel.end);
+    mentions.look(src, sel.start);
   };
 
-  /** Replaces the selection with `text`, as one step of undo. */
-  const insert = (node: HTMLDivElement, text: string) => {
+  /** Replaces `from`…`to` (the selection, unless said) with `text`, as one step of undo. */
+  const insert = (node: HTMLDivElement, text: string, from?: number, to?: number) => {
     const src = drawn.current ?? "";
     const sel = caretIn(node, src);
+    const [a, b] = [from ?? sel.start, to ?? sel.end];
     remember(sel.start);
     fresh.current = false;
-    redraw(node, src.slice(0, sel.start) + text + src.slice(sel.end), sel.start + text.length);
+    redraw(node, src.slice(0, a) + text + src.slice(b), a + text.length);
   };
+
+  // a handle chosen from the menu replaces what was typed of it
+  const mentions = useMentions((from, to, text) => {
+    if (el.current) insert(el.current, text, from, to);
+  });
 
   /**
    * The browser's own editing is kept to typing and deleting, as in the
@@ -126,7 +134,7 @@ export function MarkdownSource({
   };
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing || mentions.key(e)) return;
     const cmd = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     if (cmd && (key === "z" || key === "y")) {
@@ -144,31 +152,35 @@ export function MarkdownSource({
   };
 
   return (
-    // React gives it the first value as plain text, once, and never changes that
-    // child, so it never touches what lib/livemd draws over it
-    <div
-      ref={attach}
-      className="mde__live"
-      contentEditable
-      suppressContentEditableWarning
-      role="textbox"
-      aria-multiline="true"
-      aria-label={label}
-      data-ph={placeholder}
-      spellCheck={false}
-      onInput={(e) => {
-        const ev = e.nativeEvent as InputEvent;
-        if (ev.isComposing) return;
-        typed(e.currentTarget, ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
-      }}
-      // a composed word (an accent, a kana run) is drawn once it is finished
-      onCompositionEnd={(e) => typed(e.currentTarget, false)}
-      onFocus={() => (fresh.current = true)}
-      onKeyDown={keys}
-      onPaste={pasted}
-      onDrop={(e) => e.preventDefault()}
-    >
-      {first}
-    </div>
+    <>
+      {/* React gives it the first value as plain text, once, and never changes
+          that child, so it never touches what lib/livemd draws over it */}
+      <div
+        ref={attach}
+        className="mde__live"
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label={label}
+        data-ph={placeholder}
+        spellCheck={false}
+        onInput={(e) => {
+          const ev = e.nativeEvent as InputEvent;
+          if (ev.isComposing) return;
+          typed(e.currentTarget, ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
+        }}
+        // a composed word (an accent, a kana run) is drawn once it is finished
+        onCompositionEnd={(e) => typed(e.currentTarget, false)}
+        onFocus={() => (fresh.current = true)}
+        onBlur={mentions.close}
+        onKeyDown={keys}
+        onPaste={pasted}
+        onDrop={(e) => e.preventDefault()}
+      >
+        {first}
+      </div>
+      {mentions.menu}
+    </>
   );
 }

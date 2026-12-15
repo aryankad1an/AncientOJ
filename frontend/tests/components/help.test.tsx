@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HelpView } from "@/components/help/HelpView";
 import { Footer } from "@/components/Footer";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
+import { api } from "@/lib/api";
 import { helpTopic } from "@/lib/help";
+import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
 
@@ -56,6 +58,26 @@ describe("the writing help", () => {
     fireEvent.keyDown(box, { key: "z", metaKey: true });
     expect(box.textContent).toBe("Mine.");
     expect(page().textContent).toBe("Mine.");
+  });
+
+  it("offers handles on an @, as the editor does, and puts the one chosen in", async () => {
+    forgetMentions();
+    vi.spyOn(api, "users").mockResolvedValue([{ handle: "ann", firstName: "Ann", lastName: "", avatar: null }]);
+    // jsdom lays nothing out: a caret on screen for the menu to hang under
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect(40, 90, 0, 10);
+    writing();
+    const { box, page } = example("bold and italic");
+    act(() => box.focus());
+    // typed: the caret is left after the @
+    box.textContent = "Ask @";
+    getSelection()!.collapse(box.firstChild!, 5);
+    fireEvent.input(box);
+
+    await waitFor(() => expect(screen.getByRole("option")).toHaveTextContent("@ann"));
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(box.textContent).toBe("Ask @ann ");
+    expect(page().textContent).toBe("Ask @ann");
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("shows the group the address asks for, and keeps what was tried in the others", async () => {
