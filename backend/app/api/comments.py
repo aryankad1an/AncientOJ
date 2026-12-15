@@ -4,7 +4,7 @@ from fastapi import APIRouter, Path
 
 from app.api.deps import Db, Member
 from app.models.schemas import CommentEdit, CommentOut, Tally, VoteIn
-from app.services import blog
+from app.services import comments
 
 router = APIRouter(prefix="/comments", tags=["blog"])
 
@@ -13,14 +13,14 @@ Id = Annotated[int, Path(ge=1, lt=2**63)]
 
 @router.patch("/{id}")
 def edit(id: Id, form: CommentEdit, db: Db, me: Member) -> CommentOut:
-    return blog.edit_comment(db, me, id, form.body)
+    return comments.edit_comment(db, me, id, form.body)
 
 
 @router.delete("/{id}", status_code=204)
 def delete(id: Id, db: Db, me: Member) -> None:
-    blog.delete_comment(db, me, id)
+    comments.delete_comment(db, me, id)
 
 
 @router.put("/{id}/vote")
 def vote(id: Id, form: VoteIn, db: Db, me: Member) -> Tally:
-    return blog.vote_comment(db, me, id, form.value)
+    return comments.vote_comment(db, me, id, form.value)

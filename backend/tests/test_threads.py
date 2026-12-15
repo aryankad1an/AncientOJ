@@ -3,7 +3,7 @@
 import pytest
 
 from app.models.tables import User
-from app.services import blog
+from app.services import blog, comments, writing
 
 
 def say(client, entry, body="x", parent=None):
@@ -31,7 +31,7 @@ def depth(items):
     ],
 )
 def test_what_a_mention_is(text, found):
-    assert blog.MENTION.findall(text) == found
+    assert writing.MENTION.findall(text) == found
 
 
 def test_mentions_are_of_somebody(ann, bob, entry):
@@ -60,11 +60,11 @@ def test_any_number_of_mentions(ann, anon):
 
 def test_a_thread_goes_only_so_deep(ann, anon, entry):
     made, parent = [], None
-    for _ in range(blog.MAX_DEPTH + 10):
+    for _ in range(comments.MAX_DEPTH + 10):
         made.append(say(ann, entry, parent=parent))
         parent = made[-1]["id"]
     items = thread(anon, entry)
-    assert depth(items) == blog.MAX_DEPTH
+    assert depth(items) == comments.MAX_DEPTH
     # each says what it ended up under, so a page can put it there too
     where = {}
 

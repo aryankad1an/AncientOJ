@@ -15,7 +15,7 @@ from app.models.schemas import (
     Tally,
     VoteIn,
 )
-from app.services import blog
+from app.services import blog, comments
 
 router = APIRouter(prefix="/posts", tags=["blog"])
 
@@ -85,9 +85,9 @@ def vote(code: str, form: VoteIn, db: Db, me: Member) -> Tally:
 
 @router.get("/{code}/comments")
 def thread(code: str, db: Db, reader: Reader) -> list[CommentOut]:
-    return blog.thread(db, reader, code)
+    return comments.thread(db, reader, code)
 
 
 @router.post("/{code}/comments", status_code=201)
 def write_comment(code: str, form: CommentIn, db: Db, me: Member) -> CommentOut:
-    return blog.write_comment(db, me, code, form)
+    return comments.write_comment(db, me, code, form)
