@@ -1,23 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { BarButton, FormRow, Popover, TextButton, TextField } from "./ui";
-import { readStored, writeStored } from "@/lib/drafts";
+import { usePathname } from "next/navigation";
+import { BarButton, FormRow, Popover, TextButton, TextField, TextLink } from "./ui";
+import { useMe } from "@/lib/session";
+import { signInHref } from "@/lib/nav";
+import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
 import type { Solution } from "@/lib/solution";
 
-type Template = { name: string; source: string };
+type Item = { id?: string; name: string; source: string };
 type Props = Pick<Solution, "source" | "language" | "dirty"> & { onApply: (source: string) => void };
-
-function readTemplates(key: string): Template[] | null {
-  try {
-    const data = JSON.parse(readStored(key) ?? "[]");
-    return Array.isArray(data) && data.every((t) =>
-      typeof t?.name === "string" && typeof t?.source === "string"
-    ) ? data : null;
-  } catch {
-    return null;
-  }
-}
 
 export function Templates(props: Props) {
   return (
@@ -34,46 +26,33 @@ export function Templates(props: Props) {
 }
 
 function TemplateList({ source, language, dirty, onApply, close }: Props & { close: () => void }) {
-  const key = `aoj:templates:v1:${language.id}`;
-  const starter = { name: "Starter", source: language.template };
-  const [entries, setEntries] = useState(() => readTemplates(key));
+  const me = useMe();
+  const kept = useTemplates(Boolean(me));
+  const starter: Item = { name: "Starter", source: language.template };
+  const mine = kept.all?.filter((t) => t.language === language.id) ?? [];
+  const full = (kept.all?.length ?? 0) >= MOST_TEMPLATES;
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState<{ action: "apply" | "delete"; item: Template } | null>(null);
+  const [pending, setPending] = useState<{ action: "apply" | "delete"; item: Item } | null>(null);
 
-  function persist(next: Template[]) {
-    if (!writeStored(key, JSON.stringify(next))) {
-      setError("Could not save changes. Check your browser storage.");
-      return;
-    }
-    setEntries(next);
-    setName("");
-    setError("");
-    setPending(null);
-  }
-
-  function save() {
+  async function save() {
     const label = name.trim();
     if (!label || !source.trim()) return;
-    const current = readTemplates(key);
-    if (!current) return setError("Could not read saved templates.");
-    if ([starter, ...current].some(t => t.name.toLowerCase() === label.toLowerCase())) {
-      return setError("That name is already in use.");
+    if ([starter, ...mine].some((t) => t.name.toLowerCase() === label.toLowerCase())) {
+      return kept.setError("That name is already in use.");
     }
-    persist([...current, { name: label, source }]);
+    if (await kept.add({ language: language.id, name: label, source })) setName("");
   }
 
-  function apply(item: Template) {
+  function apply(item: Item) {
     onApply(item.source);
     close();
   }
 
-  function confirm() {
+  async function confirm() {
     if (!pending) return;
     if (pending.action === "apply") return apply(pending.item);
-    const current = readTemplates(key);
-    if (!current) return setError("Could not read saved templates.");
-    persist(current.filter(t => t.name !== pending.item.name || t.source !== pending.item.source));
+    if (pending.item.id) await kept.remove(pending.item.id);
+    setPending(null);
   }
 
   return (
@@ -82,7 +61,7 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
       {pending ? (
         <>
           <p>{pending.action === "delete"
-            ? `Delete “${pending.item.name}” from this browser?`
+            ? `Delete “${pending.item.name}” from your account?`
             : `Replace your code with “${pending.item.name}”?`}</p>
           <div className="bar__slot">
             <BarButton onClick={() => setPending(null)}>cancel</BarButton>
@@ -92,30 +71,60 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
       ) : (
         <>
           <ul>
-            {[starter, ...entries ?? []].map(item => (
-              <li key={item.name}>
+            {[starter, ...mine].map((item) => (
+              <li key={item.id ?? "starter"}>
                 <button type="button" onClick={() => {
                   if (dirty && source !== item.source) setPending({ action: "apply", item });
                   else apply(item);
                 }}>{item.name}</button>
-                {item === starter ? <span className="mono dim">built in</span> :
-                  <TextButton onClick={() => setPending({ action: "delete", item })}>delete</TextButton>}
+                {item.id ? <TextButton onClick={() => setPending({ action: "delete", item })}>delete</TextButton>
+                  : <span className="mono dim">built in</span>}
               </li>
             ))}
           </ul>
-          {entries ? (
-            <form onSubmit={(e) => { e.preventDefault(); save(); }}>
-              <FormRow label="Template name">
-                <TextField value={name} maxLength={60} placeholder="e.g. Graph traversal"
-                  onChange={(v) => { setName(v); setError(""); }} />
-              </FormRow>
-              <BarButton submit on disabled={!name.trim() || !source.trim()}>save</BarButton>
-            </form>
-          ) : <p role="alert">Could not read saved templates.</p>}
-          <p className="res__meta">Save the current code in this browser.</p>
+          <Keeping me={me} kept={kept.all} full={full} name={name} source={source} onName={(v) => {
+            setName(v);
+            kept.setError("");
+          }} onSave={save} />
         </>
       )}
-      {error && <p role="alert" className="acc">{error}</p>}
+      {kept.error && <p role="alert" className="acc">{kept.error}</p>}
     </div>
+  );
+}
+
+/** How a member saves the code they have, or why they cannot yet. */
+function Keeping({ me, kept, full, name, source, onName, onSave }: {
+  me: ReturnType<typeof useMe>;
+  kept: unknown[] | null;
+  full: boolean;
+  name: string;
+  source: string;
+  onName: (v: string) => void;
+  onSave: () => void;
+}) {
+  const here = usePathname();
+  if (me === null) {
+    return (
+      <p className="res__meta">
+        <TextLink href={signInHref(here)}>Sign in</TextLink> to keep your own templates.
+      </p>
+    );
+  }
+  if (me === undefined || kept === null) return <p className="res__meta">Loading your templates…</p>;
+  return (
+    <>
+      <form onSubmit={(e) => { e.preventDefault(); onSave(); }}>
+        <FormRow label="Template name">
+          <TextField value={name} maxLength={60} placeholder="e.g. Graph traversal" onChange={onName} />
+        </FormRow>
+        <BarButton submit on disabled={full || !name.trim() || !source.trim()}>save</BarButton>
+      </form>
+      <p className="res__meta">
+        {full
+          ? `All ${MOST_TEMPLATES} kept. Delete one to save another.`
+          : `${kept.length} of ${MOST_TEMPLATES} kept in your account, across languages.`}
+      </p>
+    </>
   );
 }

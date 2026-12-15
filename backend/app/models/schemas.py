@@ -342,6 +342,24 @@ class RunIn(SubmitIn):
     cases: list[CaseIn]
 
 
+def _not_blank(s: str) -> str:
+    if not s.strip():
+        raise ValueError("cannot be empty")
+    return s
+
+
+class TemplateIn(Wire):
+    language: text(1, 16)
+    name: Annotated[text(1, 60), AfterValidator(_one_line)]
+    # kept as written: its indentation is the point of it
+    source: Annotated[raw(64_000), AfterValidator(_not_blank)]
+
+
+class TemplateOut(TemplateIn):
+    id: str
+    made: Iso
+
+
 class Sparse(Wire):
     """What it does not carry is absent, not null: a hidden test has no input to show."""
 

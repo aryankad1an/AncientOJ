@@ -279,3 +279,23 @@ class ProblemTest(Base):
     __table_args__ = (
         Index("uq_problem_tests_position", "problem_id", "position", unique=True),
     )
+
+
+class CodeTemplate(Base):
+    """Code somebody keeps to start a solution from, in one language. A few each."""
+
+    __tablename__ = "code_templates"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    language: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(60))
+    source: Mapped[str] = mapped_column(Text)
+    made_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+
+    __table_args__ = (
+        # one name once per language, however it is capitalised
+        Index(
+            "uq_code_templates_name", "user_id", "language", text("lower(name)"), unique=True
+        ),
+    )

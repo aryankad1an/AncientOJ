@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeResults } from "@/components/JudgeResults";
@@ -6,6 +6,29 @@ import { ResultsSheet } from "@/components/ResultsSheet";
 import { Workbench } from "@/components/Workbench";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { RunResult, Submission } from "@/lib/judge";
+import { setMe } from "@/lib/session";
+import type { Template } from "@/lib/templates";
+import { profile, reader } from "../things";
+
+/** The account's templates, as the API keeps them: `kept` is what it holds now. */
+function templateServer(kept: Template[] = []) {
+  const server = { kept: [...kept] };
+  let next = kept.length + 1;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/templates" && init?.method === "POST") {
+      const made = { id: String(next++), ...JSON.parse(String(init.body)) };
+      server.kept.push(made);
+      return Response.json(made, { status: 201 });
+    }
+    if (url === "/api/templates") return Response.json(server.kept);
+    if (url.startsWith("/api/templates/") && init?.method === "DELETE") {
+      server.kept = server.kept.filter((t) => t.id !== url.split("/").pop());
+      return new Response(null, { status: 204 });
+    }
+    return Response.json(null);
+  }));
+  return server;
+}
 
 const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
   code: "AOJ-P001", title: "Sum", difficulty: "easy", tags: [], author: "ann", org: null,
@@ -28,7 +51,10 @@ beforeEach(() =>
   ),
 );
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  setMe(undefined);
+});
 
 describe("the workbench", () => {
   it("offers only the languages the judge runs, and a remembered other is not one", async () => {
@@ -53,45 +79,67 @@ describe("the workbench", () => {
     expect(editor).toHaveValue("int x = 17;");
   });
 
-  it("keeps named templates across problems and asks before replacing a draft", async () => {
+  it("keeps templates in the account and asks before replacing a draft or deleting one", async () => {
+    const server = templateServer();
+    reader(profile());
     const button = (name: string) => screen.getByRole("button", { name });
     const first = render(<Workbench problem={problem()} />);
     fireEvent.change(screen.getByLabelText("Solution to Sum"), { target: { value: "int n;" } });
     await userEvent.click(button("templates"));
-    await userEvent.type(screen.getByLabelText("Template name"), "Graph");
+    await userEvent.type(await screen.findByLabelText("Template name"), "Graph");
     await userEvent.click(button("save"));
+    expect(await screen.findByRole("button", { name: "Graph" })).toBeInTheDocument();
+    expect(server.kept).toEqual([{ id: "1", language: "cpp20", name: "Graph", source: "int n;" }]);
     first.unmount();
 
     render(<Workbench problem={problem({ code: "AOJ-P002" })} />);
     const editor = screen.getByLabelText("Solution to Sum");
     fireEvent.change(editor, { target: { value: "int m;" } });
     await userEvent.click(button("templates"));
-    await userEvent.click(button("Graph"));
+    await userEvent.click(await screen.findByRole("button", { name: "Graph" }));
     expect(editor).toHaveValue("int m;");
     await userEvent.click(button("replace"));
     expect(editor).toHaveValue("int n;");
     await userEvent.click(button("templates"));
+    await userEvent.click(await screen.findByRole("button", { name: "delete" }));
     await userEvent.click(button("delete"));
-    await userEvent.click(button("delete"));
-    expect(screen.queryByRole("button", { name: "Graph" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Graph" })).toBeNull());
+    expect(server.kept).toEqual([]);
     expect(editor).toHaveValue("int n;");
   });
 
-  it("loads uploaded Java and Rust sources with their own language and template collection", async () => {
-    localStorage.setItem("aoj:templates:v1:rust", JSON.stringify([{ name: "Iterator", source: "fn main() {}" }]));
+  it("shows each language its own templates, and stops saving at the account's limit", async () => {
+    const server = templateServer(Array.from({ length: 10 }, (_, i) => ({
+      id: String(i + 1), language: i ? "cpp20" : "rust", name: i ? `T${i}` : "Iterator", source: "x",
+    })));
+    reader(profile());
     const { container } = render(<Workbench problem={problem()} />);
     const file = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const code = "public class Main {}";
-    await userEvent.upload(file, new File([code], "Main.java"));
+    await userEvent.upload(file, new File(["public class Main {}"], "Main.java"));
     expect(await screen.findByRole("button", { name: /^Java 17/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Solution to Sum")).toHaveValue(code);
     await userEvent.click(screen.getByRole("button", { name: "templates" }));
+    expect(await screen.findByText("All 10 kept. Delete one to save another.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Iterator" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Template name"), "Main");
+    expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
     await userEvent.upload(file, new File(["fn main() {}"], "main.rs"));
     expect(await screen.findByRole("button", { name: /^Rust/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "templates" }));
-    expect(screen.getByRole("button", { name: "Iterator" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Iterator" })).toBeInTheDocument();
+    expect(server.kept).toHaveLength(10);
+  });
+
+  it("offers somebody signed out the starter and a way to sign in, and asks the API nothing", async () => {
+    const fetch = vi.fn(async () => Response.json(null));
+    vi.stubGlobal("fetch", fetch);
+    reader(null);
+    render(<Workbench problem={problem()} />);
+    await userEvent.click(screen.getByRole("button", { name: "templates" }));
+    expect(screen.getByRole("button", { name: "Starter" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Template name")).toBeNull();
+    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain("/api/templates");
   });
 
   it("reports a later custom run even after an accepted submission", async () => {

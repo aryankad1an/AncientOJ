@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import auth, comments, inbox, posts, problems, profiles
+from app.api import auth, comments, inbox, posts, problems, profiles, templates
 from app.core.config import settings
 from app.core.errors import Refusal
 
@@ -45,7 +45,7 @@ def invalid(_: Request, e: RequestValidationError) -> JSONResponse:
     return JSONResponse({"detail": f"{where}: {what}"}, 422)
 
 
-for module in (auth, posts, comments, profiles, inbox, problems):
+for module in (auth, posts, comments, profiles, inbox, problems, templates):
     app.include_router(module.router)
 
 
