@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import auth, comments, inbox, posts, problems, profiles, templates
+from app.api import auth, comments, inbox, labs, posts, problems, profiles, templates
 from app.core.config import settings
 from app.core.errors import Refusal
 
@@ -14,6 +14,8 @@ SAFE = {"GET", "HEAD", "OPTIONS"}
 
 # the longest entry, with every character escaped, and room to spare
 MAX_BODY = 2 * 1024 * 1024
+# a Labs project holds its tests, up to 8 MB, and a picture comes as base64
+MAX_LABS_BODY = 12 * 1024 * 1024
 
 
 @app.middleware("http")
@@ -26,7 +28,8 @@ async def acceptable(request: Request, call_next):
     if "transfer-encoding" in request.headers:
         return JSONResponse({"detail": "say how long that is"}, 411)
     length = request.headers.get("content-length", "0")
-    if not length.isdecimal() or int(length) > MAX_BODY:
+    most = MAX_LABS_BODY if request.url.path.startswith("/labs/") else MAX_BODY
+    if not length.isdecimal() or int(length) > most:
         return JSONResponse({"detail": "that is too long"}, 413)
     return await call_next(request)
 
@@ -45,7 +48,7 @@ def invalid(_: Request, e: RequestValidationError) -> JSONResponse:
     return JSONResponse({"detail": f"{where}: {what}"}, 422)
 
 
-for module in (auth, posts, comments, profiles, inbox, problems, templates):
+for module in (auth, posts, comments, profiles, inbox, problems, templates, labs):
     app.include_router(module.router)
 
 
