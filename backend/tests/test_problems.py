@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.models.tables import ProblemTest, User
-from app.services import judging, problems
+from app.services import judging, problems, testgen
 
 PEOPLE = {
     "items": [
@@ -44,8 +44,11 @@ def row(code, **more):
 
 
 @pytest.fixture
-def seed(tmp_path, db):
-    """Three problems: two samples on P001, a float checker on P002, no tests on P003."""
+def seed(tmp_path, db, monkeypatch):
+    """Three problems: two samples on P001, a float checker on P002, no tests on P003.
+    Nothing is made for them unless a test gives `testgen` makers of its own."""
+
+    monkeypatch.setattr(testgen, "MAKERS", {})
 
     (tmp_path / "people.json").write_text(json.dumps(PEOPLE))
 
@@ -88,6 +91,37 @@ def test_samples_become_tests_and_a_reload_keeps_tests_added_by_hand(seed, db, t
     assert stored(db, "AOJ-P001") == [
         (1, True, "1", "7 7"), (2, False, "2", "5 5"), (3, False, "10", "9 9"),
     ]
+
+
+def test_made_tests_follow_the_samples_and_are_made_again_only_for_a_new_version(
+    seed, db, tmp_path, monkeypatch
+):
+    calls = []
+
+    def make(rng):
+        calls.append(1)
+        yield "4 4", "8"
+        yield "6 1", "7"
+
+    monkeypatch.setattr(testgen, "MAKERS", {"AOJ-P001": make})
+    hand = tmp_path / "hand"
+    hand.mkdir()
+    (hand / "h.in").write_text("0 0")
+    (hand / "h.ans").write_text("0")
+    problems.add_tests(db, "p001", hand)
+
+    again = {"AOJ-P001": doc("AOJ-P001")}
+    seed(**again)
+    assert stored(db, "AOJ-P001") == [
+        (1, True, "1", "1 2"), (2, False, "g1-01", "4 4"), (3, False, "g1-02", "6 1"), (4, False, "h", "0 0"),
+    ]
+    seed(**again)
+    assert len(calls) == 1 and len(stored(db, "AOJ-P001")) == 4
+
+    monkeypatch.setattr(testgen, "VERSION", 2)
+    seed(**again)
+    assert len(calls) == 2
+    assert [name for _, _, name, _ in stored(db, "AOJ-P001")] == ["1", "g2-01", "g2-02", "h"]
 
 
 def test_a_problem_the_seed_no_longer_has_goes_with_its_tests(seed, db, anon):

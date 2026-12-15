@@ -13,9 +13,12 @@ from app.core.config import BACKEND
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, SampleOut
 from app.models.tables import Problem, ProblemCoauthor, ProblemTest, User
-from app.services import accounts
+from app.services import accounts, testgen
 
 SEED = BACKEND / "seed"
+
+# a test `testgen` made, of any version of its makers
+MADE = re.compile(r"g\d+-\d+")
 
 
 def code_of(raw: str) -> str:
@@ -148,8 +151,9 @@ def setters(db: Session, handles: set[str], seed: Path = SEED) -> dict[str, User
 
 def load_seed(db: Session, seed: Path = SEED) -> int:
     """Makes the problemset what `seed/problems.json` and `statements.json` say, and
-    whoever set them an account. Samples are replaced; tests added by hand stay, after
-    them. A problem the seed no longer has goes, with its tests."""
+    whoever set them an account. Samples are replaced, then come the tests `testgen`
+    makes, then tests added by hand. Made tests are made again only when the makers'
+    version moves. A problem the seed no longer has goes, with its tests."""
     rows = json.loads((seed / "problems.json").read_text())
     docs = json.loads((seed / "statements.json").read_text())
     who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
@@ -177,12 +181,15 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
         for i, h in enumerate(r.get("coauthors", []), 1):
             db.add(ProblemCoauthor(problem_id=p.id, user_id=who[h].id, position=i))
 
-        kept = [
-            (t.name, t.input, t.answer, t.note) for t in tests_of(db, p) if not t.sample
-        ]
+        old = [t for t in tests_of(db, p) if not t.sample]
+        makes = p.code in testgen.MAKERS
+        made = [(t.name, t.input, t.answer, None) for t in old if makes and MADE.match(t.name)]
+        if makes and (not made or any(n != testgen.name(i) for i, (n, *_) in enumerate(made, 1))):
+            made = [(n, inp, ans, None) for n, inp, ans in testgen.tests(p.code)]
+        kept = [(t.name, t.input, t.answer, t.note) for t in old if not (makes and MADE.match(t.name))]
         db.execute(delete(ProblemTest).where(ProblemTest.problem_id == p.id))
         samples = [(s["id"], s["input"], s["output"], s.get("note")) for s in d["samples"]]
-        for i, (name, inp, ans, note) in enumerate(samples + kept, 1):
+        for i, (name, inp, ans, note) in enumerate(samples + made + kept, 1):
             db.add(
                 ProblemTest(
                     problem_id=p.id,

@@ -38,9 +38,11 @@ python3 judge/try.py my.cpp            # one file, against judge/examples/sum
 ```
 
 Then sign in, open a problem under `/problemset`, press **solve**, and **run samples** or **submit**.
-A submission is judged on every test the problem has. The sample problems come with their samples
-only, and `backend/run.sh` loads them on every start. To give a problem more tests, put
-`name.in`/`name.ans` pairs in a folder:
+A submission is judged on every test the problem has. `backend/run.sh` loads the sample problems
+on every start, each with its samples and the tests `backend/app/services/testgen.py` makes for it:
+edge cases, random cases, and full-size cases that a slow solution, an `int` that overflows or a
+memory hog fails, answered by a reference solution beside each generator. To give a problem more
+tests of your own, put `name.in`/`name.ans` pairs in a folder:
 
 ```bash
 cd backend && .venv/bin/python -m app.cli tests p002 path/to/tests
