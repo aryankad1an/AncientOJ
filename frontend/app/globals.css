@@ -1142,6 +1142,14 @@ pre.pipe__out {
 
 .foot__repo { margin-left: auto; }
 
+/* on a help page, the other help pages, ruled off above the site's own line */
+.foot__help {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 18px var(--gut);
+  padding: 22px var(--gut);
+  border-bottom: 1px solid var(--line);
+}
+
 /* ---------- MOTION ---------- */
 
 @keyframes rise {

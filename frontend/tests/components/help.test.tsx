@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HelpView } from "@/components/help/HelpView";
+import { Footer } from "@/components/Footer";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { helpTopic } from "@/lib/help";
 import { TOOL_GROUPS } from "@/lib/mdedit";
@@ -71,6 +72,25 @@ describe("the writing help", () => {
     await userEvent.click(screen.getByRole("button", { name: "maths" }));
     await userEvent.click(screen.getByRole("button", { name: "all" }));
     expect(example("bold and italic").box.textContent).toBe("Kept.");
+  });
+});
+
+describe("the footer on a help page", () => {
+  const links = () =>
+    screen.queryByRole("navigation", { name: "Other help" })?.querySelectorAll("a") ?? [];
+
+  it("lists the other help pages under a topic, without the one being read, and nowhere else", () => {
+    visit("/help/checker");
+    render(<Footer />);
+    const names = [...links()].map((a) => a.textContent);
+    expect(names).toContain("Validator");
+    expect(names).not.toContain("Checker");
+    expect([...links()].find((a) => a.textContent === "Validator")).toHaveAttribute("href", "/help/validator");
+
+    act(() => visit("/help"));
+    expect(links()).toHaveLength(0);
+    act(() => visit("/blog"));
+    expect(links()).toHaveLength(0);
   });
 });
 

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BackLink, Block, RichLine, SectionBar } from "../ui";
 import { Recipes, Spec } from "../labs/Recipes";
 import { SyntaxRows } from "./SyntaxRows";
@@ -7,7 +6,7 @@ import { Reference } from "./Reference";
 import { GUIDES, SYNTAX, toolkitOf } from "@/lib/labs";
 import { LANGUAGES } from "@/lib/content";
 import { spans } from "@/lib/markdown";
-import { HELP_GROUPS, helpHref, type HelpTopic } from "@/lib/help";
+import type { HelpTopic } from "@/lib/help";
 import { isProseMode, type ProseMode } from "@/lib/prose";
 
 /** One help page: what the thing is, what it is handed, and a worked example. */
@@ -89,24 +88,6 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
           )}
         </>
       )}
-
-      <SectionBar label="Other help" />
-      <Block>
-        <nav className="hlp__more" aria-label="Other help">
-          {HELP_GROUPS.map((g) => (
-            <div key={g.id} className="hlp__grp">
-              <span className="mono dim">{g.label}</span>
-              {g.topics
-                .filter((t) => t.id !== topic.id)
-                .map((t) => (
-                  <Link key={t.id} className="mono hlp__link" href={helpHref(t.id)}>
-                    {t.label}
-                  </Link>
-                ))}
-            </div>
-          ))}
-        </nav>
-      </Block>
     </article>
   );
 }
