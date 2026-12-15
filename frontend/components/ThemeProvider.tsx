@@ -4,8 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
-  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -35,34 +33,40 @@ const subscribe = (cb: () => void) => {
 const read = (): Theme =>
   (document.documentElement.getAttribute("data-theme") as Theme) ?? "light";
 
-/** As long as the crossfade in `globals.css` runs, and no longer. */
-const SHIFT_MS = 300;
+/** the length of `shift-sweep` in globals.css */
+const SWEEP_MS = 300;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
-  const shifting = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(shifting.current), []);
-
-  /** One attribute; everything crossfades for the length of `data-shift`. */
+  /**
+   * One attribute. `data-shift` stills every element's own transition while it
+   * changes (see globals.css). Where the browser can, the two pages are
+   * crossfaded as pictures; where it cannot, the change is a single frame.
+   */
   const toggle = useCallback(() => {
     const root = document.documentElement;
     const next: Theme = read() === "dark" ? "light" : "dark";
 
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      root.setAttribute("data-shift", "");
-      window.clearTimeout(shifting.current);
-      shifting.current = window.setTimeout(
-        () => root.removeAttribute("data-shift"),
-        SHIFT_MS,
-      );
-    }
+    const apply = () => {
+      root.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem("aoj-theme", next);
+      } catch {}
+      window.dispatchEvent(new Event(EVENT));
+    };
 
-    root.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("aoj-theme", next);
-    } catch {}
-    window.dispatchEvent(new Event(EVENT));
+    root.setAttribute("data-shift", "");
+    const done = () => root.removeAttribute("data-shift");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!still && typeof document.startViewTransition === "function") {
+      document.startViewTransition(apply).finished.finally(done);
+    } else {
+      apply();
+      // as long as the hairline that marks the change takes to cross the page
+      window.setTimeout(done, SWEEP_MS);
+    }
   }, []);
 
   return <ThemeCtx.Provider value={{ theme, toggle }}>{children}</ThemeCtx.Provider>;

@@ -6054,19 +6054,21 @@ html[data-shift]::after {
 
 
 /*
- * Changing the theme swaps every token at once, and everything carrying one
- * crossfades for the length of the change. The toggle is excluded: its sun and
- * moon are already mid-rotation.
+ * Changing the theme swaps every token at once. Nothing crossfades on its own
+ * while it does: a few thousand elements each easing their colours made every
+ * frame of the change a repaint of the whole page, which is the lag Safari
+ * showed most. Where the browser has view transitions, the old page and the new
+ * one are crossfaded as two pictures instead; where it has not, the change is
+ * one clean frame. The toggle is excluded: its sun and moon turn as it changes.
  */
 [data-shift] *:not(.tglr__sun):not(.tglr__moon),
 [data-shift] *::before,
 [data-shift] *::after {
-  transition:
-    background-color 260ms linear,
-    border-color 260ms linear,
-    color 260ms linear,
-    fill 260ms linear,
-    stroke 260ms linear,
-    outline-color 260ms linear,
-    box-shadow 260ms linear;
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-draw);
 }
