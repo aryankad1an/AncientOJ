@@ -1847,21 +1847,16 @@ pre.pipe__out {
 }
 
 .sp__main { flex: 1 1 0; min-width: 0; container: statement / inline-size; }
+/* the statement reads from the page's left edge, under the back link, and
+   stops at a reading width; the empty right is the editor's room */
 .sp__main article {
   --gut: clamp(16px, 5cqi, 44px);
   max-width: 850px;
-  margin-inline: auto;
-}
-.sp[data-open="false"] .sp__main article {
-  border-inline: 1px solid var(--line-2);
-  border-bottom: 1px solid var(--line-2);
-  margin-bottom: 32px;
-}
-@media (max-width: 850px) {
-  .sp[data-open="false"] .sp__main article { border-inline: none; margin-bottom: 0; }
 }
 .pv .block { padding-block: 16px 22px; }
-.pv .sbar { background: var(--paper-2); color: var(--ink); font-weight: 700; }
+/* the fill is the band; rules above and below it said the same thing twice */
+.pv .sbar { background: var(--paper-2); color: var(--ink); font-weight: 700; border-block: none; }
+.pv .cpane { border: none; }
 .pv .phead { max-width: none; }
 .pv .phead > .mono:first-child { display: none; }
 .pv .phead__title { margin-top: 4px; overflow-wrap: anywhere; }
