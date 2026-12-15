@@ -2396,10 +2396,6 @@ pre.pipe__out {
 
 .ed__ac li + li { border-top: 1px solid var(--line); }
 
-/* the same menu under a mention being typed in prose: placed by the caret on
-   screen, so it is fixed rather than set in a code canvas's coordinates */
-.ed__ac.mention { position: fixed; }
-
 .ed__ac button {
   display: flex;
   align-items: baseline;

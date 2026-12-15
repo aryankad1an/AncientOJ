@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertsView, ChatsView, InboxBar, THREAD_POLL, ThreadView } from "@/components/Inbox";
 import { Masthead, UNREAD_POLL } from "@/components/Masthead";
 import { PersonView } from "@/components/ProfileView";
@@ -83,6 +83,8 @@ describe("the mention menu", () => {
     } as unknown as Selection);
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
   it("opens on the @ itself, narrows as letters follow, and puts the one chosen in", async () => {
     const ask = vi.spyOn(api, "users").mockImplementation(async (q) =>
       q ? [who("aryan"), who("arya", { lastName: "Stark" })] : [who("ann"), who("aryan"), who("bob")],
@@ -113,6 +115,23 @@ describe("the mention menu", () => {
     expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("is set in the page, not the window, so it scrolls with the text; a box scrolling under it moves it too", async () => {
+    vi.spyOn(api, "users").mockResolvedValue([who("aryan")]);
+    vi.stubGlobal("scrollY", 300);
+    render(<Box />);
+    await userEvent.type(box(), "@a");
+    const menu = await screen.findByRole("listbox");
+    expect(menu.parentElement).toBe(document.body);
+    expect(menu).toHaveStyle({ top: "404px", left: "40px" });
+
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      rangeCount: 1,
+      getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 40, bottom: 60 }) }),
+    } as unknown as Selection);
+    fireEvent.scroll(box());
+    await waitFor(() => expect(menu).toHaveStyle({ top: "364px" }));
   });
 
   it("takes Tab, and a click, as a choice", async () => {
