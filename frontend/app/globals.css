@@ -4988,12 +4988,29 @@ pre.pipe__out {
  * typed in; the right half is the page, set as a published entry sets it, with
  * no frame at all. A box beside a page is the comparison the reader makes.
  */
+/* the name and its reset sit at opposite corners of the margin, so the reset
+   is never read as part of the name: across the line when stacked, and at
+   the foot of the column beside the box */
 .ref__what {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
 }
+
+/* framed, so it reads as a control laid beside the example, not a word of it;
+   the frame overhangs the name's line rather than pushing the row taller as it
+   appears */
+.ref__what .txtbtn {
+  flex: none;
+  margin-block: -4px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease);
+}
+
+.ref__what .txtbtn:hover { border-color: var(--accent); }
+.ref__what .txtbtn:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 
 .ref__pair {
   display: grid;
@@ -5032,6 +5049,10 @@ pre.pipe__out {
 /* once the heading names the two columns, the halves do not need to */
 @container (min-width: 720px) {
   .ref .ref__cap { display: none; }
+
+  .ref .ref__what { flex-direction: column; align-items: flex-start; }
+
+  .ref .ref__what .txtbtn { margin-block: auto 0; align-self: flex-end; }
 
   .ref .ref__out { padding-top: 13px; }
 
