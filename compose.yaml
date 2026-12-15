@@ -73,6 +73,28 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # runs solutions against tests (docs/judge). Not started with the rest until
+  # the API hands it work; on its own, on this machine's loopback:
+  #
+  #   docker compose --profile judge up --build -d judge
+  #
+  # It hands each run its own cgroup, so it needs CAP_SYS_ADMIN and a cgroup
+  # namespace of its own; the solutions it runs get neither.
+  judge:
+    build: ./judge
+    image: ancientoj/judge
+    profiles: [judge]
+    cap_add: [SYS_ADMIN]
+    cgroup: private
+    security_opt: [apparmor=unconfined]
+    environment:
+      JUDGE_WORKERS: ${JUDGE_WORKERS:-2}
+    tmpfs:
+      - /judge/work:exec,mode=0711,size=512m
+    ports:
+      - "127.0.0.1:${JUDGE_PORT:-8090}:8080"
+    restart: unless-stopped
+
   # HTTPS in front of the web app, on a server only (see the top of this file)
   caddy:
     image: caddy:2-alpine
