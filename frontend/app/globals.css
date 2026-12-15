@@ -2887,12 +2887,12 @@ pre.pipe__out {
 
 .wb__wait { animation: pulse 1200ms var(--ease) infinite; }
 
+/* the sheet takes its height from the editor rather than lying over it, so the
+   editor scrolls what no longer fits; it gives way before the editor's minimum */
 .sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
   z-index: 20;
+  flex: 0 1 auto;
   height: var(--sheet, 48%);
   display: flex;
   flex-direction: column;
