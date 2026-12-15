@@ -3,7 +3,11 @@
 import { useCopy } from "@/lib/clipboard";
 
 /** Literal text with a label and a copy button. Same frame as `.rt__code`. */
-export function CodePane({ label, text }: { label: string; text: string }) {
+export function CodePane({ label, text, empty = "—" }: {
+  label: string;
+  text: string;
+  empty?: string;
+}) {
   const { done, copy: onCopy } = useCopy(text);
 
   return (
@@ -22,7 +26,7 @@ export function CodePane({ label, text }: { label: string; text: string }) {
           </button>
         )}
       </div>
-      <pre className="cpane__body">{text === "" ? "—" : text}</pre>
+      <pre className="cpane__body">{text === "" ? <span className="dim">{empty}</span> : text}</pre>
     </div>
   );
 }

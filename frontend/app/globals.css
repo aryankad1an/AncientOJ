@@ -17,6 +17,7 @@
   --line-2: #1b1b2154;    /* structural hairline */
   /* deep enough to read at 10.5px, which the brighter orange was not */
   --accent: #d63400;
+  --accepted: #176747;
   --accent-ink: #ffffff;
 
   --gut: clamp(18px, 4vw, 52px);
@@ -63,6 +64,7 @@
   --line-2: #e7e4de54;
   /* the same orange vibrates against a dark ground; this one sits still */
   --accent: #ff6a41;
+  --accepted: #7ad8a9;
   --accent-ink: #1c1b19;
   /* a 35% black lift is invisible on near-black paper */
   --shadow: rgb(0 0 0 / 0.7);
@@ -1806,8 +1808,16 @@ pre.pipe__out {
 .backlink { white-space: nowrap; }
 .backlink:hover { color: var(--accent); }
 
-.pv__esc { opacity: 0.7; }
-@media (max-width: 900px) { .pv__esc { display: none; } }
+.pv ~ .foot { display: none; }
+.pv .dim, .pv .tags, .pv .cpane__copy { color: var(--ink-70); }
+.pv .cpane__copy { opacity: 1; }
+.pv .cpane__copy:hover { color: var(--accent); }
+.pv > .subbar .bar { min-height: var(--pbar); gap: 10px; }
+@media (max-width: 440px) {
+  .pv > .subbar .bar { padding-inline: 12px; }
+  .pv > .subbar .bar__end { gap: 6px; }
+  .pv > .subbar .bar:has(.pv__verdict, .pv__wait) > span.dim { display: none; }
+}
 
 .pv__verdict,
 .pv__wait { display: inline-flex; align-items: center; }
@@ -1828,6 +1838,7 @@ pre.pipe__out {
    the page edge without creating a scrollport, so the sticky side pane below
    still sticks against the viewport. */
 .sp {
+  container: split / inline-size;
   display: flex;
   align-items: flex-start;
   overflow-x: clip;
@@ -1835,7 +1846,43 @@ pre.pipe__out {
   --sp-top: calc(var(--mast) + var(--pbar));
 }
 
-.sp__main { flex: 1 1 0; min-width: 0; }
+.sp__main { flex: 1 1 0; min-width: 0; container: statement / inline-size; }
+.sp__main article {
+  --gut: clamp(16px, 5cqi, 44px);
+  max-width: 850px;
+  margin-inline: auto;
+}
+.sp[data-open="false"] .sp__main article {
+  border-inline: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line-2);
+  margin-bottom: 32px;
+}
+@media (max-width: 850px) {
+  .sp[data-open="false"] .sp__main article { border-inline: none; margin-bottom: 0; }
+}
+.pv .block { padding-block: 16px 22px; }
+.pv .sbar { background: var(--paper-2); color: var(--ink); font-weight: 700; }
+.pv .phead { max-width: none; }
+.pv .phead > .mono:first-child { display: none; }
+.pv .phead__title { margin-top: 4px; overflow-wrap: anywhere; }
+.pv .phead__limits { margin-top: 16px; }
+.pv .deflist {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.pv .deflist > * { padding: 0; border: none; animation: none; }
+.pv .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.pv .sample { min-width: 0; }
+@container statement (max-width: 460px) {
+  .pv .deflist { grid-template-columns: 1fr 1fr !important; grid-auto-flow: row; }
+  .pv .deflist > :nth-child(3) { grid-area: 1 / 2; }
+  .pv .deflist > :nth-child(7) { grid-area: 3 / 2; }
+  .pv .deflist > :nth-child(5), .pv .deflist > :nth-child(7) { padding-top: 10px; }
+  .pv .sample__io { grid-template-columns: minmax(0, 1fr); }
+}
 
 .sp__bar {
   flex: 0 0 0;
@@ -1844,7 +1891,7 @@ pre.pipe__out {
   width: 0;
   cursor: col-resize;
   touch-action: none;
-  transition: flex-basis 420ms var(--ease);
+  transition: flex-basis var(--t-3) var(--ease);
 }
 
 .sp[data-open="true"] .sp__bar { flex-basis: 1px; }
@@ -1882,26 +1929,41 @@ pre.pipe__out {
 .sp__side {
   /* the page gutter is far too wide inside a half-width pane */
   --gut: 16px;
-  flex: 0 0 0;
+  --side-size: clamp(340px, calc(var(--side-share) * 1%), calc(100% - 320px));
+  flex: 0 0 0%;
   min-width: 0;
   overflow: hidden;
   position: sticky;
   top: var(--sp-top);
   height: calc(100dvh - var(--sp-top));
-  transition: flex-basis 420ms var(--ease);
+  transition: flex-basis var(--t-3) var(--ease);
 }
 
-.sp[data-open="true"] .sp__side { flex-basis: var(--sp, 46%); }
+.sp[data-open="true"] .sp__side { flex-basis: var(--side-size); }
 
 /* nothing animates while a pointer is dragging the divider */
 .sp[data-drag] .sp__side,
 .sp[data-drag] .sp__bar { transition: none; }
 
+/* Keep the editor at its final width behind the moving edge. Its textarea
+   and highlighter only need measuring on a real resize. */
 .sp__side-in { width: 100%; height: 100%; }
+@media (min-width: 1001px) {
+  .sp__side-in {
+    width: clamp(340px, calc(var(--side-share) * 1cqi), calc(100cqi - 320px));
+    transition: opacity var(--t-3) var(--ease), transform var(--t-3) var(--ease);
+  }
+  .sp[data-open="false"] .sp__side-in { opacity: 0; transform: translateX(24px); }
+}
+
+@keyframes editor-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
 
 @media (max-width: 1000px) {
   .sp { display: block; }
-  .sp__bar { display: none; }
+  .sp__bar, .sp[data-open="true"] .sp__main { display: none; }
   .sp__side {
     position: static;
     height: auto;
@@ -1912,8 +1974,9 @@ pre.pipe__out {
      masthead and the problem's bar, so its status line is never below the fold */
   .sp[data-open="true"] .sp__side {
     height: calc(100dvh - var(--sp-top));
+    animation: editor-in var(--t-2) var(--ease);
     /* a phone on its side leaves almost nothing; the pane keeps room to write in */
-    min-height: 320px;
+    min-height: 390px;
   }
   .sp__side { scroll-margin-top: var(--sp-top); }
 }
@@ -2019,20 +2082,24 @@ pre.pipe__out {
 
 /* ---------- VERDICT ---------- */
 
-.vd { display: inline-flex; align-items: baseline; gap: 8px; color: var(--ink); }
-
-.vd__code { font-weight: 700; }
-
-.vd__full { color: var(--ink-50); }
-
-.vd[data-tone="ok"] .vd__code { color: var(--accent); }
-.vd[data-tone="wait"] { color: var(--ink-50); }
-.vd[data-tone="wait"] .vd__code { color: var(--ink-50); }
+.vd { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-70); }
+.vd[data-tone="ok"] { color: var(--accepted); }
+.vd[data-tone="bad"] { color: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+.vd__code {
+  background: color-mix(in srgb, currentColor 10%, var(--paper));
+  font-weight: 700;
+  text-align: center;
+  min-width: 4ch;
+  padding: 2px 5px;
+  letter-spacing: 0;
+}
+.vd__full { font-family: var(--font-sans), sans-serif; font-size: 13px; letter-spacing: 0; font-weight: 600; }
 
 
 /* ---------- WORKBENCH ---------- */
 
 .wb {
+  container: bench / inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2045,7 +2112,7 @@ pre.pipe__out {
   overscroll-behavior: contain;
 }
 
-/* the editor and what opens over it: the results sheet is placed against this, not the pane */
+/* The editor and the resizable results share the space between the toolbars. */
 .wb__body {
   position: relative;
   flex: 1 1 auto;
@@ -2054,7 +2121,43 @@ pre.pipe__out {
   flex-direction: column;
 }
 
-.wb__edit { position: relative; flex: 1 1 auto; min-height: 200px; }
+.wb__edit { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.wb > .bar { gap: 8px; }
+.wb > .bar .bar__end { gap: 6px; }
+.wb__file { flex: 1; }
+.wb .pop__panel { max-width: calc(100cqi - 2 * var(--gut)); }
+.templates { display: grid; gap: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.templates ul { max-height: min(30dvh, 240px); overflow: auto; }
+.templates li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.templates li > :first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+.templates li > button:focus-visible { outline-offset: -2px; }
+.templates li > button:hover { color: var(--accent); }
+.templates form { display: flex; gap: 8px; align-items: end; }
+.templates form > label { min-width: 0; flex: 1; }
+.templates form button { min-height: var(--ctl); }
+@media (pointer: coarse) { .templates li > button { min-height: 44px; } }
+.wb .ed { --edfs: 13.5px; --edlh: 23px; }
+.wb .ed__gut, .wb .ed__hl :is(.t-c, .t-k, .t-t) { color: var(--ink-70); }
+.wb .ed__hl .t-k { font-weight: 700; }
+.wb .ed__foot { background: var(--paper); }
+.wb .ed__canvas:focus-within .ed__current {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--edlh);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.wb .ed__body:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+@container bench (max-width: 450px) {
+  .wb .bar__field > .mono, .wb__file, .wb .ed__foot > :first-child { display: none; }
+  .wb > .bar, .wb__body, .wb__foot { --gut: 10px; }
+  .wb .seg > button { padding-inline: 8px; }
+}
 
 .wb__custom {
   flex: none;
@@ -2067,8 +2170,7 @@ pre.pipe__out {
 
 /* the form's own mono field, lifted off the panel's ground and kept from eating the editor */
 .wb__custom .frm__in {
-  max-height: 26vh;
-  max-height: 26dvh;
+  max-height: 20dvh;
   background: var(--paper);
 }
 
@@ -2208,8 +2310,13 @@ pre.pipe__out {
   user-select: none;
 }
 
-.ed__gut span { display: block; }
-.ed__gut span[data-on] { color: var(--accent); }
+.ed__gut { white-space: pre; }
+.ed__gut span[data-on] {
+  position: absolute;
+  right: 11px;
+  color: var(--accent);
+  background: inherit;
+}
 
 /* sized to the text, so none of the three layers scrolls on its own */
 .ed__canvas {
@@ -2305,6 +2412,7 @@ pre.pipe__out {
 }
 
 .ed__hl { z-index: 1; }
+.ed__hl code { display: block; contain: layout style; }
 .ed__ta { z-index: 2; }
 
 .ed__hl {
@@ -2336,61 +2444,39 @@ pre.pipe__out {
 .ed__hl .t-n { color: var(--accent); }
 .ed__hl .t-c { color: var(--ink-30); font-style: italic; }
 
+.ed__guide {
+  position: absolute;
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+}
 .ed__ac {
-  /* placed in the canvas's own coordinates, so it simply travels with the text
-     instead of being re-derived against a scroll offset every frame */
   position: absolute;
   z-index: 20;
-  min-width: 210px;
-  max-width: 300px;
+  width: min(100%, 325px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line-2);
   background: var(--paper);
   box-shadow: 0 12px 32px -12px var(--shadow);
-  animation: rise 140ms var(--ease) both;
-}
-
-/* Its own keyframes, not just a transform: `rise` ends on `transform: none`
-   and an animation outranks a normal declaration, so a static rule here would
-   be wiped the moment the animation settled. */
-.ed__ac[data-above] {
-  transform: translateY(-100%);
-  animation-name: rise-above;
-}
-
-@keyframes rise-above {
-  from { opacity: 0; transform: translateY(calc(-100% + 8px)); }
-  to { opacity: 1; transform: translateY(-100%); }
-}
-
-.ed__ac li + li { border-top: 1px solid var(--line); }
-
-.ed__ac button {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  width: 100%;
-  padding: 5px 10px;
-  text-align: left;
-}
-
-.ed__ac li[data-on="true"] { background: var(--ink); }
-.ed__ac li[data-on="true"] button { color: var(--paper); }
-.ed__ac li[data-on="true"] .ed__ac-d { color: color-mix(in srgb, var(--paper) 62%, transparent); }
-
-.ed__ac-l {
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
+  font: 12px/1.5 var(--font-mono), monospace;
   letter-spacing: 0;
+  text-transform: none;
 }
-
-.ed__ac-d {
-  margin-left: auto;
-  font-family: var(--font-mono), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+.ed__ac li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px;
+  cursor: pointer;
   white-space: nowrap;
 }
+.ed__ac-kind { width: 2ch; text-align: center; color: var(--ink-70); }
+.ed__ac-l, .ed__ac-d { overflow: hidden; text-overflow: ellipsis; }
+.ed__ac-l { flex-shrink: 0; max-width: 65%; }
+.ed__ac-l strong { color: var(--accent); }
+.ed__ac-d { margin-left: auto; color: var(--ink-70); font-size: 11px; }
+.ed__ac li[data-on="true"] { background: var(--ink); color: var(--paper); }
+.ed__ac li[data-on="true"] :is(.ed__ac-kind, .ed__ac-d, strong) { color: inherit; }
+@media (pointer: coarse) { .ed__ac li { min-height: 44px; } }
 
 .ed__foot {
   display: flex;
@@ -2420,7 +2506,9 @@ pre.pipe__out {
   line-height: 1.7;
 }
 
-.res__err { color: var(--ink); }
+.res__err { color: var(--accent); overflow-wrap: anywhere; }
+.res__err button { float: right; color: var(--ink); }
+.res__err a, .res__err button, .sub__counts button { text-decoration: underline; text-underline-offset: 3px; }
 
 /* an indeterminate sweep, since a queue gives no percentage */
 .res__bar {
@@ -2449,32 +2537,99 @@ pre.pipe__out {
 .res__head {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px var(--gut);
+  flex-wrap: wrap;
+  position: relative;
+  width: 100%;
+  text-align: left;
+  gap: 10px 18px;
+  padding: 12px var(--gut);
   border-bottom: 1px solid var(--line);
 }
-
-.res__head > :last-child { margin-left: auto; }
-
+button.res__head { padding-right: calc(var(--gut) + 22px); }
+button.res__head:focus-visible { outline-offset: -2px; }
+.res__summary { display: grid; gap: 3px; }
+.res__summary .vd__full { font-size: 19px; line-height: 1.3; letter-spacing: -0.02em; }
+.res__summary .vd__code { font-size: 12px; }
+.res__meta, .sub__counts { color: var(--ink-70); font-size: 13px; }
+.res__peaks {
+  display: flex;
+  gap: 20px;
+  margin-left: auto;
+  font: 700 14px var(--font-mono), monospace;
+  white-space: nowrap;
+}
+.res__peaks > span { display: grid; gap: 3px; }
+.res__peaks .dim { font-weight: 400; }
 .res__msg {
-  padding: 0 var(--gut) 12px;
-  text-transform: none;
-  letter-spacing: 0.04em;
-  color: var(--ink-70);
+  margin: 0;
+  padding: 12px var(--gut);
+  font: 12px/1.6 var(--font-mono), monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper-2);
+}
+.sub__counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px var(--gut);
+}
+.sub__counts button { color: var(--ink); min-height: 30px; }
+.sub__counts button:hover { color: var(--accent); }
+.sub + .sub { border-top: 1px solid var(--line-2); }
+
+/* Keep the numeric columns in the same place even when a test has no details. */
+.res__body .case__line, .case__cols {
+  display: grid;
+  grid-template-columns: 16% minmax(0, 1fr) 16% 19% 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px var(--gut);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.case__cols { padding-block: 6px; background: var(--paper-2); }
+.res__body .case__line { font: 12px var(--font-mono), monospace; }
+.res__body .case__line > :nth-child(n+3), .case__cols > :nth-child(n+3) { text-align: right; }
+.res__body .case__line[aria-expanded="true"] { border-bottom: 0; }
+.case__icon { color: var(--ink-70); transition: color var(--t-1) var(--ease); }
+.case__line:is([aria-expanded="true"], button:hover) .case__icon { color: var(--accent); }
+button.res__head::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--ink-70);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  position: absolute;
+  right: var(--gut);
+  transition: transform var(--fold) var(--ease);
+}
+button.res__head[aria-expanded="true"]::after { transform: rotate(225deg); }
+.res__body button:is(.case__line,.res__head):hover { background: var(--paper-2); }
+.res__body .case__detail { display: block; padding: 6px var(--gut) 14px; border-bottom: 1px solid var(--line); }
+.res__body .case__io { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
+.res__body .cpane__head { padding: 6px 8px; gap: 4px; }
+.res__body .cpane__body { padding: 8px; max-height: 180px; }
+.res__body .case__detail .res__msg { margin-bottom: 8px; }
+@container bench (max-width: 510px) {
+  .res__peaks { margin: 0; gap: 16px; }
+  .res__peaks > span { display: flex; align-items: baseline; gap: 6px; font-size: 12px; }
+  .res__body .case__line, .case__cols { grid-template-columns: 24% 1fr 20% 24% 16px; gap: 5px; }
+  .case__line .vd__full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .res__body .case__line { font-size: 11px; }
+  .res__body .case__io { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Keep both answers above a long sample input on phones. */
+  .res__body .case__io > :first-child:nth-last-child(3) { grid-column: 1 / -1; order: 1; }
+}
+@container bench (max-width: 360px) {
+  .res__peaks > span { display: grid; gap: 2px; }
+  .res__body .cpane__head { padding-inline: 5px; letter-spacing: 0; }
+  .wb .sheet__head .seg > button { padding-inline: 6px; }
 }
 
-/* a result is a fold: a line, and what is under it on demand */
-.fold + .fold { border-top: 1px solid var(--line); }
-.fold[data-open]:has(> .case__line) { background: var(--paper-2); }
-
-/* a test's name holds its column, so verdicts line up down the list */
-.case__name { min-width: 8ch; }
-
-/* a submission's tests sit under it, a step in */
-.sub__cases { border-top: 1px solid var(--line); }
-.sub__cases .case__line { padding-left: calc(var(--gut) + 3ch); }
-.sub__cases > .res__msg { padding-top: 10px; padding-left: calc(var(--gut) + 3ch); }
-
+/* Rows shared with Labs */
 .case__line {
   display: flex;
   align-items: center;
@@ -2494,33 +2649,14 @@ pre.pipe__out {
 
 .case__nums { margin-left: auto; }
 
-/* the numbers and the chevron end the line, and wrap together */
-.fold__tail {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-left: auto;
-}
-
 .case__detail {
   display: grid;
   gap: 18px;
   padding: 4px var(--gut) 20px;
 }
 
-.case__msg { margin-bottom: 12px; color: var(--ink-70); text-transform: none; }
-
 .case__io { display: grid; gap: 12px; }
 
-.sub {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 9px var(--gut);
-}
-
-.sub__no { min-width: 4ch; }
 
 
 
@@ -2612,19 +2748,17 @@ pre.pipe__out {
 
 /* the same tint the problemset rows use, so a result reads as a row */
 .case__line,
-.sub {
+.res__head {
   position: relative;
   transition: background 180ms var(--ease);
 }
 
-.case__line[data-live],
-.sub[data-live] { cursor: pointer; }
+.case__line[data-live] { cursor: pointer; }
 
 @media (hover: hover) {
-  .case__line[data-live]:hover,
-  .sub[data-live]:hover { background: var(--paper-2); }
+  .case__line[data-live]:hover { background: var(--paper-2); }
 
-  :is(.case__line, .sub)[data-live]:hover .clps { color: var(--ink); }
+  .case__line[data-live]:hover .clps { color: var(--ink); }
 }
 
 
@@ -2641,7 +2775,6 @@ pre.pipe__out {
 
 .ed__gut span { transition: color 200ms var(--ease); }
 
-.ed__ac li { transition: background 120ms var(--ease); }
 
 @media (hover: hover) {
   .ed__ac li:not([data-on="true"]):hover { background: var(--paper-2); }
@@ -2860,7 +2993,7 @@ pre.pipe__out {
 }
 
 .wb__status {
-  flex: 1 1 16rem;
+  flex: 1 1 210px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -2885,6 +3018,54 @@ pre.pipe__out {
   margin-left: auto;
 }
 
+.wb__feedback { display: flex; }
+.wb__action { position: relative; }
+.wb__shortcut {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  background: var(--paper);
+  padding: 5px;
+  border: 1px solid var(--line-2);
+  box-shadow: 0 6px 16px -8px var(--shadow);
+  z-index: 25;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  /* it fades out as it faded in: hidden only once the fade is over */
+  transition:
+    opacity var(--t-1) var(--ease),
+    transform var(--t-1) var(--ease),
+    visibility 0s linear var(--t-1);
+}
+/* the keys are for a pointer that stops on the button, not one passing over it,
+   and they stay through a run: a button busy for a moment is still the same key */
+.wb__action:has(button:hover) .wb__shortcut,
+.wb__action:has(button:focus-visible) .wb__shortcut {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 450ms;
+}
+.wb__action:has(button:focus-visible) .wb__shortcut { transition-delay: 0s; }
+@media (hover: none) { .wb__shortcut { display: none; } }
+.wb__acts .seg > button { gap: 6px; min-height: 34px; }
+.wb__action:last-child .seg button[data-on="true"] { color: var(--accent-ink); border-color: var(--accent); }
+.wb__action:last-child .seg button::before { background: var(--accent); }
+.wb__action:last-child .seg button[data-on="true"]:hover:not(:disabled)::before { background: var(--ink); }
+.wb__action:last-child .seg button[data-on="true"]:hover:not(:disabled) { color: var(--paper); border-color: var(--ink); }
+@container bench (max-width: 685px) {
+  .wb__status { flex-basis: 100%; min-height: 40px; padding-block: 5px; }
+  .wb__acts { width: 100%; padding-inline: var(--gut); border-top: 1px solid var(--line); }
+  .wb__acts > .seg:first-child { margin-right: auto; }
+}
+@container bench (max-width: 395px) {
+  .wb__acts { gap: 4px; }
+  .wb__action .seg > button { min-width: 44px; justify-content: center; }
+  .wb__acts .seg > button { padding-inline: 6px; gap: 3px; }
+  .wb__acts .seg svg { display: none; }
+}
 .wb__wait { animation: pulse 1200ms var(--ease) infinite; }
 
 /* the sheet takes its height from the editor rather than lying over it, so the
@@ -2893,7 +3074,7 @@ pre.pipe__out {
   position: relative;
   z-index: 20;
   flex: 0 1 auto;
-  height: var(--sheet, 48%);
+  height: clamp(min(175px, 70%), var(--sheet), max(70%, 100% - 88px));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -2912,17 +3093,18 @@ pre.pipe__out {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px var(--gut);
+  gap: 6px;
+  padding: 5px var(--gut);
   border-bottom: 1px solid var(--line);
 }
 
-.sheet__wait { animation: pulse 1200ms var(--ease) infinite; }
-
+.sheet__size { margin-left: auto; }
 .sheet__x {
-  margin-left: auto;
-  width: 22px;
-  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
   color: var(--ink-50);
   font-size: 12px;
   line-height: 1;
@@ -2937,13 +3119,20 @@ pre.pipe__out {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }
-  .wb__wait, .sheet__wait { animation: none; opacity: 0.7; }
+  .wb__wait { animation: none; opacity: 0.7; }
 }
 
-@media (max-width: 1000px) {
-  /* stacked, the pane is short; let the sheet take most of it */
-  .sheet { height: max(var(--sheet, 48%), 60%); }
+.pv .rsz__grip { opacity: 1; }
+.sp__bar .rsz { align-items: start; }
+.sheet .rsz::after { inset-inline: 0; }
+.wb__hint { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
+.wb__hint button { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
+.wb__hint button:hover { color: var(--accent); }
+@media (pointer: coarse) {
+  .wb .seg > button, .wb__status, .res__body button.case__line { min-height: 44px; }
+  .sheet__head { gap: 14px; }
 }
+
 
 /* ==========================================================
    MENUS, WRITING SURFACES, PROFILE
@@ -5377,7 +5566,7 @@ pre.pipe__out {
 
 @media (hover: hover) {
   .find__x:hover,
-  .sheet__x:hover { transform: rotate(90deg) scale(1.12); }
+  .sheet__x:not(.sheet__size):hover { transform: rotate(90deg) scale(1.12); }
 }
 
 .tglr { transition: color 200ms var(--ease), transform var(--t-tap) var(--ease); }

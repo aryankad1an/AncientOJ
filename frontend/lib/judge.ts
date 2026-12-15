@@ -12,7 +12,7 @@ import { type Sample, type VerdictCode } from "./content";
 export const CUSTOM = "custom";
 
 /** The languages the judge runs; the rest are offered once it runs them. */
-export const JUDGED = ["cpp20", "python3"];
+export const JUDGED = ["cpp20", "python3", "java17", "rust"];
 
 /* --------------------------------------------------------------- payloads */
 
@@ -37,6 +37,9 @@ export type CaseResult = {
 };
 
 export type RunResult = {
+  /** Client context survives language changes and compile errors with no cases. */
+  custom?: boolean;
+  language?: string;
   /** distinct per run, so the results panel can tell one from the next */
   id: string;
   verdict: VerdictCode;

@@ -34,8 +34,7 @@ export type Solution = {
   filename: string | null;
   /** true once the text differs from the language's own template */
   dirty: boolean;
-  /** put the template back */
-  toTemplate: () => void;
+  applyTemplate: (text: string) => void;
   /** text arrived from a file, possibly in another language than the one showing */
   load: (name: string, text: string, languageId: string) => void;
 };
@@ -59,58 +58,63 @@ export function useSolutionDraft(problemCode: string): Solution {
       : JUDGE.defaultLanguage);
   const language = useMemo(() => languageById(langId), [langId]);
 
-  const [source, setSource] = useState(language.template);
+  const [source, showSource] = useState(language.template);
   const [filename, setFilename] = useState<string | null>(null);
 
-  /**
-   * An upload lands here, not in `setSource`: it may also change the language,
-   * and the effect below would overwrite the text with that language's draft.
-   */
-  const incoming = useRef<string | null>(null);
+  const incoming = useRef<{ name: string; text: string } | null>(null);
 
-  /** Restore the draft for whichever language is showing, else its template. */
-  useEffect(() => {
-    if (incoming.current !== null) {
-      setSource(incoming.current);
-      incoming.current = null;
-      return;
-    }
-    setSource(readStored(draftKey(problemCode, language.id)) ?? language.template);
-    setFilename(null);
-  }, [problemCode, language]);
+  // Only edits schedule writes. Switching drafts or leaving before the debounce
+  // expires must flush the old key, never overwrite the next draft with it.
+  const pending = useRef<{ key: string; value: string; timer: number } | null>(null);
+  const flush = useCallback(() => {
+    const edit = pending.current;
+    if (!edit) return;
+    window.clearTimeout(edit.timer);
+    writeStored(edit.key, edit.value);
+    pending.current = null;
+  }, []);
 
-  // debounced so a fast typist isn't writing to storage on every keystroke
-  const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(
-      () => writeStored(draftKey(problemCode, language.id), source),
-      SAVE_AFTER,
-    );
-    return () => window.clearTimeout(timer.current);
-  }, [source, problemCode, language.id]);
+    const file = incoming.current;
+    incoming.current = null;
+    showSource(file?.text ?? readStored(draftKey(problemCode, language.id)) ?? language.template);
+    setFilename(file?.name ?? null);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [problemCode, language, flush]);
+
+  const setSource = useCallback((value: string) => {
+    showSource(value);
+    window.clearTimeout(pending.current?.timer);
+    pending.current = {
+      key: draftKey(problemCode, language.id), value, timer: window.setTimeout(flush, SAVE_AFTER),
+    };
+  }, [problemCode, language.id, flush]);
 
   const chooseLanguage = useCallback((id: string) => {
+    flush();
     setChosen(id);
     writeStored(LANG_KEY, id);
-  }, []);
+  }, [flush]);
 
   const load = useCallback(
     (name: string, text: string, languageId: string) => {
+      if (languageId !== language.id) incoming.current = { name, text };
+      chooseLanguage(languageId);
+      writeStored(draftKey(problemCode, languageId), text);
+      showSource(text);
       setFilename(name);
-      if (languageId === language.id) setSource(text);
-      else {
-        incoming.current = text;
-        chooseLanguage(languageId);
-      }
     },
-    [language.id, chooseLanguage],
+    [problemCode, chooseLanguage, language.id],
   );
 
-  const toTemplate = useCallback(() => {
-    setSource(language.template);
+  const applyTemplate = useCallback((text: string) => {
+    setSource(text);
     setFilename(null);
-  }, [language.template]);
+  }, [setSource]);
 
   return {
     language,
@@ -119,7 +123,7 @@ export function useSolutionDraft(problemCode: string): Solution {
     setSource,
     filename,
     dirty: source.trim() !== "" && source !== language.template,
-    toTemplate,
+    applyTemplate,
     load,
   };
 }
@@ -132,7 +136,7 @@ export type Runner = {
   error: string | null;
   /** the error is about the source; putting the source back should retire it */
   clearError: () => void;
-  /** the newest verdict there is: the last submission, else the last run */
+  action: "run" | "submit";
   latest: VerdictCode | null;
   doRun: (source: string, languageId: string) => Promise<void>;
   doSubmit: (source: string, languageId: string) => Promise<void>;
@@ -154,9 +158,10 @@ export function useJudgeRunner({
   customInput: string | null;
 }): Runner {
   const [busy, setBusy] = useState<"run" | "submit" | null>(null);
+  const [completed, setCompleted] = useState<Runner["action"]>("run");
   const [run, setRun] = useState<RunResult | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ action: Runner["action"]; message: string } | null>(null);
 
   /* State lands a render late, so a second press inside the same tick would
      still see `busy` as null. The gate is a ref, and the state is only what
@@ -167,7 +172,7 @@ export function useJudgeRunner({
     if (inFlight.current) return false;
     const bytes = new TextEncoder().encode(source).length;
     if (bytes > JUDGE.maxSourceBytes) {
-      setError(`source is ${bytes} B — the limit is ${JUDGE.maxSourceBytes} B`);
+      setError({ action: what, message: `source is ${bytes} B — the limit is ${JUDGE.maxSourceBytes} B` });
       return false;
     }
     setError(null);
@@ -181,8 +186,8 @@ export function useJudgeRunner({
     setBusy(null);
   }, []);
 
-  const failed = useCallback((e: unknown) => {
-    setError(e instanceof Error ? e.message : "the judge could not be reached");
+  const failed = useCallback((action: Runner["action"], e: unknown) => {
+    setError({ action, message: e instanceof Error ? e.message : "the judge could not be reached" });
   }, []);
 
   const doRun = useCallback(
@@ -190,13 +195,13 @@ export function useJudgeRunner({
       if (!begin("run", source)) return;
       const req = { problem: problemCode, language: languageId, source };
       try {
-        setRun(
-          customInput === null
-            ? await runSamples(req, samples)
-            : await runCustom(req, customInput),
-        );
+        const result = customInput === null
+          ? await runSamples(req, samples)
+          : await runCustom(req, customInput);
+        setCompleted("run");
+        setRun({ ...result, custom: customInput !== null, language: languageId });
       } catch (e) {
-        failed(e);
+        failed("run", e);
       } finally {
         end();
       }
@@ -209,9 +214,10 @@ export function useJudgeRunner({
       if (!begin("submit", source)) return;
       try {
         const s = await submitSolution({ problem: problemCode, language: languageId, source });
+        setCompleted("submit");
         setSubmissions((all) => [s, ...all]);
       } catch (e) {
-        failed(e);
+        failed("submit", e);
       } finally {
         end();
       }
@@ -223,9 +229,10 @@ export function useJudgeRunner({
     busy,
     run,
     submissions,
-    error,
+    error: error?.message ?? null,
     clearError: useCallback(() => setError(null), []),
-    latest: submissions[0]?.verdict ?? run?.verdict ?? null,
+    action: busy ?? error?.action ?? completed,
+    latest: error || busy ? null : (completed === "run" ? run : submissions[0])?.verdict ?? null,
     doRun,
     doSubmit,
   };

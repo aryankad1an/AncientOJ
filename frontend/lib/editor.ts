@@ -4,19 +4,23 @@ import type { Language } from "./content";
 /* ------------------------------------------------------------ highlight */
 
 const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  /[&<>]/.test(s) ? s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : s;
 
 /** Enough of a tokeniser for the eye: comments, strings, numbers, the word lists in `data/judge.json`. */
 function tokenPattern(lang: Language) {
-  const line = lang.lineComment === "#" ? "#[^\\n]*" : "//[^\\n]*|/\\*[\\s\\S]*?\\*/";
+  const line = lang.lineComment === "#" ? "#[^\\n]*" : "//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$)";
+  const triple = lang.id === "python3" ? '"""[\\s\\S]*?(?:"""|$)|' + "'''[\\s\\S]*?(?:'''|$)|"
+    : lang.id === "java17" ? '"""[\\s\\S]*?(?:"""|$)|' : "";
   return new RegExp(
-    `(${line})|("(?:[^"\\\\\\n]|\\\\.)*"?|'(?:[^'\\\\\\n]|\\\\.)*'?)|(\\b\\d[\\w.]*)|([A-Za-z_]\\w*)`,
+    `(${line})|(${triple}"(?:[^"\\\\\\n]|\\\\.)*"?|'(?:[^'\\\\\\n]|\\\\.)*'?)|(\\b\\d[\\w.]*)|([A-Za-z_]\\w*)`,
     "g",
   );
 }
 
 export function highlight(src: string, lang: Language, words: Map<string, string>) {
   const re = tokenPattern(lang);
+  const names: { word: string; at: number; call: boolean }[] = [];
+  const ignored: { from: number; to: number }[] = [];
   let out = "";
   let last = 0;
   let m: RegExpExecArray | null;
@@ -24,18 +28,21 @@ export function highlight(src: string, lang: Language, words: Map<string, string
   while ((m = re.exec(src))) {
     out += escapeHtml(src.slice(last, m.index));
     const [text, comment, str, num, word] = m;
-    if (comment) out += `<i class="t-c">${escapeHtml(text)}</i>`;
-    else if (str) out += `<i class="t-s">${escapeHtml(text)}</i>`;
-    else if (num) out += `<i class="t-n">${escapeHtml(text)}</i>`;
+    if (comment || str) {
+      ignored.push({ from: m.index, to: re.lastIndex });
+      // Keep every line self-contained so the editor can repaint blocks independently.
+      const tag = comment ? '<i class="t-c">' : '<i class="t-s">';
+      out += tag + escapeHtml(text).replaceAll("\n", "</i>\n" + tag) + "</i>";
+    } else if (num) out += `<i class="t-n">${num}</i>`;
     else {
-      const kind = word ? words.get(word) : undefined;
-      out += kind ? `<i class="t-${kind}">${escapeHtml(text)}</i>` : escapeHtml(text);
+      const kind = words.get(word);
+      if (!kind) names.push({ word, at: m.index, call: src[re.lastIndex] === "(" });
+      out += kind ? `<i class="t-${kind}">${word}</i>` : word;
     }
     last = m.index + text.length;
   }
   out += escapeHtml(src.slice(last));
-  // <pre> swallows a trailing newline; the caret still needs that last row
-  return src.endsWith("\n") ? out + " " : out;
+  return { html: out, names, ignored };
 }
 
 /* -------------------------------------------------------------- offsets */
@@ -77,6 +84,7 @@ export function spanRows(src: string, from: number, to: number, starts: number[]
 
 /** Line width in character cells, with tabs advancing to the next stop. */
 export function visualWidth(line: string, tab: number) {
+  if (!line.includes("\t")) return line.length;
   let n = 0;
   for (let i = 0; i < line.length; i++) {
     n = line[i] === "\t" ? n + tab - (n % tab) : n + 1;
@@ -98,40 +106,19 @@ type Brackets = {
 };
 
 /** Pairs brackets, skipping comments and string bodies — one inside `"a (b"` is not code. */
-export function scanBrackets(src: string, lang: Language): Brackets {
+export function scanBrackets(src: string, ignored: ReturnType<typeof highlight>["ignored"]): Brackets {
   const pairs = new Map<number, number>();
   const code = new Set<number>();
   const stack: number[] = [];
-  const hash = lang.lineComment === "#";
+  let region = 0;
   let i = 0;
 
   while (i < src.length) {
+    if (ignored[region]?.from === i) {
+      i = ignored[region++].to;
+      continue;
+    }
     const c = src[i];
-
-    if (hash && c === "#") {
-      while (i < src.length && src[i] !== "\n") i++;
-      continue;
-    }
-    if (!hash && c === "/" && src[i + 1] === "/") {
-      while (i < src.length && src[i] !== "\n") i++;
-      continue;
-    }
-    if (!hash && c === "/" && src[i + 1] === "*") {
-      i += 2;
-      while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++;
-      i += 2;
-      continue;
-    }
-    if (c === '"' || c === "'") {
-      const quote = c;
-      i++;
-      while (i < src.length && src[i] !== quote && src[i] !== "\n") {
-        i += src[i] === "\\" ? 2 : 1;
-      }
-      i++;
-      continue;
-    }
-
     if (OPEN.includes(c)) {
       code.add(i);
       stack.push(i);
@@ -217,9 +204,6 @@ export function matchNear(matches: Match[], caret: number) {
 
 /* ----------------------------------------------------------- completion */
 
-/** Identifiers, two characters or more — a lone `i` is not worth offering. */
-const IDENT = /[A-Za-z_][A-Za-z0-9_]+/g;
-
 /** Does `hay` contain the letters of `needle` in order? Catches camelCase. */
 export function subsequence(needle: string, hay: string) {
   let i = 0;
@@ -228,24 +212,4 @@ export function subsequence(needle: string, hay: string) {
     if (h[j] === needle[i]) i += 1;
   }
   return i === needle.length;
-}
-
-/**
- * Every identifier already in the buffer, nearest the caret first — a cheap
- * stand-in for scope.
- */
-export function bufferWords(src: string, caret: number, known: (w: string) => boolean) {
-  const nearest = new Map<string, number>();
-  IDENT.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = IDENT.exec(src))) {
-    const w = m[0];
-    if (known(w)) continue;
-    // the half-typed word under the caret is not a suggestion for itself
-    if (m.index <= caret && caret <= m.index + w.length) continue;
-    const d = Math.abs(m.index - caret);
-    const prev = nearest.get(w);
-    if (prev === undefined || d < prev) nearest.set(w, d);
-  }
-  return [...nearest.entries()].sort((a, b) => a[1] - b[1]).map(([w]) => w);
 }

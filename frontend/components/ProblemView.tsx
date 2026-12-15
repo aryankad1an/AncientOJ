@@ -1,14 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ProblemStatement } from "./ProblemStatement";
 import { Workbench, type Status } from "./Workbench";
 import { PageBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
+const wide = "(min-width: 1001px)";
+function watchWidth(update: () => void) {
+  const query = window.matchMedia(wide);
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+
 /** The problem page. The editor is a pane beside the statement, and can be sent away. */
 export function ProblemView({ problem }: { problem: FullProblem }) {
-  const [solving, setSolving] = useState(false);
+  const desktop = useSyncExternalStore(watchWidth, () => window.matchMedia(wide).matches, () => true);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const statementY = useRef<number | null>(null);
+  const solving = choice ?? desktop;
   const [status, setStatus] = useState<Status>({ verdict: null, busy: false });
   const short = problem.code.replace("AOJ-", "");
 
@@ -20,40 +30,51 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
     );
   }, []);
 
-  const reveal = useCallback(() => setSolving(true), []);
+  const setSolving = useCallback((open: boolean) => {
+    if (!desktop && open && !solving) statementY.current = window.scrollY;
+    setChoice(open);
+  }, [desktop, solving]);
+  const reveal = useCallback(() => setSolving(true), [setSolving]);
+
+  // Return to the paragraph the reader was on when they switched to code.
+  useLayoutEffect(() => {
+    if (!solving && statementY.current !== null) {
+      if (!desktop) window.scrollTo(0, statementY.current);
+      statementY.current = null;
+    }
+  }, [desktop, solving]);
 
   // the editor swallows nearly every key, so the shortcut lives on the page
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && solving) {
-        const inEditor = (e.target as HTMLElement | null)?.tagName === "TEXTAREA";
-        if (!inEditor) setSolving(false);
+      if (e.key === "Escape" && solving && !e.defaultPrevented) {
+        if (e.target instanceof HTMLTextAreaElement || document.querySelector(".wb .pop__panel")) return;
+        setSolving(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [solving]);
+  }, [solving, setSolving]);
 
   return (
-    <div className="pv">
+    <main className="pv">
       <PageBar
         back={{ href: "/problemset", label: "problemset" }}
         end={
           <>
-            {status.busy && <span className="mono dim pv__wait">judging…</span>}
-            {!status.busy && status.verdict && (
+            {!solving && status.busy && <span className="mono dim pv__wait">judging…</span>}
+            {!solving && !status.busy && status.verdict && (
               <span className="pv__verdict">
                 <VerdictMark code={status.verdict} full />
               </span>
             )}
             <ToggleChip on={solving} onChange={setSolving}>
-              {solving ? "hide editor" : "solve"}
+              {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
             </ToggleChip>
           </>
         }
       >
         <span className="mono dim">{short}</span>
-        {solving && <span className="pv__esc mono dim">esc closes the editor</span>}
       </PageBar>
 
       <SplitPane
@@ -63,6 +84,6 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
           <Workbench problem={problem} onStatus={onStatus} onFileLoaded={reveal} />
         }
       />
-    </div>
+    </main>
   );
 }

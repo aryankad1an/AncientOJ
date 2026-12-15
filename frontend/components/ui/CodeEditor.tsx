@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -62,6 +63,7 @@ export function CodeEditor({
   ariaLabel?: string;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
+  const typed = useRef<string | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const rule = useRef<HTMLSpanElement>(null);
 
@@ -83,12 +85,12 @@ export function CodeEditor({
     return m;
   }, [language]);
 
-  const marked = useMemo(() => highlight(value, language, words), [value, language, words]);
+  const index = useMemo(() => highlight(value, language, words), [value, language, words]);
 
   /* the canvas is sized to the text, so one scroller moves gutter, marks and textarea together */
   const cols = useMemo(() => lines.reduce((n, l) => Math.max(n, visualWidth(l, TAB)), 0), [lines]);
 
-  const brackets = useMemo(() => scanBrackets(value, language), [value, language]);
+  const brackets = useMemo(() => scanBrackets(value, index.ignored), [value, index]);
   const pair = useMemo(() => bracketAt(caret.at, brackets), [caret.at, brackets]);
 
   /* ------------------------------------------------------------- measure */
@@ -158,10 +160,23 @@ export function CodeEditor({
     const el = ta.current;
     if (!el) return;
     const pos = el.selectionStart;
-    const before = el.value.slice(0, pos);
-    const nl = before.lastIndexOf("\n");
-    setCaret({ line: before.split("\n").length, col: before.length - nl, at: pos });
-  }, []);
+    const line = lineOf(el.value === value ? starts : lineStarts(el.value), pos);
+    const col = pos - el.value.lastIndexOf("\n", pos - 1);
+    setCaret(old => old.at === pos && old.line === line + 1 && old.col === col
+      ? old : { line: line + 1, col, at: pos });
+  }, [value, starts]);
+
+  // Switching drafts, uploading or applying a template replaces the value
+  // without firing an input event. Reset the scroll and active line together.
+  useLayoutEffect(() => {
+    const el = ta.current;
+    const edited = typed.current === value;
+    typed.current = null;
+    if (!el || edited) return;
+    el.setSelectionRange(0, 0);
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollLeft = 0;
+    track();
+  }, [track, value]);
 
   /** Bring an offset into view. The textarea does not scroll — the one scroller does. */
   const revealAt = useCallback(
@@ -178,14 +193,14 @@ export function CodeEditor({
       }
 
       // the gutter is pinned over the left edge, so the caret has to clear it
-      const left = PAD.x + col * cell.w;
+      const left = GUTTER + PAD.x + visualWidth(lines[line].slice(0, col), TAB) * cell.w;
       if (left - GUTTER < sc.scrollLeft) {
         sc.scrollLeft = Math.max(left - GUTTER - 4 * cell.w, 0);
       } else if (left + cell.w > sc.scrollLeft + sc.clientWidth) {
         sc.scrollLeft = left + cell.w - sc.clientWidth + 4 * cell.w;
       }
     },
-    [starts, cell],
+    [starts, cell, lines],
   );
 
   /* --------------------------------------------------- completion & find */
@@ -193,9 +208,8 @@ export function CodeEditor({
   const completion = useCompletion({
     language,
     target: ta,
-    scroller: scroll,
-    cell,
-    padding: PAD,
+    value,
+    index,
     onAccepted: track,
   });
 
@@ -318,6 +332,7 @@ export function CodeEditor({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
     const mod = e.metaKey || e.ctrlKey;
 
     if (mod && e.key.toLowerCase() === "f") {
@@ -345,6 +360,11 @@ export function CodeEditor({
       return find.close();
     }
 
+    if (e.key === "Escape" && !e.defaultPrevented) {
+      // Tab indents source. Blurring here lets the next Tab leave the editor.
+      e.currentTarget.blur();
+      return;
+    }
     handleEditingKey(e, e.currentTarget, language.indent);
   };
 
@@ -368,11 +388,8 @@ export function CodeEditor({
         <div className="ed__scroll" ref={scroll}>
           <div className="ed__rows">
             <div className="ed__gut" aria-hidden>
-              {lines.map((_, i) => (
-                <span key={i} data-on={i + 1 === caret.line || undefined}>
-                  {i + 1}
-                </span>
-              ))}
+              <LineNumbers count={lines.length} />
+              <span data-on style={{ top: PAD.y + (caret.line - 1) * cell.h }}>{caret.line}</span>
             </div>
 
             <div
@@ -384,6 +401,8 @@ export function CodeEditor({
               }}
             >
               <div className="ed__deco" aria-hidden>
+                <Guides lines={lines} cell={cell} />
+                <span className="ed__current" style={{ top: PAD.y + (caret.line - 1) * cell.h }} />
                 {decos.map((d) => (
                   <span
                     key={d.key}
@@ -391,7 +410,7 @@ export function CodeEditor({
                     data-kind={d.kind}
                     style={{
                       top: PAD.y + d.line * cell.h,
-                      left: PAD.x + d.col * cell.w,
+                      left: PAD.x + visualWidth(lines[d.line].slice(0, d.col), TAB) * cell.w,
                       width: Math.max(d.len, 1) * cell.w,
                       height: cell.h,
                     }}
@@ -400,7 +419,7 @@ export function CodeEditor({
               </div>
 
               <pre className="ed__hl" aria-hidden>
-                <code dangerouslySetInnerHTML={{ __html: marked }} />
+                <Highlight html={index.html} height={cell.h} />
               </pre>
 
               <textarea
@@ -408,17 +427,21 @@ export function CodeEditor({
                 className="ed__ta"
                 value={value}
                 aria-label={ariaLabel}
+                aria-autocomplete="list"
+                aria-controls={completion.menu ? completion.id : undefined}
+                aria-activedescendant={completion.menu ? `${completion.id}-${completion.pick}` : undefined}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
                 autoComplete="off"
                 wrap="off"
                 onChange={(e) => {
+                  typed.current = e.target.value;
                   onChange(e.target.value);
                   track();
-                  // the textarea is already current here; `suggest` reads the
-                  // DOM, not React state, so there is nothing to wait for
-                  completion.suggest();
+                  const input = e.nativeEvent as InputEvent;
+                  if (input.isComposing || input.inputType === "insertFromPaste") completion.close();
+                  else completion.suggest();
                   revealAt(e.target.selectionStart);
                 }}
                 onKeyDown={onKeyDown}
@@ -436,19 +459,21 @@ export function CodeEditor({
                 }}
                 onBlur={completion.close}
               />
-
-              {completion.menu && (
-                <CompletionMenu
-                  menu={completion.menu}
-                  pick={completion.pick}
-                  cell={cell}
-                  padding={PAD}
-                  onAccept={completion.accept}
-                />
-              )}
             </div>
           </div>
         </div>
+        {completion.menu && (
+          <CompletionMenu
+            id={completion.id}
+            menu={completion.menu}
+            pick={completion.pick}
+            scroller={scroll}
+            x={GUTTER + PAD.x + visualWidth(value.slice(value.lastIndexOf("\n", completion.menu.start - 1) + 1, completion.menu.start), TAB) * cell.w}
+            y={PAD.y + lineOf(starts, completion.menu.pos) * cell.h}
+            lineHeight={cell.h}
+            onAccept={completion.accept}
+          />
+        )}
       </div>
 
       <div className="ed__foot mono dim">
@@ -463,6 +488,52 @@ export function CodeEditor({
     </div>
   );
 }
+
+// Let React skip unchanged blocks. A normal edit only replaces a few dozen
+// lines of token markup, without depending on scroll events to paint the rest.
+const BLOCK_ROWS = 32;
+const Highlight = memo(function Highlight({ html, height }: { html: string; height: number }) {
+  const rows = html.split("\n");
+  const blocks = [];
+  for (let i = 0; i < rows.length; i += BLOCK_ROWS) {
+    const block = rows.slice(i, i + BLOCK_ROWS);
+    blocks.push(<Block key={i} html={block.join("\n")} height={block.length * height} />);
+  }
+  return blocks;
+});
+
+const Block = memo(function Block({ html, height }: { html: string; height: number }) {
+  return <code style={{ height }} dangerouslySetInnerHTML={{ __html: html }} />;
+});
+
+const LineNumbers = memo(function LineNumbers({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, i) => i + 1).join("\n");
+});
+
+// Adjacent lines of equal depth share a single strip, regardless of nesting.
+const Guides = memo(function Guides({ lines, cell }: {
+  lines: string[];
+  cell: { w: number; h: number };
+}) {
+  const groups: { start: number; rows: number; depth: number }[] = [];
+  let previous = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const indent = lines[i].match(/^[ \t]*/)?.[0] ?? "";
+    const depth = lines[i] === "" && i < lines.length - 1
+      ? previous : Math.floor(visualWidth(indent, TAB) / TAB);
+    previous = depth;
+    if (!depth) continue;
+    const group = groups.at(-1);
+    if (group && group.depth === depth && group.start + group.rows === i) group.rows++;
+    else groups.push({ start: i, rows: 1, depth });
+  }
+  return groups.map(({ start, rows, depth }) => (
+    <span key={start} className="ed__guide" style={{
+      top: PAD.y + start * cell.h, left: PAD.x, height: rows * cell.h,
+      width: depth * TAB * cell.w, backgroundSize: `${TAB * cell.w}px 100%`,
+    }} />
+  ));
+});
 
 /** Something between the pointer and the editor's scroller that can still move that way, such as the completion list. */
 function canScrollInside(target: EventTarget | null, scroller: HTMLElement, dy: number) {

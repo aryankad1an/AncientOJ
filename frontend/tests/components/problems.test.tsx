@@ -1,11 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeResults } from "@/components/JudgeResults";
 import { ResultsSheet } from "@/components/ResultsSheet";
 import { Workbench } from "@/components/Workbench";
 import { languageById, type FullProblem } from "@/lib/content";
-import type { Submission } from "@/lib/judge";
+import type { RunResult, Submission } from "@/lib/judge";
 
 const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
   code: "AOJ-P001", title: "Sum", difficulty: "easy", tags: [], author: "ann", org: null,
@@ -32,19 +32,130 @@ afterEach(() => localStorage.clear());
 
 describe("the workbench", () => {
   it("offers only the languages the judge runs, and a remembered other is not one", async () => {
-    localStorage.setItem("aoj:lang", "java17");
+    localStorage.setItem("aoj:lang", "unknown");
     render(<Workbench problem={problem()} />);
     // the remembered one is passed over for the default
     await userEvent.click(screen.getByRole("button", { name: /^C\+\+/ }));
     const offered = screen.getAllByRole("option").map((o) => o.textContent);
-    expect(offered).toHaveLength(2);
-    expect(offered.join(" ")).toMatch(/C\+\+.*Python/);
+    expect(offered).toHaveLength(4);
+    expect(offered.join(" ")).toMatch(/C\+\+.*Python.*Java 17.*Rust/);
   });
 
-  it("does not send a problem whose checker the judge does not have", () => {
+  it("keeps edits when switching languages before the next draft save", async () => {
+    render(<Workbench problem={problem()} />);
+    const editor = screen.getByLabelText("Solution to Sum");
+    fireEvent.change(editor, { target: { value: "int x = 17;" } });
+    await userEvent.click(screen.getByRole("button", { name: /^C\+\+/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Python/ }));
+    expect(editor).toHaveValue(languageById("python3").template);
+    await userEvent.click(screen.getByRole("button", { name: /^Python/ }));
+    await userEvent.click(screen.getByRole("option", { name: /^C\+\+/ }));
+    expect(editor).toHaveValue("int x = 17;");
+  });
+
+  it("keeps named templates across problems and asks before replacing a draft", async () => {
+    const button = (name: string) => screen.getByRole("button", { name });
+    const first = render(<Workbench problem={problem()} />);
+    fireEvent.change(screen.getByLabelText("Solution to Sum"), { target: { value: "int n;" } });
+    await userEvent.click(button("templates"));
+    await userEvent.type(screen.getByLabelText("Template name"), "Graph");
+    await userEvent.click(button("save"));
+    first.unmount();
+
+    render(<Workbench problem={problem({ code: "AOJ-P002" })} />);
+    const editor = screen.getByLabelText("Solution to Sum");
+    fireEvent.change(editor, { target: { value: "int m;" } });
+    await userEvent.click(button("templates"));
+    await userEvent.click(button("Graph"));
+    expect(editor).toHaveValue("int m;");
+    await userEvent.click(button("replace"));
+    expect(editor).toHaveValue("int n;");
+    await userEvent.click(button("templates"));
+    await userEvent.click(button("delete"));
+    await userEvent.click(button("delete"));
+    expect(screen.queryByRole("button", { name: "Graph" })).toBeNull();
+    expect(editor).toHaveValue("int n;");
+  });
+
+  it("loads uploaded Java and Rust sources with their own language and template collection", async () => {
+    localStorage.setItem("aoj:templates:v1:rust", JSON.stringify([{ name: "Iterator", source: "fn main() {}" }]));
+    const { container } = render(<Workbench problem={problem()} />);
+    const file = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const code = "public class Main {}";
+    await userEvent.upload(file, new File([code], "Main.java"));
+    expect(await screen.findByRole("button", { name: /^Java 17/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Solution to Sum")).toHaveValue(code);
+    await userEvent.click(screen.getByRole("button", { name: "templates" }));
+    expect(screen.queryByRole("button", { name: "Iterator" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.upload(file, new File(["fn main() {}"], "main.rs"));
+    expect(await screen.findByRole("button", { name: /^Rust/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "templates" }));
+    expect(screen.getByRole("button", { name: "Iterator" })).toBeInTheDocument();
+  });
+
+  it("reports a later custom run even after an accepted submission", async () => {
+    const costs = { ms: 7, memoryKb: 2048 };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        ...costs, id: "J1", verdict: "AC", failedOn: null, language: "cpp20",
+        cases: [{ ...costs, id: "1", verdict: "AC" }], at: "2026-02-01T12:34:56Z",
+      }))
+      .mockResolvedValueOnce(Response.json({
+        id: "J2", verdict: "RE",
+        cases: [{ ...costs, id: "custom", verdict: "RE", input: "42", expected: "", output: "4" }],
+      })));
+    render(<Workbench problem={problem()} />);
+    await userEvent.click(screen.getByRole("button", { name: "submit" }));
+    expect(screen.getByRole("status")).toHaveTextContent("AC");
+    await userEvent.click(screen.getByRole("button", { name: "custom" }));
+    await userEvent.type(screen.getByLabelText("custom input"), "42");
+    await userEvent.click(screen.getByRole("button", { name: "run" }));
+    expect(screen.getByRole("status")).toHaveTextContent("RE");
+    const results = screen.getByRole("region", { name: "Results" });
+    expect([...results.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["42", "4"]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByLabelText("custom input")).toHaveValue("42");
+  });
+
+  it("restores the last completed verdict when a failed request is dismissed", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        id: "J1", verdict: "AC",
+        cases: [{ id: "1", verdict: "AC", input: "1 2", expected: "3", output: "3", ms: 9, memoryKb: 40 }],
+      }))
+      .mockResolvedValueOnce(Response.json({ detail: "judge unavailable" }, { status: 503 })));
+    render(<Workbench problem={problem()} />);
+    await userEvent.click(screen.getByRole("button", { name: "run" }));
+    await userEvent.click(screen.getByRole("button", { name: "submit" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("judge unavailable");
+    expect(screen.getByRole("status")).not.toHaveTextContent("AC");
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.getByRole("status")).toHaveTextContent("AC");
+  });
+
+  it("keeps all samples closed until the reader expands one for comparison", async () => {
+    const costs = { ms: 0, memoryKb: 64 };
+    const run: RunResult = { id: "R", verdict: "WA", cases: [
+      { ...costs, id: "a", verdict: "AC", input: "5", expected: "25", output: "25" },
+      { ...costs, id: "b", verdict: "WA", input: "4", expected: "16", output: "8" },
+    ] };
+    const { container } = render(
+      <JudgeResults view="run" run={run} submissions={[]} busy={null}
+        error={null} language={languageById("cpp20")} />,
+    );
+    const buttons = screen.getAllByRole("button", { name: /sample/i });
+    expect(buttons.map(b => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+    await userEvent.click(buttons[1]);
+    expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
+    expect([...container.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["4", "16", "8"]);
+  });
+
+  it("does not send a problem whose checker the judge does not have, nor offer its keys", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    render(<Workbench problem={problem({ checker: { kind: "float", eps: "1e-6" } })} />);
+    const { container } = render(<Workbench problem={problem({ checker: { kind: "float", eps: "1e-6" } })} />);
+    expect(container.querySelector(".wb__shortcut")).toBeNull();
     expect(screen.getByRole("button", { name: "run" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();
     expect(screen.getByText("this problem's checker is not on the judge yet")).toBeInTheDocument();
@@ -65,13 +176,35 @@ describe("submissions", () => {
   const show = (submissions: Submission[]) =>
     render(
       <JudgeResults view="submissions" run={null} submissions={submissions} busy={null} error={null}
-        language={languageById("cpp20")} />,
+        samples={problem().samples} language={languageById("cpp20")} />,
     );
 
-  it("tell the newest test by test, and the ones before it in a line", () => {
+  it("expands only the newest submission and lets the reader switch attempts", async () => {
     const { container } = show([sub("J2"), sub("J1")]);
     expect(container.querySelectorAll(".case__line")).toHaveLength(2);
-    expect(screen.getAllByText("on test 2 of 2")).toHaveLength(2);
+    const attempts = screen.getAllByRole("button", { name: /C\+\+20/ });
+    expect(attempts[0]).toHaveAttribute("aria-expanded", "true");
+    const sample = screen.getByRole("button", { name: /sample 1/ });
+    expect(sample).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(sample);
+    expect([...container.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
+    await userEvent.click(attempts[1]);
+    expect(attempts[0]).toHaveAttribute("aria-expanded", "false");
+    expect(attempts[1]).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("filters to failed hidden tests without exposing any payload or diagnostics", async () => {
+    const attempt = sub("J1");
+    Object.assign(attempt.cases[1], {
+      input: "private input", expected: "private answer", output: "private output", message: "private stderr",
+    });
+    const { container } = show([attempt]);
+    await userEvent.click(screen.getByRole("button", { name: /Show failed/ }));
+    const rows = container.querySelectorAll(".case__line");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/hidden 2.*WA.*5 ms.*900 KB/);
+    expect(rows[0]).not.toHaveAttribute("aria-expanded");
+    expect(container).not.toHaveTextContent("private");
   });
 
   it("say what the compiler said, and count no tests", () => {

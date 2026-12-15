@@ -2,7 +2,7 @@ import { verdictLabel, type VerdictCode } from "@/lib/content";
 
 const QUIET: VerdictCode[] = ["EX", "RUN"];
 
-/** A verdict as its short code. Accepted takes the accent; running and executed go quiet. */
+/** A verdict as its short code. Only a checked answer can be accepted. */
 export function VerdictMark({
   code,
   full = false,

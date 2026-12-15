@@ -107,7 +107,7 @@ export function Segmented<T extends string>({
             {label(o)}
           </Link>
         ) : (
-          <button key={o} type="button" data-on={value === o} onClick={() => onChange?.(o)}>
+          <button key={o} type="button" data-on={value === o} aria-pressed={value === o} onClick={() => onChange?.(o)}>
             {label(o)}
           </button>
         ),

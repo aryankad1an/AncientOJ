@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ResultsSheet } from "./ResultsSheet";
+import { Templates } from "./Templates";
+import { DEFAULT_HEIGHT, ResultsSheet } from "./ResultsSheet";
 import {
   BarButton,
   CodeEditor,
-  ConfirmButton,
   DropZone,
   DropZones,
   Field,
   FilterBar,
   FormRow,
+  Keys,
   Segmented,
   SelectField,
   TextArea,
@@ -55,7 +56,7 @@ export function Workbench({
   const [input, setInput] = useState<Input>("samples");
   const [custom, setCustom] = useState("");
   const [sheet, setSheet] = useState(false);
-  const [sheetH, setSheetH] = useState(48);
+  const [sheetH, setSheetH] = useState(DEFAULT_HEIGHT);
 
   const solution = useSolutionDraft(problem.code);
   const judge = useJudgeRunner({
@@ -65,9 +66,13 @@ export function Workbench({
   });
 
   const { language, source } = solution;
-  const { busy, latest } = judge;
+  const { busy, latest, action } = judge;
+  const resultLabel = action === "submit" ? "submission" : judge.run?.custom ? "custom run" : "sample run";
   const judgeable = CHECKED.includes(problem.checker.kind);
   const why = judgeable ? undefined : "this problem's checker is not on the judge yet";
+
+  const noSamples = input === "samples" && !problem.samples.length;
+  const blocked = busy !== null || !judgeable;
 
   useEffect(() => {
     onStatus?.({ verdict: latest, busy: busy !== null });
@@ -77,11 +82,11 @@ export function Workbench({
      the reader is not looking. */
   const send = useCallback(
     (what: "run" | "submit", src: string, langId: string) => {
-      if (!judgeable) return;
+      if (blocked || (what === "run" && noSamples)) return;
       setSheet(true);
       void (what === "run" ? judge.doRun(src, langId) : judge.doSubmit(src, langId));
     },
-    [judge, judgeable],
+    [judge, blocked, noSamples],
   );
 
   const file = useFileSource({
@@ -98,12 +103,10 @@ export function Workbench({
     },
   });
 
-  const reset = () => {
-    solution.toTemplate();
+  const applyTemplate = (text: string) => {
+    solution.applyTemplate(text);
     judge.clearError();
   };
-
-  const blocked = busy !== null || !judgeable;
 
   return (
     <div className="wb">
@@ -114,19 +117,7 @@ export function Workbench({
             <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
               upload
             </BarButton>
-            {/* what was written is asked about first; an untouched template just resets */}
-            {solution.dirty ? (
-              <ConfirmButton
-                onConfirm={reset}
-                question="Start again from the template?"
-                detail="The code in the editor goes. This cannot be undone."
-                confirm="discard"
-              >
-                template
-              </ConfirmButton>
-            ) : (
-              <BarButton onClick={reset}>template</BarButton>
-            )}
+            <Templates language={language} source={source} dirty={solution.dirty} onApply={applyTemplate} />
           </>
         }
       >
@@ -144,7 +135,7 @@ export function Workbench({
 
       {file.input}
 
-      {/* the results rise over this and stop at the foot, so run and submit stay in reach */}
+      {file.error && <p className="res__err" role="alert">{file.error}</p>}
       <div className="wb__body">
         <div className="wb__edit">
           <CodeEditor
@@ -157,17 +148,31 @@ export function Workbench({
           />
         </div>
 
-        {input === "custom" && (
-          <div className="wb__custom">
+        {input === "custom" && !sheet && (
+          <div className="wb__custom" onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              send(e.shiftKey ? "submit" : "run", source, language.id);
+            }
+          }}>
             <FormRow label="custom input">
               <TextArea
                 variant="mono"
                 rows={3}
+                autoFocus
                 value={custom}
-                placeholder={problem.samples[0]?.input ?? ""}
+                placeholder="Enter stdin here, or leave blank for empty input"
                 onChange={setCustom}
               />
             </FormRow>
+            <div className="wb__hint res__meta">
+              <span>Run shows output only. Submit checks all tests.</span>
+              {!custom && problem.samples.length > 0 && (
+                <button type="button" onClick={() => setCustom(problem.samples[0].input)}>
+                  Use sample 1
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -179,7 +184,10 @@ export function Workbench({
           run={judge.run}
           submissions={judge.submissions}
           busy={busy}
-          error={judge.error ?? file.error}
+          samples={problem.samples}
+          action={action}
+          error={judge.error}
+          clearError={judge.clearError}
           language={language}
         />
       </div>
@@ -193,22 +201,21 @@ export function Workbench({
           onClick={() => setSheet((o) => !o)}
           aria-expanded={sheet}
         >
-          <span className="mono dim">results</span>
-          {busy ? (
-            <span className="mono dim wb__wait">
-              {busy === "run" ? "running…" : "judging…"}
-            </span>
-          ) : latest ? (
-            <VerdictMark code={latest} full />
-          ) : (
-            <span className="mono dim">{why ?? "not run yet"}</span>
-          )}
-          <span className="wb__status-end">
-            {judge.submissions.length > 0 && (
-              <span className="mono dim">
-                {judge.submissions.length} submission{judge.submissions.length === 1 ? "" : "s"}
+          <span className="mono dim">{latest && !busy ? resultLabel : "results"}</span>
+          <span className="wb__feedback" role="status" aria-atomic="true">
+            {busy ? (
+              <span className="mono dim wb__wait">
+                {busy === "run" ? "running…" : "judging…"}
               </span>
+            ) : judge.error ? (
+              <span className="mono acc">error</span>
+            ) : latest ? (
+              <VerdictMark code={latest} full />
+            ) : (
+              <span className="mono dim">{why ?? (noSamples ? "no samples" : "not run yet")}</span>
             )}
+          </span>
+          <span className="wb__status-end">
             <span className="mono dim" aria-hidden>
               {sheet ? "▾" : "▴"}
             </span>
@@ -216,22 +223,44 @@ export function Workbench({
         </button>
 
         <div className="wb__acts">
-          <Segmented options={INPUTS} value={input} onChange={setInput} />
-          <BarButton
-            onClick={() => send("run", source, language.id)}
-            disabled={blocked}
-            title={why ?? "⌘↵"}
-          >
-            run
-          </BarButton>
-          <BarButton
-            on
-            onClick={() => send("submit", source, language.id)}
-            disabled={blocked}
-            title={why ?? "⇧⌘↵"}
-          >
-            submit
-          </BarButton>
+          <Segmented options={INPUTS} value={input}
+            label={(v) => v === "samples" ? `samples · ${problem.samples.length}` :
+              sheet && input === "custom" ? "edit input" : "custom"}
+            onChange={(mode) => {
+              setInput(mode);
+              setSheet(false);
+            }}
+          />
+          <div className="wb__action">
+            <BarButton
+              onClick={() => send("run", source, language.id)}
+              disabled={blocked || noSamples}
+              title={why ?? (noSamples ? "No samples available" : undefined)}
+            >
+              <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+                <path d="M2 1v10l9-5z" />
+              </svg>run
+            </BarButton>
+            {/* a key that cannot work is not offered; a busy one still is */}
+            {judgeable && !noSamples && (
+              <span className="wb__shortcut" aria-hidden><Keys keys={["mod", "Enter"]} /></span>
+            )}
+          </div>
+          <div className="wb__action">
+            <BarButton
+              on
+              onClick={() => send("submit", source, language.id)}
+              disabled={blocked}
+              title={why}
+            >
+              <svg aria-hidden width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" />
+              </svg>submit
+            </BarButton>
+            {judgeable && (
+              <span className="wb__shortcut" aria-hidden><Keys keys={["mod", "Shift", "Enter"]} /></span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -241,7 +270,7 @@ export function Workbench({
           hint={language.extensions.slice(0, 3).join("  ")}
           onFile={(f) => void file.take(f, "load")}
         />
-        {judgeable && (
+        {!blocked && (
           <DropZone
             label="load and submit"
             hint="straight to the judge"

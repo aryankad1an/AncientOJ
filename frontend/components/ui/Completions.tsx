@@ -1,251 +1,148 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { Language } from "@/lib/content";
-import { bufferWords, subsequence } from "@/lib/editor";
+import { completions, vocabulary, type Choice, type Suggestions } from "@/lib/completion";
+import type { highlight } from "@/lib/editor";
 import { write } from "@/lib/textarea";
 
-type Item = { label: string; detail: string; insert: string; snippet: boolean };
-
-const WORD_BEFORE = /[A-Za-z_]\w*$/;
-const MAX_ITEMS = 9;
-
-/** roughly one row of the menu, used only to decide which way it opens */
-const ROW = 26;
-
-type Menu = {
-  items: Item[];
-  /** where the word being completed starts */
-  at: number;
-  line: number;
-  col: number;
-  /** the caret is near the floor of the pane, so open upward instead */
-  above: boolean;
-};
-
-/**
- * What to suggest for the word under the caret. The ordering is the design:
- * snippet trigger, then names already in the file, then the language, then
- * looser camelCase matches.
- */
-export function useCompletion({
-  language,
-  target,
-  scroller,
-  cell,
-  padding,
-  onAccepted,
-}: {
+export function useCompletion({ language, value, index, target, onAccepted }: {
   language: Language;
+  value: string;
+  index: ReturnType<typeof highlight>;
   target: RefObject<HTMLTextAreaElement | null>;
-  scroller: RefObject<HTMLDivElement | null>;
-  cell: { w: number; h: number };
-  padding: { x: number; y: number };
-  /** the text changed underneath us, so the caret readout needs refreshing */
   onAccepted: () => void;
 }) {
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const id = useId();
+  const [request, setRequest] = useState<{ pos: number; explicit: boolean; text: string } | null>(null);
   const [pick, setPick] = useState(0);
+  const words = useMemo(() => vocabulary(language), [language]);
+  const menu = useMemo(() => request?.text === value
+    ? completions(value, request.pos, request.explicit, language, index, words)
+    : null, [value, request, language, index, words]);
 
-  /* mirrored into refs: the key handler can run several times before a re-render */
-  const menuNow = useRef<Menu | null>(null);
-  const pickNow = useRef(0);
+  function close() { setRequest(null); }
 
-  const choose = useCallback((n: number) => {
-    pickNow.current = n;
-    setPick(n);
-  }, []);
-
-  const close = useCallback(() => {
-    menuNow.current = null;
-    setMenu(null);
-  }, []);
-
-  /** word → highlight class, and the set of names the language already owns */
-  const known = useMemo(() => {
-    const m = new Set<string>();
-    language.keywords.forEach((w) => m.add(w));
-    language.types.forEach((w) => m.add(w));
-    language.builtins.forEach((w) => m.add(w));
-    return m;
-  }, [language]);
-
-  const snippets = useMemo<Item[]>(
-    () =>
-      language.snippets.map((s) => ({
-        label: s.trigger,
-        detail: s.label,
-        insert: s.body,
-        snippet: true,
-      })),
-    [language],
-  );
-
-  const vocabulary = useMemo<Item[]>(
-    () => [
-      ...language.keywords.map((w) => ({ label: w, detail: "keyword", insert: w, snippet: false })),
-      ...language.types.map((w) => ({ label: w, detail: "type", insert: w, snippet: false })),
-      ...language.builtins.map((w) => ({ label: w, detail: "library", insert: w, snippet: false })),
-    ],
-    [language],
-  );
-
-  const suggest = useCallback(() => {
+  function suggest(explicit = false) {
     const el = target.current;
-    if (!el) return;
-    const pos = el.selectionStart;
-    if (pos !== el.selectionEnd) return close();
+    if (!el || el.selectionStart !== el.selectionEnd) return close();
+    setRequest({ pos: el.selectionStart, text: el.value, explicit });
+    setPick(0);
+  }
 
-    const before = el.value.slice(0, pos);
-    const word = before.match(WORD_BEFORE)?.[0] ?? "";
-    if (word.length < 1) return close();
-
-    const lower = word.toLowerCase();
-    const seen = new Set<string>();
-    const items: Item[] = [];
-
-    const add = (i: Item) => {
-      // an exact word is worth offering only when it expands into something
-      if (seen.has(i.label) || (!i.snippet && i.label === word)) return;
-      if (items.length >= MAX_ITEMS) return;
-      seen.add(i.label);
-      items.push(i);
-    };
-
-    const starts = (label: string) => label.toLowerCase().startsWith(lower);
-    const own = bufferWords(el.value, pos, (w) => known.has(w));
-    const mine = (w: string): Item => ({ label: w, detail: "in file", insert: w, snippet: false });
-
-    snippets.filter((i) => starts(i.label)).forEach(add);
-    own.filter(starts).forEach((w) => add(mine(w)));
-    vocabulary.filter((i) => starts(i.label)).forEach(add);
-
-    if (items.length < MAX_ITEMS && word.length >= 2) {
-      const loose = (label: string) => !starts(label) && subsequence(lower, label);
-      own.filter(loose).forEach((w) => add(mine(w)));
-      vocabulary.filter((i) => loose(i.label)).forEach(add);
+  function accept(item: Choice) {
+    const el = target.current;
+    if (!menu || !el || el.selectionStart !== menu.pos || el.selectionEnd !== menu.pos || el.value !== value) {
+      return close();
     }
+    const { start, end } = menu;
+    const line = value.lastIndexOf("\n", start - 1) + 1;
+    const pad = value.slice(line, start).match(/^[ \t]*/)?.[0] ?? "";
+    const hasCall = item.insert.startsWith(item.label + "(") && value[end] === "(";
+    const body = hasCall ? item.label : item.insert.replaceAll("\n", "\n" + pad);
+    const hole = body.indexOf("$");
+    const text = body.replace("$", "");
+    write(el, start, end, text);
+    const caret = start + (hole < 0 ? text.length : hole) + Number(hasCall);
+    el.setSelectionRange(caret, caret);
+    close();
+    onAccepted();
+  }
 
-    if (items.length === 0) return close();
-
-    const line = before.split("\n").length - 1;
-
-    /* The menu lives inside the scroller, so near the last visible line it
-       would be cut off. Measure once, on open, and flip it above the caret. */
-    const sc = scroller.current;
-    const below = padding.y + (line + 1) * cell.h - (sc?.scrollTop ?? 0);
-    const above = sc ? below + items.length * ROW + 8 > sc.clientHeight : false;
-
-    const next: Menu = {
-      items,
-      at: pos - word.length,
-      line,
-      col: pos - before.lastIndexOf("\n") - 1,
-      above,
-    };
-    menuNow.current = next;
-    setMenu(next);
-    choose(0);
-  }, [snippets, vocabulary, known, cell, padding, target, scroller, close, choose]);
-
-  /** Drop the snippet in, matching the current line's indent, caret at `$`. */
-  const accept = useCallback(
-    (item: Item) => {
-      const el = target.current;
-      const open = menuNow.current;
-      if (!el || !open) return;
-      const start = open.at;
-      const end = el.selectionStart;
-
-      const lineStart = el.value.lastIndexOf("\n", start - 1) + 1;
-      const pad = el.value.slice(lineStart, start).match(/^[ \t]*/)?.[0] ?? "";
-      const body = item.insert.replace(/\n/g, "\n" + pad);
-      const hole = body.indexOf("$");
-      const text = hole === -1 ? body : body.replace("$", "");
-
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if ((e.ctrlKey || e.metaKey) && (e.code === "Space" || e.key === " ")) {
+      e.preventDefault();
+      suggest(true);
+      return true;
+    }
+    if (!menu) return false;
+    const n = menu.items.length;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) {
       close();
-      write(el, start, end, text);
-      const caret = start + (hole === -1 ? text.length : hole);
-      el.setSelectionRange(caret, caret);
-      onAccepted();
-    },
-    [target, close, onAccepted],
-  );
-
-  /** Keys the menu claims while it is open. Returns true when it took one. */
-  const onKeyDown = useCallback(
-    (e: { key: string; preventDefault: () => void }) => {
-      const open = menuNow.current;
-      if (!open) return false;
-      const n = open.items.length;
-
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        choose((pickNow.current + 1) % n);
-        return true;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        choose((pickNow.current - 1 + n) % n);
-        return true;
-      }
-      if (e.key === "Enter" || e.key === "Tab") {
-        e.preventDefault();
-        accept(open.items[pickNow.current]);
-        return true;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close();
-        return true;
-      }
       return false;
-    },
-    [accept, close, choose],
-  );
+    }
+    switch (e.key) {
+      case "ArrowDown": setPick(i => (i + 1) % n); break;
+      case "ArrowUp": setPick(i => (i + n - 1) % n); break;
+      case "PageDown": setPick(i => Math.min(n - 1, i + 5)); break;
+      case "PageUp": setPick(i => Math.max(0, i - 5)); break;
+      case "Enter":
+      case "Tab": accept(menu.items[pick]); break;
+      case "Escape": close(); break;
+      default:
+        if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) close();
+        return false;
+    }
+    e.preventDefault();
+    return true;
+  }
 
-  return { menu, pick, suggest, accept, close, onKeyDown };
+  return { id, menu, pick, suggest, accept, close, onKeyDown };
 }
 
-/** The menu itself, positioned in the editor canvas's own coordinates. */
-export function CompletionMenu({
-  menu,
-  pick,
-  cell,
-  padding,
-  onAccept,
-}: {
-  menu: Menu;
+/** Anchor to the visible text, without growing the editor's horizontal scroll range. */
+export function CompletionMenu({ id, menu, pick, scroller, x, y, lineHeight, onAccept }: {
+  id: string;
+  menu: Suggestions;
   pick: number;
-  cell: { w: number; h: number };
-  padding: { x: number; y: number };
-  onAccept: (item: Item) => void;
+  scroller: RefObject<HTMLDivElement | null>;
+  x: number;
+  y: number;
+  lineHeight: number;
+  onAccept: (item: Choice) => void;
 }) {
+  const box = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    const sc = scroller.current;
+    if (!el || !sc) return;
+    const place = () => {
+      const top = y - sc.scrollTop;
+      const bottom = top + lineHeight;
+      const room = sc.clientHeight - bottom;
+      const above = room < Math.min(240, menu.items.length * 30) && top > room;
+      el.hidden = top > sc.clientHeight || bottom < 0;
+      el.style.maxHeight = Math.max(0, (above ? top : room) - 2) + "px";
+      el.style.top = (above ? top : bottom) + "px";
+      el.style.transform = above ? "translateY(-100%)" : "";
+      el.style.left = Math.max(0, Math.min(sc.clientWidth - el.offsetWidth, x - sc.scrollLeft)) + "px";
+    };
+    place();
+    sc.addEventListener("scroll", place, { passive: true });
+    const observer = new ResizeObserver(place);
+    observer.observe(sc);
+    return () => {
+      sc.removeEventListener("scroll", place);
+      observer.disconnect();
+    };
+  }, [x, y, lineHeight, menu, scroller]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    const row = el?.children[pick] as HTMLElement | undefined;
+    if (!el || !row) return;
+    if (row.offsetTop < el.scrollTop) el.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight) {
+      el.scrollTop = row.offsetTop + row.offsetHeight - el.clientHeight;
+    }
+  }, [pick, menu]);
+
   return (
-    <ul
-      className="ed__ac"
-      role="listbox"
-      aria-label="Completions"
-      data-above={menu.above || undefined}
-      style={{
-        top: padding.y + (menu.above ? menu.line : menu.line + 1) * cell.h,
-        left: padding.x + menu.col * cell.w,
-      }}
-    >
-      {menu.items.map((it, i) => (
-        <li key={it.label} role="option" aria-selected={i === pick} data-on={i === pick}>
-          <button
-            type="button"
-            tabIndex={-1}
-            // blur would close the menu before the click landed
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onAccept(it)}
-          >
-            <span className="ed__ac-l">{it.label}</span>
-            <span className="ed__ac-d dim">{it.detail}</span>
-          </button>
-        </li>
-      ))}
+    <ul id={id} ref={box} className="ed__ac" role="listbox" aria-label="Completions">
+      {menu.items.map((item, i) => {
+        const length = item.label.toLowerCase().startsWith(menu.prefix.toLowerCase()) ? menu.prefix.length : 0;
+        return (
+          <li key={item.label} id={`${id}-${i}`} role="option" aria-selected={i === pick} data-on={i === pick}
+            onMouseDown={e => e.preventDefault()} onClick={() => onAccept(item)}>
+            <span className="ed__ac-kind" aria-hidden>
+              {item.kind === "snippet" ? "{}" : item.kind === "function" || item.kind === "member" ? "ƒ" : item.kind[0]}
+            </span>
+            <span className="ed__ac-l"><strong>{item.label.slice(0, length)}</strong>{item.label.slice(length)}</span>
+            <span className="ed__ac-d">{item.detail}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

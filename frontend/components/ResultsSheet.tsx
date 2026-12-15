@@ -11,17 +11,18 @@ import {
 } from "react";
 import { JudgeResults, type ResultsView } from "./JudgeResults";
 import { Resizer, Segmented, clampPct } from "./ui";
-import type { Language } from "@/lib/content";
+import type { Language, Sample } from "@/lib/content";
 import type { RunResult, Submission } from "@/lib/judge";
 
-const MIN = 22;
-const MAX = 92;
+const MIN = 26;
+const MAX = 90;
+export const DEFAULT_HEIGHT = 56;
 
 const clamp = (n: number) => clampPct(n, MIN, MAX);
 
 const VIEWS = ["run", "submissions"] as const;
 
-/** Results arrive over the editor. Not a modal: the editor stays live underneath. */
+/** The results share the pane with the live editor. */
 export function ResultsSheet({
   open,
   onClose,
@@ -32,6 +33,9 @@ export function ResultsSheet({
   busy,
   error,
   language,
+  samples,
+  action,
+  clearError,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,19 +48,21 @@ export function ResultsSheet({
   busy: "run" | "submit" | null;
   error: string | null;
   language: Language;
+  samples?: Sample[];
+  action?: "run" | "submit";
+  clearError?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
 
-  // the sheet turns to whatever was just asked for; the switch turns it back
-  const [view, setView] = useState<ResultsView>(() =>
-    busy === "submit" || (!busy && submissions.length > 0 && !run) ? "submissions" : "run",
-  );
-  const [was, setWas] = useState(busy);
-  if (was !== busy) {
-    setWas(busy);
-    if (busy) setView(busy === "run" ? "run" : "submissions");
+  const target = (busy ?? action ?? (submissions.length && !run ? "submit" : "run")) === "submit"
+    ? "submissions" : "run";
+  const [view, setView] = useState<ResultsView>(target);
+  const request = busy ?? (error ? `error-${target}` : null);
+  const [previous, setPrevious] = useState(request);
+  if (previous !== request) {
+    setPrevious(request);
+    if (request) setView(target);
   }
-
 
   const move = useCallback(
     (clientY: number) => {
@@ -70,13 +76,15 @@ export function ResultsSheet({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (document.querySelector(".wb .pop__panel")) return;
+        e.preventDefault();
         e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -94,7 +102,7 @@ export function ResultsSheet({
         label="Resize results"
         onMove={move}
         onNudge={(step) => onHeight((h) => clamp(h - step * 4))}
-        onReset={() => onHeight(48)}
+        onReset={() => onHeight(DEFAULT_HEIGHT)}
       />
 
       <div className="sheet__head">
@@ -102,13 +110,15 @@ export function ResultsSheet({
           options={VIEWS}
           value={view}
           onChange={setView}
-          label={(v) =>
-            v === "run" ? "last run" : `submissions${submissions.length ? ` · ${submissions.length}` : ""}`
-          }
+          label={(v) => v === "run" ? "last run" : "submissions"}
         />
-        {busy && (
-          <span className="mono dim sheet__wait">{busy === "run" ? "running…" : "judging…"}</span>
-        )}
+        <button type="button" className="sheet__x sheet__size"
+          aria-label={height === MAX ? "Restore results" : "Expand results"}
+          onClick={() => onHeight(height === MAX ? DEFAULT_HEIGHT : MAX)}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden>
+            <path d={height === MAX ? "M1 6h5V1m4 14v-5h5" : "M2 7V2h5m2 12h5V9"} />
+          </svg>
+        </button>
         <button
           type="button"
           className="sheet__x"
@@ -121,11 +131,14 @@ export function ResultsSheet({
       </div>
 
       <JudgeResults
+        key={view + (request ?? "")}
         view={view}
+        samples={samples}
+        clearError={clearError}
         run={run}
         submissions={submissions}
         busy={busy}
-        error={error}
+        error={view === target ? error : null}
         language={language}
       />
     </div>

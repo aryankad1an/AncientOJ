@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Resizer, clampPct } from "./Resizer";
 
 const MIN = 24;
@@ -9,12 +9,12 @@ const MAX = 72;
 const clamp = (n: number) => clampPct(n, MIN, MAX);
 
 /** The side's opening share of the width, in percent. */
-const INITIAL = 46;
+const INITIAL = 54;
 
 /** Where the panes stop sitting side by side; the same width as `.sp` in globals.css. */
 const STACKED = "(max-width: 1000px)";
 
-/** Two columns with a draggable divider; the second can be taken away. Stacks under 1000px. */
+/** Two columns with a draggable divider; the second can be taken away. Switches panes on narrow screens. */
 export function SplitPane({
   open,
   main,
@@ -30,13 +30,9 @@ export function SplitPane({
   const sideRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
 
-  // Stacked, the side opens under the whole of the main pane, a long way below
-  // the button that opened it — so opening it goes to it. Side by side it is
-  // already in view, and the page stays where it is.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open && !wasOpen.current && window.matchMedia(STACKED).matches) {
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      sideRef.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+      sideRef.current?.scrollIntoView({ block: "start" });
     }
     wasOpen.current = open;
   }, [open]);
@@ -53,7 +49,7 @@ export function SplitPane({
       className="sp"
       data-open={open}
       data-drag={dragging || undefined}
-      style={{ "--sp": `${pct}%` } as CSSProperties}
+      style={{ "--side-share": pct } as CSSProperties}
     >
       <div className="sp__main">{main}</div>
 
@@ -61,6 +57,7 @@ export function SplitPane({
         className="sp__bar"
         onPointerDownCapture={() => setDragging(true)}
         onPointerUpCapture={() => setDragging(false)}
+        onPointerCancelCapture={() => setDragging(false)}
       >
         <Resizer
           axis="x"

@@ -64,3 +64,93 @@ describe("the editor's line keys", () => {
     expect(copy.defaultPrevented).toBe(true);
   });
 });
+
+describe("editor suggestions", () => {
+  function BufferEditor({ lang = "cpp20" }: { lang?: string }) {
+    const [v, setV] = useState("");
+    return <CodeEditor value={v} onChange={setV} language={languageById(lang)} />;
+  }
+
+  function source(value: string) {
+    const el = screen.getByLabelText<HTMLTextAreaElement>("Solution source");
+    fireEvent.change(el, { target: { value } });
+    return el;
+  }
+
+  it("completes a member with the caret inside its argument list", () => {
+    render(<BufferEditor lang="java17" />);
+    const el = source("System.out.println");
+    fireEvent.keyDown(el, { key: "Tab" });
+    expect(el.value).toBe("System.out.println()");
+    expect(el.selectionStart).toBe(el.value.length - 1);
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("uses the receiver declaration even when a nearer comment names a different type", () => {
+    render(<BufferEditor />);
+    const el = source("std::stack<int> nums;\n// vector<int> nums;\nnums.pu");
+    fireEvent.keyDown(el, { key: "Tab" });
+    expect(el.value).toBe("std::stack<int> nums;\n// vector<int> nums;\nnums.push()");
+  });
+
+  it("keeps multiline strings opaque to both bracket matching and suggestions across blocks", () => {
+    const { container } = render(<BufferEditor lang="python3" />);
+    const el = source('"""' + "\n".repeat(35) + "(pri");
+    fireEvent.keyDown(el, { key: " ", ctrlKey: true });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    el.setSelectionRange(el.value.length - 3, el.value.length - 3);
+    fireEvent.select(el);
+    expect(container.querySelector(".ed__d")).toBeNull();
+    expect(container.querySelector(".ed__hl code:last-child .t-s:last-child")).toHaveTextContent("(pri");
+  });
+
+  it("replaces the entire identifier without duplicating existing call parentheses", () => {
+    render(<BufferEditor lang="python3" />);
+    const el = source("printable()");
+    el.setSelectionRange(4, 4);
+    fireEvent.keyDown(el, { key: " ", ctrlKey: true });
+    fireEvent.keyDown(el, { key: "Enter" });
+    expect(el.value).toBe("print()");
+    expect(el.selectionStart).toBe(6);
+  });
+
+  it("skips strings and comments and only suggests real identifiers", () => {
+    const { container } = render(<BufferEditor />);
+    sized(container.querySelector(".ed__scroll")!, 400, 400);
+    source('string s = "pri');
+    expect(screen.queryByRole("listbox")).toBeNull();
+    source("/* pri");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    const el = source('int privateCount; // privateOther\n"privateText";\npriv');
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("privateCount");
+    expect(screen.getByRole("listbox")).not.toHaveTextContent(/privateOther|privateText/);
+    fireEvent.keyDown(el, { key: "ArrowLeft" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("leaves Enter free after a complete local name that prefixes another name", () => {
+    render(<BufferEditor lang="python3" />);
+    const el = source("score = 0\nscoreTotal = 0\nscore");
+    fireEvent.keyDown(el, { key: "Enter" });
+    expect(el.value).toBe("score = 0\nscoreTotal = 0\nscore\n");
+  });
+
+  it("inserts multiline snippets at the current indentation and selects the first edit point", () => {
+    render(<BufferEditor />);
+    const el = source("    fori");
+    fireEvent.keyDown(el, { key: "Tab" });
+    expect(el.value).toBe("    for (int i = 0; i < ; i++) {\n        \n    }");
+    expect(el.selectionStart).toBe(el.value.indexOf("; i++"));
+  });
+
+  it("moves through Rust member suggestions and dismisses them without changing source", () => {
+    render(<BufferEditor lang="rust" />);
+    const el = source("Vec::");
+    const first = screen.getByRole("option", { selected: true });
+    fireEvent.keyDown(el, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { selected: true })).not.toBe(first);
+    fireEvent.keyDown(el, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(el.value).toBe("Vec::");
+  });
+});
