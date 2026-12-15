@@ -12,6 +12,10 @@ pub enum Lang {
     Cpp20,
     #[serde(rename = "python3")]
     Python3,
+    #[serde(rename = "java17")]
+    Java17,
+    #[serde(rename = "rust")]
+    Rust,
 }
 
 /// A compiler gets far more room than a solution, and the same for every problem.
@@ -36,6 +40,8 @@ impl Lang {
         match self {
             Lang::Cpp20 => "main.cpp",
             Lang::Python3 => "main.py",
+            Lang::Java17 => "Main.java",
+            Lang::Rust => "main.rs",
         }
     }
 
@@ -55,12 +61,37 @@ impl Lang {
             ]),
             // only checks the syntax, so a typo is CE rather than RE on every test
             Lang::Python3 => argv(&[PYTHON, "-m", "py_compile", "main.py"]),
+            Lang::Java17 => argv(&[
+                "/opt/java/openjdk/bin/javac",
+                "-J-XX:ActiveProcessorCount=1",
+                "-J-XX:-UsePerfData",
+                "-proc:none",
+                "-encoding",
+                "UTF-8",
+                "Main.java",
+            ]),
+            Lang::Rust => argv(&["/usr/bin/rustc", "--edition=2021", "-O", "-o", "main", "main.rs"]),
         }
     }
 
     pub fn run(self, dir: &Path) -> Vec<String> {
         match self {
-            Lang::Cpp20 => vec![dir.join("main").display().to_string()],
+            Lang::Cpp20 | Lang::Rust => vec![dir.join("main").display().to_string()],
+            // Leave the test cgroup in charge of memory. Keep JVM startup
+            // threads within the same task budget as the native languages.
+            Lang::Java17 => argv(&[
+                "/opt/java/openjdk/bin/java",
+                "-XX:ActiveProcessorCount=1",
+                "-XX:+UseSerialGC",
+                "-XX:TieredStopAtLevel=1",
+                "-XX:-UsePerfData",
+                "-XX:+DisableAttachMechanism",
+                "-Xms8m",
+                "-Xmx1024m",
+                "-cp",
+                ".",
+                "Main",
+            ]),
             Lang::Python3 => vec![PYTHON.into(), dir.join("main.py").display().to_string()],
         }
     }

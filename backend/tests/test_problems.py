@@ -263,11 +263,12 @@ def test_judging_is_for_members(seed, anon):
                                            "source": SRC}).status_code == 401
 
 
-def test_a_run_is_judged_on_the_cases_sent_under_the_problems_terms(seed, ann, fake):
+@pytest.mark.parametrize("language", ["python3", "java17", "rust"])
+def test_a_run_is_judged_on_the_cases_sent_under_the_problems_terms(seed, ann, fake, language):
     judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "WA"}], "WA"))
-    got = ann.post("/run", json=run_body(("1", "1 2", "3"), ("2", "2 2", "5"))).json()
+    got = ann.post("/run", json=run_body(("1", "1 2", "3"), ("2", "2 2", "5"), language=language)).json()
     assert judge.sent == {
-        "language": "python3", "timeMs": 1000, "memoryMb": 64, "checker": {"kind": "tokens"},
+        "language": language, "timeMs": 1000, "memoryMb": 64, "checker": {"kind": "tokens"},
         "source": SRC,
         "tests": [{"id": "1", "input": "1 2", "answer": "3"}, {"id": "2", "input": "2 2", "answer": "5"}],
     }
@@ -287,19 +288,21 @@ def test_own_input_shows_what_it_printed_unless_it_failed(seed, ann, fake, judge
     got = ann.post("/run", json=run_body(("custom", "5 5", ""))).json()
     assert got["verdict"] == shown
     assert got["cases"][0]["verdict"] == shown
-    assert ("expected" in got["cases"][0]) == (shown != "EX")
+    assert "expected" not in got["cases"][0]
+    assert got["cases"][0]["output"] == "out"
 
 
 def test_a_submission_is_judged_on_every_test_and_shows_none_of_them(seed, ann, db, fake, tmp_path):
     (tmp_path / "h.in").write_text("8 8")
     (tmp_path / "h.ans").write_text("16")
     problems.add_tests(db, "p001", tmp_path)
-    judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"}, {"verdict": "TLE"}], "TLE", failedOn=3))
+    judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"},
+                            {"verdict": "RE", "message": "stderr: 8 8"}], "RE", failedOn=3))
     got = ann.post("/submissions", json={"problem": "p001", "language": "cpp20", "source": SRC}).json()
     assert [(t["id"], t["input"]) for t in judge.sent["tests"]] == [("1", "1 2"), ("2", "2 2"), ("3", "8 8")]
     assert got["problem"] == "AOJ-P001"
-    assert (got["verdict"], got["failedOn"], got["ms"], got["memoryKb"]) == ("TLE", 3, 5, 900)
-    assert got["cases"][2] == {"id": "3", "verdict": "TLE", "ms": 5, "memoryKb": 900}
+    assert (got["verdict"], got["failedOn"], got["ms"], got["memoryKb"]) == ("RE", 3, 5, 900)
+    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900}
 
 
 def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
@@ -311,7 +314,7 @@ def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
 @pytest.mark.parametrize(
     ("body", "said"),
     [
-        (run_body(("1", "", ""), language="java17"), "the judge does not run java17 yet"),
+        (run_body(("1", "", ""), language="unknown"), "the judge does not run unknown yet"),
         (run_body(("1", "", ""), problem="p002"), "this problem's checker (real numbers) is not on the judge yet"),
         (run_body(), "there is nothing to run it on"),
         (run_body(("1", "", ""), ("1", "", "")), "two cases have the same id"),

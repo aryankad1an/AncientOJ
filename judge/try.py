@@ -18,7 +18,7 @@ from pathlib import Path
 
 URL = os.environ.get("JUDGE_URL", "http://127.0.0.1:8090").rstrip("/")
 HERE = Path(__file__).resolve().parent
-LANGUAGES = {".cpp": "cpp20", ".py": "python3"}
+LANGUAGES = {".cpp": "cpp20", ".py": "python3", ".java": "java17", ".rs": "rust"}
 
 
 def call(method, path, body=None):
@@ -102,5 +102,5 @@ if __name__ == "__main__":
         sys.exit(every_example())
     file = Path(args[0])
     if file.suffix not in LANGUAGES:
-        sys.exit(f"{file}: a .cpp or .py file")
+        sys.exit(f"{file}: a .cpp, .py, .java or .rs file")
     sys.exit(one(file, Path(args[1]) if len(args) > 1 else HERE / "examples" / "sum"))

@@ -10,7 +10,7 @@ from app.core.errors import Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.services import problems
 
-LANGUAGES = {"cpp20", "python3"}
+LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CHECKERS = {"exact", "tokens"}
 CUSTOM = "custom"
 # what a checker the judge does not have yet is called on the page
@@ -65,7 +65,7 @@ def _terms(db, problem_code: str, language: str):
 def _case(c: dict, **shown) -> CaseOut:
     return CaseOut(
         id=c["id"], verdict=c["verdict"], ms=c["ms"], memory_kb=c["memoryKb"],
-        message=c.get("message"), **shown,
+        **shown,
     )
 
 
@@ -84,9 +84,10 @@ def run(db, form: RunIn) -> RunOut:
     cases = []
     for c in got["cases"]:
         s = sent[c["id"]]
-        case = _case(c, input=s.input, expected=s.expected, output=c.get("output"))
+        case = _case(c, input=s.input, expected=None if s.id == CUSTOM else s.expected,
+                     output=c.get("output"), message=c.get("message"))
         if c["id"] == CUSTOM and case.verdict in ("AC", "WA"):
-            case.verdict, case.expected = "EX", None
+            case.verdict = "EX"
             case.message = "custom input: nothing to compare against"
         cases.append(case)
     verdict = got["verdict"]
@@ -114,6 +115,7 @@ def submit(db, form: SubmitIn) -> SubmissionOut:
         ms=got["ms"],
         memory_kb=got["memoryKb"],
         at=datetime.now(timezone.utc),
+        # Runtime diagnostics include the program's stderr, which can echo hidden input.
         cases=[_case(c) for c in got["cases"]],
         message=got.get("message"),
     )

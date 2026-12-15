@@ -2,6 +2,8 @@
 # (docs/judge). It must run with CAP_SYS_ADMIN and its own cgroup namespace;
 # see the `judge` service in compose.yaml.
 
+FROM eclipse-temurin:17-jdk-jammy AS jdk
+
 FROM rust:1-trixie AS build
 WORKDIR /judge
 # the dependencies first, so a change to the judge alone rebuilds only it
@@ -13,8 +15,9 @@ RUN touch src/main.rs src/lib.rs && cargo build --release
 
 # what judge/test.sh runs: the tests, with the compilers the examples need
 FROM build AS test
+COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends g++ python3 \
+    && apt-get install -y --no-install-recommends g++ python3 rustc \
     && rm -rf /var/lib/apt/lists/*
 COPY tests tests
 COPY examples examples
@@ -22,8 +25,9 @@ RUN cargo test --release --no-run
 CMD ["cargo", "test", "--release"]
 
 FROM debian:trixie-slim
+COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends g++ libc6-dev python3 \
+    && apt-get install -y --no-install-recommends g++ libc6-dev python3 rustc \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /judge/target/release/judge /usr/local/bin/judge
 

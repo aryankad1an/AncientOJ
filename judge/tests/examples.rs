@@ -20,6 +20,8 @@ fn misjudged(problem: &serde_json::Value, file: &Path) -> Option<String> {
     let language = match ext {
         "cpp" => "cpp20",
         "py" => "python3",
+        "java" => "java17",
+        "rs" => "rust",
         _ => return None,
     };
     let mut body = problem.clone();
@@ -73,12 +75,12 @@ fn every_example_gets_the_verdict_it_is_named_after() {
             .collect();
         files.sort();
         for file in files {
-            if file.extension().is_some_and(|e| e == "cpp" || e == "py") {
+            if file.extension().is_some_and(|e| e == "cpp" || e == "py" || e == "java" || e == "rs") {
                 tried += 1;
                 wrong.extend(misjudged(&problem, &file));
             }
         }
     }
-    assert!(tried >= 12, "only {tried} examples found");
+    assert!(tried >= 24, "only {tried} examples found");
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n\n"));
 }
