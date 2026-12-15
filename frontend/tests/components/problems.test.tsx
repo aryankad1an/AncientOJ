@@ -131,7 +131,7 @@ describe("the workbench", () => {
   });
 
   it("offers somebody signed out the starter and a way to sign in, and asks the API nothing", async () => {
-    const fetch = vi.fn(async () => Response.json(null));
+    const fetch = vi.fn(async (_url: string) => Response.json(null));
     vi.stubGlobal("fetch", fetch);
     reader(null);
     render(<Workbench problem={problem()} />);
