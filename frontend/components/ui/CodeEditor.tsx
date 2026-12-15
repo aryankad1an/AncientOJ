@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 import { CompletionMenu, useCompletion } from "./Completions";
 import { FindBar, useFind } from "./FindBar";
 import type { Language } from "@/lib/content";
@@ -13,7 +21,20 @@ import {
   spanRows,
   visualWidth,
 } from "@/lib/editor";
-import { handleEditingKey } from "@/lib/textarea";
+import {
+  copyLines,
+  deleteLines,
+  lineSpan,
+  lineText,
+  moveLines,
+  selectLines,
+  selectNext,
+  shiftLines,
+  smartHome,
+  toggleComment,
+  type Edit,
+} from "@/lib/lineops";
+import { applyEdit, handleEditingKey } from "@/lib/textarea";
 
 /** must match --edpad, --edpx and .ed__gut's width in globals.css */
 const PAD = { x: 14, y: 12 };
@@ -209,6 +230,93 @@ export function CodeEditor({
 
   /* ------------------------------------------------------------ keyboard */
 
+  /** Makes a line command's edit and keeps the caret in view. */
+  const edit = (el: HTMLTextAreaElement, e: Edit | null) => {
+    if (!e) return;
+    applyEdit(el, e);
+    track();
+    revealAt(e.sel[1]);
+  };
+
+  const select = (el: HTMLTextAreaElement, [a, b]: readonly [number, number]) => {
+    el.setSelectionRange(a, b);
+    track();
+    revealAt(b);
+  };
+
+  /**
+   * The line commands VS Code users reach for without thinking. Ctrl on Windows
+   * and Linux is ⌘ on a Mac, where Ctrl keeps the system's own text keys
+   * (Ctrl+K, Ctrl+D, Ctrl+L). ⌘↵ and ⇧⌘↵ stay run and submit, as on the bar.
+   */
+  const lineCommand = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    const { selectionStart: s, selectionEnd: t, value: v } = el;
+    const cmd = mac() ? e.metaKey : e.ctrlKey;
+    const key = e.key.toLowerCase();
+    const vertical = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+
+    let done = true;
+    if (e.altKey && !cmd && vertical) {
+      edit(el, e.shiftKey ? copyLines(v, s, t, vertical) : moveLines(v, s, t, vertical));
+    } else if (cmd && e.shiftKey && key === "k") {
+      edit(el, deleteLines(v, s, t));
+    } else if (cmd && !e.altKey && (e.key === "/" || e.code === "Slash")) {
+      edit(el, toggleComment(v, s, t, language.lineComment));
+    } else if (cmd && !e.shiftKey && (e.key === "]" || e.key === "[")) {
+      edit(el, shiftLines(v, s, t, language.indent, e.key === "]" ? 1 : -1));
+    } else if (cmd && !e.shiftKey && key === "l") {
+      select(el, selectLines(v, s, t));
+    } else if (cmd && !e.shiftKey && key === "d") {
+      const next = selectNext(v, s, t);
+      if (next) select(el, next);
+    } else if (e.key === "Home" && !cmd && !e.altKey) {
+      const to = smartHome(v, el.selectionDirection === "backward" ? s : t);
+      // with Shift the far end stays put, as it does for every other key
+      const anchor = el.selectionDirection === "backward" ? t : s;
+      if (e.shiftKey) el.setSelectionRange(Math.min(to, anchor), Math.max(to, anchor), to < anchor ? "backward" : "forward");
+      else el.setSelectionRange(to, to);
+      track();
+      revealAt(to);
+    } else {
+      done = false;
+    }
+
+    if (done) {
+      e.preventDefault();
+      completion.close();
+    }
+    return done;
+  };
+
+  /* With nothing selected, copy and cut take the whole line, as in VS Code, and
+     pasting that line back puts it above the caret's line rather than inside it. */
+  const lineClip = useRef<string | null>(null);
+
+  const onCopyOrCut = (e: ClipboardEvent<HTMLTextAreaElement>, cut: boolean) => {
+    const el = e.currentTarget;
+    const { selectionStart: s, selectionEnd: t, value: v } = el;
+    if (s !== t) {
+      lineClip.current = null;
+      return;
+    }
+    e.preventDefault();
+    const text = lineText(v, s);
+    e.clipboardData.setData("text/plain", text);
+    lineClip.current = text;
+    if (cut) edit(el, deleteLines(v, s, t));
+  };
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    const { selectionStart: s, selectionEnd: t, value: v } = el;
+    const text = e.clipboardData.getData("text/plain");
+    if (s !== t || lineClip.current === null || text !== lineClip.current) return;
+    e.preventDefault();
+    const [a] = lineSpan(v, s, s);
+    edit(el, { from: a, to: a, text, sel: [s + text.length, s + text.length] });
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = e.metaKey || e.ctrlKey;
 
@@ -227,6 +335,8 @@ export function CodeEditor({
       e.preventDefault(); // the draft is already saved; don't offer the page
       return;
     }
+
+    if (lineCommand(e)) return;
 
     if (completion.onKeyDown(e)) return;
 
@@ -317,6 +427,9 @@ export function CodeEditor({
                   revealAt(e.currentTarget.selectionStart);
                 }}
                 onSelect={track}
+                onCopy={(e) => onCopyOrCut(e, false)}
+                onCut={(e) => onCopyOrCut(e, true)}
+                onPaste={onPaste}
                 onClick={() => {
                   track();
                   completion.close();
@@ -359,3 +472,6 @@ function canScrollInside(target: EventTarget | null, scroller: HTMLElement, dy: 
   }
   return false;
 }
+
+/** ⌘ is the command key on Apple's systems, Ctrl everywhere else. */
+const mac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);

@@ -34,12 +34,19 @@ export function write(
 
   const before = ta.value;
   const wanted = before.slice(0, start) + text + before.slice(end);
-  document.execCommand("insertText", false, text);
+  // deprecated, so it may one day be gone; the fallback below covers that too
+  document.execCommand?.("insertText", false, text);
   if (ta.value === wanted) return;
 
   nativeValue?.call(ta, wanted);
   ta.setSelectionRange(start + text.length, start + text.length);
   ta.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Makes one of `lib/lineops`' edits, as one step of undo, and selects what it says. */
+export function applyEdit(ta: HTMLTextAreaElement, e: { from: number; to: number; text: string; sel: readonly [number, number] }) {
+  write(ta, e.from, e.to, e.text);
+  ta.setSelectionRange(e.sel[0], e.sel[1]);
 }
 
 /** The line the offset sits on, as [start, end) excluding the newline. */
