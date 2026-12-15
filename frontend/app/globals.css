@@ -1119,23 +1119,40 @@ pre.pipe__out {
 
 .row__body { display: block; margin-top: 8px; color: var(--ink-50); }
 
-/* an alert's line names two things, who and where; what happened between
-   them is said quietly, so the eye lands on the names */
-.row--said .row__title { font-size: 16px; }
-.row--said .row__verb { font-weight: 400; color: var(--ink-50); }
+/* an alert reads as the entry it is about: a small line saying who did what,
+   then the entry's title set as the blog sets it, then what they wrote */
+.row--said .row__title { font: inherit; letter-spacing: normal; }
+.said__who {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-50);
+}
+.said__who .who { font-weight: 600; }
+.said__where {
+  display: block;
+  width: fit-content;
+  font-family: var(--font-brand), Georgia, serif;
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.008em;
+  color: var(--ink);
+  transition: color var(--t-1) var(--ease);
+}
+.said__where:hover { color: var(--accent); }
 
-/* what an alert quotes reads as a quotation: hung off a hairline, set as the
-   page sets it, and held to two lines so one alert never towers over the rest */
+/* what they wrote, set as the page sets it and held to two lines, so one
+   alert never towers over the rest */
 .row--said .row__body {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-  max-width: 88ch;
-  margin-top: 10px;
-  padding-left: 14px;
-  border-left: 1px solid var(--line-2);
+  max-width: 72ch;
+  margin-top: 6px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--ink-70);

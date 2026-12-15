@@ -75,8 +75,12 @@ function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
       lead={a.kind}
       title={
         <>
-          <UserLink handle={a.actor.handle} /> <span className="row__verb">{SAID[a.kind]}</span>{" "}
-          <Link href={entryHref(a.post)}>{a.title}</Link>
+          <span className="said__who">
+            <UserLink handle={a.actor.handle} /> {SAID[a.kind]}
+          </span>{" "}
+          <Link className="said__where" href={entryHref(a.post)}>
+            {a.title}
+          </Link>
         </>
       }
       body={<RichLine spans={lineOf(parseMarkdown(a.excerpt))} />}
