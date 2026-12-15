@@ -78,6 +78,8 @@ export function ResultsSheet({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
         if (document.querySelector(".wb .pop__panel")) return;
+        // Escape in the code only leaves the code; a second one, from outside it, closes the sheet
+        if (e.target instanceof Element && e.target.closest(".ed")) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();

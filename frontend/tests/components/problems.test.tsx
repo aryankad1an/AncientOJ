@@ -162,6 +162,10 @@ describe("the workbench", () => {
     expect(screen.getByRole("status")).toHaveTextContent("RE");
     const results = screen.getByRole("region", { name: "Results" });
     expect([...results.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["42", "4"]);
+    // Escape in the code only leaves the code; the next one closes the results
+    await userEvent.click(screen.getByRole("textbox", { name: /^Solution to/ }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("region", { name: "Results" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.getByLabelText("custom input")).toHaveValue("42");
   });
