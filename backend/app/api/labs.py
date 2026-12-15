@@ -1,13 +1,28 @@
 """Labs over the API: a member's calls go on to the labs service, which keeps
 projects; publishing is the API's own, since it writes the problem."""
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import Member
-from app.services import labs
+from app.api.deps import Db, Member
+from app.models.schemas import FullProblemOut
+from app.services import labs, publishing
 
 router = APIRouter(tags=["labs"])
+
+
+# declared before the gateway, which would otherwise take them to labs
+@router.post("/labs/projects/{project_id}/publish")
+def publish(project_id: str, doc: Annotated[dict, Body(embed=True)], db: Db, me: Member) -> FullProblemOut:
+    """The project as a problem: in the problemset at once, unreviewed until an operator approves it."""
+    return publishing.publish(db, me, project_id, doc)
+
+
+@router.delete("/labs/projects/{project_id}/publish", status_code=204)
+def unpublish(project_id: str, db: Db, me: Member) -> None:
+    publishing.unpublish(db, me, project_id)
 
 
 @router.api_route("/labs/{path:path}", methods=["GET", "POST", "PATCH", "PUT", "DELETE"])

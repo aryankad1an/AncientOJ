@@ -11,10 +11,9 @@ from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.services import problems, submissions
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
-CHECKERS = {"exact", "tokens"}
+# what the page says the judge compares by, as the judge says it
+CHECKERS = {"exact", "tokens", "ints", "yesno", "float"}
 CUSTOM = "custom"
-# what a checker the judge does not have yet is called on the page
-CHECKER_NAMES = {"float": "real numbers", "special": "a custom checker"}
 POLL_S = 0.15
 # how much of a test's text a submission shows: enough to see where it went wrong
 SHOWN = 1024
@@ -73,16 +72,29 @@ def _validate(result: dict, tests: list[dict]) -> None:
         raise error
 
 
+def checker_of(p) -> dict:
+    """What the judge compares by: Labs says so outright; otherwise the page's checker."""
+    if p.judged_by:
+        return p.judged_by
+    kind = p.checker.get("kind")
+    if kind not in CHECKERS:
+        raise Unprocessable("this problem's checker is not on the judge")
+    if kind == "float":
+        try:
+            return {"kind": kind, "eps": float(p.checker.get("eps", "1e-6"))}
+        except (TypeError, ValueError):
+            raise Unprocessable("this problem's checker has no usable eps") from None
+    return {"kind": kind}
+
+
 def _terms(db, problem_code: str, language: str):
     if language not in LANGUAGES:
         raise Unprocessable(f"the judge does not run {language} yet")
     p = problems.find(db, problem_code)
-    kind = p.checker.get("kind")
-    if kind not in CHECKERS:
-        name = CHECKER_NAMES.get(kind, kind)
-        raise Unprocessable(f"this problem's checker ({name}) is not on the judge yet")
+    if p.withdrawn:
+        raise Unprocessable("this problem has been withdrawn")
     return p, {"language": language, "timeMs": p.time_ms, "memoryMb": p.memory_mb,
-               "checker": {"kind": kind}}
+               "checker": checker_of(p)}
 
 
 def _clip(text: str | None) -> str | None:
@@ -124,6 +136,8 @@ def run(db, form: RunIn) -> RunOut:
         if len(sent) != 1:
             raise Unprocessable("run custom input separately")
         tests = [{"id": CUSTOM, "input": sent[CUSTOM].input, "answer": ""}]
+        # nothing is compared, so a setter's checker is not asked about an answer it never had
+        terms["checker"] = {"kind": "tokens"}
     else:
         tests = [{"id": t.name, "input": t.input, "answer": t.answer}
                  for t in problems.tests_of(db, problem) if t.sample]

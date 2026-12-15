@@ -296,6 +296,14 @@ class ProblemOut(Wire):
     added: date
     solved: int
     acceptance: int
+    # published from Labs and not yet looked over by an operator
+    approved: bool = True
+    # unpublished: reachable by its link, out of the list, not judged
+    withdrawn: bool = False
+
+
+class ApprovalIn(Wire):
+    approved: bool
 
 
 class LimitsOut(Wire):

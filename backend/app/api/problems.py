@@ -5,7 +5,7 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import Db, Member
 from app.models.schemas import (
-    FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage, SubmissionReport, SubmitIn,
+    ApprovalIn, FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage, SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
 from app.services import judging, problems, profiles, submissions
@@ -24,6 +24,27 @@ def listing(db: Db) -> list[ProblemOut]:
 @router.get("/problems/{code}")
 def read(code: str, db: Db) -> FullProblemOut:
     return problems.full(db, code)
+
+
+@router.put("/problems/{code}/approval")
+def approve(code: str, form: ApprovalIn, db: Db, me: Member) -> FullProblemOut:
+    """Whether a problem published from Labs has been looked over: an operator's to say."""
+    return problems.approve(db, me, code, form.approved)
+
+
+@router.get("/problems/{code}/files/{name}")
+def picture(code: str, name: str, db: Db) -> Response:
+    f = problems.file(db, code, name)
+    return Response(
+        f.data,
+        media_type=f.type,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            # an SVG is a document: shown, never run
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/run")

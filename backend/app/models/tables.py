@@ -246,6 +246,17 @@ class Problem(Base):
     checker: Mapped[dict] = mapped_column(JSONB)
     # origin, statement, input, output, constraints, notes
     doc: Mapped[dict] = mapped_column(JSONB)
+    # "seed", loaded from seed/; or "labs", published from the project it names
+    source: Mapped[str] = mapped_column(String(8), server_default="seed")
+    project_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # a Labs problem is in the problemset at once, and shown as unreviewed until
+    # an operator approves it
+    approved: Mapped[bool] = mapped_column(server_default=text("true"))
+    # unpublished: out of the problemset and not judged, its page and submissions kept
+    withdrawn: Mapped[bool] = mapped_column(server_default=text("false"))
+    # what the judge is sent when it is not `checker` itself: a setter's own
+    # checker, or a comparison the page names more plainly
+    judged_by: Mapped[dict | None] = mapped_column(JSONB)
 
 
 class ProblemCoauthor(Base):
@@ -280,6 +291,19 @@ class ProblemTest(Base):
     __table_args__ = (
         Index("uq_problem_tests_position", "problem_id", "position", unique=True),
     )
+
+
+class ProblemFile(Base):
+    """A picture a problem's statement places, served beside the problem."""
+
+    __tablename__ = "problem_files"
+
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problems.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    type: Mapped[str] = mapped_column(String(40))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class CodeTemplate(Base):

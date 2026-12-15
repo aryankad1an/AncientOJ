@@ -10,9 +10,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import BACKEND
-from app.core.errors import Conflict, NotFound, Unprocessable
+from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, SampleOut
-from app.models.tables import Problem, ProblemCoauthor, ProblemTest, User
+from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, User
 from app.services import accounts, testgen
 
 SEED = BACKEND / "seed"
@@ -73,6 +73,8 @@ def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
             added=p.added,
             solved=p.solved,
             acceptance=p.acceptance,
+            approved=p.approved,
+            withdrawn=p.withdrawn,
         )
         for p, author in problems
     ]
@@ -83,7 +85,30 @@ def _with_author(query):
 
 
 def listing(db: Session) -> list[ProblemOut]:
-    return _rows(db, list(db.execute(_with_author(select(Problem)).order_by(Problem.code))))
+    """Every problem but a withdrawn one; whether to show unreviewed ones is the reader's."""
+    query = _with_author(select(Problem)).where(Problem.withdrawn.is_(False))
+    return _rows(db, list(db.execute(query.order_by(Problem.code))))
+
+
+def approve(db: Session, me: User, code: str, approved: bool) -> FullProblemOut:
+    if not me.operator:
+        raise Forbidden("only an operator can approve problems")
+    p = find(db, code)
+    p.approved = approved
+    db.commit()
+    return full(db, p.code)
+
+
+def file(db: Session, code: str, name: str) -> ProblemFile:
+    """A picture of the problem's statement. A withdrawn problem keeps its page, so its pictures too."""
+    f = db.scalar(
+        select(ProblemFile)
+        .join(Problem, Problem.id == ProblemFile.problem_id)
+        .where(Problem.code == code_of(code), ProblemFile.name == name)
+    )
+    if f is None:
+        raise NotFound("there is no such file")
+    return f
 
 
 def full(db: Session, code: str) -> FullProblemOut:
@@ -157,7 +182,12 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
     rows = json.loads((seed / "problems.json").read_text())
     docs = json.loads((seed / "statements.json").read_text())
     who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
-    db.execute(delete(Problem).where(Problem.code.not_in([r["code"] for r in rows])))
+    codes = [r["code"] for r in rows]
+    # Labs' problems are the setters', whatever the seed says
+    held = db.scalars(select(Problem.code).where(Problem.code.in_(codes), Problem.source != "seed")).all()
+    if held:
+        raise Conflict(f"{', '.join(sorted(held))} in seed/ is a problem published from Labs")
+    db.execute(delete(Problem).where(Problem.source == "seed", Problem.code.not_in(codes)))
     for r in rows:
         d = docs[r["code"]]
         p = db.scalar(select(Problem).where(Problem.code == r["code"]))

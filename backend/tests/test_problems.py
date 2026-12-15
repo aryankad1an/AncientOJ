@@ -141,7 +141,8 @@ def test_an_input_without_its_answer_adds_nothing(seed, db, tmp_path):
 def test_the_list_is_every_problem_in_code_order(seed, anon):
     got = anon.get("/problems").json()
     assert [p["code"] for p in got] == ["AOJ-P001", "AOJ-P002", "AOJ-P003"]
-    assert got[0] == row("AOJ-P001")
+    # what was in the problemset before Labs is approved by being there
+    assert got[0] == {**row("AOJ-P001"), "approved": True, "withdrawn": False}
 
 
 def setter(db, handle):
@@ -335,7 +336,6 @@ def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
     ("body", "said"),
     [
         (run_body(("1", "", ""), language="unknown"), "the judge does not run unknown yet"),
-        (run_body(("1", "", ""), problem="p002"), "this problem's checker (real numbers) is not on the judge yet"),
         (run_body(), "there is nothing to run it on"),
         (run_body(("custom", "", ""), ("1", "", "")), "run custom input separately"),
         ({"problem": "p001", "language": "cpp20", "source": SRC},
@@ -350,6 +350,12 @@ def test_what_cannot_be_judged_is_refused_before_the_judge_is_asked(seed, ann, f
     r = ann.post(path, json=body)
     assert (r.status_code, r.json()["detail"]) == (422, said)
     assert judge.sent is None
+
+
+def test_a_float_checker_goes_to_the_judge_with_its_eps_as_a_number(seed, ann, fake):
+    judge = fake(FakeJudge([{"verdict": "AC"}], "AC"))
+    ann.post("/run", json=run_body(("1", "1 2", "3"), problem="p002"))
+    assert judge.sent["checker"] == {"kind": "float", "eps": 1e-6}
 
 
 def test_the_judges_own_refusal_is_passed_on(seed, ann, fake):

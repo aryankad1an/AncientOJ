@@ -1,12 +1,15 @@
-"""Labs through the API: the gateway to the labs service."""
+"""Labs through the API: the gateway to the labs service, and publishing."""
+
+import json
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 
 from app.core.config import settings
-from app.models.tables import User
-from app.services import labs
+from app.core.errors import Conflict
+from app.models.tables import Problem, ProblemTest, User
+from app.services import judging, labs, problems
 
 
 class FakeLabs:
@@ -95,3 +98,167 @@ def test_a_project_may_be_larger_than_an_entry(ann, fake):
     big = {"name": "x", "doc": {"statement": "a" * (3 * 1024 * 1024)}}
     assert ann.patch("/labs/projects/p1", json=big).status_code == 200
     assert ann.post("/posts", json={"title": "t", "body": "a" * (3 * 1024 * 1024)}).status_code == 413
+
+
+# ---------------------------------------------------------------- publishing
+
+PNG = b"\x89PNG\r\n\x1a\nfake"
+
+
+def page(*pictures):
+    """The statement as the browser parses it, placing `pictures` by name."""
+    return {
+        "origin": [{"t": "Labs"}],
+        "statement": [{"k": "p", "s": [{"t": "Add them."}]},
+                      *({"k": "img", "name": n, "src": "", "alt": n} for n in pictures)],
+        "input": [], "output": [], "constraints": ["1 ≤ a ≤ 9"], "notes": [],
+    }
+
+
+class FakeProject:
+    """Labs, holding one project owned by `owner` and credited to `coauthors`."""
+
+    def __init__(self, owner, coauthors=(), tests=None, judged_by=None):
+        self.tests = tests or [
+            {"name": "s1", "sample": True, "input": "1 2\n", "answer": "3\n", "note": ""},
+            {"name": "t1", "sample": False, "input": "5 5\n", "answer": "10\n", "note": ""},
+        ]
+        self.package = lambda: {
+            "owner": owner, "coauthors": list(coauthors), "code": self.code, "title": "Sum",
+            "difficulty": "easy", "tags": ["math"], "org": "",
+            "limits": {"timeMs": 1000, "memoryMb": 256},
+            "checker": {"kind": "tokens"}, "judgedBy": judged_by or {"kind": "ints"},
+            "tests": self.tests,
+            "files": [{"name": "tree.png", "type": "image/png", "data": "iVBORw0KGgpmYWtl"}],
+        }
+        self.code, self.refuse_put, self.calls = None, None, []
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        self.calls.append((req.method, req.url.path))
+        if req.url.path.endswith("/package"):
+            return httpx.Response(200, json=self.package())
+        if self.refuse_put and req.method == "PUT":
+            status, body = self.refuse_put
+            return httpx.Response(status, json=body)
+        if req.method == "PUT":
+            self.code = json.loads(req.content)["code"]
+        return httpx.Response(204)
+
+
+def ids(db, *handles):
+    return [db.scalar(select(User.id).where(User.handle == h)) for h in handles]
+
+
+def test_a_published_project_is_a_problem_at_once_unreviewed_under_the_next_code(ann, bob, anon, fake, db):
+    ann_id, bob_id = ids(db, "ann", "bob")
+    service = fake(FakeProject(ann_id, [bob_id]))
+    got = ann.post("/labs/projects/p1/publish", json={"doc": page("tree.png")}).json()
+
+    assert (got["code"], got["approved"], got["withdrawn"]) == ("AOJ-P001", False, False)
+    assert (got["author"], got["coauthors"]) == ("ann", ["bob"])
+    assert got["statement"][1]["src"] == "/api/problems/AOJ-P001/files/tree.png"
+    assert [s["id"] for s in got["samples"]] == ["s1"]
+    assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P001"]
+    # labs hears the code last, once the problem is there to be named
+    assert service.calls[-1] == ("PUT", "/projects/p1/published") and service.code == "AOJ-P001"
+
+    pic = anon.get("/problems/p001/files/tree.png")
+    assert (pic.content, pic.headers["content-type"]) == (PNG, "image/png")
+    assert "sandbox" in pic.headers["content-security-policy"]
+    assert anon.get("/problems/p001/files/other.png").status_code == 404
+
+
+def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, anon, fake, db):
+    service = fake(FakeProject(*ids(db, "ann")))
+    r = ann.post("/labs/projects/p1/publish", json={"doc": page("map.png")})
+    assert (r.status_code, r.json()["detail"]) == (422, "the statement places map.png, which is not in Files")
+    assert anon.get("/problems").json() == []
+    assert ("PUT", "/projects/p1/published") not in service.calls
+
+
+def test_labs_refusing_to_name_the_problem_leaves_no_problem_behind(ann, anon, fake, db):
+    service = fake(FakeProject(*ids(db, "ann")))
+    service.refuse_put = (403, {"detail": "only the owner publishes a project"})
+    r = ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    assert (r.status_code, r.json()["detail"]) == (403, "only the owner publishes a project")
+    assert anon.get("/problems").json() == []
+
+
+def test_publishing_again_keeps_the_code_and_asks_for_review_again(ann, fake, db):
+    service = fake(FakeProject(*ids(db, "ann")))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    db.execute(update(Problem).values(approved=True))
+    db.commit()
+    service.tests = service.tests[:1]
+    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    assert (got["code"], got["approved"]) == ("AOJ-P001", False)
+    assert db.scalar(select(func.count()).select_from(ProblemTest)) == 1
+
+
+def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(ann, anon, fake, db):
+    fake(FakeProject(*ids(db, "ann")))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    assert ann.delete("/labs/projects/p1/publish").status_code == 204
+
+    assert anon.get("/problems").json() == []
+    assert anon.get("/problems/p001").json()["withdrawn"] is True
+    r = ann.post("/run", json={"problem": "p001", "language": "python3", "source": "print(3)",
+                               "cases": [{"id": "s1", "input": "", "expected": ""}]})
+    assert (r.status_code, r.json()["detail"]) == (422, "this problem has been withdrawn")
+    # published again, it is back under its own code
+    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    assert (got["code"], got["withdrawn"]) == ("AOJ-P001", False)
+
+
+def test_only_the_owner_unpublishes(ann, bob, fake, db):
+    fake(FakeProject(*ids(db, "ann")))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    r = bob.delete("/labs/projects/p1/publish")
+    assert (r.status_code, r.json()["detail"]) == (403, "only the owner unpublishes a project")
+
+
+def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):
+    fake(FakeProject(*ids(db, "ann")))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    r = ann.put("/problems/p001/approval", json={"approved": True})
+    assert (r.status_code, r.json()["detail"]) == (403, "only an operator can approve problems")
+
+    db.execute(update(User).where(User.handle == "bob").values(operator=True))
+    db.commit()
+    assert bob.put("/problems/p001/approval", json={"approved": True}).json()["approved"] is True
+    assert anon.get("/problems").json()[0]["approved"] is True
+
+
+def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
+    custom = {"kind": "custom", "language": "python3", "source": "import sys; sys.exit(0)"}
+    fake(FakeProject(*ids(db, "ann"), judged_by=custom))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    sent = []
+
+    def judge(body):
+        sent.append(body)
+        return {"id": "J1", "verdict": "AC", "ms": 1, "memoryKb": 1,
+                "cases": [{"id": t["id"], "verdict": "AC", "ms": 1, "memoryKb": 1} for t in body["tests"]]}
+
+    monkeypatch.setattr(judging, "judge", judge)
+    sample = {"problem": "p001", "language": "python3", "source": "print(3)",
+              "cases": [{"id": "s1", "input": "", "expected": ""}]}
+    ann.post("/run", json=sample)
+    ann.post("/run", json={**sample, "cases": [{"id": "custom", "input": "1 2", "expected": ""}]})
+    # own input has no answer for the setter's checker to be asked about
+    assert [b["checker"] for b in sent] == [custom, {"kind": "tokens"}]
+
+
+def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_path):
+    fake(FakeProject(*ids(db, "ann")))
+    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    (tmp_path / "people.json").write_text('{"items": []}')
+    (tmp_path / "statements.json").write_text("{}")
+    (tmp_path / "problems.json").write_text("[]")
+    problems.load_seed(db, tmp_path)
+    assert db.scalar(select(Problem.code)) == "AOJ-P001"
+
+    (tmp_path / "problems.json").write_text('[{"code": "AOJ-P001", "author": "ann"}]')
+    db.execute(update(User).where(User.handle == "ann").values(archive_handle="ann"))
+    with pytest.raises(Conflict, match="AOJ-P001 in seed/ is a problem published from Labs"):
+        problems.load_seed(db, tmp_path)
