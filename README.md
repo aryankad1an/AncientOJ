@@ -28,12 +28,22 @@ backend/run.sh                                 # the API, and its database: loca
 ### The judge
 
 The judge (`docs/judge/`) is its own service and runs only as a container, since
-it needs Linux cgroups. It is not wired to the site yet. On its own:
+it needs Linux cgroups. The API sends it every run and submission, at `JUDGE_URL`
+(`http://127.0.0.1:8090` unless told). Without it, problems can be read but not judged.
 
 ```bash
-docker compose --profile judge up --build -d judge   # localhost:8090
-python3 judge/try.py                                 # every example, test by test
-python3 judge/try.py my.cpp                          # one file, against judge/examples/sum
+docker compose up --build -d judge     # localhost:8090
+python3 judge/try.py                   # every example, test by test
+python3 judge/try.py my.cpp            # one file, against judge/examples/sum
+```
+
+Then sign in, open a problem under `/problemset`, press **solve**, and **run samples** or **submit**.
+A submission is judged on every test the problem has. The sample problems come with their samples
+only, and `backend/run.sh` loads them on every start. To give a problem more tests, put
+`name.in`/`name.ans` pairs in a folder:
+
+```bash
+cd backend && .venv/bin/python -m app.cli tests p002 path/to/tests
 ```
 
 ## Run it as containers
@@ -102,7 +112,8 @@ judge/test.sh                                  # in a container with its own cgr
 | `/blog/new`        | Write an entry: Obsidian-style live Markdown (dimmed marks on the caret's line), toolbar, saved draft |
 | `/blog/[code]/edit` | Change an entry of yours                                              |
 | `/signin`, `/signup` | Into an account, and back to where you were                          |
-| `/problemset`, `/labs`, `/edu`, `/orgs` | Under construction, and so is everything below them; Orgs is out of the nav for now |
+| `/problemset`      | Every problem; `/problemset/[code]` is one, with an editor the judge answers |
+| `/labs`, `/edu`, `/orgs` | Under construction, and so is everything below them; Orgs is out of the nav for now |
 | `/profile`         | Your account: identity and entries                                     |
 | `/profile/[handle]`| Anyone's profile, the same sections, read-only                         |
 | `/inbox`           | Alerts: mentions, comments on your entries, replies to you             |
@@ -117,8 +128,8 @@ A page asks the API for what it shows and nothing more. A list carries an entry'
 the entry itself is fetched when it is opened, and its comments when they are.
 
 A new database starts empty: people sign up, and `app.cli testers` makes accounts to mention while
-trying things out. `backend/seed/` holds the sample problems, statements, organisations, curriculum
-and the people they name, waiting for their sections to be built. `npm run data:check` verifies that
+trying things out. `backend/seed/` holds the sample problems and their statements, which the API
+loads, and the organisations, curriculum and people they name, waiting for their sections to be built. `npm run data:check` verifies that
 every reference between those files resolves.
 
 Entries and comments are written in Markdown and parsed by `frontend/lib/markdown.ts`.
@@ -131,7 +142,6 @@ for the phases that will build those sections. No page uses them yet, and every 
 
 | Section    | Screens                                                        | Behind them                                    | Sample content, in `backend/seed/`    |
 | ---------- | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
-| Problemset | `components/Problem*`, `Workbench`, `JudgeResults`, `ResultsSheet` | `lib/content/problems`, `lib/judge`, `lib/solution` | `problems.json`, `statements.json` |
 | Labs       | `components/labs/`                                             | `lib/labs/`, `lib/projects/`, `lib/files`      | none                                  |
 | Edu        | `components/Edu*`, `ArticleRow`                                | `lib/content/edu`                              | `edu.json`                            |
 | Orgs       | `components/Org*`, `NewOrg`, `JoinControl`                     | `lib/content/orgs`, `lib/orgs`                 | `orgs.json`                           |
