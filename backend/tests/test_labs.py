@@ -118,7 +118,7 @@ def page(*pictures):
 class FakeProject:
     """Labs, holding one project owned by `owner` and credited to `coauthors`."""
 
-    def __init__(self, owner, coauthors=(), tests=None, judged_by=None):
+    def __init__(self, owner, coauthors=(), tests=None, judged_by=None, checker=None):
         self.tests = tests or [
             {"name": "s1", "sample": True, "input": "1 2\n", "answer": "3\n", "note": ""},
             {"name": "t1", "sample": False, "input": "5 5\n", "answer": "10\n", "note": ""},
@@ -127,7 +127,7 @@ class FakeProject:
             "owner": owner, "coauthors": list(coauthors), "code": self.code, "title": "Sum",
             "difficulty": "easy", "tags": ["math"], "org": "",
             "limits": {"timeMs": 1000, "memoryMb": 256},
-            "checker": {"kind": "tokens"}, "judgedBy": judged_by or {"kind": "ints"},
+            "checker": checker or {"kind": "tokens"}, "judgedBy": judged_by or {"kind": "ints"},
             "tests": self.tests,
             "files": [{"name": "tree.png", "type": "image/png", "data": "iVBORw0KGgpmYWtl"}],
         }
@@ -201,7 +201,8 @@ def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(
     assert ann.delete("/labs/projects/p1/publish").status_code == 204
 
     assert anon.get("/problems").json() == []
-    assert anon.get("/problems/p001").json()["withdrawn"] is True
+    shown = anon.get("/problems/p001").json()
+    assert (shown["withdrawn"], shown["judgeable"]) == (True, False)
     r = ann.post("/run", json={"problem": "p001", "language": "python3", "source": "print(3)",
                                "cases": [{"id": "s1", "input": "", "expected": ""}]})
     assert (r.status_code, r.json()["detail"]) == (422, "this problem has been withdrawn")
@@ -231,8 +232,11 @@ def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):
 
 def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
     custom = {"kind": "custom", "language": "python3", "source": "import sys; sys.exit(0)"}
-    fake(FakeProject(*ids(db, "ann"), judged_by=custom))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    special = {"kind": "special", "note": "any shortest path"}
+    fake(FakeProject(*ids(db, "ann"), judged_by=custom, checker=special))
+    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    # the page names a custom checker, and the judge has the setter's program for it
+    assert (got["checker"], got["judgeable"]) == (special, True)
     sent = []
 
     def judge(body):

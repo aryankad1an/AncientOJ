@@ -111,6 +111,10 @@ export type Problem = {
   added: string;
   solved: number;
   acceptance: number;
+  /** false while a problem published from Labs waits for an operator to look it over */
+  approved?: boolean;
+  /** unpublished by its setter: its page stays, out of the list and not judged */
+  withdrawn?: boolean;
 };
 
 /** Sample input/output shown on the problem page and run against by "run". */
@@ -148,7 +152,10 @@ export type ProblemStatement = {
 };
 
 /** A problem with its statement attached, i.e. what the problem page needs. */
-export type FullProblem = Problem & ProblemStatement;
+export type FullProblem = Problem & ProblemStatement & {
+  /** whether the judge can judge it: the API says, since only it knows how a Labs problem is checked */
+  judgeable?: boolean;
+};
 
 export type Snippet = { trigger: string; label: string; body: string };
 

@@ -330,6 +330,8 @@ class FullProblemOut(ProblemOut):
     constraints: list[str]
     samples: list[SampleOut]
     notes: list | None = None
+    # whether the judge can judge it: not withdrawn, and compared in a way the judge has
+    judgeable: bool = True
 
 
 Source = Annotated[str, AfterValidator(_storable)]

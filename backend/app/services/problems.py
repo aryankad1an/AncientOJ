@@ -17,6 +17,9 @@ from app.services import accounts, testgen
 
 SEED = BACKEND / "seed"
 
+# what a problem's page may say the judge compares by, as the judge says it
+CHECKERS = {"exact", "tokens", "ints", "yesno", "float"}
+
 # a test `testgen` made, of any version of its makers
 MADE = re.compile(r"g\d+-\d+")
 
@@ -132,6 +135,7 @@ def full(db: Session, code: str) -> FullProblemOut:
         constraints=p.doc.get("constraints", []),
         samples=samples,
         notes=p.doc.get("notes"),
+        judgeable=not p.withdrawn and bool(p.judged_by or p.checker.get("kind") in CHECKERS),
     )
 
 

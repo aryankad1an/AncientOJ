@@ -1,7 +1,7 @@
 /** Every call the browser makes to the API. */
 "use client";
 
-import { SITE, type Comment, type Post, type PostPage, type Profile, type Tally, type Vote } from "./content";
+import { SITE, type Comment, type FullProblem, type Post, type PostPage, type Profile, type Tally, type Vote } from "./content";
 import { homePath } from "./nav";
 
 export class ApiError extends Error {
@@ -118,6 +118,9 @@ export const api = {
     call<Draft>("PUT", "/posts/draft", words, keepalive),
   dropDraft: () => call<void>("DELETE", "/posts/draft"),
   /** an operator's: on the home page or not, pinned or not; pinning puts it there */
+  /** An operator's word on a problem published from Labs. */
+  approveProblem: (code: string, approved: boolean) =>
+    call<FullProblem>("PUT", `/problems/${encodeURIComponent(code)}/approval`, { approved }),
   placePost: (code: string, place: { home: boolean; pinned: boolean }) =>
     call<Post>("PUT", `${postPath(code)}/placement`, place),
   homePage: (page: number) => call<PostPage>("GET", homePath(page, SITE.home.perPage)),

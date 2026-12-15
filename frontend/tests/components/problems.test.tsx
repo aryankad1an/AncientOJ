@@ -72,6 +72,18 @@ it("keeps the surviving problem reachable from stale filter links", () => {
   expect(screen.getByRole("link", { name: /Sum/ })).toHaveAttribute("href", "/problemset/p001");
 });
 
+it("shows approved problems unless the reader asks for all, marking the unreviewed ones", async () => {
+  visit("/problemset");
+  const list = [problem(), problem({ code: "AOJ-P002", title: "Fresh", approved: false })];
+  render(<ProblemTable problems={list} />);
+  expect(screen.queryByRole("link", { name: /Fresh/ })).toBeNull();
+
+  await userEvent.click(screen.getByRole("button", { name: "all" }));
+  expect(window.location.search).toBe("?show=all");
+  expect(await screen.findByRole("link", { name: /Fresh/ })).toHaveTextContent("unreviewed");
+  expect(screen.getByRole("link", { name: /Sum/ })).not.toHaveTextContent("unreviewed");
+});
+
 describe("the workbench", () => {
   it("offers only the languages the judge runs, and a remembered other is not one", async () => {
     localStorage.setItem("aoj:lang", "unknown");
@@ -245,7 +257,7 @@ describe("the workbench", () => {
   it("does not send a problem whose checker the judge does not have, nor offer its keys", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    const { container } = show(problem({ checker: { kind: "float", eps: "1e-6" } }));
+    const { container } = show(problem({ checker: { kind: "special", note: "any order" }, judgeable: false }));
     expect(container.querySelector(".wb__shortcut")).toBeNull();
     expect(screen.getByRole("button", { name: "Run samples" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();

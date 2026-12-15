@@ -11,8 +11,6 @@ from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.services import problems, submissions
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
-# what the page says the judge compares by, as the judge says it
-CHECKERS = {"exact", "tokens", "ints", "yesno", "float"}
 CUSTOM = "custom"
 POLL_S = 0.15
 # how much of a test's text a submission shows: enough to see where it went wrong
@@ -77,7 +75,7 @@ def checker_of(p) -> dict:
     if p.judged_by:
         return p.judged_by
     kind = p.checker.get("kind")
-    if kind not in CHECKERS:
+    if kind not in problems.CHECKERS:
         raise Unprocessable("this problem's checker is not on the judge")
     if kind == "float":
         try:

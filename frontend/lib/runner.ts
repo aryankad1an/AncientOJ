@@ -21,7 +21,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const [error, setError] = useState<{ action: Action; message: string }>();
   const [uncertain, setUncertain] = useState<string>();
   const inFlight = useRef(false);
-  const judgeable = ["exact", "tokens"].includes(problem.checker.kind);
+  const judgeable = problem.judgeable !== false && !problem.withdrawn;
   const noSamples = mode === "samples" && !problem.samples.length;
   const blocked = !!busy || !judgeable;
 

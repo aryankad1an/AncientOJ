@@ -1183,6 +1183,20 @@ pre.pipe__out {
 
 .pinmark svg { flex: none; }
 
+/* a problem the problemset does not vouch for yet, or no longer judges */
+.reviewmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-50);
+  white-space: nowrap;
+}
+
+.reviewmark svg { flex: none; }
+.reviewmark--withdrawn { color: var(--accent); }
+.ptab__name + .reviewmark { margin-left: 8px; vertical-align: -1px; }
+
 .row__panel {
   grid-column: 2 / -1;
   cursor: default;

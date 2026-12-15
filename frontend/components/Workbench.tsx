@@ -41,7 +41,11 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
   const notice = useId();
   const { language, source } = solution;
   const { blocked, noSamples, judgeable, send, mode, uncertain } = judge;
-  const why = judgeable ? undefined : "this problem's checker is not on the judge yet";
+  const why = judgeable
+    ? undefined
+    : problem.withdrawn
+      ? "this problem has been withdrawn"
+      : "this problem's checker is not on the judge yet";
 
   const file = useFileSource({
     global: true,

@@ -9,6 +9,7 @@ import {
   FeedEmpty,
   Field,
   FilterBar,
+  Segmented,
   SelectField,
   SortHeader,
   type Dir,
@@ -20,6 +21,9 @@ const NO_ORG = "none";
 
 /** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
 const ORG_LABELS = { ...ORG_NAMES, [NO_ORG]: "no organisation" };
+
+/** By default the problemset is what operators have approved; the rest is a click away. */
+const SHOWS = ["approved", "all"] as const;
 
 type Col = "code" | "title" | "author" | "solved" | "ac" | "added";
 
@@ -61,6 +65,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   const org = facets.orgs.includes(get("org")) || (get("org") === NO_ORG && Number(facets.orgCounts[NO_ORG]))
     ? get("org") : "";
   const author = facets.authors.includes(get("author")) ? get("author") : "";
+  const every = get("show") === "all";
   const col = (Object.hasOwn(COLUMN, get("sort")) ? get("sort") : "code") as Col;
   const dir: Dir = (get("dir") || (COLUMN[col].words ? "asc" : "desc")) === "asc" ? "asc" : "desc";
 
@@ -77,21 +82,29 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   const rows = useMemo(() => {
     const out = problems.filter(
       (p) =>
+        (every || p.approved !== false) &&
         (org === "" || (org === NO_ORG ? p.org === null : p.org === org)) &&
         (author === "" || p.author === author),
     );
     const by = COLUMN[col].by;
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
-  }, [problems, org, author, col, dir]);
+  }, [problems, every, org, author, col, dir]);
 
   return (
     <>
       <FilterBar
         onReset={clear}
-        end={<BarLink href="/setter">new problem</BarLink>}
+        end={<BarLink href="/labs">new problem</BarLink>}
         fold
-        active={[org, author].filter(Boolean).length}
+        active={[org, author, every].filter(Boolean).length}
       >
+        <Field label="Show">
+          <Segmented
+            options={SHOWS}
+            value={every ? "all" : "approved"}
+            onChange={(v) => set({ show: v === "all" ? "all" : null })}
+          />
+        </Field>
         <Field label="Org">
           <SelectField
             value={org}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Tags, Disclosure } from "./ui";
+import { Tags, Disclosure, ReviewMark } from "./ui";
 import { fmt, orgName, problemHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
@@ -10,6 +10,7 @@ export function ProblemRow({ problem, showTags }: { problem: Problem; showTags: 
 
       <span className="ptab__title">
         <span className="ptab__name">{problem.title}</span>
+        {problem.approved === false && <ReviewMark kind="unreviewed" />}
         <Disclosure open={showTags} className="disc--tags">
           <Tags items={problem.tags} />
         </Disclosure>

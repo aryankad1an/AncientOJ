@@ -6,8 +6,10 @@ import { Workbench } from "./Workbench";
 import { ResultsSheet } from "./ResultsSheet";
 import { useJudgeRunner, type Action } from "@/lib/runner";
 import { useSolutionDraft } from "@/lib/solution";
-import { useMe, refreshSession } from "@/lib/session";
-import { BarButton, PageBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
+import { useMe, refreshSession, useSend } from "@/lib/session";
+import { api } from "@/lib/api";
+import { useRefresh } from "@/lib/refresh";
+import { BarButton, PageBar, SplitPane, ToggleChip, VerdictMark, toast } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
@@ -114,6 +116,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
                 </BarButton>
               </div>
             )}
+            {!problem.withdrawn && <Approval problem={problem} />}
             <ToggleChip on={solving} onChange={setSolving}>
               {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
             </ToggleChip>
@@ -135,5 +138,32 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
         signedIn={!!handle} reveal={revealId} problem={problem} editing={solving}
         onSend={action => judge.send(action, solution.source, solution.language.id)} />
     </main>
+  );
+}
+
+/** An operator's word on a problem: whether the problemset vouches for it. Nobody else sees it. */
+function Approval({ problem }: { problem: FullProblem }) {
+  const me = useMe();
+  const refresh = useRefresh();
+  const { busy, send } = useSend();
+  // where the operator put it, until the page catches up
+  const [approved, setApproved] = useState(problem.approved !== false);
+  if (!me?.operator) return null;
+  const turn = (on: boolean) =>
+    send(async () => {
+      try {
+        const got = await api.approveProblem(problem.code, on);
+        setApproved(got.approved !== false);
+        toast(on ? "Approved: it is in the problemset" : "Back to unreviewed");
+        refresh();
+      } catch (e) {
+        toast(e instanceof Error ? e.message : "That did not go through");
+        throw e;
+      }
+    });
+  return (
+    <ToggleChip on={approved} onChange={(on) => !busy && turn(on)} title={approved ? "take the approval back" : "approve it for the problemset"}>
+      {approved ? "approved" : "approve"}
+    </ToggleChip>
   );
 }
