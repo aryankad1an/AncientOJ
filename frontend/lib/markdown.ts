@@ -257,6 +257,22 @@ export const words = (text: string) =>
 /** Minutes to read a source, never less than one. */
 export const readingMinutes = (text: string) => Math.max(1, Math.round(words(text) / 200));
 
+/**
+ * The first block that reads as words, as spans to set on one line: a
+ * paragraph, a quote, a heading, a list's first item, or a formula set inline.
+ * The breaks a writer typed read as spaces; code and pictures are passed over.
+ */
+export function lineOf(blocks: Block[]): Span[] {
+  const flat = (s: Span[]) => s.map((x) => (x.x || x.c ? x : { ...x, t: x.t.replace(/\s+/g, " ") }));
+  for (const b of blocks) {
+    if (b.k === "p" || b.k === "quote") return flat(b.s);
+    if (b.k === "h") return flat(spans(b.t));
+    if (b.k === "list" && b.items.length) return flat(b.items[0]);
+    if (b.k === "math") return [{ t: b.t, x: true }];
+  }
+  return [];
+}
+
 /** The opening words of the first paragraph, as the line a list shows under a title. */
 export function excerpt(blocks: Block[], max = 180): string {
   const first = blocks.find((b) => b.k === "p");

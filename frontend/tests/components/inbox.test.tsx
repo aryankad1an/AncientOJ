@@ -187,6 +187,17 @@ describe("the mention menu", () => {
 /* ------------------------------------------------------------------- alerts */
 
 describe("the alerts", () => {
+  it("set what they quote as the page does, on one line, rather than as typed", () => {
+    vi.spyOn(api, "readAlerts").mockResolvedValue();
+    const excerpt = "Then *thanks* to @ann for $x^2$,\nwho found it.";
+    render(<AlertsView page={{ items: [alert({ kind: "mention", excerpt })], more: false }} />);
+    const said = document.querySelector(".row__body")!;
+    expect(said.querySelector("em")).toHaveTextContent("thanks");
+    expect(said.querySelector(".katex")).not.toBeNull();
+    expect(said.textContent).not.toMatch(/[*$\n]/);
+    expect(said).toHaveTextContent(/^Then thanks to @ann for .+, who found it\.$/);
+  });
+
   it("say who did what, where, in their words, and link both", () => {
     vi.spyOn(api, "readAlerts").mockResolvedValue();
     render(
@@ -411,10 +422,10 @@ describe("the inbox in the masthead", () => {
     );
   const inbox = () => document.querySelector<HTMLAnchorElement>('header nav.nav a[href="/inbox"]');
 
-  it("is there for somebody, just after their profile, and not for nobody", () => {
+  it("is there for somebody, just before their profile, and not for nobody", () => {
     show();
     const hrefs = [...document.querySelectorAll("header nav.nav a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.indexOf("/inbox")).toBe(hrefs.indexOf("/profile") + 1);
+    expect(hrefs.indexOf("/inbox")).toBe(hrefs.indexOf("/profile") - 1);
     reader(null);
     expect(inbox()).toBeNull();
   });

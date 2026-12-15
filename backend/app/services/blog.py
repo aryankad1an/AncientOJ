@@ -34,8 +34,7 @@ Sort = Literal["newest", "oldest", "top"]
 
 # --------------------------------------------------------------------- shared
 
-# a mention, spelled as `frontend/lib/markdown.ts` reads one
-MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)", re.ASCII)
+MENTION = inbox.MENTION
 CODE = re.compile(r"(?:AOJ-)?B([0-9]{1,9})", re.IGNORECASE)
 
 

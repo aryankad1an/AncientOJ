@@ -1091,6 +1091,18 @@ pre.pipe__out {
 
 .row__body { display: block; margin-top: 8px; color: var(--ink-50); }
 
+/* what an alert quotes, set as the page sets it and held to two lines, so a
+   long paragraph never makes one alert tower over the rest */
+.row--said .row__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  max-width: 88ch;
+  color: var(--ink-70);
+}
+
 .row__sub { display: block; margin-top: 8px; }
 /* on the home page, a pin says so in the accent: it is why the entry leads */
 /* a pinned entry, at the top of the home page and in its own place too */

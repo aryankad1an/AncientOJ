@@ -28,7 +28,11 @@ CHATS_PER = 50
 COUNT_CAP = 100
 # how many people a half-typed mention offers
 SUGGESTED = 8
-EXCERPT = 160
+# the longest stretch of source an alert quotes; the page clamps what it shows
+EXCERPT = 600
+
+# a mention, spelled as `frontend/lib/markdown.ts` reads one
+MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)", re.ASCII)
 
 # messages one person may send in a minute, across everybody they write to
 sends = Throttle(limit=30, window=60)
@@ -43,9 +47,19 @@ def who(user: User) -> Who:
     )
 
 
-def _excerpt(text: str) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= EXCERPT else flat[: EXCERPT - 1].rstrip() + "…"
+def _excerpt(text: str, you: str | None = None) -> str:
+    """What an alert quotes: for a mention, the paragraph that names `you`;
+    otherwise the opening one. It stays Markdown, line breaks and all, for the
+    page to set; a long one is cut at a word."""
+    paras = [p.strip() for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
+    if not paras:
+        return ""
+    said = paras[0]
+    if you:
+        said = next((p for p in paras if you.lower() in {h.lower() for h in MENTION.findall(p)}), said)
+    if len(said) <= EXCERPT:
+        return said
+    return said[: EXCERPT - 1].rsplit(None, 1)[0].rstrip() + "…"
 
 
 # ------------------------------------------------------------------- mentions
@@ -97,7 +111,8 @@ def alerts(db: Session, viewer: User, before: int | None) -> AlertPage:
             actor,
             Post.id.label("post_id"),
             Post.title,
-            func.left(func.coalesce(Comment.body, Post.body), EXCERPT * 3).label("text"),
+            # whole, for a mention may be anywhere in it
+            func.coalesce(Comment.body, Post.body).label("text"),
         )
         .join(actor, actor.id == Alert.actor_id)
         .join(Post, Post.id == Alert.post_id)
@@ -118,8 +133,7 @@ def alerts(db: Session, viewer: User, before: int | None) -> AlertPage:
                 post=f"AOJ-B{r.post_id:03d}",
                 title=r.title,
                 comment=str(r.Alert.comment_id) if r.Alert.comment_id else None,
-                # a mention in an entry shows the entry's opening, not its title twice
-                excerpt=_excerpt(r.text),
+                excerpt=_excerpt(r.text, viewer.handle if r.Alert.kind == "mention" else None),
                 date=r.Alert.created_at,
                 read=r.Alert.read_at is not None,
             )

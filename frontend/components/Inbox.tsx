@@ -15,6 +15,7 @@ import {
   FeedRow,
   Field,
   FilterBar,
+  RichLine,
   RichText,
   SectionBar,
   Segmented,
@@ -24,7 +25,7 @@ import {
 import { api, type Alert, type AlertPage, type Chat, type ChatPage } from "@/lib/api";
 import { entryHref } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
-import { parseMarkdown } from "@/lib/markdown";
+import { lineOf, parseMarkdown } from "@/lib/markdown";
 import { useMe, useSend } from "@/lib/session";
 
 /** How often an open conversation looks for new lines. */
@@ -69,6 +70,7 @@ const SAID: Record<Alert["kind"], string> = {
 function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
   return (
     <FeedRow
+      className="row--said"
       marked={fresh}
       lead={a.kind}
       title={
@@ -77,7 +79,7 @@ function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
           <Link href={entryHref(a.post)}>{a.title}</Link>
         </>
       }
-      body={a.excerpt}
+      body={<RichLine spans={lineOf(parseMarkdown(a.excerpt))} />}
       right={<When iso={a.date} />}
     />
   );

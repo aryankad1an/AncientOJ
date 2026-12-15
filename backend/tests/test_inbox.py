@@ -230,11 +230,16 @@ def test_the_count_stops_at_a_hundred(ann, bob, db):
     assert count(ann)["alerts"] == inbox.COUNT_CAP
 
 
-def test_a_long_excerpt_is_cut(ann, bob):
+def test_a_long_excerpt_is_cut_at_a_word(ann, bob):
     code = write(ann, "words")
-    say(bob, code, "word " * 100)
+    say(bob, code, "word " * 200)
     e = ann.get("/inbox").json()["items"][0]["excerpt"]
-    assert len(e) == inbox.EXCERPT and e.endswith("…")
+    assert len(e) <= inbox.EXCERPT and e.endswith("word…")
+
+
+def test_a_mention_quotes_the_paragraph_naming_you_as_written(ann, bob):
+    write(ann, "An opening with $x^2$.\n\nThen *thanks* to @Bob,\nwho found it.\n\nThe end.")
+    assert bob.get("/inbox").json()["items"][0]["excerpt"] == "Then *thanks* to @Bob,\nwho found it."
 
 
 def test_strangers_have_no_inbox(anon):
