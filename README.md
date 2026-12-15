@@ -9,6 +9,7 @@ problemset, Labs, Edu and organisations are under construction.
 ```
 frontend/   Next.js 16 · App Router · TypeScript
 backend/    FastAPI · Postgres — accounts, the blog, profiles
+judge/      Rust · Docker — runs solutions against tests, under time and memory limits
 ```
 
 ## Run it
@@ -22,6 +23,17 @@ or separately:
 ```bash
 cd frontend && npm install && npm run dev      # localhost:3000
 backend/run.sh                                 # the API, and its database: localhost:8000
+```
+
+### The judge
+
+The judge (`docs/judge/`) is its own service and runs only as a container, since
+it needs Linux cgroups. It is not wired to the site yet. On its own:
+
+```bash
+docker compose --profile judge up --build -d judge   # localhost:8090
+python3 judge/try.py                                 # every example, test by test
+python3 judge/try.py my.cpp                          # one file, against judge/examples/sum
 ```
 
 ## Run it as containers
@@ -78,6 +90,7 @@ same `up` command; back up with
 cd frontend && npm test                        # nothing else needs to be running
 cd backend  && .venv/bin/pip install -r requirements-dev.txt \
             && .venv/bin/python -m pytest      # on a database of its own; needs `./db.sh start`
+judge/test.sh                                  # in a container with its own cgroups; needs Docker
 ```
 
 ## Pages

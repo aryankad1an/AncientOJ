@@ -191,3 +191,14 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   `judge/examples/*/` to a running judge, polls, and prints a table. Each
   example directory holds a `problem.json` (limits, checker, tests) and
   solutions named `<expected-verdict>.<cpp|py>`.
+
+## Added while building
+- Each worker runs solutions as its own uid (`JUDGE_RUNNER_UID + i`), so two
+  solutions judged at once cannot signal or read each other. A sealed
+  directory is `root:<that uid's gid>`, with mode 0750; its files are 0640,
+  and the binary is 0750.
+- Each run gets an empty network namespace (`unshare(CLONE_NEWNET)` in
+  `pre_exec`, before `setuid`), so J6 holds already in slice 1.
+- `sandbox::lock_shared_dirs()` sets `/tmp`, `/var/tmp` and `/dev/shm` to
+  1770 at start, so that nothing a solution writes can be left there for the
+  next one. `TMPDIR` points at the run's own directory.
