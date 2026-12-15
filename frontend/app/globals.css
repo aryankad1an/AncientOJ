@@ -23,10 +23,6 @@
   --gut: clamp(18px, 4vw, 52px);
   /* one control height, so a field and a menu in the same row line up */
   --ctl: 38px;
-  /* a ledger's columns: the hanging name, the gap, the text at a reading width */
-  --lsec-label: 8.5rem;
-  --lsec-gap: 28px;
-  --lsec-body: 46rem;
   --ease: cubic-bezier(0.33, 0.33, 0.4, 1);
   --fold: 220ms;          /* every expand/collapse on the site */
   /* the one shadow on the site: panels that genuinely float above the page */
@@ -1977,11 +1973,7 @@ pre.pipe__out {
 
 /* ---------- LABELLED SECTION ---------- */
 
-/*
- * A ledger: each section's name hangs in a narrow column, its text beside it
- * at a reading width, a hairline between sections. Under 760px of container
- * there is no room for the column, and the name sits over the text.
- */
+/* A section's name over its text, a hairline above each. */
 .lsec {
   display: grid;
   gap: 10px;
@@ -1999,22 +1991,13 @@ pre.pipe__out {
 
 .lsec__body { min-width: 0; }
 
-@container (min-width: 760px) {
-  .lsec {
-    grid-template-columns: var(--lsec-label) minmax(0, var(--lsec-body));
-    column-gap: var(--lsec-gap);
-    align-items: baseline;
-  }
-}
-
 
 /* ---------- STATEMENT ---------- */
 
-/* Left-aligned, and as wide as the ledger and no wider: a wide page keeps its
-   empty right rather than drawing rules across it. */
+/* Left-aligned, and at a reading width: a wide page keeps its empty right
+   rather than drawing rules across it. */
 .pst {
-  container-type: inline-size;
-  max-width: calc(var(--lsec-label) + var(--lsec-gap) + var(--lsec-body) + 2 * var(--gut));
+  max-width: calc(46rem + 2 * var(--gut));
 }
 
 .pst > .block { padding-block: 22px 26px; }

@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * A section of a document whose name hangs in a column of its own beside the
- * text, with a hairline above. When its container is too narrow for two
- * columns, the name sits over the text instead.
+ * A section of a document: its name over its text, with a hairline above.
  */
 export function LabelledSection({
   label,
