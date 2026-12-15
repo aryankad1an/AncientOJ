@@ -75,7 +75,7 @@ function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
       lead={a.kind}
       title={
         <>
-          <UserLink handle={a.actor.handle} /> {SAID[a.kind]}{" "}
+          <UserLink handle={a.actor.handle} /> <span className="row__verb">{SAID[a.kind]}</span>{" "}
           <Link href={entryHref(a.post)}>{a.title}</Link>
         </>
       }

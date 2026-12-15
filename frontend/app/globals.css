@@ -1091,8 +1091,13 @@ pre.pipe__out {
 
 .row__body { display: block; margin-top: 8px; color: var(--ink-50); }
 
-/* what an alert quotes, set as the page sets it and held to two lines, so a
-   long paragraph never makes one alert tower over the rest */
+/* an alert's line names two things, who and where; what happened between
+   them is said quietly, so the eye lands on the names */
+.row--said .row__title { font-size: 16px; }
+.row--said .row__verb { font-weight: 400; color: var(--ink-50); }
+
+/* what an alert quotes reads as a quotation: hung off a hairline, set as the
+   page sets it, and held to two lines so one alert never towers over the rest */
 .row--said .row__body {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1100,7 +1105,18 @@ pre.pipe__out {
   line-clamp: 2;
   overflow: hidden;
   max-width: 88ch;
+  margin-top: 10px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line-2);
+  font-size: 15px;
+  line-height: 1.55;
   color: var(--ink-70);
+}
+
+/* the accent is the unread edge's; a handle quoted here is ink, still a link */
+.row--said .row__body .mention {
+  color: var(--ink);
+  box-shadow: inset 0 -1px 0 var(--line-2);
 }
 
 .row__sub { display: block; margin-top: 8px; }
