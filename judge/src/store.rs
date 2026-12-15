@@ -1,0 +1,181 @@
+//! The queue solutions wait in, and the results kept for polling.
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Condvar, Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::model::{Solution, Submit};
+
+/// A lock whose holder panicked is still usable: every update is a whole value.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub struct Job {
+    pub id: String,
+    pub submit: Submit,
+}
+
+#[derive(Debug)]
+pub struct Full;
+
+/// First in, first out, and bounded (PRD Q2, Q4).
+pub struct Queue {
+    jobs: Mutex<VecDeque<Job>>,
+    ready: Condvar,
+    cap: usize,
+}
+
+impl Queue {
+    pub fn new(cap: usize) -> Queue {
+        Queue {
+            jobs: Mutex::new(VecDeque::new()),
+            ready: Condvar::new(),
+            cap,
+        }
+    }
+
+    pub fn push(&self, job: Job) -> Result<(), Full> {
+        let mut jobs = lock(&self.jobs);
+        if jobs.len() >= self.cap {
+            return Err(Full);
+        }
+        jobs.push_back(job);
+        drop(jobs);
+        self.ready.notify_one();
+        Ok(())
+    }
+
+    /// The oldest job, waiting for one if there is none.
+    pub fn pop(&self) -> Job {
+        let mut jobs = lock(&self.jobs);
+        loop {
+            if let Some(job) = jobs.pop_front() {
+                return job;
+            }
+            jobs = self.ready.wait(jobs).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        lock(&self.jobs).len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+struct Kept {
+    map: HashMap<String, Solution>,
+    order: VecDeque<String>,
+}
+
+/// The last `keep` solutions, queued, running or done.
+pub struct Store {
+    kept: Mutex<Kept>,
+    keep: usize,
+}
+
+impl Store {
+    pub fn new(keep: usize) -> Store {
+        Store {
+            kept: Mutex::new(Kept {
+                map: HashMap::new(),
+                order: VecDeque::new(),
+            }),
+            keep: keep.max(1),
+        }
+    }
+
+    pub fn insert(&self, s: Solution) {
+        let mut k = lock(&self.kept);
+        k.order.push_back(s.id.clone());
+        k.map.insert(s.id.clone(), s);
+        while k.order.len() > self.keep {
+            if let Some(old) = k.order.pop_front() {
+                k.map.remove(&old);
+            }
+        }
+    }
+
+    pub fn remove(&self, id: &str) {
+        let mut k = lock(&self.kept);
+        k.map.remove(id);
+        k.order.retain(|x| x != id);
+    }
+
+    pub fn get(&self, id: &str) -> Option<Solution> {
+        lock(&self.kept).map.get(id).cloned()
+    }
+
+    /// Changes a solution in place; one that has been dropped is left alone.
+    pub fn update(&self, id: &str, f: impl FnOnce(&mut Solution)) {
+        if let Some(s) = lock(&self.kept).map.get_mut(id) {
+            f(s);
+        }
+    }
+}
+
+static SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Unique within one judge's life: the time, then a counter.
+pub fn new_id() -> String {
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("{ms:x}{:04x}", SEQ.fetch_add(1, Ordering::Relaxed) & 0xffff)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lang::Lang;
+    use crate::model::CheckerSpec;
+
+    fn job(id: &str) -> Job {
+        Job {
+            id: id.into(),
+            submit: Submit {
+                language: Lang::Python3,
+                source: String::new(),
+                time_ms: 1000,
+                memory_mb: 64,
+                checker: CheckerSpec::default(),
+                tests: vec![],
+            },
+        }
+    }
+
+    #[test]
+    fn queue_hands_out_jobs_in_arrival_order() {
+        let q = Queue::new(3);
+        for id in ["a", "b", "c"] {
+            q.push(job(id)).unwrap();
+        }
+        let order: Vec<String> = (0..3).map(|_| q.pop().id).collect();
+        assert_eq!(order, ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn queue_refuses_a_job_past_its_capacity() {
+        let q = Queue::new(2);
+        q.push(job("a")).unwrap();
+        q.push(job("b")).unwrap();
+        assert!(q.push(job("c")).is_err());
+        q.pop();
+        assert!(q.push(job("c")).is_ok());
+    }
+
+    #[test]
+    fn store_forgets_the_oldest_past_keep() {
+        let s = Store::new(2);
+        for id in ["a", "b", "c"] {
+            s.insert(Solution::new(id.into(), Lang::Cpp20, 1));
+        }
+        assert!(s.get("a").is_none());
+        assert!(s.get("b").is_some() && s.get("c").is_some());
+    }
+}

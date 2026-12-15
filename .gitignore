@@ -64,3 +64,6 @@ backend/.pgdata/
 
 # database dumps taken before clearing data by hand
 backend/backups/
+
+# the judge's build output
+judge/target/
