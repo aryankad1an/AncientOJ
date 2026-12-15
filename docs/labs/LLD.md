@@ -182,9 +182,10 @@ Transport failure is "the judge is not running; try again shortly".
   removed when read. `Store` becomes generic over what it keeps.
 
 ## api (`backend/`)
-### Migration 0008
+### Migration (next free number after the submissions work)
 - `problems`: `source text not null default 'seed'`, `project_id text null`
-  (unique), `approved bool not null default true`, `judged_by jsonb null`.
+  (unique), `approved bool not null default true`, `withdrawn bool not null
+  default false`, `judged_by jsonb null`.
 - `problem_files`: `problem_id` (fk, cascade), `name`, `type`, `data
   bytea`. Primary key `(problem_id, name)`.
 
@@ -214,9 +215,12 @@ Transport failure is "the judge is not running; try again shortly".
    `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
    `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
 4. `labs.internal("PUT", f"/projects/{id}/published", {code})`.
-`unpublish(db, member, project_id)` checks ownership through the package's
-`owner` (via `GET /projects/{id}` role), deletes the problem, and calls
-`DELETE …/published`.
+`unpublish(db, member, project_id)` checks ownership (labs' `GET
+/projects/{id}` role is `owner`), sets the problem `withdrawn`, and calls
+`DELETE …/published`. Nothing is deleted: submissions point at the problem.
+Publishing again clears `withdrawn`. A withdrawn problem is left out of `GET
+/problems`, still served by `GET /problems/{code}` with `withdrawn: true`,
+and refused by run and submit with 422 "this problem has been withdrawn".
 
 Routes: `POST /labs/projects/{id}/publish`, `DELETE
 /labs/projects/{id}/publish`, both declared before the gateway.
