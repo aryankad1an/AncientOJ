@@ -19,8 +19,8 @@ test. That is also how the judge gets tried out.
 
 ### A problem
 - P1. `/problemset/p001` shows the statement: the input, output, constraints,
-  samples, notes and source. It also shows the time limit, memory limit and
-  checker. An unknown code is a not-found page.
+  samples, notes and source. It also shows the time and memory limits. How
+  answers are checked is not shown: a solver has no use for it. An unknown code is a not-found page.
 - P2. Beside the statement, an editor in C++20 or Python 3. Only languages
   the judge runs are offered. The draft is kept in this browser, as before.
 
