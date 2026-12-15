@@ -32,14 +32,24 @@ describe("the writing help", () => {
     expect(page().querySelector("em")?.textContent).toBe("only");
   });
 
-  it("puts an example back, and undo brings back what was written over it", async () => {
+  it("puts every example back at once, and undo brings back what was written over one", async () => {
     writing();
-    const { box, row, page } = example("bold and italic");
+    const reset = () => screen.getByRole("button", { name: "reset all" });
+    expect(reset()).toBeDisabled();
+    const { box, page } = example("bold and italic");
+    const other = example("paragraph").box;
+    const was = other.textContent;
+    write(box, "Changed.");
+    write(box, "Print **-1** when there is *no* answer.");
+    expect(reset()).toBeDisabled();
     write(box, "Mine.");
+    write(other, "Also mine.");
+    expect(reset()).toBeEnabled();
 
-    await userEvent.click(within(row).getByRole("button", { name: "reset" }));
+    await userEvent.click(reset());
     expect(box.textContent).toBe("Print **-1** when there is *no* answer.");
-    expect(within(row).queryByRole("button", { name: "reset" })).toBeNull();
+    expect(other.textContent).toBe(was);
+    expect(reset()).toBeDisabled();
 
     act(() => box.focus());
     fireEvent.keyDown(box, { key: "z", metaKey: true });

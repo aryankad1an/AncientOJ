@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
-import { Field, FilterBar, MarkdownSource, RichText, Segmented, TextButton } from "../ui";
+import { BarButton, Field, FilterBar, MarkdownSource, RichText, Segmented } from "../ui";
 import { byGroup, type Recipe } from "@/lib/labs";
 import { parseMarkdown } from "@/lib/markdown";
 import { useUrlState } from "@/lib/urlstate";
@@ -9,16 +9,12 @@ import { useUrlState } from "@/lib/urlstate";
 const ALL = "all";
 
 /** One thing that can be written: the box it is typed in, beside the page it makes. Both can be changed. */
-function Row({ recipe }: { recipe: Recipe }) {
-  const [src, setSrc] = useState(recipe.how);
+function Row({ recipe, src, onChange }: { recipe: Recipe; src: string; onChange: (v: string) => void }) {
   const blocks = useMemo(() => parseMarkdown(src), [src]);
 
   return (
     <div className="syn__row">
-      <dt className="syn__what ref__what">
-        <span className="mono dim">{recipe.what}</span>
-        {src !== recipe.how && <TextButton onClick={() => setSrc(recipe.how)}>reset</TextButton>}
-      </dt>
+      <dt className="syn__what mono dim">{recipe.what}</dt>
       <dd className="syn__pair ref__pair">
         <div className="ref__half">
           <span className="mono dim ref__cap" aria-hidden>
@@ -27,7 +23,7 @@ function Row({ recipe }: { recipe: Recipe }) {
           <div className="mde__doc ref__src">
             <MarkdownSource
               value={src}
-              onChange={setSrc}
+              onChange={onChange}
               label={`${recipe.what}, as typed`}
               placeholder="Type Markdown here"
             />
@@ -46,11 +42,23 @@ function Row({ recipe }: { recipe: Recipe }) {
   );
 }
 
-/** Every group, the ones not asked for hidden rather than gone, so what was tried in them is kept. */
+/**
+ * Every group, the ones not asked for hidden rather than gone, so what was
+ * tried in them is kept. What was typed over an example is held here, by
+ * group and name, so one reset can put every example back at once.
+ */
 function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?: (v: string) => void }) {
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const groups = byGroup(rows);
   const names = [ALL, ...groups.map((g) => g.group.toLowerCase())];
   const shown = names.includes(show) ? show : ALL;
+
+  const edit = (id: string, how: string, v: string) =>
+    setEdits((all) => {
+      const rest = { ...all };
+      delete rest[id];
+      return v === how ? rest : { ...rest, [id]: v };
+    });
 
   return (
     <>
@@ -58,6 +66,9 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
         <Field label="Show">
           <Segmented options={names} value={shown} onChange={onShow} />
         </Field>
+        <BarButton onClick={() => setEdits({})} disabled={Object.keys(edits).length === 0}>
+          reset all
+        </BarButton>
       </FilterBar>
 
       <div className="syn ref">
@@ -76,9 +87,12 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
               </span>
             </h2>
             <dl className="syn__rows">
-              {g.rows.map((r) => (
-                <Row key={r.what} recipe={r} />
-              ))}
+              {g.rows.map((r) => {
+                const id = `${g.group}/${r.what}`;
+                return (
+                  <Row key={id} recipe={r} src={edits[id] ?? r.how} onChange={(v) => edit(id, r.how, v)} />
+                );
+              })}
             </dl>
           </section>
         ))}
