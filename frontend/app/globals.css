@@ -1141,11 +1141,14 @@ pre.pipe__out {
   color: var(--ink);
   transition: color var(--t-1) var(--ease);
 }
-.said__where:hover { color: var(--accent); }
+/* the row answers the pointer as the blog's do: its title takes the accent */
+.said__where:hover,
+.row--said:hover .said__where { color: var(--accent); }
 
 /* what they wrote, set as the page sets it and held to two lines, so one
-   alert never towers over the rest */
-.row--said .row__body {
+   alert never towers over the rest; opened, the whole of it takes its place */
+.row--said .row__body { margin-top: 0; }
+.said__quote {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

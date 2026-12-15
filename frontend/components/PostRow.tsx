@@ -68,7 +68,7 @@ function useWhole(post: Post | PostHead, wanted: boolean) {
  * there and laid out: content landing part-way through moves the rest of the
  * way in one frame.
  */
-function useUnfolded(open: boolean, ready: boolean) {
+export function useUnfolded(open: boolean, ready: boolean) {
   const [done, setDone] = useState(open && ready);
 
   useEffect(() => {

@@ -10,7 +10,7 @@ import { useMentions } from "@/components/ui/MentionMenu";
 import { ApiError, api, type Alert, type Chat, type Message, type Who } from "@/lib/api";
 import { refreshUnread } from "@/lib/inbox";
 import { visit } from "../navigation";
-import { pageOf, profile, reader } from "../things";
+import { comment, pageOf, post, profile, reader } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -130,8 +130,11 @@ describe("the mention menu", () => {
       rangeCount: 1,
       getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 40, bottom: 60 }) }),
     } as unknown as Selection);
-    fireEvent.scroll(box());
-    await waitFor(() => expect(menu).toHaveStyle({ top: "364px" }));
+    // the menu listens from its first paint on; a scroll before that is the opening's own
+    await waitFor(() => {
+      fireEvent.scroll(box());
+      expect(menu).toHaveStyle({ top: "364px" });
+    });
   });
 
   it("takes Tab, and a click, as a choice", async () => {
@@ -187,6 +190,44 @@ describe("the mention menu", () => {
 /* ------------------------------------------------------------------- alerts */
 
 describe("the alerts", () => {
+  const one = (over: Partial<Alert>) => {
+    vi.spyOn(api, "readAlerts").mockResolvedValue();
+    render(<AlertsView page={{ items: [alert(over)], more: false }} />);
+    return document.querySelector<HTMLElement>(".feed > .row")!;
+  };
+
+  it("open in place onto the whole entry a mention is in, fetched once", async () => {
+    vi.spyOn(api, "post").mockResolvedValue(post({ code: "AOJ-B007", body: "Opening.\n\nLater, thanks to @ann." }));
+    const row = one({ kind: "mention", comment: null, excerpt: "Later, thanks to @ann." });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(api.post).not.toHaveBeenCalled();
+    await userEvent.click(row);
+    await waitFor(() => expect(row.querySelector(".row__panel")).toHaveTextContent("Opening."));
+    await userEvent.click(row);
+    await userEvent.click(row);
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith("AOJ-B007");
+  });
+
+  it("open onto the whole comment, found in its thread, with the way to its entry", async () => {
+    const reply = comment({ id: "9", body: "Nice round.\n\nThe second part, too." });
+    vi.spyOn(api, "thread").mockResolvedValue([comment({ id: "4", replies: [reply] })]);
+    const row = one({ kind: "reply", comment: "9" });
+    await userEvent.click(row);
+    const panel = row.querySelector<HTMLElement>(".row__panel")!;
+    await waitFor(() => expect(panel).toHaveTextContent("The second part, too."));
+    expect(await within(panel).findByRole("link", { name: "open the entry" })).toHaveAttribute("href", "/blog?read=b007");
+  });
+
+  it("say so when what they are about has gone, and try again", async () => {
+    vi.spyOn(api, "thread").mockResolvedValueOnce([]).mockResolvedValue([comment({ id: "9", body: "Back." })]);
+    const row = one({ comment: "9" });
+    await userEvent.click(row);
+    await screen.findByText(/could not be fetched/);
+    await userEvent.click(await screen.findByRole("button", { name: "try again" }));
+    await waitFor(() => expect(row.querySelector(".row__panel")).toHaveTextContent("Back."));
+  });
+
   it("set what they quote as the page does, on one line, rather than as typed", () => {
     vi.spyOn(api, "readAlerts").mockResolvedValue();
     const excerpt = "Then *thanks* to @ann for $x^2$,\nwho found it.";

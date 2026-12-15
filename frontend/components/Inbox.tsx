@@ -1,20 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUnfolded } from "./PostRow";
 import {
+  BarButton,
+  BarLink,
   Block,
   ChatLine,
   ChatLog,
   Composer,
   countText,
+  Disclosure,
   Feed,
   FeedEmpty,
   FeedMore,
   FeedRow,
+  FeedRowExpandable,
   Field,
   FilterBar,
+  Loading,
+  PostBody,
   RichLine,
   RichText,
   SectionBar,
@@ -23,7 +30,7 @@ import {
   When,
 } from "./ui";
 import { api, type Alert, type AlertPage, type Chat, type ChatPage } from "@/lib/api";
-import { entryHref } from "@/lib/content";
+import { entryHref, type Comment, type Post } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
 import { useMe, useSend } from "@/lib/session";
@@ -66,12 +73,84 @@ const SAID: Record<Alert["kind"], string> = {
   reply: "replied to you under",
 };
 
-/** One alert: who did what, under which entry, in their words. New ones are marked. */
-function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
+/** What an alert is about, whole: the entry a mention is in, or the comment. */
+type Said = { post: Post } | { comment: Comment };
+
+const find = (thread: Comment[], id: string): Comment | null => {
+  for (const c of thread) {
+    const found = c.id === id ? c : find(c.replies, id);
+    if (found) return found;
+  }
+  return null;
+};
+
+/**
+ * Fetches what an alert is about the first time it is wanted. `null` when it
+ * could not be: gone since, or nothing answered.
+ */
+function useSaid(a: Alert, wanted: boolean) {
+  const [got, setGot] = useState<Said | null | undefined>(undefined);
+  const { post: code, comment: id } = a;
+
+  useEffect(() => {
+    if (!wanted || got !== undefined) return;
+    let left = false;
+    const settle = (s: Said | null) => !left && setGot(s);
+    const asked: Promise<Said | null> = id
+      ? api.thread(code).then((t) => {
+          const c = find(t, id);
+          return c && !c.deleted ? { comment: c } : null;
+        })
+      : api.post(code).then((post) => ({ post }));
+    asked.then(settle, () => settle(null));
+    return () => {
+      left = true;
+    };
+  }, [wanted, got, code, id]);
+
+  return { said: got, retry: () => setGot(undefined) };
+}
+
+/** An alert, opened: the entry, as the blog opens it, or the comment and the way to its entry. */
+function Opened({ alert: a, said, retry }: { alert: Alert; said: Said | null | undefined; retry: () => void }) {
+  const text = said ? ("post" in said ? said.post.body : said.comment.body) : "";
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  if (said === undefined) return <Loading label="Opening" />;
+  if (said === null)
+    return (
+      <FeedEmpty action={<BarButton onClick={retry}>try again</BarButton>}>
+        It could not be fetched. It may have been deleted.
+      </FeedEmpty>
+    );
+  if ("post" in said) return <PostBody post={said.post} blocks={blocks} />;
   return (
-    <FeedRow
+    <div className="post">
+      <RichText blocks={blocks} known={said.comment.mentions} />
+      <div className="post__acts">
+        <BarLink href={entryHref(a.post)}>open the entry</BarLink>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One alert: who did what, under which entry, in their words. It opens in
+ * place, as an entry in the blog does. New ones are marked.
+ */
+function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
+  const [open, setOpen] = useState(false);
+  // once opened it stays, so what was fetched, or written under it, survives the fold
+  const [seen, setSeen] = useState(false);
+  if (open && !seen) setSeen(true);
+  const { said, retry } = useSaid(a, seen);
+  const unfolded = useUnfolded(open, seen && said !== undefined);
+
+  return (
+    <FeedRowExpandable
       className="row--said"
       marked={fresh}
+      open={open}
+      onToggle={() => setOpen((o) => !o)}
       lead={a.kind}
       title={
         <>
@@ -83,9 +162,18 @@ function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
           </Link>
         </>
       }
-      body={<RichLine spans={lineOf(parseMarkdown(a.excerpt))} />}
+      sub={open ? "click to close" : "click to read"}
+      body={
+        <Disclosure open={!unfolded}>
+          <span className="said__quote">
+            <RichLine spans={lineOf(parseMarkdown(a.excerpt))} />
+          </span>
+        </Disclosure>
+      }
       right={<When iso={a.date} />}
-    />
+    >
+      <Disclosure open={unfolded}>{seen && <Opened alert={a} said={said} retry={retry} />}</Disclosure>
+    </FeedRowExpandable>
   );
 }
 

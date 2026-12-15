@@ -43,6 +43,7 @@ const INNER = "a, button, input, textarea, select, label, .row__panel";
 export function FeedRowExpandable({
   id,
   className,
+  marked = false,
   open,
   onToggle,
   children,
@@ -59,6 +60,7 @@ export function FeedRowExpandable({
       id={id}
       className={cx("row row--x", className)}
       data-open={open || undefined}
+      data-marked={marked || undefined}
       role="button"
       tabIndex={0}
       aria-expanded={open}
