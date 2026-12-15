@@ -1,4 +1,3 @@
-// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 import Link from "next/link";
 import { LevelMark, Tags, Disclosure } from "./ui";
 import { fmt, orgName, problemHref, type Problem } from "@/lib/content";

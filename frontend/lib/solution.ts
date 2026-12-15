@@ -1,4 +1,3 @@
-// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 /**
  * The solution you are writing, and what the judge said about it. Two hooks, so
  * the pane imports neither the storage nor the transport.
@@ -8,7 +7,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   JUDGE,
-  LANGUAGES,
   languageById,
   type Language,
   type Sample,
@@ -16,6 +14,7 @@ import {
 } from "./content";
 import { LANG_KEY, draftKey, readStored, subscribeStored, writeStored } from "./drafts";
 import {
+  JUDGED,
   runCustom,
   runSamples,
   submitSolution,
@@ -55,7 +54,7 @@ export function useSolutionDraft(problemCode: string): Solution {
   const [chosen, setChosen] = useState<string | null>(null);
   const langId =
     chosen ??
-    (remembered && LANGUAGES.some((l) => l.id === remembered)
+    (remembered && JUDGED.includes(remembered)
       ? remembered
       : JUDGE.defaultLanguage);
   const language = useMemo(() => languageById(langId), [langId]);

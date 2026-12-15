@@ -1,4 +1,3 @@
-// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -21,14 +20,21 @@ import {
 import {
   JUDGE,
   LANGUAGES,
+  languageById,
   languageForFile,
   type FullProblem,
   type VerdictCode,
 } from "@/lib/content";
-import { JUDGE_READY } from "@/lib/judge";
+import { JUDGED } from "@/lib/judge";
 import { useJudgeRunner, useSolutionDraft } from "@/lib/solution";
 
 export type Status = { verdict: VerdictCode | null; busy: boolean };
+
+/** Only what the judge runs is offered. */
+const OFFERED = LANGUAGES.filter((l) => JUDGED.includes(l.id));
+
+/** The checkers the judge has; a problem with another is read, not judged. */
+const CHECKED = ["exact", "tokens"];
 
 /** The editor pane. Text and verdicts live in `lib/solution`; this is the controls. */
 export function Workbench({
@@ -56,6 +62,8 @@ export function Workbench({
 
   const { language, source } = solution;
   const { busy, latest } = judge;
+  const judgeable = CHECKED.includes(problem.checker.kind);
+  const why = judgeable ? undefined : "this problem's checker is not on the judge yet";
 
   useEffect(() => {
     onStatus?.({ verdict: latest, busy: busy !== null });
@@ -65,19 +73,20 @@ export function Workbench({
      the reader is not looking. */
   const send = useCallback(
     (what: "run" | "submit", src: string, langId: string) => {
-      if (!JUDGE_READY) return;
+      if (!judgeable) return;
       setSheet(true);
       void (what === "run" ? judge.doRun(src, langId) : judge.doSubmit(src, langId));
     },
-    [judge],
+    [judge, judgeable],
   );
 
   const file = useFileSource({
     global: true,
     maxBytes: JUDGE.maxSourceBytes,
-    accept: LANGUAGES.flatMap((l) => l.extensions),
+    accept: OFFERED.flatMap((l) => l.extensions),
     onLoad: ({ name, text, intent }) => {
-      const guessed = languageForFile(name);
+      const found = languageForFile(name);
+      const guessed = JUDGED.includes(found.id) ? found : languageById(JUDGE.defaultLanguage);
       solution.load(name, text, guessed.id);
       onFileLoaded?.();
       // straight from disk to the judge; the source is on screen either way
@@ -97,16 +106,16 @@ export function Workbench({
           <>
             <BarButton
               onClick={() => send("run", source, language.id)}
-              disabled={busy !== null || !JUDGE_READY}
-              title={JUDGE_READY ? "⌘↵" : "in progress"}
+              disabled={busy !== null || !judgeable}
+              title={why ?? "⌘↵"}
             >
               {busy === "run" ? "running…" : useCustom ? "run input" : "run samples"}
             </BarButton>
             <BarButton
               on
               onClick={() => send("submit", source, language.id)}
-              disabled={busy !== null || !JUDGE_READY}
-              title={JUDGE_READY ? "⇧⌘↵" : "in progress"}
+              disabled={busy !== null || !judgeable}
+              title={why ?? "⇧⌘↵"}
             >
               {busy === "submit" ? "judging…" : "submit"}
             </BarButton>
@@ -116,8 +125,8 @@ export function Workbench({
         <Field label="Language">
           <SelectField
             value={language.id}
-            options={LANGUAGES.map((l) => l.id)}
-            labels={Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]))}
+            options={OFFERED.map((l) => l.id)}
+            labels={Object.fromEntries(OFFERED.map((l) => [l.id, l.label]))}
             onChange={solution.chooseLanguage}
             allowNone={false}
           />
@@ -127,8 +136,8 @@ export function Workbench({
         </BarButton>
         <BarButton
           onClick={() => file.pick("submit")}
-          disabled={busy !== null || !JUDGE_READY}
-          title={JUDGE_READY ? "choose a file and submit it" : "in progress"}
+          disabled={busy !== null || !judgeable}
+          title={why ?? "choose a file and submit it"}
         >
           submit file
         </BarButton>
@@ -193,7 +202,7 @@ export function Workbench({
         ) : latest ? (
           <VerdictMark code={latest} full />
         ) : (
-          <span className="mono dim">{JUDGE_READY ? "not run yet" : "judging is in progress"}</span>
+          <span className="mono dim">{why ?? "not run yet"}</span>
         )}
         <span className="wb__status-end">
           {judge.submissions.length > 0 && (
@@ -226,7 +235,7 @@ export function Workbench({
           hint={language.extensions.slice(0, 3).join("  ")}
           onFile={(f) => void file.take(f, "load")}
         />
-        {JUDGE_READY && (
+        {judgeable && (
           <DropZone
             label="load and submit"
             hint="straight to the judge"

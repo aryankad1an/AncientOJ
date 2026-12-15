@@ -12,7 +12,8 @@ import SignUp from "@/app/signup/page";
 import Edu from "@/app/edu/[[...rest]]/page";
 import Labs from "@/app/labs/[[...rest]]/page";
 import Orgs from "@/app/orgs/[[...rest]]/page";
-import Problemset from "@/app/problemset/[[...rest]]/page";
+import Problemset from "@/app/problemset/page";
+import ProblemPage, { generateMetadata as problemMeta } from "@/app/problemset/[code]/page";
 import Inbox from "@/app/inbox/page";
 import Messages from "@/app/inbox/messages/page";
 import Thread, { generateMetadata as threadMeta } from "@/app/inbox/messages/[handle]/page";
@@ -21,6 +22,8 @@ import { UnderConstruction } from "@/components/UnderConstruction";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { PostEditor } from "@/components/PostEditor";
 import { PostList } from "@/components/PostList";
+import { ProblemTable } from "@/components/ProblemTable";
+import { ProblemView } from "@/components/ProblemView";
 import { PersonView, ProfileView } from "@/components/ProfileView";
 import { SignInFirst } from "@/components/SignInFirst";
 import { SignInForm, SignUpForm } from "@/components/SignForm";
@@ -300,7 +303,39 @@ describe.each([
     expect((await show()).type).toBe(Form));
 });
 
-it.each([["Problemset", Problemset], ["Labs", Labs], ["Edu", Edu], ["Organisations", Orgs]])(
+describe("the problemset", () => {
+  const problem = (code: string) => page(ProblemPage({ params: given({ code }) }));
+  const sum = { code: "AOJ-P001", title: "Sum" };
+
+  it("lists every problem", async () => {
+    api.said["/problems"] = [sum];
+    expect(await page(Problemset())).toMatchObject({ type: ProblemTable, props: { problems: [sum] } });
+  });
+
+  it("shows a problem, asking for the code and nothing more", async () => {
+    api.said["/problems/p001"] = sum;
+    expect(await problem("p001")).toMatchObject({ type: ProblemView, props: { problem: sum } });
+    await problem("a/b?c");
+    expect(api.asked).toContain("/problems/a%2Fb%3Fc");
+  });
+
+  it("has no problem that is not there", async () => {
+    api.said["/problems/p999"] = null;
+    await expect(problem("p999")).rejects.toThrow("not found");
+  });
+
+  it("says when nothing answered", async () => {
+    expect((await page(Problemset())).type).toBe(Unreachable);
+    expect((await problem("p001")).type).toBe(Unreachable);
+  });
+
+  it("names a problem for its title", async () => {
+    api.said["/problems/p001"] = sum;
+    expect(await problemMeta({ params: given({ code: "p001" }) })).toEqual({ title: "Sum — AncientOJ" });
+  });
+});
+
+it.each([["Labs", Labs], ["Edu", Edu], ["Organisations", Orgs]])(
   "%s is under construction, and asks for nothing",
   (section, Page) => {
     expect(Page()).toMatchObject({ type: UnderConstruction, props: { section } });

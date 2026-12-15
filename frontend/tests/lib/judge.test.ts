@@ -1,0 +1,31 @@
+import { expect, it, vi } from "vitest";
+import { runCustom, runSamples, submitSolution } from "@/lib/judge";
+
+const sent = () => {
+  const f = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }));
+  vi.stubGlobal("fetch", f);
+  return () => {
+    const [url, init] = f.mock.calls.at(-1) as unknown as [string, RequestInit];
+    return [url, JSON.parse(init.body as string)];
+  };
+};
+
+const req = { problem: "AOJ-P001", language: "cpp20", source: "int main(){}" };
+
+it("runs on the samples, each sample's output the answer expected", async () => {
+  const last = sent();
+  await runSamples(req, [{ id: "1", input: "1 2", output: "3", note: "n" }]);
+  expect(last()).toEqual(["/api/run", { ...req, cases: [{ id: "1", input: "1 2", expected: "3" }] }]);
+});
+
+it("runs on the reader's own input with nothing expected", async () => {
+  const last = sent();
+  await runCustom(req, "5 5");
+  expect(last()).toEqual(["/api/run", { ...req, cases: [{ id: "custom", input: "5 5", expected: "" }] }]);
+});
+
+it("submits the source alone; the tests are the API's", async () => {
+  const last = sent();
+  await submitSolution(req);
+  expect(last()).toEqual(["/api/submissions", req]);
+});

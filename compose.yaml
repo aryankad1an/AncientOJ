@@ -37,7 +37,8 @@ services:
   migrate:
     build: ./backend
     image: ancientoj/api
-    command: ["alembic", "upgrade", "head"]
+    # then the problemset from backend/seed, again if it is there
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli problems"]
     environment: *database
     depends_on:
       db:
@@ -53,6 +54,7 @@ services:
       # https address, with COOKIE_SECURE=true
       SITE_ORIGINS: ${SITE_ORIGINS:-http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      JUDGE_URL: http://judge:8080
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -73,17 +75,17 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # runs solutions against tests (docs/judge). Not started with the rest until
-  # the API hands it work; on its own, on this machine's loopback:
+  # runs solutions against tests (docs/judge); the API sends it every run and
+  # submission. Published on this machine's loopback too, so an API run by hand
+  # (backend/run.sh) reaches it at its default JUDGE_URL. Alone:
   #
-  #   docker compose --profile judge up --build -d judge
+  #   docker compose up --build -d judge
   #
   # It hands each run its own cgroup, so it needs CAP_SYS_ADMIN and a cgroup
   # namespace of its own; the solutions it runs get neither.
   judge:
     build: ./judge
     image: ancientoj/judge
-    profiles: [judge]
     cap_add: [SYS_ADMIN]
     cgroup: private
     security_opt: [apparmor=unconfined]

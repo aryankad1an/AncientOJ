@@ -6,6 +6,7 @@ import {
   entrySlug,
   fmt,
   initialsOf,
+  problemFacets,
   today,
 } from "@/lib/content";
 
@@ -52,5 +53,18 @@ describe("people", () => {
     const of = (firstName: string, lastName: string, username = "handle") =>
       initialsOf({ firstName, lastName, username });
     expect([of("ann", "lee"), of("Ann", ""), of("", "")]).toEqual(["AL", "A", "HA"]);
+  });
+});
+
+it("offers each org, author and tag once, and counts problems in the open apart", () => {
+  const p = (author: string, org: string | null, tags: string[]) =>
+    ({ code: "", title: "", difficulty: "easy", author, org, tags, added: "", solved: 0, acceptance: 0 }) as const;
+  const f = problemFacets([p("bo", "uni", ["dp", "math"]), p("al", null, ["math"]), p("bo", null, [])]);
+  expect(f).toEqual({
+    orgs: ["uni"],
+    authors: ["al", "bo"],
+    tags: ["dp", "math"],
+    perAuthor: { bo: "2", al: "1" },
+    perOrg: { uni: "1", "": "2" },
   });
 });

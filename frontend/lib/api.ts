@@ -18,7 +18,7 @@ export class ApiError extends Error {
 export const reason = (e: unknown) =>
   e instanceof ApiError ? e.message : "something went wrong; try again";
 
-async function call<T>(
+export async function call<T>(
   method: string,
   path: string,
   body?: unknown,

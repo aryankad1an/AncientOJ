@@ -1,18 +1,7 @@
-// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useMemo } from "react";
-import {
-  ALL_TAGS,
-  LEVELS,
-  ORGS,
-  ORG_NAMES,
-  PROBLEMS,
-  PROBLEMS_PER_AUTHOR,
-  PROBLEMS_PER_ORG,
-  PROBLEM_AUTHORS,
-  type Problem,
-} from "@/lib/content";
+import { LEVELS, ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
   BarButton,
@@ -36,10 +25,6 @@ const NO_ORG = "none";
 
 /** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
 const ORG_LABELS = { ...ORG_NAMES, [NO_ORG]: "no organisation" };
-const ORG_COUNTS = {
-  ...PROBLEMS_PER_ORG,
-  [NO_ORG]: String(PROBLEMS.filter((p) => p.org === null).length),
-};
 
 type Col = "code" | "level" | "title" | "author" | "solved" | "ac" | "added";
 
@@ -72,8 +57,13 @@ const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c])) as Record<Col, 
 const SORT_LABELS = Object.fromEntries(COLUMNS.map((c) => [c.id, c.head])) as Record<Col, string>;
 
 /** Filters, sort and the column switches live in the URL, so a view is a link. */
-export function ProblemTable() {
+export function ProblemTable({ problems }: { problems: Problem[] }) {
   const { get, set, clear } = useUrlState();
+  const facets = useMemo(() => {
+    const f = problemFacets(problems);
+    const { "": open = "0", ...perOrg } = f.perOrg;
+    return { ...f, orgCounts: { ...perOrg, [NO_ORG]: open } };
+  }, [problems]);
   const tf = useTagFilter("tag");
 
   const diff = get("level");
@@ -104,7 +94,7 @@ export function ProblemTable() {
   const reset = clear;
 
   const rows = useMemo(() => {
-    const out = PROBLEMS.filter(
+    const out = problems.filter(
       (p) =>
         (diff === "" || p.difficulty === diff) &&
         (org === "" || (org === NO_ORG ? p.org === null : p.org === org)) &&
@@ -114,7 +104,7 @@ export function ProblemTable() {
     const by = COLUMN[col].by;
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diff, org, author, col, dir, tf.tags, tf.mode]);
+  }, [problems, diff, org, author, col, dir, tf.tags, tf.mode]);
 
   return (
     <>
@@ -135,26 +125,26 @@ export function ProblemTable() {
         <Field label="Org">
           <SelectField
             value={org}
-            options={[NO_ORG, ...ORGS]}
+            options={[NO_ORG, ...facets.orgs]}
             onChange={(v) => set({ org: v || null })}
             noneLabel="any"
             labels={ORG_LABELS}
-            meta={ORG_COUNTS}
+            meta={facets.orgCounts}
             searchLabel="find an org"
           />
         </Field>
         <Field label="Author">
           <SelectField
             value={author}
-            options={PROBLEM_AUTHORS}
+            options={facets.authors}
             onChange={(v) => set({ author: v || null })}
-            meta={PROBLEMS_PER_AUTHOR}
+            meta={facets.perAuthor}
             searchable
             searchLabel="find an author"
           />
         </Field>
         <TagPicker
-          options={ALL_TAGS}
+          options={facets.tags}
           selected={tf.tags}
           onToggle={tf.toggle}
           onClear={tf.clear}

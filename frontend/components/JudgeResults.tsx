@@ -1,4 +1,3 @@
-// TBD in other phases: Problemset. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState } from "react";
@@ -115,18 +114,26 @@ export function JudgeResults({
             <span className="mono dim">submissions</span>
             <span className="mono dim">{submissions.length}</span>
           </div>
-          {submissions.map((s) => (
-            <div key={s.id} className="sub">
-              <span className="mono dim">{s.id}</span>
-              <VerdictMark code={s.verdict} full />
-              <span className="mono dim sub__meta">
-                {s.failedOn !== null
-                  ? `on test ${s.failedOn} of ${s.cases.length}`
-                  : `${s.cases.length} tests`}
-              </span>
-              <span className="mono dim sub__nums">
-                {ms(s.ms)} · {mb(s.memoryKb)}
-              </span>
+          {submissions.map((s, n) => (
+            <div key={s.id}>
+              <div className="sub">
+                <span className="mono dim">{s.id}</span>
+                <VerdictMark code={s.verdict} full />
+                <span className="mono dim sub__meta">
+                  {s.cases.length === 0
+                    ? ""
+                    : s.failedOn !== null
+                      ? `on test ${s.failedOn} of ${s.cases.length}`
+                      : `${s.cases.length} test${s.cases.length === 1 ? "" : "s"}`}
+                </span>
+                <span className="mono dim sub__nums">
+                  {ms(s.ms)} · {mb(s.memoryKb)}
+                </span>
+              </div>
+              {/* the newest is told test by test; the ones before it, in a line */}
+              {n === 0 && s.message && <p className="mono res__msg">{s.message}</p>}
+              {n === 0 &&
+                s.cases.map((c, i) => <CaseRow key={`${s.id}:${c.id}`} c={c} index={i + 1} />)}
             </div>
           ))}
         </section>
