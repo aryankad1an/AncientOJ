@@ -58,8 +58,9 @@ export function Masthead() {
   /** signed in, the profile link is you: your handle, as written */
   const label = (n: { href: string; label: string }) =>
     n.href === "/profile" && me ? <span className="you">{me.username}</span> : n.label;
-  // the phone strip scrolls sideways; the section you are in is brought into it
-  useEffect(() => revealChosen(strip.current, '[data-on="true"]'), [path]);
+  // the phone strip scrolls sideways; the section you are in is brought into it,
+  // and again once who you are is known, since your inbox and handle widen the strip
+  useEffect(() => revealChosen(strip.current, '[data-on="true"]'), [path, me, total]);
 
   return (
     <header className="mast">

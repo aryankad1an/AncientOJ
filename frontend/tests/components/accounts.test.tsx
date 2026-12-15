@@ -1,4 +1,4 @@
-import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditProfile } from "@/components/EditProfile";
@@ -12,9 +12,12 @@ import { Unreachable } from "@/components/Unreachable";
 import { mismatch } from "@/components/ChangePassword";
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
-import { useMe } from "@/lib/session";
+import { setMe, useMe } from "@/lib/session";
 import { refreshes, router, visit } from "../navigation";
 import { later, pageOf, post, profile, reader } from "../things";
+import * as strip from "@/lib/strip";
+
+vi.mock("@/lib/strip", async (actual) => ({ ...(await actual<typeof import("@/lib/strip")>()), revealChosen: vi.fn() }));
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const field = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
@@ -442,6 +445,16 @@ describe("Masthead", () => {
     expect(mine(links)).toEqual(["Inbox", "Profile, ann"]);
     // signed in, the profile link shows you: your handle, as you spell it
     expect(links.at(-1)).toHaveTextContent(/^ann$/);
+  });
+
+  it("brings where you are back into the phone strip once who you are is known, as that widens it", () => {
+    visit("/profile");
+    setMe(undefined);
+    show();
+    const reveal = vi.mocked(strip.revealChosen);
+    reveal.mockClear();
+    act(() => setMe(profile()));
+    expect(reveal).toHaveBeenCalledWith(document.querySelector("nav.mobnav"), '[data-on="true"]');
   });
 });
 
