@@ -3,6 +3,8 @@
 //! calls it (docs/labs/HLD.md).
 
 mod api;
+#[cfg(test)]
+mod api_tests;
 mod build;
 mod config;
 mod judge;

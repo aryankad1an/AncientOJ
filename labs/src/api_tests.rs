@@ -1,0 +1,228 @@
+//! The service over HTTP, against a real database: who may do what with a
+//! project. `test.sh` starts a Postgres with `public.users` and
+//! `public.problems` as the API keeps them and names it in
+//! LABS_TEST_DATABASE_URL; without one these tests say so and pass.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+use crate::api::{App, router};
+use crate::judge::Judge;
+use crate::store;
+
+const KEY: &str = "test-key";
+/// The members test.sh seeds.
+const ANN: i64 = 101;
+const BOB: i64 = 102;
+const CAT: i64 = 103;
+
+async fn service() -> Option<Router> {
+    let Ok(url) = std::env::var("LABS_TEST_DATABASE_URL") else {
+        eprintln!("labs: LABS_TEST_DATABASE_URL is unset, so the database tests did not run");
+        return None;
+    };
+    let db = store::connect(&url).await.expect("the test database");
+    Some(router(Arc::new(App {
+        db,
+        // nothing here builds, so nothing should reach it
+        judge: Judge::new("http://127.0.0.1:9"),
+        key: KEY.into(),
+    })))
+}
+
+struct Ask<'a> {
+    app: &'a Router,
+    user: Option<i64>,
+    internal: bool,
+    key: &'a str,
+}
+
+impl<'a> Ask<'a> {
+    fn new(app: &'a Router, user: i64) -> Self {
+        Ask { app, user: Some(user), internal: false, key: KEY }
+    }
+
+    async fn raw(&self, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Vec<u8>, header::HeaderMap) {
+        let mut req = Request::builder().method(method).uri(path).header("x-labs-key", self.key);
+        if let Some(u) = self.user {
+            req = req.header("x-labs-user", u.to_string());
+        }
+        if self.internal {
+            req = req.header("x-labs-internal", "1");
+        }
+        let req = match body {
+            Some(b) => req.header(header::CONTENT_TYPE, "application/json").body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let res = self.app.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap().to_vec();
+        (status, bytes, headers)
+    }
+
+    async fn go(&self, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let (status, bytes, _) = self.raw(method, path, body).await;
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+}
+
+async fn created(app: &Router, owner: i64, name: &str) -> String {
+    let (status, p) = Ask::new(app, owner).go("POST", "/projects", Some(json!({"name": name}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{p}");
+    p["id"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn only_the_api_speaks_for_a_member() {
+    let Some(app) = service().await else { return };
+    let mut ask = Ask::new(&app, ANN);
+    ask.key = "wrong";
+    assert_eq!(ask.go("GET", "/projects", None).await, (StatusCode::UNAUTHORIZED, json!({"detail": "not from the API"})));
+    let ask = Ask { app: &app, user: None, internal: false, key: KEY };
+    assert_eq!(ask.go("GET", "/projects", None).await, (StatusCode::UNAUTHORIZED, json!({"detail": "sign in first"})));
+}
+
+#[tokio::test]
+async fn a_stranger_cannot_tell_a_project_is_there() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "hidden").await;
+    let cat = Ask::new(&app, CAT);
+    let path = format!("/projects/{id}");
+    for (method, body) in [("GET", None), ("PATCH", Some(json!({"name": "x"}))), ("DELETE", None)] {
+        let (status, said) = cat.go(method, &path, body).await;
+        assert_eq!((status, said["detail"].as_str()), (StatusCode::NOT_FOUND, Some("no project with that id")), "{method}");
+    }
+    let (_, list) = cat.go("GET", "/projects", None).await;
+    assert!(list.as_array().unwrap().iter().all(|p| p["id"] != id.as_str()));
+}
+
+#[tokio::test]
+async fn a_coauthor_writes_the_project_but_only_the_owner_credits_deletes_or_publishes() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "together").await;
+    let path = format!("/projects/{id}");
+    let ann = Ask::new(&app, ANN);
+    let bob = Ask::new(&app, BOB);
+
+    let (status, said) = ann.go("PATCH", &path, Some(json!({"meta": {"coauthors": ["nobody-here"]}}))).await;
+    assert_eq!((status, said["detail"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("no member goes by nobody-here")));
+    assert_eq!(ann.go("PATCH", &path, Some(json!({"meta": {"coauthors": ["BOB"]}}))).await.0, StatusCode::OK);
+
+    let (status, p) = bob.go("GET", &path, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!((p["role"].as_str(), p["owner"].as_str()), (Some("coauthor"), Some("ann")));
+    assert_eq!(p["meta"]["coauthors"], json!(["bob"]));
+    let (_, list) = bob.go("GET", "/projects", None).await;
+    assert!(list.as_array().unwrap().iter().any(|p| p["id"] == id.as_str()));
+
+    assert_eq!(bob.go("PATCH", &path, Some(json!({"name": "renamed by bob"}))).await.0, StatusCode::OK);
+    // the list unchanged is no change, so a coauthor's save of meta goes through
+    assert_eq!(bob.go("PATCH", &path, Some(json!({"meta": {"coauthors": ["bob"], "title": "T"}}))).await.0, StatusCode::OK);
+    let (status, said) = bob.go("PATCH", &path, Some(json!({"meta": {"coauthors": []}}))).await;
+    assert_eq!((status, said["detail"].as_str()), (StatusCode::FORBIDDEN, Some("only the owner changes who writes the project")));
+    assert_eq!(bob.go("DELETE", &path, None).await.0, StatusCode::FORBIDDEN);
+
+    let bob_inside = Ask { internal: true, ..Ask::new(&app, BOB) };
+    assert_eq!(bob_inside.go("GET", &format!("{path}/package"), None).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(bob_inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P900"}))).await.0, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_patch_keeps_what_it_does_not_name_and_counts_a_revision() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "revisions").await;
+    let path = format!("/projects/{id}");
+    let ann = Ask::new(&app, ANN);
+    let (_, first) = ann.go("PATCH", &path, Some(json!({"doc": {"statement": "Sum them."}}))).await;
+    let (_, second) = ann.go("PATCH", &path, Some(json!({"name": "renamed"}))).await;
+    assert_eq!((first["revision"].as_i64(), second["revision"].as_i64()), (Some(2), Some(3)));
+    let (_, p) = ann.go("GET", &path, None).await;
+    assert_eq!((p["name"].as_str(), p["doc"]["statement"].as_str()), (Some("renamed"), Some("Sum them.")));
+
+    let (status, _) = ann.go("PATCH", &path, Some(json!({"tests": "not a list"}))).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_published_project_is_unpublished_before_it_is_deleted() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "published").await;
+    let path = format!("/projects/{id}");
+    let ann = Ask::new(&app, ANN);
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+
+    // the publishing routes are the API's own, not the member's
+    assert_eq!(ann.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NO_CONTENT);
+    let (_, p) = ann.go("GET", &path, None).await;
+    // test.sh files AOJ-P901 as approved
+    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true}));
+
+    let (status, said) = ann.go("DELETE", &path, None).await;
+    assert_eq!((status, said["detail"].as_str()), (StatusCode::CONFLICT, Some("unpublish the problem before deleting its project")));
+    assert_eq!(inside.go("DELETE", &format!("{path}/published"), None).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(ann.go("DELETE", &path, None).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(ann.go("GET", &path, None).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_project_not_ready_is_not_packaged_and_says_why() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "unready").await;
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+    let (status, said) = inside.go("GET", &format!("/projects/{id}/package"), None).await;
+    assert_eq!((status, said["detail"].as_str()), (StatusCode::CONFLICT, Some("not ready to publish")));
+    let (_, ready) = Ask::new(&app, ANN).go("GET", &format!("/projects/{id}/readiness"), None).await;
+    assert_eq!(ready["ready"], json!(false));
+    assert_eq!(said["issues"], ready["issues"]);
+}
+
+#[tokio::test]
+async fn a_picture_is_kept_under_a_free_name_and_served_as_one_that_runs_nothing() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "pictures").await;
+    let files = format!("/projects/{id}/files");
+    let ann = Ask::new(&app, ANN);
+    let png = json!({"name": "tree.png", "type": "image/png", "data": B64.encode(b"\x89PNG-ish"), "w": 2, "h": 1});
+
+    let (status, first) = ann.go("POST", &files, Some(png.clone())).await;
+    assert_eq!(status, StatusCode::CREATED, "{first}");
+    let (_, second) = ann.go("POST", &files, Some(png)).await;
+    assert_eq!((first["name"].as_str(), second["name"].as_str()), (Some("tree.png"), Some("tree-2.png")));
+
+    let file = format!("{files}/{}", first["id"].as_str().unwrap());
+    let (status, bytes, headers) = ann.raw("GET", &file, None).await;
+    assert_eq!((status, bytes.as_slice()), (StatusCode::OK, b"\x89PNG-ish".as_slice()));
+    assert!(headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("sandbox"));
+    assert_eq!(Ask::new(&app, CAT).raw("GET", &file, None).await.0, StatusCode::NOT_FOUND);
+
+    let script = json!({"name": "x.html", "type": "text/html", "data": B64.encode(b"<script>")});
+    assert_eq!(ann.go("POST", &files, Some(script)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_copy_is_the_copier_s_own_with_the_pictures_and_none_of_the_credit() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "original").await;
+    let ann = Ask::new(&app, ANN);
+    ann.go("PATCH", &format!("/projects/{id}"), Some(json!({"meta": {"coauthors": ["bob"]}}))).await;
+    let png = json!({"name": "a.png", "type": "image/png", "data": B64.encode(b"png")});
+    ann.go("POST", &format!("/projects/{id}/files"), Some(png)).await;
+
+    let (status, copy) = Ask::new(&app, BOB).go("POST", &format!("/projects/{id}/duplicate"), None).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!((copy["role"].as_str(), copy["owner"].as_str()), (Some("owner"), Some("bob")));
+    assert_eq!(copy["name"].as_str(), Some("original (copy)"));
+    assert_eq!(copy["files"][0]["name"].as_str(), Some("a.png"));
+    assert_eq!(copy["meta"]["coauthors"], json!([]));
+    assert_eq!(ann.go("GET", &format!("/projects/{}", copy["id"].as_str().unwrap()), None).await.0, StatusCode::NOT_FOUND);
+}

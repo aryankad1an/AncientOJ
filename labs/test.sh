@@ -1,8 +1,32 @@
 #!/usr/bin/env bash
-# Labs' tests, in the image it builds in (no Rust toolchain needed here).
+# Labs' tests, in the image it builds in (no Rust toolchain needed here),
+# against a Postgres of their own that is thrown away afterwards.
 #   labs/test.sh [cargo test arguments]
 set -euo pipefail
 cd "$(dirname "$0")"
 
+net=aoj-labs-test-$$
+db=$net-db
+cleanup() {
+  docker rm -f "$db" >/dev/null 2>&1 || true
+  docker network rm "$net" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker network create "$net" >/dev/null
+docker run -d --name "$db" --network "$net" -e POSTGRES_PASSWORD=labs -e POSTGRES_DB=ancientoj postgres:17-alpine >/dev/null
 docker build -q --target test --build-context data=../frontend/data -t ancientoj/labs-test . >/dev/null
-exec docker run --rm ancientoj/labs-test cargo test --release "$@"
+
+until docker exec "$db" pg_isready -U postgres -d ancientoj -q; do sleep 0.5; done
+# what Labs reads of the API's tables, as the API keeps them
+docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U postgres -d ancientoj <<'SQL' >/dev/null
+CREATE TABLE users (id bigint PRIMARY KEY, handle varchar(24) NOT NULL);
+CREATE TABLE problems (code varchar(16) PRIMARY KEY, approved boolean NOT NULL DEFAULT true);
+INSERT INTO users VALUES (101, 'ann'), (102, 'bob'), (103, 'cat');
+INSERT INTO problems VALUES ('AOJ-P901', true);
+CREATE SCHEMA labs;
+SQL
+
+docker run --rm --network "$net" \
+  -e LABS_TEST_DATABASE_URL="postgres://postgres:labs@$db:5432/ancientoj" \
+  ancientoj/labs-test cargo test --release "$@"
