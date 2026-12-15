@@ -94,7 +94,7 @@ problems.forEach((p) => {
   const at = `problems/${p.code}`;
   if (!handles.has(p.author)) fail(at, `author ${p.author} is not in people.json`);
   if (p.org !== null && !slugs.has(p.org)) fail(at, `org ${p.org} is not in orgs.json`);
-  if (!site.levels.includes(p.difficulty)) fail(at, `unknown difficulty ${p.difficulty}`);
+  if (p.difficulty !== "unrated" && !site.levels.includes(p.difficulty)) fail(at, `unknown difficulty ${p.difficulty}`);
   if (p.tags.length === 0) fail(at, "no tags");
   if (p.acceptance < 0 || p.acceptance > 100) fail(at, "acceptance is not a percentage");
 

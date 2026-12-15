@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ProblemStatement } from "./ProblemStatement";
-import { Workbench, type Status } from "./Workbench";
-import { PageBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
+import { Workbench } from "./Workbench";
+import { ResultsSheet } from "./ResultsSheet";
+import { useJudgeRunner, type Action } from "@/lib/runner";
+import { useSolutionDraft } from "@/lib/solution";
+import { useMe, refreshSession } from "@/lib/session";
+import { BarButton, PageBar, SplitPane, ToggleChip, VerdictMark } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
@@ -15,19 +19,49 @@ function watchWidth(update: () => void) {
 
 /** The problem page. The editor is a pane beside the statement, and can be sent away. */
 export function ProblemView({ problem }: { problem: FullProblem }) {
+  const me = useMe();
+  useEffect(() => {
+    const resume = () => {
+      if (!document.hidden) void refreshSession();
+    };
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, []);
+  return <Visit key={problem.code + ":" + (me?.username ?? "")} problem={problem} handle={me?.username} />;
+}
+
+function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
   const desktop = useSyncExternalStore(watchWidth, () => window.matchMedia(wide).matches, () => true);
   const [choice, setChoice] = useState<boolean | null>(null);
   const statementY = useRef<number | null>(null);
   const solving = choice ?? desktop;
-  const [status, setStatus] = useState<Status>({ verdict: null, busy: false });
   const short = problem.code.replace("AOJ-", "");
+  const solution = useSolutionDraft(problem.code);
+  const [open, setOpen] = useState(false);
+  const [height, setHeight] = useState(48);
+  const [view, setView] = useState<Action>("run");
+  const [revealId, setRevealId] = useState(0);
+  const opener = useRef<HTMLElement | null>(null);
 
-  /* The workbench reports on every render, and this component is its parent —
-     a new object each time would loop, so only a real change is kept. */
-  const onStatus = useCallback((s: Status) => {
-    setStatus((prev) =>
-      prev.verdict === s.verdict && prev.busy === s.busy ? prev : s,
-    );
+  const show = (action: Action) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setView(action);
+    setOpen(true);
+    if (action === "submit") setRevealId(n => n + 1);
+  };
+  const judge = useJudgeRunner(problem, handle, show);
+  const latest = judge.history.items[0];
+  const close = useCallback(() => {
+    setOpen(false);
+    requestAnimationFrame(() => {
+      const target = opener.current;
+      if (target?.isConnected && !target.closest("[hidden], [inert]")) target.focus({ preventScroll: true });
+      else document.querySelector<HTMLElement>(".pv .wb__status")?.focus({ preventScroll: true });
+    });
   }, []);
 
   const setSolving = useCallback((open: boolean) => {
@@ -47,26 +81,38 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
   // the editor swallows nearly every key, so the shortcut lives on the page
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && solving && !e.defaultPrevented) {
+      if (e.key === "Escape" && (solving || open) && !e.defaultPrevented) {
         if (e.target instanceof HTMLTextAreaElement || document.querySelector(".wb .pop__panel")) return;
-        setSolving(false);
+        if (open) close();
+        else setSolving(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [solving, setSolving]);
+  }, [solving, setSolving, open, close]);
 
   return (
-    <main className="pv">
+    <main className="pv" style={{ "--results-height": open
+      ? `calc((100dvh - var(--mast) - var(--pbar)) * ${height / 100})`
+      : "44px" } as CSSProperties}>
       <PageBar
         back={{ href: "/problemset", label: "problemset" }}
         end={
           <>
-            {!solving && status.busy && <span className="mono dim pv__wait">judging…</span>}
-            {!solving && !status.busy && status.verdict && (
-              <span className="pv__verdict">
-                <VerdictMark code={status.verdict} full />
-              </span>
+            {!solving && latest && (
+              <div className="pv__verdict">
+                <BarButton title="Show my submissions" onClick={() => {
+                  show("submit");
+                  requestAnimationFrame(() => {
+                    const row = document.querySelector<HTMLElement>(".sheet .row--submission");
+                    row?.focus({ preventScroll: true });
+                    row?.scrollIntoView({ block: "nearest" });
+                  });
+                }}>
+                  <VerdictMark code={latest.verdict} full />
+                  <span className="sr-only">Show my submissions for {problem.title}</span>
+                </BarButton>
+              </div>
             )}
             <ToggleChip on={solving} onChange={setSolving}>
               {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
@@ -81,9 +127,13 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
         open={solving}
         main={<ProblemStatement problem={problem} />}
         side={
-          <Workbench problem={problem} onStatus={onStatus} onFileLoaded={reveal} />
+          <Workbench problem={problem} judge={judge} solution={solution} onFileLoaded={reveal} />
         }
       />
+      <ResultsSheet open={open} height={height} onHeight={setHeight} onClose={close}
+        onOpen={() => { opener.current = null; setOpen(true); }} view={view} setView={setView} judge={judge}
+        signedIn={!!handle} reveal={revealId} problem={problem} editing={solving}
+        onSend={action => judge.send(action, solution.source, solution.language.id)} />
     </main>
   );
 }

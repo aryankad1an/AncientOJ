@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LevelMark, Tags, Disclosure } from "./ui";
+import { Tags, Disclosure } from "./ui";
 import { fmt, orgName, problemHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
@@ -7,10 +7,6 @@ export function ProblemRow({ problem, showTags }: { problem: Problem; showTags: 
   return (
     <Link className="ptab__row" href={problemHref(problem.code)}>
       <span className="mono dim">{problem.code.replace("AOJ-", "")}</span>
-
-      <span className="ptab__lvl">
-        <LevelMark level={problem.difficulty} />
-      </span>
 
       <span className="ptab__title">
         <span className="ptab__name">{problem.title}</span>

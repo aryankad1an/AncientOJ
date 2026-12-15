@@ -1,13 +1,14 @@
 import {
   Block,
   CodePane,
+  DefList,
   Constraints,
   LabelledSection,
   RichLine,
   RichText,
 } from "./ui";
 import { ProblemHead } from "./ProblemHead";
-import { type FullProblem } from "@/lib/content";
+import { ms, type FullProblem } from "@/lib/content";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({ problem }: { problem: FullProblem }) {
@@ -31,6 +32,10 @@ export function ProblemStatement({ problem }: { problem: FullProblem }) {
 
       <LabelledSection label="Constraints" meta={problem.constraints.length}>
         <Constraints lines={problem.constraints} />
+        <DefList termWidth={150} rows={[
+          ["Time limit", ms(problem.limits.timeMs)],
+          ["Memory limit", `${problem.limits.memoryMb} MB`],
+        ]} />
       </LabelledSection>
 
       <LabelledSection label="Samples" meta={problem.samples.length}>

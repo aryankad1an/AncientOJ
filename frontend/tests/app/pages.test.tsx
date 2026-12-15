@@ -172,13 +172,13 @@ describe("editing an entry", () => {
 
 describe("your own profile", () => {
   it("is for members", async () => {
-    expect((await page(Own())).type).toBe(Unreachable);
+    expect((await page(Own({ searchParams: given({}) }))).type).toBe(Unreachable);
     api.said = { "/auth/me": null };
-    expect(await page(Own())).toMatchObject({ type: SignInFirst, props: { next: "/profile" } });
+    expect(await page(Own({ searchParams: given({}) }))).toMatchObject({ type: SignInFirst, props: { next: "/profile" } });
     api.said = { "/auth/me": profile() };
-    expect((await page(Own())).type).toBe(Unreachable);
+    expect((await page(Own({ searchParams: given({}) }))).type).toBe(ProfileView);
     api.said["/posts"] = pageOf([post({ author: "ann" })]);
-    const { type, props } = await page(Own());
+    const { type, props } = await page(Own({ searchParams: given({ tab: "blog" }) }));
     expect(type).toBe(ProfileView);
     expect(props).toEqual({
       profile: profile(),
@@ -237,7 +237,7 @@ describe("the inbox", () => {
 });
 
 describe("somebody's profile", () => {
-  const person = (handle: string) => page(Person({ params: given({ handle }) }));
+  const person = (handle: string) => page(Person({ params: given({ handle }), searchParams: given({}) }));
   const bob = profile({ username: "bob" });
 
   it("is there for anybody", async () => {
@@ -265,7 +265,7 @@ describe("somebody's profile", () => {
   it("says when nothing answered", async () => {
     expect((await person("bob")).type).toBe(Unreachable);
     api.said = { "/profiles/bob": bob };
-    expect((await person("bob")).type).toBe(Unreachable);
+    expect((await person("bob")).type).toBe(PersonView);
   });
 
   it("asks about the handle and nothing more", async () => {

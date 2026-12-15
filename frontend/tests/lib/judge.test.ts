@@ -24,8 +24,8 @@ it("runs on the reader's own input with nothing expected", async () => {
   expect(last()).toEqual(["/api/run", { ...req, cases: [{ id: "custom", input: "5 5", expected: "" }] }]);
 });
 
-it("submits the source alone; the tests are the API's", async () => {
+it("identifies each submit without sending test answers", async () => {
   const last = sent();
-  await submitSolution(req);
-  expect(last()).toEqual(["/api/submissions", req]);
+  await submitSolution(req, "attempt");
+  expect(last()).toEqual(["/api/submissions", { ...req, requestId: "attempt" }]);
 });

@@ -23,7 +23,7 @@ export function ProfileCard({
         <p className="mono dim pcard__meta">
           joined {fmt(p.joined)} · last visit <When iso={p.lastVisit} />
         </p>
-        <p className="dim pcard__bio">{p.bio}</p>
+        {p.bio && <p className="dim pcard__bio">{p.bio}</p>}
       </div>
       {action && <div className="pcard__act">{action}</div>}
     </div>

@@ -100,7 +100,7 @@ export type Difficulty =
 export type Problem = {
   code: string;
   title: string;
-  difficulty: Difficulty;
+  difficulty: Difficulty | "unrated";
   tags: string[];
   /** a handle in `data/people.json` — never a display name */
   author: string;

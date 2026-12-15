@@ -1,116 +1,91 @@
-/** Sending a solution to the judge, and what it said: the pane's verdicts, apart from its text. */
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { JUDGE, type Sample, type VerdictCode } from "./content";
+import { useRef, useState } from "react";
+import { ApiError, call, reason } from "./api";
+import { JUDGE, type FullProblem } from "./content";
 import { runCustom, runSamples, submitSolution, type RunResult, type Submission } from "./judge";
+import { setMe } from "./session";
+import { useHistory } from "./submissions";
 
-export type Runner = {
-  /** what is in flight, or null */
-  busy: "run" | "submit" | null;
-  run: RunResult | null;
-  submissions: Submission[];
-  error: string | null;
-  /** the error is about the source; putting the source back should retire it */
-  clearError: () => void;
-  action: "run" | "submit";
-  latest: VerdictCode | null;
-  doRun: (source: string, languageId: string) => Promise<void>;
-  doSubmit: (source: string, languageId: string) => Promise<void>;
-};
+export type Action = "run" | "submit";
+export type Runner = ReturnType<typeof useJudgeRunner>;
+export type Practice = RunResult & { at: string; custom: boolean; language: string };
 
-/**
- * Sending a solution to the judge. Both calls take source and language
- * explicitly: an upload changes both and acts immediately, and state would
- * still hold the previous render's.
- */
-export function useJudgeRunner({
-  problemCode,
-  samples,
-  customInput,
-}: {
-  problemCode: string;
-  samples: Sample[];
-  /** the reader's own input, or null to run against the samples */
-  customInput: string | null;
-}): Runner {
-  const [busy, setBusy] = useState<"run" | "submit" | null>(null);
-  const [completed, setCompleted] = useState<Runner["action"]>("run");
-  const [run, setRun] = useState<RunResult | null>(null);
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [error, setError] = useState<{ action: Runner["action"]; message: string } | null>(null);
-
-  /* State lands a render late, so a second press inside the same tick would
-     still see `busy` as null. The gate is a ref, and the state is only what
-     the bar draws. */
+export function useJudgeRunner(problem: FullProblem, handle: string | undefined, show: (action: Action) => void) {
+  const history = useHistory(handle, problem.code);
+  const [runs, setRuns] = useState<Practice[]>([]);
+  const [mode, setMode] = useState<"samples" | "custom">("samples");
+  const [custom, setCustom] = useState("");
+  const [busy, setBusy] = useState<Action | null>(null);
+  const [completed, setCompleted] = useState<Action>();
+  const [error, setError] = useState<{ action: Action; message: string }>();
+  const [uncertain, setUncertain] = useState<string>();
   const inFlight = useRef(false);
+  const judgeable = ["exact", "tokens"].includes(problem.checker.kind);
+  const noSamples = mode === "samples" && !problem.samples.length;
+  const blocked = !!busy || !judgeable;
 
-  const begin = useCallback((what: "run" | "submit", source: string) => {
-    if (inFlight.current) return false;
+  const confirm = async (id: string) => {
+    setUncertain(id);
+    setBusy("submit");
+    setError(undefined);
+    try {
+      const saved = await call<Submission>("GET", "/submissions/requests/" + id);
+      await history.publish(saved);
+      setCompleted("submit");
+      setUncertain(undefined);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setMe(null);
+      const refreshed = await history.query.refetch();
+      const missing = e instanceof ApiError && e.status === 404 && refreshed.isSuccess;
+      if (missing) setUncertain(undefined);
+      setError({ action: "submit", message: missing
+        ? "Submission hasn’t been saved. Check history before submitting again."
+        : "Couldn’t confirm this submission." });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const send = async (action: Action, source: string, language: string) => {
+    if (inFlight.current || blocked || (action === "run" ? noSamples : uncertain)) return;
+    show(action);
+    setError(undefined);
+    if (!handle) return;
     const bytes = new TextEncoder().encode(source).length;
     if (bytes > JUDGE.maxSourceBytes) {
-      setError({ action: what, message: `source is ${bytes} B — the limit is ${JUDGE.maxSourceBytes} B` });
-      return false;
+      setError({ action, message: `source is ${bytes} B — the limit is ${JUDGE.maxSourceBytes} B` });
+      return;
     }
-    setError(null);
     inFlight.current = true;
-    setBusy(what);
-    return true;
-  }, []);
-
-  const end = useCallback(() => {
-    inFlight.current = false;
-    setBusy(null);
-  }, []);
-
-  const failed = useCallback((action: Runner["action"], e: unknown) => {
-    setError({ action, message: e instanceof Error ? e.message : "the judge could not be reached" });
-  }, []);
-
-  const doRun = useCallback(
-    async (source: string, languageId: string) => {
-      if (!begin("run", source)) return;
-      const req = { problem: problemCode, language: languageId, source };
-      try {
-        const result = customInput === null
-          ? await runSamples(req, samples)
-          : await runCustom(req, customInput);
-        setCompleted("run");
-        setRun({ ...result, custom: customInput !== null, language: languageId });
-      } catch (e) {
-        failed("run", e);
-      } finally {
-        end();
+    setBusy(action);
+    const request = { problem: problem.code, source, language };
+    let id: string | undefined;
+    try {
+      if (action === "submit") {
+        id = crypto.randomUUID();
+        const saved = await submitSolution(request, id);
+        await history.publish(saved);
+      } else {
+        const at = new Date().toISOString();
+        const result = mode === "custom"
+          ? await runCustom(request, custom) : await runSamples(request, problem.samples);
+        setRuns(previous => [{ ...result, at, language, custom: mode === "custom" }, ...previous]);
       }
-    },
-    [begin, end, failed, problemCode, samples, customInput],
-  );
-
-  const doSubmit = useCallback(
-    async (source: string, languageId: string) => {
-      if (!begin("submit", source)) return;
-      try {
-        const s = await submitSolution({ problem: problemCode, language: languageId, source });
-        setCompleted("submit");
-        setSubmissions((all) => [s, ...all]);
-      } catch (e) {
-        failed("submit", e);
-      } finally {
-        end();
-      }
-    },
-    [begin, end, failed, problemCode],
-  );
+      setCompleted(action);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setMe(null);
+      else if (id && e instanceof ApiError && [0, 500, 502, 504].includes(e.status)) await confirm(id);
+      else setError({ action, message: reason(e) });
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
 
   return {
-    busy,
-    run,
-    submissions,
-    error: error?.message ?? null,
-    clearError: useCallback(() => setError(null), []),
-    action: busy ?? error?.action ?? completed,
-    latest: error || busy ? null : (completed === "run" ? run : submissions[0])?.verdict ?? null,
-    doRun,
-    doSubmit,
+    history, runs, mode, setMode, custom, setCustom, send, judgeable, blocked, noSamples,
+    busy, completed, error, clearError: () => setError(undefined), uncertain,
+    check: () => uncertain && confirm(uncertain),
   };
 }

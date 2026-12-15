@@ -47,16 +47,22 @@ export type RunResult = {
   message?: string;
 };
 
-export type Submission = {
+export type SubmissionSummary = {
+  title: string;
+  at: string;
   id: string;
   problem: string;
   language: string;
   verdict: VerdictCode;
+};
+
+export type Submission = SubmissionSummary & SubmissionReport & { source: string };
+
+export type SubmissionReport = {
   /** 1-based index of the case that failed, null when all passed */
   failedOn: number | null;
   ms: number;
   memoryKb: number;
-  at: string;
   cases: CaseResult[];
   /** what the compiler said, on CE */
   message?: string | null;
@@ -74,6 +80,6 @@ export function runCustom(req: Omit<RunRequest, "cases">, input: string) {
   return call<RunResult>("POST", "/run", { ...req, cases: [{ id: CUSTOM, input, expected: "" }] });
 }
 
-export function submitSolution(req: RunRequest) {
-  return call<Submission>("POST", "/submissions", req);
+export function submitSolution(req: RunRequest, requestId: string) {
+  return call<Submission>("POST", "/submissions", { ...req, requestId });
 }

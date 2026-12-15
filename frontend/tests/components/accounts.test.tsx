@@ -14,7 +14,7 @@ import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
 import { setMe, useMe } from "@/lib/session";
 import { refreshes, router, visit } from "../navigation";
-import { later, pageOf, post, profile, reader } from "../things";
+import { cached, later, pageOf, post, profile, reader } from "../things";
 import * as strip from "@/lib/strip";
 
 vi.mock("@/lib/strip", async (actual) => ({ ...(await actual<typeof import("@/lib/strip")>()), revealChosen: vi.fn() }));
@@ -369,6 +369,41 @@ describe("EditProfile", () => {
 describe("a profile", () => {
   const p = profile({ bio: "About me." });
   beforeEach(() => void vi.spyOn(api, "thread").mockResolvedValue([]));
+
+  it("lets a visitor open public code and page through a profile without signing in", async () => {
+    reader(null);
+    let reads = 0;
+    const row = { id: "2", problem: "AOJ-P002", at: "2026-01-01T13:24:11Z", title: "Sum", language: "cpp20", verdict: "CE" };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/profiles/ann/submissions")
+        return Response.json({ items: [row], next: "2" });
+      if (url === "/api/profiles/ann/submissions?before=2")
+        return Response.json({ items: [{ ...row, id: "1", title: "Earlier" }], next: null });
+      if (url === "/api/submissions/2/report")
+        return Response.json({ cases: [], message: "unknown x" });
+      if (url === "/api/submissions/2/source") {
+        reads++;
+        return Response.json("x < y");
+      }
+      throw new Error(url);
+    }));
+    render(<PersonView profile={p} />, { wrapper: cached() });
+    expect(screen.getByRole("link", { name: "Blog entries" })).toHaveAttribute("href", "/profile/ann?tab=blog");
+    await userEvent.click(await screen.findByText("Sum"));
+    expect(await screen.findByText("unknown x")).toBeVisible();
+    expect(screen.getByRole("link", { name: "View problem" })).toHaveAttribute("href", "/problemset/p002");
+    expect(reads).toBe(0);
+    await userEvent.click(button("View code"));
+    expect(await screen.findByText("x < y")).toBeVisible();
+    await userEvent.click(button("Hide code"));
+    expect(screen.queryByText("x < y")).toBeNull();
+    await userEvent.click(button("View code"));
+    expect(screen.getByText("x < y")).toBeVisible();
+    expect(reads).toBe(1);
+    await userEvent.click(button("Older submissions"));
+    expect(await screen.findByText("Earlier")).toBeInTheDocument();
+    expect(screen.getByText("x < y")).toBeInTheDocument();
+  });
 
   it("of your own opens to be edited, and closes again", async () => {
     render(<ProfileView profile={p} writing={pageOf([])} />);

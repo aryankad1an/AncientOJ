@@ -53,6 +53,7 @@ export function CodeEditor({
   onRun,
   onSubmit,
   ariaLabel = "Solution source",
+  describedBy,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -62,6 +63,7 @@ export function CodeEditor({
   /** Cmd/Ctrl+Shift+Enter */
   onSubmit?: () => void;
   ariaLabel?: string;
+  describedBy?: string;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const typed = useRef<string | null>(null);
@@ -464,6 +466,7 @@ export function CodeEditor({
                 className="ed__ta"
                 value={value}
                 aria-label={ariaLabel}
+                aria-describedby={describedBy}
                 aria-autocomplete="list"
                 aria-controls={completion.menu ? completion.id : undefined}
                 aria-activedescendant={completion.menu ? `${completion.id}-${completion.pick}` : undefined}
@@ -519,7 +522,7 @@ export function CodeEditor({
           ln {caret.line} · col {caret.col}
         </span>
         <span>
-          {lines.length} lines · {bytes} B
+          {lines.length} {lines.length === 1 ? "line" : "lines"} · {bytes} B
         </span>
       </div>
     </div>

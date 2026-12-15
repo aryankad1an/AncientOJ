@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { LEVELS, ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
+import { ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
   BarButton,
@@ -11,14 +11,9 @@ import {
   FilterBar,
   SelectField,
   SortHeader,
-  TagPicker,
-  ToggleChip,
-  useTagFilter,
   type Dir,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
-
-const RANK = Object.fromEntries(LEVELS.map((l, i) => [l, i])) as Record<string, number>;
 
 /** Org filter value for "belongs to no organisation", i.e. published in the open. */
 const NO_ORG = "none";
@@ -26,7 +21,7 @@ const NO_ORG = "none";
 /** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
 const ORG_LABELS = { ...ORG_NAMES, [NO_ORG]: "no organisation" };
 
-type Col = "code" | "level" | "title" | "author" | "solved" | "ac" | "added";
+type Col = "code" | "title" | "author" | "solved" | "ac" | "added";
 
 type Column = {
   id: Col;
@@ -43,7 +38,6 @@ type Column = {
 /** The table as data: header order, names, alignment and comparator together, so they cannot drift. */
 const COLUMNS: Column[] = [
   { id: "code", head: "code", words: true, by: (a, b) => a.code.localeCompare(b.code) },
-  { id: "level", head: "difficulty", by: (a, b) => RANK[a.difficulty] - RANK[b.difficulty] },
   { id: "title", head: "problem", label: "title", words: true, by: (a, b) => a.title.localeCompare(b.title) },
   { id: "author", head: "author", words: true, by: (a, b) => a.author.localeCompare(b.author) },
   { id: "solved", head: "solved", label: "solve count", align: "right", by: (a, b) => a.solved - b.solved },
@@ -56,7 +50,7 @@ const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c])) as Record<Col, 
 /** The sort menu names a column the way its header does. */
 const SORT_LABELS = Object.fromEntries(COLUMNS.map((c) => [c.id, c.head])) as Record<Col, string>;
 
-/** Filters, sort and the column switches live in the URL, so a view is a link. */
+/** Filters and sort live in the URL, so a view is a link. */
 export function ProblemTable({ problems }: { problems: Problem[] }) {
   const { get, set, clear } = useUrlState();
   const facets = useMemo(() => {
@@ -64,21 +58,11 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
     const { "": open = "0", ...perOrg } = f.perOrg;
     return { ...f, orgCounts: { ...perOrg, [NO_ORG]: open } };
   }, [problems]);
-  const tf = useTagFilter("tag");
-
-  const diff = get("level");
-  const org = get("org");
-  const author = get("author");
-  const hidden = get("hide").split(",").filter(Boolean);
-  const showLevel = !hidden.includes("level");
-  const showTags = !hidden.includes("tags");
-  const col = (COLUMN[get("sort") as Col] ? get("sort") : "code") as Col;
+  const org = facets.orgs.includes(get("org")) || (get("org") === NO_ORG && Number(facets.orgCounts[NO_ORG]))
+    ? get("org") : "";
+  const author = facets.authors.includes(get("author")) ? get("author") : "";
+  const col = (Object.hasOwn(COLUMN, get("sort")) ? get("sort") : "code") as Col;
   const dir: Dir = (get("dir") || (COLUMN[col].words ? "asc" : "desc")) === "asc" ? "asc" : "desc";
-
-  const hide = (what: string, on: boolean) => {
-    const next = on ? hidden.filter((h) => h !== what) : [...hidden, what];
-    set({ hide: next.join(",") || null });
-  };
 
   /** The same column reverses; a new one opens the way that column reads best. */
   const sort = (next: Col) => {
@@ -90,42 +74,28 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
     });
   };
 
-  /** Every filter at once, tags included, in a single write to the address. */
-  const reset = clear;
-
   const rows = useMemo(() => {
     const out = problems.filter(
       (p) =>
-        (diff === "" || p.difficulty === diff) &&
         (org === "" || (org === NO_ORG ? p.org === null : p.org === org)) &&
-        (author === "" || p.author === author) &&
-        tf.match(p.tags),
+        (author === "" || p.author === author),
     );
     const by = COLUMN[col].by;
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [problems, diff, org, author, col, dir, tf.tags, tf.mode]);
+  }, [problems, org, author, col, dir]);
 
   return (
     <>
       <FilterBar
-        onReset={reset}
+        onReset={clear}
         end={<BarLink href="/setter">new problem</BarLink>}
         fold
-        active={[diff, org, author].filter(Boolean).length + (tf.tags.length > 0 ? 1 : 0)}
+        active={[org, author].filter(Boolean).length}
       >
-        <Field label="Difficulty">
-          <SelectField
-            value={diff}
-            options={LEVELS}
-            onChange={(v) => set({ level: v || null })}
-            noneLabel="any"
-          />
-        </Field>
         <Field label="Org">
           <SelectField
             value={org}
-            options={[NO_ORG, ...facets.orgs]}
+            options={Number(facets.orgCounts[NO_ORG]) ? [NO_ORG, ...facets.orgs] : facets.orgs}
             onChange={(v) => set({ org: v || null })}
             noneLabel="any"
             labels={ORG_LABELS}
@@ -143,14 +113,6 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             searchLabel="find an author"
           />
         </Field>
-        <TagPicker
-          options={facets.tags}
-          selected={tf.tags}
-          onToggle={tf.toggle}
-          onClear={tf.clear}
-          mode={tf.mode}
-          onMode={tf.setMode}
-        />
         {/* the column heads sort the table; where they are hidden, this does */}
         <div className="ptab__sort">
           <Field label="Sort">
@@ -169,55 +131,31 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             {dir === "asc" ? "↑ asc" : "↓ desc"}
           </BarButton>
         </div>
-        <ToggleChip
-          on={showLevel}
-          onChange={(v) => hide("level", v)}
-          title={showLevel ? "hide the difficulty column" : "show the difficulty column"}
-        >
-          difficulty
-        </ToggleChip>
-        <ToggleChip
-          on={showTags}
-          onChange={(v) => hide("tags", v)}
-          title={showTags ? "hide the tags under each title" : "show the tags under each title"}
-        >
-          tags
-        </ToggleChip>
       </FilterBar>
 
-      <div className="ptab" data-hide-level={!showLevel || undefined}>
+      <div className="ptab">
         <div className="ptab__head">
-          {COLUMNS.map((c) => {
-            const header = (
-              <SortHeader
-                key={c.id}
-                id={c.id}
-                label={c.label ?? c.head}
-                active={col}
-                dir={dir}
-                onSort={sort}
-                align={c.align}
-              >
-                {c.head}
-              </SortHeader>
-            );
-            // the difficulty cell collapses with its column, header included
-            return c.id === "level" ? (
-              <span key={c.id} className="ptab__lvl">
-                {header}
-              </span>
-            ) : (
-              header
-            );
-          })}
+          {COLUMNS.map((c) => (
+            <SortHeader
+              key={c.id}
+              id={c.id}
+              label={c.label ?? c.head}
+              active={col}
+              dir={dir}
+              onSort={sort}
+              align={c.align}
+            >
+              {c.head}
+            </SortHeader>
+          ))}
         </div>
 
         {rows.map((p) => (
-          <ProblemRow key={p.code} problem={p} showTags={showTags} />
+          <ProblemRow key={p.code} problem={p} showTags={false} />
         ))}
 
         {rows.length === 0 && (
-          <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
+          <FeedEmpty action={<BarButton onClick={clear}>clear filters</BarButton>}>
             No problems match those filters.
           </FeedEmpty>
         )}

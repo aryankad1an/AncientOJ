@@ -1,148 +1,148 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
-import { JudgeResults, type ResultsView } from "./JudgeResults";
-import { Resizer, Segmented, clampPct } from "./ui";
-import type { Language } from "@/lib/content";
-import type { RunResult, Submission } from "@/lib/judge";
+import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { History, JudgeResults, runSummary } from "./JudgeResults";
+import { CustomInput } from "./Workbench";
+import { BarLink, CollapseButton, Resizer, Segmented, clampPct } from "./ui";
+import { problemHref, verdictLabel, type FullProblem } from "@/lib/content";
+import { signInHref } from "@/lib/nav";
+import type { Action, Runner } from "@/lib/runner";
 
-const MIN = 26;
-const MAX = 90;
-export const DEFAULT_HEIGHT = 56;
+const MAX = 85;
+const clamp = (height: number) => clampPct(height, 24, MAX);
 
-const clamp = (n: number) => clampPct(n, MIN, MAX);
+function feedback(judge: Runner) {
+  if (judge.busy === "submit") return judge.uncertain
+    ? "Checking whether your submission was saved…" : "Judging all tests…";
+  if (judge.busy) return judge.mode === "custom" ? "Running custom input…" : "Running samples…";
+  if (judge.error) return judge.error.action === "submit" ? "Submission failed" : "Run failed";
+  if (judge.completed === "run") return "Private run · " + runSummary(judge.runs[0]);
+  const saved = judge.history.items[0];
+  if (judge.completed && saved) return `Submission · ${saved.verdict} · ${verdictLabel(saved.verdict)}`;
+  return "";
+}
 
-const VIEWS = ["run", "submissions"] as const;
-
-/** The results share the pane with the live editor. */
-export function ResultsSheet({
-  open,
-  onClose,
-  height,
-  onHeight,
-  run,
-  submissions,
-  busy,
-  error,
-  language,
-  sampleCount,
-  action,
-  clearError,
-}: {
+export function ResultsSheet({ open, height, onHeight, onClose, onOpen, view, setView,
+  judge, signedIn, reveal, problem, editing, onSend }: {
   open: boolean;
-  onClose: () => void;
-  /** share of the workbench the sheet covers, in percent */
   height: number;
-  /** the state setter itself, so repeated nudges compose instead of racing */
   onHeight: Dispatch<SetStateAction<number>>;
-  run: RunResult | null;
-  submissions: Submission[];
-  busy: "run" | "submit" | null;
-  error: string | null;
-  language: Language;
-  sampleCount?: number;
-  action?: "run" | "submit";
-  clearError?: () => void;
+  onClose: () => void;
+  onOpen: () => void;
+  view: Action;
+  setView: (view: Action) => void;
+  judge: Runner;
+  signedIn: boolean;
+  reveal: number;
+  problem: FullProblem;
+  editing: boolean;
+  onSend: (action: Action) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-
-  const target = (busy ?? action ?? (submissions.length && !run ? "submit" : "run")) === "submit"
-    ? "submissions" : "run";
-  const [view, setView] = useState<ResultsView>(target);
-  const request = busy ?? (error ? `error-${target}` : null);
-  const [previous, setPrevious] = useState(request);
-  if (previous !== request) {
-    setPrevious(request);
-    if (request) setView(target);
-  }
-
-  const move = useCallback(
-    (clientY: number) => {
-      const r = box.current?.parentElement?.getBoundingClientRect();
-      if (!r) return;
-      onHeight(clamp(((r.bottom - clientY) / r.height) * 100));
-    },
-    [onHeight],
+  const previous = useRef(48);
+  const status = feedback(judge);
+  const runPanel = useRef<HTMLDivElement>(null);
+  const submissions = useRef<HTMLDivElement>(null);
+  // The custom form can fill a small sheet. Scroll after the output has a
+  // layout, since there may be no scroll range when the request starts.
+  useLayoutEffect(() => {
+    if (judge.busy === "submit" && submissions.current) submissions.current.scrollTop = 0;
+    if (judge.busy === "run" && runPanel.current) runPanel.current.scrollTop = 0;
+  }, [judge.busy]);
+  useLayoutEffect(() => {
+    const panel = runPanel.current;
+    if (!panel?.clientHeight || !judge.runs[0]?.custom) return;
+    const controls = panel.querySelector<HTMLElement>(".wb__custom");
+    const options = panel.querySelector<HTMLElement>(".run-options");
+    if (controls && options && panel.scrollTop === 0) {
+      const top = controls.offsetHeight + options.offsetHeight;
+      if (panel.clientHeight - top < 220) panel.scrollTop = top;
+    }
+  }, [judge.runs]);
+  const move = (y: number) => {
+    const parent = box.current?.parentElement;
+    const rect = parent?.getBoundingClientRect();
+    if (rect?.height) onHeight(clamp(100 * (rect.bottom - y) / rect.height));
+  };
+  const notice = (action: Action) => (
+    <>
+      {judge.busy === action && <><div className="res__bar" /><p className="res__idle">{status}</p></>}
+      {judge.error?.action === action && (
+        <p role="alert" className="res__err">
+          {judge.error.message}
+          {judge.uncertain && action === "submit" ? <button onClick={judge.check}>Check history</button> :
+            judge.error.message.startsWith("Reload") ? <button onClick={() => location.reload()}>Reload</button> :
+              <button onClick={judge.clearError}>Dismiss</button>}
+        </p>
+      )}
+    </>
   );
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
-        if (document.querySelector(".wb .pop__panel")) return;
-        // Escape in the code only leaves the code; a second one, from outside it, closes the sheet
-        if (e.target instanceof Element && e.target.closest(".ed")) return;
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      ref={box}
-      className="sheet"
-      style={{ "--sheet": `${height}%` } as CSSProperties}
-      role="region"
-      aria-label="Results"
-    >
-      <Resizer
-        axis="y"
-        label="Resize results"
-        onMove={move}
-        onNudge={(step) => onHeight((h) => clamp(h - step * 4))}
-        onReset={() => onHeight(DEFAULT_HEIGHT)}
-      />
-
-      <div className="sheet__head">
-        <Segmented
-          options={VIEWS}
-          value={view}
-          onChange={setView}
-          label={(v) => v === "run" ? "last run" : "submissions"}
-        />
-        <button type="button" className="sheet__x sheet__size"
-          aria-label={height === MAX ? "Restore results" : "Expand results"}
-          onClick={() => onHeight(height === MAX ? DEFAULT_HEIGHT : MAX)}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden>
-            <path d={height === MAX ? "M1 6h5V1m4 14v-5h5" : "M2 7V2h5m2 12h5V9"} />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="sheet__x"
-          onClick={onClose}
-          aria-label="Close results"
-          title="Close (esc)"
-        >
-          ✕
-        </button>
+    <div className="results-dock">
+      <span className="sr-only" role="status" aria-atomic="true">{judge.error ? "" : status}</span>
+      <button type="button" className="wb__status" aria-expanded={false} hidden={open}
+        onClick={() => {
+          onOpen();
+          requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[data-on="true"]')?.focus());
+        }}>
+        <span className="mono">Results</span>
+        <span className="res__meta">{status}</span>
+        <span className="wb__status-end" aria-hidden>▴</span>
+      </button>
+      <div className="sheet" ref={box} hidden={!open} role="region" aria-label="Results"
+        onKeyDown={e => {
+          if (e.key === "Escape" && !e.defaultPrevented) {
+            e.preventDefault();
+            onClose();
+          }
+        }}>
+        <Resizer axis="y" label="Resize results" onMove={move}
+          onNudge={step => onHeight(h => clamp(h - step * 4))} onReset={() => onHeight(48)} />
+        <div className="sheet__head">
+          <div className="activity-tabs">
+            <Segmented options={["run", "submit"] as const} value={view} onChange={setView}
+              label={v => v === "run" ? "Runs" : "Submissions"} />
+          </div>
+          <span className="sheet__context">{view === "run" ? "Private · This visit only" : problem.title}</span>
+          <button className="sheet__x sheet__size" type="button"
+            aria-label={height === MAX ? "Restore results" : "Expand results"}
+            onClick={() => {
+              if (height !== MAX) previous.current = height;
+              onHeight(height === MAX ? previous.current : MAX);
+            }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden>
+              <path d={height === MAX ? "M1 6h5V1m4 14v-5h5" : "M2 7V2h5m2 12h5V9"} />
+            </svg>
+          </button>
+          <CollapseButton open onToggle={onClose} label="results" />
+        </div>
+        {!signedIn ? (
+          <div className="run-options">Sign in to run or submit code. <BarLink href={signInHref(problemHref(problem.code))}>Sign in</BarLink></div>
+        ) : (
+          <>
+            <div ref={runPanel} hidden={view !== "run"} className="res__body">
+              <div className="run-options">
+                <Segmented options={["samples", "custom"] as const} value={judge.mode} onChange={judge.setMode}
+                  label={v => v === "samples" ? "Samples" : "Custom input"} />
+                <span className="run-private">Private</span>
+              </div>
+              {judge.mode === "custom" && <CustomInput value={judge.custom} onChange={judge.setCustom}
+                sample={problem.samples[0]?.input} onSend={action => { if (editing) onSend(action); }} />}
+              {notice("run")}
+              {!judge.runs.length && !judge.busy && !judge.error && judge.mode === "samples" &&
+                <p className="res__idle">{editing ? "Run samples to compare your output with the examples." : "Open the editor to run your code."}</p>}
+              <JudgeResults runs={judge.runs} />
+            </div>
+            <div ref={submissions} hidden={view !== "submit"} className="res__body">
+              {notice("submit")}
+              {judge.uncertain && !judge.busy && judge.error?.action !== "submit" &&
+                <button className="res__idle" onClick={judge.check}>Check history</button>}
+              {(judge.busy !== "submit" || judge.history.items.length > 0) &&
+                <History history={judge.history} reveal={reveal} visible={open && view === "submit"} />}
+            </div>
+          </>
+        )}
       </div>
-
-      <JudgeResults
-        key={view + (request ?? "")}
-        view={view}
-        sampleCount={sampleCount}
-        clearError={clearError}
-        run={run}
-        submissions={submissions}
-        busy={busy}
-        error={view === target ? error : null}
-        language={language}
-      />
     </div>
   );
 }

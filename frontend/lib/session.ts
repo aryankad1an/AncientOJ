@@ -22,6 +22,17 @@ export function setMe(next: Me) {
   listeners.forEach((l) => l());
 }
 
+/** Another tab may have signed out or switched accounts while this one slept. */
+export async function refreshSession() {
+  const previous = me;
+  try {
+    const current = await api.me();
+    if (me === previous && previous?.username !== current?.username) setMe(current);
+  } catch {
+    // A failed refresh says nothing about the current account.
+  }
+}
+
 function ask() {
   if (asked) return;
   asked = true;

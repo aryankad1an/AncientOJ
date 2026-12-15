@@ -9,8 +9,11 @@ import { useHydrated } from "@/lib/drafts";
  * today, so the server prints the date and the browser rewords it; the exact
  * date stays on hover and in the markup.
  */
-export function When({ iso }: { iso: string }) {
+export function When({ iso, precise = false }: { iso: string; precise?: boolean }) {
   const hydrated = useHydrated();
+  if (precise) return <time dateTime={iso}>{hydrated ? new Date(iso).toLocaleString("en-GB", {
+    dateStyle: "medium", timeStyle: "medium",
+  }) : iso}</time>;
   return (
     <time dateTime={iso} title={fmt(iso)}>
       {hydrated ? ago(iso) : fmt(iso)}
