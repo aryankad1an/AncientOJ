@@ -166,3 +166,21 @@ def test_testers_leave_others_alone(run, db):
     code, said = run("testers", "--off")
     assert "3 testers removed" in said
     assert {u.handle for u in db.scalars(select(User))} >= {"tester", "testerx_1"}
+
+
+def test_loading_the_problemset_and_adding_tests_to_a_problem(run, db, tmp_path):
+    import json
+
+    from app.models.tables import Problem, ProblemTest
+    from app.services.problems import SEED
+
+    seeded = len(json.loads((SEED / "problems.json").read_text()))
+    assert run("problems") == (0, f"{seeded} problems loaded\n")
+    assert db.scalar(select(func.count()).select_from(Problem)) == seeded
+    (tmp_path / "a.in").write_text("1")
+    (tmp_path / "a.ans").write_text("1")
+    before = db.scalar(select(func.count()).select_from(ProblemTest))
+    assert run("tests", "p001", str(tmp_path)) == (0, "1 tests added to AOJ-P001\n")
+    assert db.scalar(select(func.count()).select_from(ProblemTest)) == before + 1
+    code, said = run("tests", "p999", str(tmp_path))
+    assert code == 1 and "there is no such problem" in said

@@ -18,5 +18,6 @@ fi
 
 ./db.sh start
 .venv/bin/alembic -q upgrade head
+.venv/bin/python -m app.cli problems -q
 
 exec .venv/bin/uvicorn app.main:app --reload --reload-dir app --port "${PORT:-8000}"

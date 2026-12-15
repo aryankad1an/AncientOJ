@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     # on wherever the site is served over https
     cookie_secure: bool = False
     session_days: int = 30
+    # the judge (docs/judge); in compose it is http://judge:8080
+    judge_url: str = "http://127.0.0.1:8090"
+    # how long a run or a submission is waited for before it is given up on
+    judge_wait_s: float = 600
 
     @property
     def origins(self) -> set[str]:

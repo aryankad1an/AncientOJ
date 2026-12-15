@@ -8,10 +8,13 @@
     python -m app.cli testers [COUNT] [--off]
                                              make tester_001 … (300 unless told), accounts to
                                              mention while trying things out; --off removes them
+    python -m app.cli problems [-q]          load the problemset from seed/, again if it is there
+    python -m app.cli tests CODE DIR         add DIR's name.in and name.ans pairs to a problem's tests
 """
 
 import argparse
 import sys
+from pathlib import Path
 from getpass import getpass
 
 from pydantic import TypeAdapter, ValidationError
@@ -20,7 +23,7 @@ from app.core.db import SessionLocal
 from app.core.errors import Refusal
 from app.core.security import weakness
 from app.models.schemas import Password
-from app.services import accounts, blog, profiles, testers
+from app.services import accounts, blog, problems, profiles, testers
 
 
 def ask_password(about: list[str]) -> str:
@@ -52,6 +55,10 @@ def main() -> int:
     made = sub.add_parser("testers")
     made.add_argument("count", nargs="?", type=int, default=300)
     made.add_argument("--off", action="store_true")
+    sub.add_parser("problems").add_argument("-q", "--quiet", action="store_true")
+    tests = sub.add_parser("tests")
+    tests.add_argument("code")
+    tests.add_argument("dir", type=Path)
     args = parser.parse_args()
 
     with SessionLocal() as db:
@@ -66,6 +73,13 @@ def main() -> int:
                 # unpinned, it stays on the home page
                 blog.place_post(db, post, post.featured if args.off else True, not args.off)
                 print(f"{args.code} {'unpinned' if args.off else 'pinned to the home page'}")
+            elif args.what == "problems":
+                loaded = problems.load_seed(db)
+                if not args.quiet:
+                    print(f"{loaded} problems loaded")
+            elif args.what == "tests":
+                added = problems.add_tests(db, args.code, args.dir)
+                print(f"{added} tests added to {problems.code_of(args.code)}")
             elif args.what == "testers":
                 if args.off:
                     print(f"{testers.remove(db)} testers removed")

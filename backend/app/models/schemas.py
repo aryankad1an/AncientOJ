@@ -1,10 +1,18 @@
 """What goes over the wire. Python names here, camelCase there."""
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, PlainSerializer, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    PlainSerializer,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    model_serializer,
+)
 from pydantic.alias_generators import to_camel
 
 
@@ -271,3 +279,105 @@ class ChatPage(Wire):
     peer: Who
     items: list[MessageOut]
     more: bool
+
+
+# ------------------------------------------------------------------ problems
+
+
+class ProblemOut(Wire):
+    code: str
+    title: str
+    difficulty: str
+    tags: list[str]
+    author: str
+    coauthors: list[str]
+    org: str | None
+    added: date
+    solved: int
+    acceptance: int
+
+
+class LimitsOut(Wire):
+    time_ms: int
+    memory_mb: int
+
+
+class SampleOut(Wire):
+    id: str
+    input: str
+    output: str
+    note: str | None = None
+
+
+class FullProblemOut(ProblemOut):
+    """The page: the row, the statement as blocks, the limits and the samples."""
+
+    origin: list
+    limits: LimitsOut
+    checker: dict
+    statement: list
+    input: list
+    output: list
+    constraints: list[str]
+    samples: list[SampleOut]
+    notes: list | None = None
+
+
+Source = Annotated[str, AfterValidator(_storable)]
+
+
+class SubmitIn(Wire):
+    problem: text(1, 16)
+    language: text(1, 16)
+    source: Source
+
+
+class CaseIn(Wire):
+    id: text(1, 64)
+    input: Source
+    expected: Source
+
+
+class RunIn(SubmitIn):
+    cases: list[CaseIn]
+
+
+class Sparse(Wire):
+    """What it does not carry is absent, not null: a hidden test has no input to show."""
+
+    @model_serializer(mode="wrap")
+    def _sparse(self, nxt: SerializerFunctionWrapHandler):
+        return {k: v for k, v in nxt(self).items() if v is not None}
+
+
+class CaseOut(Sparse):
+    id: str
+    verdict: str
+    ms: int
+    memory_kb: int
+    output: str | None = None
+    expected: str | None = None
+    input: str | None = None
+    message: str | None = None
+
+
+class RunOut(Sparse):
+    id: str
+    verdict: str
+    cases: list[CaseOut]
+    message: str | None = None
+
+
+class SubmissionOut(Wire):
+    id: str
+    problem: str
+    language: str
+    verdict: str
+    # null when every test passed
+    failed_on: int | None
+    ms: int
+    memory_kb: int
+    at: Iso
+    cases: list[CaseOut]
+    # what the compiler said, on CE
+    message: str | None = None

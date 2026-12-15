@@ -39,3 +39,7 @@ class Unprocessable(Refusal):
 
 class TooMany(Refusal):
     status = 429
+
+
+class Unavailable(Refusal):
+    status = 503

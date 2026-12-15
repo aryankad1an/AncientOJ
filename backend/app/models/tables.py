@@ -1,9 +1,10 @@
 """What is stored."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Date,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -217,3 +219,48 @@ class Chat(Base):
     unread: Mapped[int] = mapped_column(server_default="0")
 
     __table_args__ = (Index("ix_chats_user_last", "user_id", text("last_id DESC")),)
+
+
+class Problem(Base):
+    """A problem of the problemset. Its statement is one document, as it is shown."""
+
+    __tablename__ = "problems"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(16), unique=True)
+    title: Mapped[str] = mapped_column(String(120))
+    difficulty: Mapped[str] = mapped_column(String(16))
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # the setter's handle as the archive has it; not every one has an account
+    author: Mapped[str] = mapped_column(String(24))
+    coauthors: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    org: Mapped[str | None] = mapped_column(String(64))
+    added: Mapped[date] = mapped_column(Date)
+    solved: Mapped[int] = mapped_column(server_default="0")
+    acceptance: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    time_ms: Mapped[int]
+    memory_mb: Mapped[int]
+    # how an answer is compared: {"kind": "tokens"}, {"kind": "float", "eps": …}
+    checker: Mapped[dict] = mapped_column(JSONB)
+    # origin, statement, input, output, constraints, notes
+    doc: Mapped[dict] = mapped_column(JSONB)
+
+
+class ProblemTest(Base):
+    """One test of a problem: an input and its answer. A sample is also printed."""
+
+    __tablename__ = "problem_tests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
+    # the order tests are judged in, from 1
+    position: Mapped[int]
+    sample: Mapped[bool] = mapped_column(server_default=text("false"))
+    name: Mapped[str] = mapped_column(String(64))
+    input: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        Index("uq_problem_tests_position", "problem_id", "position", unique=True),
+    )
