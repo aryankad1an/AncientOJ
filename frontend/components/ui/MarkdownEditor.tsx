@@ -338,6 +338,16 @@ export function MarkdownEditor({
       return;
     }
 
+    // Select all is the whole text, not the one block the caret is in: every
+    // block opens as one, all of it selected, so it can be typed over, deleted
+    // or copied whole. Leaving it settles it back into blocks, as a paste does.
+    if (cmd && key === "a" && !e.shiftKey) {
+      e.preventDefault();
+      const whole = joinBlocks(blocks);
+      go([whole], 0, 0, null, whole.length);
+      return;
+    }
+
     const tool = cmd && !e.shiftKey ? SHORTCUT[key] : undefined;
     if (tool) {
       e.preventDefault();

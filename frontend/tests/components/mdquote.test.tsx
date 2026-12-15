@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { MarkdownEditor } from "@/components/ui/MarkdownEditor";
@@ -68,5 +68,21 @@ describe("the editor's text", () => {
     const live = document.querySelector(".mde__doc [contenteditable=true]");
     expect(live).toHaveAttribute("autocorrect", "off");
     expect(live).toHaveAttribute("spellcheck", "true");
+  });
+});
+
+describe("select all", () => {
+  it("takes the whole text, not the block the caret is in, and settles back into blocks when left", async () => {
+    const text = "# One\n\ntwo\n\nthree";
+    const ed = open(text);
+    const live = () => document.querySelector<HTMLElement>(".mde__doc [contenteditable=true]")!;
+    expect(live()).toHaveTextContent(/^three$/);
+    fireEvent.keyDown(live(), { key: "a", metaKey: true });
+    expect(live().textContent).toMatch(/^# One\s*two\s*three$/);
+    // the lines are drawn as elements of their own, so the selection's text runs them together here
+    expect(getSelection()!.toString().replace(/\s+/g, "")).toBe("#Onetwothree");
+    expect(ed.source()).toBe(text);
+    live().blur();
+    await waitFor(() => expect(ed.kinds()).toEqual(["h2", "p", "p"]));
   });
 });
