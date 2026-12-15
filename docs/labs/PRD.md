@@ -1,0 +1,116 @@
+# PRD: Labs
+
+## Why
+Problems reach the archive only through a seed file an operator loads. Labs is
+where a member writes a problem end to end, has the judge prove it works, and
+puts it in the problemset. The screens were built before there was a backend;
+they keep everything in one browser and fake every run. This makes them real.
+
+## Who
+- **Author.** A signed-in member who owns a project.
+- **Coauthor.** A member the author credits. They can open and edit the project.
+- **Operator.** A member with the existing operator flag. Approves published
+  problems.
+- **Solver.** Anyone using the problemset.
+
+## Requirements
+
+### Projects
+- R1. A signed-in member creates a project with a name. A visitor who opens
+  `/labs` is asked to sign in.
+- R2. The shelf lists the projects the member owns or coauthors, newest change
+  first, each with how many sections are done, when it was started and when it
+  was last saved. Each one shows whether it is a draft, published or approved.
+- R3. A project can be renamed, duplicated (the copy belongs to whoever made it
+  and credits nobody) and removed. Only the owner removes. Removing asks first.
+- R4. Every edit is saved to the account as it is typed. No save button. A
+  project opened in two places keeps the last save. If a save fails, the author
+  is told, and the edit is not lost from the page.
+- R5. Only the owner and the coauthors can see or change a project. Anyone else
+  gets "no project with that id".
+
+### Sections
+A project has the sections the screens already have, in this order:
+Overview, Statement, Constraints, Solution, Tests, Checker, Input validation,
+Files. Each keeps what it does today, and adds:
+
+- S1. **Overview.** Coauthors are picked from real accounts by handle, as the
+  blog's mentions are. The organisation can only be one the author is in.
+- S2. **Statement.** Unchanged. The preview is the published page.
+- S3. **Files.** Pictures are kept with the project in the account, not in the
+  browser. The same limits apply: 400 kB a picture, 1.5 MB a project, the
+  same five kinds.
+- S4. **Constraints** and **Input validation.** The checks stay live as the
+  author types. The same checks run again on the server before publishing, so
+  a problem cannot be published around them.
+- S5. **Solution.** The reference solution can be **run** against every test.
+  Each test shows the verdict and the output. The output becomes the expected
+  answer for every test that takes its answer from the solution.
+- S6. **Tests.**
+  - A test script really runs. The judge compiles it, gives it the test's
+    seed, and keeps what it prints as the test's input. The same seed always
+    gives the same file.
+  - Each test says whether its input is valid against the declared format and
+    ranges.
+  - When the custom validator is on, it runs on the judge too, and a test it
+    rejects says so.
+  - **Build all** runs every script, then the validator, then the solution, in
+    that order. It reports test by test.
+  - Up to 60 tests, as today.
+- S7. **Checker.** A shipped checker or a custom program, as today. The custom
+  checker can be tried on the tests: the reference solution's output must
+  pass it on every test.
+- S8. The programs are written as the functions the starters show (a
+  generator gets a seeded `rnd`, a validator gets the values the format
+  declares, a checker gets the input, the answer and the output as lines). The
+  setter never writes the reading or printing around them.
+
+### Running
+- X1. Every program runs on the judge, under the problem's limits for the
+  solution, and fixed limits for generators, validators and checkers.
+- X2. A program that does not compile says why, with the compiler's message.
+- X3. When the judge is not running, the author is told that. Nothing already
+  built is lost.
+
+### Publishing
+- P1. A project can be published when every section is done (the same rule as
+  the shelf's "N of 8 done"), every test has been built, the solution passes
+  every test, and the custom checker (if any) accepts the solution's output.
+  Otherwise the publish control lists what is missing, each item linking to
+  its section.
+- P2. Publishing puts the problem in the problemset at once, under the next
+  free code (`AOJ-P006`, `AOJ-P007` …). The project's owner is the author and
+  its coauthors are credited.
+- P3. A published problem is judged with the project's own tests and checker,
+  including a custom checker, real-number tolerance, integer and yes/no
+  comparison.
+- P4. Publishing again replaces the problem's statement, tests and checker
+  with the project's current ones. The code stays the same. Republishing an
+  approved problem makes it unapproved again until an operator looks at it.
+- P5. An author can unpublish their problem, which takes it out of the
+  problemset. The project stays.
+- P6. A published problem's pictures are copied with it, so editing or
+  removing the project never breaks the published page.
+
+### Approval
+- A1. A newly published problem is **unreviewed**. An operator can mark it
+  **approved**, or take approval away. Only operators see these controls. They
+  sit on the problem's own page.
+- A2. `/problemset` shows approved problems by default. A switch in its filter
+  bar shows all problems instead. The choice is part of the link, like the
+  other filters.
+- A3. An unreviewed problem is marked as such in the list and on its page,
+  but anyone can still open, run and submit it.
+- A4. The sample problems the site ships with count as approved.
+
+## Not now
+Review comments between operator and author, version history of a project,
+interactive problems, a problem's own solution packages (multiple wrong
+solutions with expected verdicts), limits per test group, and importing
+Polygon packages.
+
+## Done when
+R1–A4 each have tests. In a browser, a member creates a project, writes a
+statement, constraints, a solution, a scripted test and a written sample,
+builds them on the judge, publishes, and solves the new problem from
+`/problemset`. An operator approves it, and it shows under the default filter.

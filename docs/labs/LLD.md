@@ -1,0 +1,270 @@
+# LLD: Labs
+
+## labs service (`labs/`, Rust 2024)
+Crates: `axum 0.8`, `tokio`, `serde`, `serde_json`, `sqlx 0.8` (postgres,
+runtime-tokio, json, chrono, migrate; runtime queries only, no build-time
+database), `reqwest` (json, rustls), `chrono`, `base64`, `sha2`, `regex`,
+`rand` (ids).
+
+```
+src/main.rs        config, pool, migrate, router, serve
+src/config.rs      PORT 8081, DATABASE_URL, JUDGE_URL, LABS_KEY
+src/api.rs         routes, the caller extractor, errors as {detail}
+src/model.rs       the project document, serde, every field defaulted
+src/store.rs       SQL
+src/rules/         quantities.rs, verify.rs, validate.rs, review.rs (ports of lib/labs and lib/projects/rules)
+src/programs.rs    harnesses per kind and language
+src/judge.rs       judge client: execute(), submit()
+src/build.rs       the build task
+migrations/        0001_labs.sql
+```
+
+### Tables (schema `labs`)
+- `projects`: `id text pk` (10 chars of a-z0-9), `owner_id bigint`, `name
+  text`, `kind text`, `doc jsonb`, `revision int`, `created_at`, `updated_at
+  timestamptz`, `published_code text null`, `published_at timestamptz null`.
+  Index on `owner_id`.
+- `coauthors`: `project_id` (fk, cascade), `user_id bigint`, `position int`.
+  Primary key `(project_id, user_id)`.
+- `files`: `id text pk`, `project_id` (fk, cascade), `name text`, `type
+  text`, `bytes int`, `w int`, `h int`, `data bytea`, `added date`. Unique
+  `(project_id, name)`.
+- `builds`: `project_id` (fk, cascade), `test_id text`, `fingerprint text`,
+  `input text`, `answer text null`, `output text null` (first 64 kB), `valid
+  bool null`, `fault text null`, `verdict text null`, `message text null`,
+  `ms int`, `memory_kb int`, `at timestamptz`. Primary key
+  `(project_id, test_id)`.
+- `runs`: `project_id pk` (fk, cascade), `state text` (`running`, `done`,
+  `failed`), `step text`, `done int`, `of int`, `message text null`,
+  `started_at`, `finished_at null`.
+
+On start, any `runs` row still `running` is set `failed` with "the labs
+service restarted during the build".
+
+### The document (`model.rs`)
+`Doc { meta, doc, bounds, sums, facts, format, validator, solution, tests,
+checker }`, field for field as `frontend/lib/projects/model.ts`, minus `id,
+name, kind, created, updated, files`, and minus `Test.generated`.
+`meta.coauthors` is not stored in `doc`. It is read from `coauthors`, as
+current handles.
+
+### Caller
+`Caller { user: i64, internal: bool }` from `X-Labs-Key` (must equal
+`LABS_KEY`, else 401 "not from the API"), `X-Labs-User` (else 401 "sign in
+first"), `X-Labs-Internal: 1`. Access, as `role(project, user)`:
+owner, coauthor, or none. None is 404 "no project with that id".
+
+### Endpoints
+| Method and path | Who | Does |
+| --- | --- | --- |
+| `GET /health` | anyone | `{status: "ok"}` |
+| `GET /projects` | member | `Summary[]`, owned or coauthored, by `updated_at` desc |
+| `POST /projects {name, kind}` | member | `Project`, a `blankProject` |
+| `GET /projects/{id}` | owner, coauthor | `Project` |
+| `PATCH /projects/{id} {name?, meta?, doc?, bounds?, sums?, facts?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | merges the keys given; `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
+| `POST /projects/{id}/duplicate` | owner, coauthor | `Project`, owned by the caller, no coauthors, files copied, not published |
+| `DELETE /projects/{id}` | owner | 204 |
+| `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` (no data). `data` is base64. A taken name gets `-2`, `-3` … |
+| `GET /projects/{id}/files/{file}` | owner, coauthor | the bytes, with their type |
+| `DELETE /projects/{id}/files/{file}` | owner, coauthor | 204 |
+| `POST /projects/{id}/build {tests?: string[]}` | owner, coauthor | 202 `Build`. 409 "a build is already running" |
+| `GET /projects/{id}/build` | owner, coauthor | `Build` |
+| `GET /projects/{id}/readiness` | owner, coauthor | `{ready, issues: Issue[]}` |
+| `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
+| `PUT /projects/{id}/published {code}` / `DELETE` | internal | 204 |
+
+`Summary { id, name, kind, created, updated, title, owner, role, done, of,
+published: {code, approved} | null }`.
+`Project { …Summary, revision, …Doc, meta.coauthors: string[], files:
+ProjectFile[] }`.
+`ProjectFile { id, name, type, bytes, w, h, added, url }`, where `url` is
+`/api/labs/projects/{id}/files/{file}`.
+`Build { state, step, done, of, message, tests: TestBuild[] }`, where
+`TestBuild { id, stale, input (first 64 kB), inputBytes, answer (first 64
+kB), answerBytes, output, valid, fault, verdict, message, ms, memoryKb }`.
+`Package { owner, coauthors: i64[], code, title, difficulty, tags, org,
+limits {timeMs, memoryMb}, checker {kind, eps?, note?}, judgedBy, tests:
+[{name, sample, input, answer, note}], files: [{name, type, data}] }`.
+
+Refusals are `{detail}`: 401, 404, 409, 413 "the project is over 8 MB",
+422 for a document key that does not parse, a bad file, or more than 60
+tests.
+
+### Rules (`rules/`)
+Straight ports, same messages:
+`whole`, `bound_map`, `name_list`, `repeat_at`, `base_name`;
+`verify_bounds`, `verify_format`, `verify_sums`, `verify_facts`;
+`validate(input, format, bounds, sums) -> Validation`, which also returns
+the parsed values field by field (`Parsed`) for the typed validator;
+`is_starter(kind, code)` against the frames in `frontend/data/labs.json`,
+which is copied into the image at build time and read with
+`include_str!`; `review(doc, files, refs) -> Vec<Section>` with "files done"
+meaning every picture the statement places is in Files; `picture_refs(text,
+mode)` with the markdown `![alt](name)` and LaTeX `\includegraphics{name}`
+patterns of `lib/markdown.ts` and `lib/latex.ts`.
+
+`readiness(project, builds)` is `review` plus, for every test: built, not
+stale, valid, verdict AC; plus at least one sample.
+
+### Programs (`programs.rs`)
+`wrap(kind, lang, code, params) -> String`:
+- generator: reads a `u64` seed from stdin, makes `Rng`, calls
+  `generate`. `Rng` has the toolkit's calls in each language (`next`,
+  `pick`, `shuffle`, `perm`, `word`; Python subclasses `random.Random` and
+  adds `perm`, `word`). C++, Java and Rust use splitmix64.
+- validator, untyped: stdin as lines (trailing `\r` and trailing empty lines
+  dropped); exit 0 if `valid(lines)`, 1 if not.
+- validator, typed: stdin is `K` then, per call, each parameter in order:
+  an int is one token; ints are a length, then the values; a grid is rows,
+  cols, then the values; text is one token. Calls `valid` once, or
+  `validCase` `K` times. Exit 1 at the first false.
+- checker: reads `input.txt`, `answer.txt`, `output.txt` from its working
+  directory as lines; exit 0 if `check`, 1 if not.
+`params(format)` is `validatorParams` from `lib/labs/programs.ts`.
+`stream(parsed, format) -> String` writes the typed validator's stdin.
+`seed(test_id) -> u64` is FNV-1a of the id.
+
+### Fingerprint
+`sha256` over the canonical JSON of: the test (minus `note`, `sample`),
+`format`, `bounds`, `sums`, `validator`, `solution`, `checker`,
+`meta.timeMs`, `meta.memoryMb`. Stale when it differs from the build row.
+
+### Build (`build.rs`)
+`start(project, tests?)` inserts or resets `runs`, then spawns:
+1. **generate**: script tests grouped by `(lang, code)`, one `execute` per
+   group with every test's seed; written tests take their input as typed.
+   A compile error marks the group's tests "the test script does not
+   compile" with the message. A run that does not exit 0 marks its test with
+   how it ended.
+2. **validate**: `validate()` in process; then, if `validator.on`, one
+   `execute` of the wrapped validator over the valid tests.
+3. **answer**: one `execute` of the solution, under the project's limits.
+   Tests answered by the solution take its stdout; others take `expected`.
+   Skipped with "no reference solution yet" while the solution is the
+   starter.
+4. **judge**: one `submit` of the solution with every test that has an
+   answer and the project's `judgedBy`. Verdicts and messages land per test.
+Each step writes rows as results arrive and bumps `done`. More than 64 MB of
+inputs and answers stops the build with "the tests come to more than 64 MB".
+
+`judgedBy` is the judge's checker: builtin `wcmp` → `tokens`, `ncmp` →
+`ints`, `yesno` → `yesno`, `fcmp` → `exact`, `rcmpN` → `float` with its
+`eps`; custom → `{kind: custom, language, source: wrap(checker…)}`.
+
+### Judge client (`judge.rs`)
+`execute(lang, source, time_ms, memory_mb, runs) -> Execution` and
+`submit(…) -> Solution`. POST, then GET every 150 ms, for up to 10 minutes.
+Transport failure is "the judge is not running; try again shortly".
+
+## judge (`judge/`)
+- `model.rs`: `CheckerKind` gains `Ints`, `Yesno`, `Float`, `Custom`;
+  `CheckerSpec { kind, eps: Option<f64>, language: Option<Lang>, source:
+  Option<String> }`. `Execute { language, source, timeMs, memoryMb, runs:
+  [{id, input}] }`. `Execution { id, status, compile: Option<String>, runs:
+  [{id, outcome: ok|tle|mle|re|ole, exit, ms, memoryKb, stdout, stderr}] }`.
+- `validate.rs`: `float` needs `0 < eps < 1`; `custom` needs a language and a
+  source of at most 256 KB. `validate_execute`: source at most 256 KB, 1 to
+  100 runs, inputs at most 64 MB.
+- `checker.rs`: `ints` compares tokens as `i64` (a token that is not one is
+  WA); `yesno` compares one token each, case-insensitively, and both must be
+  yes or no; `float` accepts `|a − b| ≤ eps·max(1, |b|)`, and otherwise
+  compares tokens.
+- `worker.rs`: a job is `Submit` or `Execute`. A custom checker is
+  compiled into `{dir}/checker` and sealed before the first test. A failure
+  is `Broken("the checker does not compile: …")`. After each clean run, the
+  three files are written into the checker's directory (root's, readable by
+  the worker's group), the checker is run there with `Limits::for_test(10000,
+  1024)`, and the files are removed. Exit 0 is AC, 1 is WA, anything else is
+  RE "the checker failed: …".
+  An execution compiles once and runs each input with its limits, keeping
+  stdout whole until the execution has kept 64 MB, past which a run is `ole`.
+- `api.rs`: `POST /executions`, `GET /executions/{id}`. A done execution is
+  removed when read. `Store` becomes generic over what it keeps.
+
+## api (`backend/`)
+### Migration 0008
+- `problems`: `source text not null default 'seed'`, `project_id text null`
+  (unique), `approved bool not null default true`, `judged_by jsonb null`.
+- `problem_files`: `problem_id` (fk, cascade), `name`, `type`, `data
+  bytea`. Primary key `(problem_id, name)`.
+
+### Settings
+`labs_url` (`LABS_URL`, `http://127.0.0.1:8091`), `labs_key` (`LABS_KEY`,
+`dev-labs-key`).
+
+### Gateway (`app/api/labs.py`, `app/services/labs.py`)
+`labs.forward(method, path, query, body, content_type, member) -> Response`:
+- `/labs/{path:path}` for GET, POST, PATCH, PUT, DELETE; member only;
+- headers sent are only `X-Labs-Key`, `X-Labs-User`, and `content-type`;
+- `package` and `published` are not forwarded (404);
+- labs unreachable → 503 "the labs service is not running; try again
+  shortly";
+- the status, body and `content-type` come back as they are.
+
+### Publishing (`app/services/publishing.py`)
+`publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:
+1. `labs.internal("GET", f"/projects/{id}/package", member)`; its 404/409
+   pass through.
+2. `doc` is checked: each of `statement, input, output, notes` a list of
+   blocks, `origin` a list of spans, `constraints` a list of strings, 2 MB at
+   most in all. An `img` block whose name is not among the package's files is
+   422 "the statement places {name}, which is not in Files". Each `img`'s
+   `src` becomes `/api/problems/{code}/files/{name}`.
+3. In one transaction: the problem with `project_id` (new code
+   `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
+   `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
+4. `labs.internal("PUT", f"/projects/{id}/published", {code})`.
+`unpublish(db, member, project_id)` checks ownership through the package's
+`owner` (via `GET /projects/{id}` role), deletes the problem, and calls
+`DELETE …/published`.
+
+Routes: `POST /labs/projects/{id}/publish`, `DELETE
+/labs/projects/{id}/publish`, both declared before the gateway.
+
+### Problems
+- `ProblemOut` and `FullProblemOut` gain `approved: bool`.
+- `PUT /problems/{code}/approval {approved}`: operator only, else 403
+  "only an operator can approve problems". Answers `ProblemOut`.
+- `GET /problems/{code}/files/{name}`: the bytes, cached for a day.
+- `load_seed` deletes and upserts only `source='seed'` problems, and refuses
+  a seed code a Labs problem holds (409).
+- `judging._terms` sends `judged_by` when set; otherwise `{kind}` from
+  `checker` for `exact`/`tokens`. Other kinds without `judged_by` keep the
+  old refusal.
+
+## web (`frontend/`)
+- `lib/api.ts` gains `labs.*` calls for every endpoint above.
+- `lib/projects/store.ts`, same exports, now API-backed:
+  - `useProjects(): {items, state}` (`state` loading, ready, failed);
+  - `useProject(id): {project, state}`;
+  - `patchProject(id, patch)` applies locally at once, merges the patch into
+    a pending one, and saves 400 ms after the last edit; `useSaveState(id)`
+    gives `saved`, `saving`, or `{failed: reason}`, and a failed save is
+    retried with the next edit;
+  - `createProject`, `duplicateProject`, `removeProject`, `attachFile`,
+    `detachFile` are async;
+  - `flush(id)` saves at once (before a build or publish).
+- `lib/projects/build.ts`: `useBuild(id)`, polling every 600 ms while
+  `running`; `startBuild(id, tests?)` flushes, then posts.
+- `lib/projects/rules.ts`: `testInput`, `filledSamples`, `review`,
+  `progress`, `toProblem` take the build's `TestBuild` map, for inputs and
+  answers. `generated` leaves `Test`.
+- `lib/projects/publish.ts`: `publish(project, builds, me)` flushes, renders
+  `toProblem`, and posts `{doc}`.
+- `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
+  shows the save state and the publish control; `PublishDialog` (new, from
+  `Dialog`, `Verify`, `DefList`); `TestsTab`, `TestRow`, `SolutionTab`,
+  `CheckerTab` read `useBuild`.
+- `ProblemTable`: `show` in the URL (`all`, or absent for approved);
+  `ProblemRow` and `ProblemHead` mark unreviewed; `ProblemView` gives
+  operators the approved `ToggleChip`.
+- `app/labs/[[...rest]]/page.tsx` renders `Labs`. The "TBD in other phases"
+  header comes off the files now in use. `/setter` and `/problemset/new`
+  stay as redirects.
+
+## Containers
+`compose.yaml` gains `labs` (build `./labs` with `frontend/data/labs.json`
+in its context, `DATABASE_URL` from `db`, `JUDGE_URL`, `LABS_KEY`; loopback
+port `LABS_PORT` 8091), and `api` gains `LABS_URL` and `LABS_KEY`. In
+development, `labs` reaches the host's database through
+`host.docker.internal`.
