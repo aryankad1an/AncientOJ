@@ -11,9 +11,10 @@ import {
   Field,
   FilterBar,
   FormRow,
+  Segmented,
   SelectField,
   TextArea,
-  ToggleChip,
+  TextButton,
   VerdictMark,
   useFileSource,
 } from "./ui";
@@ -36,6 +37,10 @@ const OFFERED = LANGUAGES.filter((l) => JUDGED.includes(l.id));
 /** The checkers the judge has; a problem with another is read, not judged. */
 const CHECKED = ["exact", "tokens"];
 
+/** What a run is fed. Submitting always uses every stored test. */
+const INPUTS = ["samples", "custom"] as const;
+type Input = (typeof INPUTS)[number];
+
 /** The editor pane. Text and verdicts live in `lib/solution`; this is the controls. */
 export function Workbench({
   problem,
@@ -48,7 +53,7 @@ export function Workbench({
   /** a file arrived; the page may want to reveal this pane */
   onFileLoaded?: () => void;
 }) {
-  const [useCustom, setUseCustom] = useState(false);
+  const [input, setInput] = useState<Input>("samples");
   const [custom, setCustom] = useState("");
   const [sheet, setSheet] = useState(false);
   const [sheetH, setSheetH] = useState(48);
@@ -57,7 +62,7 @@ export function Workbench({
   const judge = useJudgeRunner({
     problemCode: problem.code,
     samples: problem.samples,
-    customInput: useCustom ? custom : null,
+    customInput: input === "custom" ? custom : null,
   });
 
   const { language, source } = solution;
@@ -99,26 +104,32 @@ export function Workbench({
     judge.clearError();
   };
 
+  const blocked = busy !== null || !judgeable;
+
   return (
     <div className="wb">
+      {/* the top is the source: what it is written in and where it came from */}
       <FilterBar
         end={
           <>
-            <BarButton
-              onClick={() => send("run", source, language.id)}
-              disabled={busy !== null || !judgeable}
-              title={why ?? "⌘↵"}
-            >
-              {busy === "run" ? "running…" : useCustom ? "run input" : "run samples"}
-            </BarButton>
-            <BarButton
-              on
-              onClick={() => send("submit", source, language.id)}
-              disabled={busy !== null || !judgeable}
-              title={why ?? "⇧⌘↵"}
-            >
-              {busy === "submit" ? "judging…" : "submit"}
-            </BarButton>
+            <TextButton onClick={() => file.pick("load")}>upload</TextButton>
+            <TextButton onClick={() => file.pick("submit")} disabled={blocked}>
+              submit file
+            </TextButton>
+            {/* what was written is asked about first; an untouched template just resets */}
+            {solution.dirty ? (
+              <ConfirmButton
+                quiet
+                onConfirm={reset}
+                question="Start again from the template?"
+                detail="The code in the editor goes. This cannot be undone."
+                confirm="discard"
+              >
+                template
+              </ConfirmButton>
+            ) : (
+              <TextButton onClick={reset}>template</TextButton>
+            )}
           </>
         }
       >
@@ -131,103 +142,102 @@ export function Workbench({
             allowNone={false}
           />
         </Field>
-        <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
-          upload
-        </BarButton>
-        <BarButton
-          onClick={() => file.pick("submit")}
-          disabled={busy !== null || !judgeable}
-          title={why ?? "choose a file and submit it"}
-        >
-          submit file
-        </BarButton>
-        {/* what was written is asked about first; an untouched template just resets */}
-        {solution.dirty ? (
-          <ConfirmButton
-            onConfirm={reset}
-            question="Start again from the template?"
-            detail="The code in the editor goes. This cannot be undone."
-            confirm="discard"
-          >
-            template
-          </ConfirmButton>
-        ) : (
-          <BarButton onClick={reset}>template</BarButton>
-        )}
-        <ToggleChip on={useCustom} onChange={setUseCustom}>
-          {useCustom ? "hide custom input" : "custom input"}
-        </ToggleChip>
-        {solution.filename && <span className="mono dim wb__file">{solution.filename}</span>}
+        {solution.filename && <span className="mono dim wb__file bar__name">{solution.filename}</span>}
       </FilterBar>
 
       {file.input}
 
-      <div className="wb__edit">
-        <CodeEditor
-          value={source}
-          onChange={solution.setSource}
+      {/* the results rise over this and stop at the foot, so run and submit stay in reach */}
+      <div className="wb__body">
+        <div className="wb__edit">
+          <CodeEditor
+            value={source}
+            onChange={solution.setSource}
+            language={language}
+            onRun={() => send("run", source, language.id)}
+            onSubmit={() => send("submit", source, language.id)}
+            ariaLabel={`Solution to ${problem.title}`}
+          />
+        </div>
+
+        {input === "custom" && (
+          <div className="wb__custom">
+            <FormRow label="custom input">
+              <TextArea
+                variant="mono"
+                rows={3}
+                value={custom}
+                placeholder={problem.samples[0]?.input ?? ""}
+                onChange={setCustom}
+              />
+            </FormRow>
+          </div>
+        )}
+
+        <ResultsSheet
+          open={sheet}
+          onClose={() => setSheet(false)}
+          height={sheetH}
+          onHeight={setSheetH}
+          verdict={latest}
+          run={judge.run}
+          submissions={judge.submissions}
+          busy={busy}
+          error={judge.error ?? file.error}
           language={language}
-          onRun={() => send("run", source, language.id)}
-          onSubmit={() => send("submit", source, language.id)}
-          ariaLabel={`Solution to ${problem.title}`}
         />
       </div>
 
-      {useCustom && (
-        <div className="wb__custom">
-          <FormRow label="custom input">
-            <TextArea
-              variant="mono"
-              rows={3}
-              value={custom}
-              placeholder={problem.samples[0]?.input ?? ""}
-              onChange={setCustom}
-            />
-          </FormRow>
-        </div>
-      )}
-
-      {/* one line, never a scroller — the detail is a keypress away */}
-      <button
-        type="button"
-        className="wb__status"
-        onClick={() => setSheet((o) => !o)}
-        aria-expanded={sheet}
-      >
-        <span className="mono dim">results</span>
-        {busy ? (
-          <span className="mono dim wb__wait">
-            {busy === "run" ? "running…" : "judging…"}
-          </span>
-        ) : latest ? (
-          <VerdictMark code={latest} full />
-        ) : (
-          <span className="mono dim">{why ?? "not run yet"}</span>
-        )}
-        <span className="wb__status-end">
-          {judge.submissions.length > 0 && (
-            <span className="mono dim">
-              {judge.submissions.length} submission{judge.submissions.length === 1 ? "" : "s"}
+      {/* the foot is what is done with it, beside where the answer appears */}
+      <div className="wb__foot">
+        {/* one line, never a scroller — the detail is a keypress away */}
+        <button
+          type="button"
+          className="wb__status"
+          onClick={() => setSheet((o) => !o)}
+          aria-expanded={sheet}
+        >
+          <span className="mono dim">results</span>
+          {busy ? (
+            <span className="mono dim wb__wait">
+              {busy === "run" ? "running…" : "judging…"}
             </span>
+          ) : latest ? (
+            <VerdictMark code={latest} full />
+          ) : (
+            <span className="mono dim">{why ?? "not run yet"}</span>
           )}
-          <span className="mono dim" aria-hidden>
-            {sheet ? "▾" : "▴"}
+          <span className="wb__status-end">
+            {judge.submissions.length > 0 && (
+              <span className="mono dim">
+                {judge.submissions.length} submission{judge.submissions.length === 1 ? "" : "s"}
+              </span>
+            )}
+            <span className="mono dim" aria-hidden>
+              {sheet ? "▾" : "▴"}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
 
-      <ResultsSheet
-        open={sheet}
-        onClose={() => setSheet(false)}
-        height={sheetH}
-        onHeight={setSheetH}
-        verdict={latest}
-        run={judge.run}
-        submissions={judge.submissions}
-        busy={busy}
-        error={judge.error ?? file.error}
-        language={language}
-      />
+        <div className="wb__acts">
+          <Segmented options={INPUTS} value={input} onChange={setInput} />
+          <BarButton
+            onClick={() => send("run", source, language.id)}
+            disabled={blocked}
+            title={why ?? "⌘↵"}
+          >
+            run
+          </BarButton>
+          <BarButton
+            on
+            onClick={() => send("submit", source, language.id)}
+            disabled={blocked}
+            title={why ?? "⇧⌘↵"}
+          >
+            submit
+          </BarButton>
+        </div>
+      </div>
 
       <DropZones on={file.dragging}>
         <DropZone

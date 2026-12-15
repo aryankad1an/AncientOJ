@@ -2031,9 +2031,14 @@ pre.pipe__out {
   overscroll-behavior: contain;
 }
 
-.wb .bar { border-bottom: 1px solid var(--line-2); }
-
-/* see .plain */
+/* the editor and what opens over it: the results sheet is placed against this, not the pane */
+.wb__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 .wb__edit { position: relative; flex: 1 1 auto; min-height: 200px; }
 
@@ -2803,14 +2808,34 @@ pre.pipe__out {
    RESULTS SHEET
    ========================================================== */
 
-.wb__status {
+/*
+ * The foot: the results line, then what to run. The line gives way first; on a
+ * phone the actions take a row of their own under it, still at the right.
+ */
+.wb__foot {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border-top: 1px solid var(--line-2);
+  background: var(--paper);
+}
+
+.wb__acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 7px var(--gut) 7px 0;
+}
+
+.wb__status {
+  flex: 1 1 16rem;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 14px;
-  width: 100%;
   padding: 8px var(--gut);
-  border-top: 1px solid var(--line-2);
   background: var(--paper);
   text-align: left;
   transition: background 160ms var(--ease);

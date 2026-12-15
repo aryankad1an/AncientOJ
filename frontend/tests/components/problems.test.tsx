@@ -44,7 +44,7 @@ describe("the workbench", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     render(<Workbench problem={problem({ checker: { kind: "float", eps: "1e-6" } })} />);
-    expect(screen.getByRole("button", { name: "run samples" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "run" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();
     expect(screen.getByText("this problem's checker is not on the judge yet")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
