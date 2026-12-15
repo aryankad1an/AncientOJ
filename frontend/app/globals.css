@@ -1994,12 +1994,6 @@ pre.pipe__out {
 
 /* ---------- STATEMENT ---------- */
 
-/* Left-aligned, and at a reading width: a wide page keeps its empty right
-   rather than drawing rules across it. */
-.pst {
-  max-width: calc(46rem + 2 * var(--gut));
-}
-
 .pst > .block { padding-block: 22px 26px; }
 
 .phead { max-width: 74ch; }
