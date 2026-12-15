@@ -35,7 +35,7 @@ Refusals:
   `archive_handle`. One that is missing is made from `seed/people.json`, with no
   password. Refusals: 422 when they are not in that file; 409 when somebody
   else's account has the handle.
-- `problems.load_seed(db) -> int` calls `setters` first, then upserts by code, replaces the samples, and
+- `problems.load_seed(db) -> int` calls `setters` first, deletes the problems the seed no longer has, then upserts by code, replaces the samples, and
   keeps any tests that are not samples.
 - `problems.add_tests(db, code, folder) -> int` appends `*.in` files paired
   with `*.ans`, in name order, as tests that are not samples.

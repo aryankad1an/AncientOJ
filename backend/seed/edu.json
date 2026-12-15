@@ -640,8 +640,7 @@
       "learners": 5631,
       "needs": [],
       "problems": [
-        "AOJ-P002",
-        "AOJ-P053"
+        "AOJ-P002"
       ]
     },
     {
@@ -652,11 +651,7 @@
       "section": "basics-learn-a-language",
       "learners": 5373,
       "needs": [],
-      "problems": [
-        "AOJ-P043",
-        "AOJ-P014",
-        "AOJ-P033"
-      ]
+      "problems": []
     },
     {
       "id": "7-functions",
@@ -676,9 +671,7 @@
       "section": "basics-learn-a-language",
       "learners": 4744,
       "needs": [],
-      "problems": [
-        "AOJ-P063"
-      ]
+      "problems": []
     },
     {
       "id": "9-strings",
@@ -688,9 +681,7 @@
       "section": "basics-learn-a-language",
       "learners": 4581,
       "needs": [],
-      "problems": [
-        "AOJ-P015"
-      ]
+      "problems": []
     },
     {
       "id": "10-pointers-and-references",
@@ -730,9 +721,7 @@
       "section": "basics-bitwise-thinking",
       "learners": 2620,
       "needs": [],
-      "problems": [
-        "AOJ-P036"
-      ]
+      "problems": []
     },
     {
       "id": "14-big-o-notation-and-time-and-space-complexity-analysis",
@@ -797,9 +786,7 @@
       "section": "basics-complexity-analysis",
       "learners": 3037,
       "needs": [],
-      "problems": [
-        "AOJ-P007"
-      ]
+      "problems": []
     },
     {
       "id": "16-recursion",
@@ -829,9 +816,7 @@
       "section": "basics-very-basic-math",
       "learners": 1947,
       "needs": [],
-      "problems": [
-        "AOJ-P048"
-      ]
+      "problems": []
     },
     {
       "id": "19-harmonic-number",
@@ -841,9 +826,7 @@
       "section": "basics-very-basic-math",
       "learners": 1497,
       "needs": [],
-      "problems": [
-        "AOJ-P041"
-      ]
+      "problems": []
     },
     {
       "id": "20-prefix-sum",
@@ -853,10 +836,7 @@
       "section": "basics-range-queries-without-updates",
       "learners": 1897,
       "needs": [],
-      "problems": [
-        "AOJ-P018",
-        "AOJ-P031"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -891,9 +871,7 @@
       "section": "basics-range-queries-without-updates",
       "learners": 1752,
       "needs": [],
-      "problems": [
-        "AOJ-P055"
-      ]
+      "problems": []
     },
     {
       "id": "22-intro-to-stl-containers-and-iterators",
@@ -993,10 +971,7 @@
       "section": "basics-standard-template-library-stl",
       "learners": 1582,
       "needs": [],
-      "problems": [
-        "AOJ-P063",
-        "AOJ-P022"
-      ]
+      "problems": []
     },
     {
       "id": "30-map-and-unordered-map",
@@ -1006,10 +981,7 @@
       "section": "basics-standard-template-library-stl",
       "learners": 1543,
       "needs": [],
-      "problems": [
-        "AOJ-P018",
-        "AOJ-P055"
-      ]
+      "problems": []
     },
     {
       "id": "31-bitset",
@@ -1041,12 +1013,7 @@
       "needs": [
         "555-invariants-and-monovariants"
       ],
-      "problems": [
-        "AOJ-P059",
-        "AOJ-P017",
-        "AOJ-P056",
-        "AOJ-P012"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1080,11 +1047,7 @@
       "needs": [
         "555-invariants-and-monovariants"
       ],
-      "problems": [
-        "AOJ-P064",
-        "AOJ-P035",
-        "AOJ-P056"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1152,9 +1115,7 @@
       "section": "basics-basic-sorting-algorithms",
       "learners": 1180,
       "needs": [],
-      "problems": [
-        "AOJ-P007"
-      ]
+      "problems": []
     },
     {
       "id": "40-quick-sort",
@@ -1186,10 +1147,7 @@
       "needs": [
         "14-big-o-notation-and-time-and-space-complexity-analysis"
       ],
-      "problems": [
-        "AOJ-P060",
-        "AOJ-P006"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1228,9 +1186,7 @@
       "learners": 886,
       "needs": [],
       "problems": [
-        "AOJ-P005",
-        "AOJ-P023",
-        "AOJ-P051"
+        "AOJ-P005"
       ]
     },
     {
@@ -1242,7 +1198,6 @@
       "learners": 781,
       "needs": [],
       "problems": [
-        "AOJ-P054",
         "AOJ-P004"
       ]
     },
@@ -1316,9 +1271,7 @@
       "needs": [
         "242-sieve-prime-factorization-and-divisors"
       ],
-      "problems": [
-        "AOJ-P045"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1395,10 +1348,7 @@
       "needs": [
         "70-bit-fenwick-tree"
       ],
-      "problems": [
-        "AOJ-P037",
-        "AOJ-P007"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1496,9 +1446,7 @@
       "section": "data-structures-segment-tree",
       "learners": 96,
       "needs": [],
-      "problems": [
-        "AOJ-P037"
-      ]
+      "problems": []
     },
     {
       "id": "66-segment-tree-merging",
@@ -1550,10 +1498,7 @@
       "needs": [
         "20-prefix-sum"
       ],
-      "problems": [
-        "AOJ-P007",
-        "AOJ-P038"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1684,10 +1629,7 @@
       "needs": [
         "124-monotonic-stack-all-nearest-smaller-values"
       ],
-      "problems": [
-        "AOJ-P013",
-        "AOJ-P029"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -1715,9 +1657,7 @@
       "section": "data-structures-disjoint-set-union-dsu",
       "learners": 237,
       "needs": [],
-      "problems": [
-        "AOJ-P039"
-      ]
+      "problems": []
     },
     {
       "id": "82-reachability-tree-kruskal-reconstruction-tree",
@@ -1837,9 +1777,7 @@
       "section": "data-structures-square-root-decomposition",
       "learners": 364,
       "needs": [],
-      "problems": [
-        "AOJ-P038"
-      ]
+      "problems": []
     },
     {
       "id": "94-rollback-mo-and-mo-s-with-dsu",
@@ -2059,9 +1997,7 @@
       "section": "data-structures-policy-based-data-structures",
       "learners": 204,
       "needs": [],
-      "problems": [
-        "AOJ-P018"
-      ]
+      "problems": []
     },
     {
       "id": "116-wavelet-tree",
@@ -2081,9 +2017,7 @@
       "section": "data-structures-more-tree-data-structures",
       "learners": 35,
       "needs": [],
-      "problems": [
-        "AOJ-P061"
-      ]
+      "problems": []
     },
     {
       "id": "118-k-dimensional-tree-kd-tree",
@@ -2133,9 +2067,7 @@
       "section": "data-structures-dynamic-connectivity",
       "learners": 102,
       "needs": [],
-      "problems": [
-        "AOJ-P039"
-      ]
+      "problems": []
     },
     {
       "id": "123-dynamic-connectivity-problem-online-hdlt-algorithm",
@@ -2157,10 +2089,7 @@
       "needs": [
         "14-big-o-notation-and-time-and-space-complexity-analysis"
       ],
-      "problems": [
-        "AOJ-P026",
-        "AOJ-P061"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -2288,10 +2217,7 @@
       "section": "data-structures-techniques",
       "learners": 129,
       "needs": [],
-      "problems": [
-        "AOJ-P038",
-        "AOJ-P013"
-      ]
+      "problems": []
     },
     {
       "id": "134-static-to-dynamic-trick-log-decomposition",
@@ -2403,9 +2329,7 @@
       "needs": [
         "555-invariants-and-monovariants"
       ],
-      "problems": [
-        "AOJ-P027"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -2486,9 +2410,7 @@
       "section": "graph-theory-graph-traversal",
       "learners": 559,
       "needs": [],
-      "problems": [
-        "AOJ-P027"
-      ]
+      "problems": []
     },
     {
       "id": "144-euler-tour-technique",
@@ -2521,9 +2443,7 @@
         "139-depth-first-search-dfs",
         "57-segment-tree-point-update-range-query"
       ],
-      "problems": [
-        "AOJ-P040"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -2602,9 +2522,7 @@
       "section": "graph-theory-graph-connectivity",
       "learners": 276,
       "needs": [],
-      "problems": [
-        "AOJ-P009"
-      ]
+      "problems": []
     },
     {
       "id": "151-online-articulation-bridges",
@@ -2694,9 +2612,7 @@
       "section": "graph-theory-minimum-spanning-tree-mst",
       "learners": 451,
       "needs": [],
-      "problems": [
-        "AOJ-P029"
-      ]
+      "problems": []
     },
     {
       "id": "160-steiner-tree-problem",
@@ -2789,10 +2705,7 @@
         "140-breadth-first-search-bfs",
         "27-priority-queue-heap"
       ],
-      "problems": [
-        "AOJ-P062",
-        "AOJ-P019"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -2991,10 +2904,7 @@
       "section": "graph-theory-more-tree-stuff",
       "learners": 158,
       "needs": [],
-      "problems": [
-        "AOJ-P028",
-        "AOJ-P027"
-      ]
+      "problems": []
     },
     {
       "id": "186-union-of-two-paths-on-a-tree",
@@ -3297,9 +3207,7 @@
         "140-breadth-first-search-bfs",
         "168-dijkstra-s-algorithm"
       ],
-      "problems": [
-        "AOJ-P068"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -3349,9 +3257,7 @@
       "section": "graph-theory-flow-and-min-cut",
       "learners": 87,
       "needs": [],
-      "problems": [
-        "AOJ-P068"
-      ]
+      "problems": []
     },
     {
       "id": "217-min-cost-max-flow-with-negative-cycles",
@@ -3773,9 +3679,7 @@
       "section": "number-theory-multiplicative-functions",
       "learners": 270,
       "needs": [],
-      "problems": [
-        "AOJ-P052"
-      ]
+      "problems": []
     },
     {
       "id": "257-power-tower-generalized-euler-theorem",
@@ -3845,9 +3749,7 @@
       "section": "number-theory-euclidean-algorithm",
       "learners": 241,
       "needs": [],
-      "problems": [
-        "AOJ-P048"
-      ]
+      "problems": []
     },
     {
       "id": "264-bezout-s-identity",
@@ -3889,9 +3791,7 @@
       "needs": [
         "52-fermat-s-little-theorem-and-modular-inverse"
       ],
-      "problems": [
-        "AOJ-P048"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -4109,9 +4009,7 @@
       "section": "number-theory-floor-sum",
       "learners": 121,
       "needs": [],
-      "problems": [
-        "AOJ-P041"
-      ]
+      "problems": []
     },
     {
       "id": "288-floor-sum-and-mod-sum-of-arithmetic-progression",
@@ -4501,9 +4399,7 @@
       "section": "math-convolution",
       "learners": 128,
       "needs": [],
-      "problems": [
-        "AOJ-P049"
-      ]
+      "problems": []
     },
     {
       "id": "327-number-theoretic-transform-ntt",
@@ -4513,9 +4409,7 @@
       "section": "math-convolution",
       "learners": 91,
       "needs": [],
-      "problems": [
-        "AOJ-P049"
-      ]
+      "problems": []
     },
     {
       "id": "328-2d-fft-ntt",
@@ -4795,9 +4689,7 @@
       "section": "math-matrices",
       "learners": 231,
       "needs": [],
-      "problems": [
-        "AOJ-P058"
-      ]
+      "problems": []
     },
     {
       "id": "356-permanent-of-a-matrix",
@@ -5177,10 +5069,7 @@
       "section": "math-probabilities-and-expected-values",
       "learners": 152,
       "needs": [],
-      "problems": [
-        "AOJ-P047",
-        "AOJ-P030"
-      ]
+      "problems": []
     },
     {
       "id": "394-expected-value-powers-technique",
@@ -5312,9 +5201,7 @@
       "needs": [
         "555-invariants-and-monovariants"
       ],
-      "problems": [
-        "AOJ-P065"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -5453,9 +5340,7 @@
       "section": "strings-suffix-structures",
       "learners": 148,
       "needs": [],
-      "problems": [
-        "AOJ-P067"
-      ]
+      "problems": []
     },
     {
       "id": "417-isomorphic-suffix-array",
@@ -5488,9 +5373,7 @@
         "406-knuth-morris-pratt-kmp-and-prefix-automaton",
         "410-string-hashing"
       ],
-      "problems": [
-        "AOJ-P067"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -5638,9 +5521,7 @@
       "section": "strings-miscellaneous",
       "learners": 136,
       "needs": [],
-      "problems": [
-        "AOJ-P034"
-      ]
+      "problems": []
     },
     {
       "id": "433-expression-parsing",
@@ -5692,10 +5573,7 @@
       "needs": [
         "555-invariants-and-monovariants"
       ],
-      "problems": [
-        "AOJ-P045",
-        "AOJ-P008"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -5745,9 +5623,7 @@
       "needs": [
         "437-knapsack-and-basic-dynamic-programming"
       ],
-      "problems": [
-        "AOJ-P045"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -5784,9 +5660,7 @@
       "needs": [
         "437-knapsack-and-basic-dynamic-programming"
       ],
-      "problems": [
-        "AOJ-P020"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -5916,9 +5790,7 @@
       "needs": [
         "437-knapsack-and-basic-dynamic-programming"
       ],
-      "problems": [
-        "AOJ-P057"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -6043,9 +5915,7 @@
       "section": "dynamic-programming-classic-dp",
       "learners": 312,
       "needs": [],
-      "problems": [
-        "AOJ-P046"
-      ]
+      "problems": []
     },
     {
       "id": "461-interval-dp-matrix-chain-multiplication",
@@ -6065,9 +5935,7 @@
       "section": "dynamic-programming-classic-dp",
       "learners": 238,
       "needs": [],
-      "problems": [
-        "AOJ-P069"
-      ]
+      "problems": []
     },
     {
       "id": "463-dp-on-trees-and-dags",
@@ -6077,9 +5945,7 @@
       "section": "dynamic-programming-dp-on-different-structures",
       "learners": 206,
       "needs": [],
-      "problems": [
-        "AOJ-P028"
-      ]
+      "problems": []
     },
     {
       "id": "464-dp-over-divisors",
@@ -6249,10 +6115,7 @@
       "section": "geometry-geometry-2d",
       "learners": 131,
       "needs": [],
-      "problems": [
-        "AOJ-P032",
-        "AOJ-P042"
-      ]
+      "problems": []
     },
     {
       "id": "481-lines-segments-rays-distances-projections-and-reflections",
@@ -6342,9 +6205,7 @@
       "section": "geometry-geometry-2d",
       "learners": 96,
       "needs": [],
-      "problems": [
-        "AOJ-P042"
-      ]
+      "problems": []
     },
     {
       "id": "490-point-in-convex-polygon-in-log-n",
@@ -6364,9 +6225,7 @@
       "section": "geometry-geometry-2d",
       "learners": 18,
       "needs": [],
-      "problems": [
-        "AOJ-P032"
-      ]
+      "problems": []
     },
     {
       "id": "492-extreme-vertex",
@@ -6396,9 +6255,7 @@
       "section": "geometry-geometry-2d",
       "learners": 41,
       "needs": [],
-      "problems": [
-        "AOJ-P010"
-      ]
+      "problems": []
     },
     {
       "id": "495-polygon-line-intersection-and-polygon-cutting",
@@ -6828,9 +6685,7 @@
       "section": "miscellaneous-greedy-algorithms",
       "learners": 86,
       "needs": [],
-      "problems": [
-        "AOJ-P051"
-      ]
+      "problems": []
     },
     {
       "id": "538-ternary-search",
@@ -6880,9 +6735,7 @@
       "section": "miscellaneous-interactive-problems",
       "learners": 165,
       "needs": [],
-      "problems": [
-        "AOJ-P066"
-      ]
+      "problems": []
     },
     {
       "id": "543-interactive-problems-on-centroids",
@@ -7017,8 +6870,7 @@
         "14-big-o-notation-and-time-and-space-complexity-analysis"
       ],
       "problems": [
-        "AOJ-P003",
-        "AOJ-P024"
+        "AOJ-P003"
       ],
       "body": [
         {
@@ -7173,7 +7025,6 @@
       "learners": 127,
       "needs": [],
       "problems": [
-        "AOJ-P007",
         "AOJ-P003"
       ]
     },

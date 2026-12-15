@@ -38,7 +38,7 @@ test. That is also how the judge gets tried out.
   getting a verdict.
 
 ### Tests
-- T1. An operator loads the sample problems, and adds tests to one from a
+- T1. An operator loads the sample problems (a problem taken out of them goes from the site too), and adds tests to one from a
   folder of `name.in` and `name.ans` files. A problem's tests are numbered
   in the order they were added.
 - T2. Whoever sets a problem, and whoever is credited beside them, always has an

@@ -4,12 +4,12 @@ import json
 
 import httpx
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.errors import Refusal
-from app.models.tables import User
+from app.models.tables import ProblemTest, User
 from app.services import judging, problems
 
 PEOPLE = {
@@ -88,6 +88,12 @@ def test_samples_become_tests_and_a_reload_keeps_tests_added_by_hand(seed, db, t
     assert stored(db, "AOJ-P001") == [
         (1, True, "1", "7 7"), (2, False, "2", "5 5"), (3, False, "10", "9 9"),
     ]
+
+
+def test_a_problem_the_seed_no_longer_has_goes_with_its_tests(seed, db, anon):
+    seed(**{"AOJ-P002": doc("AOJ-P002", "float")})
+    assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P002"]
+    assert db.scalar(select(func.count()).select_from(ProblemTest)) == 1
 
 
 def test_an_input_without_its_answer_adds_nothing(seed, db, tmp_path):

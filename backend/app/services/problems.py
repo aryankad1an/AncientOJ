@@ -147,11 +147,13 @@ def setters(db: Session, handles: set[str], seed: Path = SEED) -> dict[str, User
 
 
 def load_seed(db: Session, seed: Path = SEED) -> int:
-    """Puts `seed/problems.json` and `statements.json` in, again if they are there, and
-    whoever set them. Samples are replaced; tests added by hand stay, after them."""
+    """Makes the problemset what `seed/problems.json` and `statements.json` say, and
+    whoever set them an account. Samples are replaced; tests added by hand stay, after
+    them. A problem the seed no longer has goes, with its tests."""
     rows = json.loads((seed / "problems.json").read_text())
     docs = json.loads((seed / "statements.json").read_text())
     who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
+    db.execute(delete(Problem).where(Problem.code.not_in([r["code"] for r in rows])))
     for r in rows:
         d = docs[r["code"]]
         p = db.scalar(select(Problem).where(Problem.code == r["code"]))
