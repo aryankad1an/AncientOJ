@@ -27,7 +27,8 @@ import {
   type VerdictCode,
 } from "@/lib/content";
 import { JUDGED } from "@/lib/judge";
-import { useJudgeRunner, useSolutionDraft } from "@/lib/solution";
+import { useJudgeRunner } from "@/lib/runner";
+import { useSolutionDraft } from "@/lib/solution";
 
 export type Status = { verdict: VerdictCode | null; busy: boolean };
 
