@@ -62,13 +62,16 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
 
   return (
     <>
-      <FilterBar>
+      <FilterBar
+        end={
+          <BarButton onClick={() => setEdits({})} disabled={Object.keys(edits).length === 0}>
+            reset all
+          </BarButton>
+        }
+      >
         <Field label="Show">
           <Segmented options={names} value={shown} onChange={onShow} />
         </Field>
-        <BarButton onClick={() => setEdits({})} disabled={Object.keys(edits).length === 0}>
-          reset all
-        </BarButton>
       </FilterBar>
 
       <div className="syn ref">
