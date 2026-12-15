@@ -65,6 +65,9 @@ impl RunOutput {
 pub struct Execution {
     pub status: String,
     pub compile: Option<String>,
+    /// the judge itself failed
+    #[serde(default)]
+    pub broken: Option<String>,
     #[serde(default)]
     pub runs: Vec<RunOutput>,
 }
@@ -177,7 +180,11 @@ impl Judge {
             "runs": runs,
         });
         let id = self.post("/executions", &body).await?;
-        self.wait(&format!("/executions/{id}"), |e: &Execution| e.status == "done").await
+        let done = self.wait(&format!("/executions/{id}"), |e: &Execution| e.status == "done").await?;
+        match done.broken {
+            Some(why) => Err(Failed(why)),
+            None => Ok(done),
+        }
     }
 
     pub async fn submit(&self, language: &str, source: &str, time_ms: i64, memory_mb: i64, checker: &Value, tests: Vec<TestCase>) -> Result<Solution, Failed> {
