@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Templates } from "./Templates";
 import { DEFAULT_HEIGHT, ResultsSheet } from "./ResultsSheet";
 import {
@@ -15,6 +15,7 @@ import {
   Segmented,
   SelectField,
   TextArea,
+  TextButton,
   VerdictMark,
   useFileSource,
 } from "./ui";
@@ -150,31 +151,8 @@ export function Workbench({
         </div>
 
         {input === "custom" && !sheet && (
-          <div className="wb__custom" onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              send(e.shiftKey ? "submit" : "run", source, language.id);
-            }
-          }}>
-            <FormRow label="custom input">
-              <TextArea
-                variant="mono"
-                rows={3}
-                autoFocus
-                value={custom}
-                placeholder="Enter stdin here, or leave blank for empty input"
-                onChange={setCustom}
-              />
-            </FormRow>
-            <div className="wb__hint res__meta">
-              <span>Run shows output only. Submit checks all tests.</span>
-              {!custom && problem.samples.length > 0 && (
-                <button type="button" onClick={() => setCustom(problem.samples[0].input)}>
-                  Use sample 1
-                </button>
-              )}
-            </div>
-          </div>
+          <CustomInput value={custom} onChange={setCustom} sample={problem.samples[0]?.input}
+            onSend={(what) => send(what, source, language.id)} />
         )}
 
         <ResultsSheet
@@ -232,36 +210,26 @@ export function Workbench({
               setSheet(false);
             }}
           />
-          <div className="wb__action">
-            <BarButton
-              onClick={() => send("run", source, language.id)}
-              disabled={blocked || noSamples}
-              title={why ?? (noSamples ? "No samples available" : undefined)}
-            >
-              <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-                <path d="M2 1v10l9-5z" />
-              </svg>run
-            </BarButton>
-            {/* a key that cannot work is not offered; a busy one still is */}
-            {judgeable && !noSamples && (
-              <span className="wb__shortcut" aria-hidden><Keys keys={["mod", "Enter"]} /></span>
-            )}
-          </div>
-          <div className="wb__action">
-            <BarButton
-              on
-              onClick={() => send("submit", source, language.id)}
-              disabled={blocked}
-              title={why}
-            >
-              <svg aria-hidden width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" />
-              </svg>submit
-            </BarButton>
-            {judgeable && (
-              <span className="wb__shortcut" aria-hidden><Keys keys={["mod", "Shift", "Enter"]} /></span>
-            )}
-          </div>
+          <JudgeAction
+            label="run"
+            icon={<path d="M2 1v10l9-5z" fill="currentColor" />}
+            keys={["mod", "Enter"]}
+            onClick={() => send("run", source, language.id)}
+            disabled={blocked || noSamples}
+            // a key that cannot work is not offered; a busy one still is
+            offerKeys={judgeable && !noSamples}
+            title={why ?? (noSamples ? "No samples available" : undefined)}
+          />
+          <JudgeAction
+            label="submit"
+            primary
+            icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
+            keys={["mod", "Shift", "Enter"]}
+            onClick={() => send("submit", source, language.id)}
+            disabled={blocked}
+            offerKeys={judgeable}
+            title={why}
+          />
         </div>
       </div>
 
@@ -280,6 +248,63 @@ export function Workbench({
           />
         )}
       </DropZones>
+    </div>
+  );
+}
+
+/** Run or submit, with the keys that do the same shown when the pointer rests on it. */
+function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, title, primary = false }: {
+  label: string;
+  icon: ReactNode;
+  keys: string[];
+  onClick: () => void;
+  disabled: boolean;
+  offerKeys: boolean;
+  title?: string;
+  primary?: boolean;
+}) {
+  return (
+    <div className="wb__action">
+      <BarButton on={primary} onClick={onClick} disabled={disabled} title={title}>
+        <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
+        {label}
+      </BarButton>
+      {offerKeys && <span className="wb__shortcut" aria-hidden><Keys keys={keys} /></span>}
+    </div>
+  );
+}
+
+/** The reader's own stdin, under the code. ⌘↵ runs it and ⇧⌘↵ submits, as in the editor. */
+function CustomInput({ value, onChange, sample, onSend }: {
+  value: string;
+  onChange: (v: string) => void;
+  /** the first sample's input, offered while the field is empty */
+  sample?: string;
+  onSend: (what: "run" | "submit") => void;
+}) {
+  return (
+    <div className="wb__custom" onKeyDown={(e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        onSend(e.shiftKey ? "submit" : "run");
+      }
+    }}>
+      <FormRow label="custom input">
+        <TextArea
+          variant="mono"
+          rows={3}
+          autoFocus
+          value={value}
+          placeholder="Enter stdin here, or leave blank for empty input"
+          onChange={onChange}
+        />
+      </FormRow>
+      <div className="wb__hint res__meta">
+        <span>Run shows output only. Submit checks all tests.</span>
+        {!value && sample !== undefined && (
+          <TextButton onClick={() => onChange(sample)}>use sample 1</TextButton>
+        )}
+      </div>
     </div>
   );
 }

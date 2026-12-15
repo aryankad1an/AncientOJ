@@ -3141,8 +3141,7 @@ button.res__head[aria-expanded="true"]::after { transform: rotate(225deg); }
 .sp__bar .rsz { align-items: start; }
 .sheet .rsz::after { inset-inline: 0; }
 .wb__hint { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
-.wb__hint button { margin-left: auto; text-decoration: underline; text-underline-offset: 3px; }
-.wb__hint button:hover { color: var(--accent); }
+.wb__hint .txtbtn { margin-left: auto; }
 @media (pointer: coarse) {
   .wb .seg > button, .wb__status, .res__body button.case__line { min-height: 44px; }
   .sheet__head { gap: 14px; }
