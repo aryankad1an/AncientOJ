@@ -2494,6 +2494,14 @@ pre.pipe__out {
 
 .case__nums { margin-left: auto; }
 
+/* the numbers and the chevron end the line, and wrap together */
+.fold__tail {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
 .case__detail {
   display: grid;
   gap: 18px;
@@ -2514,7 +2522,7 @@ pre.pipe__out {
 
 .sub__no { min-width: 4ch; }
 
-.sub__nums { margin-left: auto; }
+
 
 
 /* ==========================================================

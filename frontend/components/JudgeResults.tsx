@@ -22,6 +22,7 @@ export type ResultsView = "run" | "submissions";
  */
 function Fold({
   line,
+  tail,
   label,
   open,
   onToggle,
@@ -29,6 +30,8 @@ function Fold({
   className,
 }: {
   line: ReactNode;
+  /** the line's end, kept with the chevron when the line wraps */
+  tail: ReactNode;
   /** what folds, for the chevron's name */
   label: string;
   open: boolean;
@@ -46,7 +49,10 @@ function Fold({
     <div className="fold" data-open={(open && live) || undefined}>
       <div className={className} data-live={live || undefined} onClick={live ? onToggle : undefined}>
         {line}
-        {live && <CollapseButton open={open} onToggle={onToggle} label={label} />}
+        <span className="fold__tail">
+          {tail}
+          {live && <CollapseButton open={open} onToggle={onToggle} label={label} />}
+        </span>
       </div>
       {live && <Disclosure open={open}>{seen && children}</Disclosure>}
     </div>
@@ -68,9 +74,9 @@ function CaseRow({ c, name }: { c: CaseResult; name: string }) {
         <>
           <span className="mono dim case__name">{name}</span>
           <VerdictMark code={c.verdict} />
-          <span className="mono dim case__nums">{nums(c)}</span>
         </>
       }
+      tail={<span className="mono dim">{nums(c)}</span>}
     >
       {detail ? (
         <div className="case__detail">
@@ -126,11 +132,13 @@ function SubmissionRow({ s, no, newest }: { s: Submission; no: number; newest: b
           <span className="mono dim sub__no">#{no}</span>
           <VerdictMark code={s.verdict} full />
           <span className="mono dim sub__meta">{how}</span>
-          <span className="mono dim sub__nums">
-            {n > 0 && `${nums(s)} · `}
-            {clock(s.at)}
-          </span>
         </>
+      }
+      tail={
+        <span className="mono dim">
+          {n > 0 && `${nums(s)} · `}
+          {clock(s.at)}
+        </span>
       }
     >
       {s.message || n > 0 ? (
