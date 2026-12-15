@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLine, ChatLog, Count, countText, Feed, FeedMore, FeedRow, Segmented } from "@/components/ui";
+import { ChatLine, ChatLog, CodePane, Count, countText, Feed, FeedMore, FeedRow, Segmented } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -113,5 +113,19 @@ describe("Segmented", () => {
     fireEvent.click(screen.getByRole("link", { name: "B" }));
     expect(screen.getByRole("link", { name: "B" })).toHaveAttribute("data-on", "true");
     expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("a numbered code pane", () => {
+  it("counts each line once, a final newline adding none, and keeps the numbers out of the text", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { container } = render(<CodePane label="input" text={"3\n1 2 3\n"} numbered />);
+    const lines = [...container.querySelectorAll(".cpane__ln")];
+    expect(lines.map((l) => l.textContent)).toEqual(["3\n", "1 2 3"]);
+    expect(container.querySelector(".cpane__lines")).toHaveStyle({ "--digits": "1" });
+    expect(container.querySelector(".cpane__body")).toHaveTextContent(/^3 1 2 3$/);
+    await userEvent.click(screen.getByRole("button", { name: "copy" }));
+    expect(writeText).toHaveBeenCalledWith("3\n1 2 3\n");
   });
 });

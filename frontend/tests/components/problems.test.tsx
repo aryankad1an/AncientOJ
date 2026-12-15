@@ -197,6 +197,7 @@ describe("the workbench", () => {
     await userEvent.click(buttons[1]);
     expect(buttons[1]).toHaveAttribute("aria-expanded", "true");
     expect([...container.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["4", "16", "8"]);
+    expect(container.querySelectorAll(".cpane__lines")).toHaveLength(3);
   });
 
   it("does not send a problem whose checker the judge does not have, nor offer its keys", () => {
@@ -236,6 +237,8 @@ describe("submissions", () => {
     expect(sample).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(sample);
     expect([...container.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
+    // a sample's input and its answer are read line by line, so each is numbered
+    expect(container.querySelectorAll(".cpane__lines")).toHaveLength(2);
     await userEvent.click(attempts[1]);
     expect(attempts[0]).toHaveAttribute("aria-expanded", "false");
     expect(attempts[1]).toHaveAttribute("aria-expanded", "true");

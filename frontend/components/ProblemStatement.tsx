@@ -43,8 +43,8 @@ export function ProblemStatement({ problem }: { problem: FullProblem }) {
           {problem.samples.map((s) => (
             <div key={s.id} className="sample">
               <div className="sample__io">
-                <CodePane label={`input ${s.id}`} text={s.input} />
-                <CodePane label={`output ${s.id}`} text={s.output} />
+                <CodePane label={`input ${s.id}`} text={s.input} numbered />
+                <CodePane label={`output ${s.id}`} text={s.output} numbered />
               </div>
               {s.note && <p className="sample__note dim">{s.note}</p>}
             </div>

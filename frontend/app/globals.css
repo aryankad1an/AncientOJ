@@ -2080,6 +2080,21 @@ pre.pipe__out {
 }
 
 
+/* Line numbers in a sample: counted, not written, so they are never copied or
+   read out, and as quiet as the gutter of the editor. */
+.cpane__lines { counter-reset: cpane-ln; }
+.cpane__ln { counter-increment: cpane-ln; }
+.cpane__ln::before {
+  content: counter(cpane-ln);
+  content: counter(cpane-ln) / "";
+  display: inline-block;
+  min-width: calc(var(--digits, 1) * 1ch);
+  margin-right: 1.5ch;
+  text-align: right;
+  color: var(--ink-30);
+  user-select: none;
+}
+
 /* ---------- VERDICT ---------- */
 
 .vd { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-70); }

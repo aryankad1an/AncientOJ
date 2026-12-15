@@ -99,10 +99,10 @@ function RunView({ run }: { run: RunResult }) {
           <>
             {c.message && c.verdict !== "EX" && <pre className="res__msg">{c.message}</pre>}
             <div className="case__io">
-              {c.input != null && <CodePane label="input" text={c.input} empty="Empty input" />}
-              {!custom && c.expected != null && <CodePane label="expected" text={c.expected} empty="Empty output" />}
+              {c.input != null && <CodePane label="input" text={c.input} empty="Empty input" numbered />}
+              {!custom && c.expected != null && <CodePane label="expected" text={c.expected} empty="Empty output" numbered />}
               {c.output != null && (
-                <CodePane label="your output" text={c.output} empty="No output" />
+                <CodePane label="your output" text={c.output} empty="No output" numbered />
               )}
             </div>
           </>
@@ -150,8 +150,8 @@ function SubmissionCases({ s, samples }: { s: Submission; samples: Sample[] }) {
               >
                 {sample && (
                   <div className="case__io">
-                    <CodePane label="input" text={sample.input} />
-                    <CodePane label="expected" text={sample.output} />
+                    <CodePane label="input" text={sample.input} numbered />
+                    <CodePane label="expected" text={sample.output} numbered />
                   </div>
                 )}
               </CaseRow>
