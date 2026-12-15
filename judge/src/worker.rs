@@ -180,8 +180,14 @@ fn seal(dir: &Path, uid: u32) -> io::Result<()> {
     fs::set_permissions(dir, fs::Permissions::from_mode(0o750))
 }
 
+/// The start of `b`, at most `n` bytes, cut at a line where it can be; an
+/// ellipsis line says that the rest was left out.
 fn excerpt(b: &[u8], n: usize) -> String {
-    String::from_utf8_lossy(&b[..b.len().min(n)]).into_owned()
+    if b.len() <= n {
+        return String::from_utf8_lossy(b).into_owned();
+    }
+    let cut = b[..n].iter().rposition(|&c| c == b'\n').filter(|&i| i > 0).unwrap_or(n);
+    format!("{}\n…", String::from_utf8_lossy(&b[..cut]))
 }
 
 fn signal_name(s: i32) -> &'static str {
@@ -277,6 +283,13 @@ mod tests {
             &Limits::for_test(1000, 64),
             CheckerKind::Tokens,
         )
+    }
+
+    #[test]
+    fn an_excerpt_that_leaves_something_out_ends_at_a_line_and_says_so() {
+        assert_eq!(excerpt(b"ab\ncd\nef", 8), "ab\ncd\nef");
+        assert_eq!(excerpt(b"ab\ncd\nef", 7), "ab\ncd\n…");
+        assert_eq!(excerpt(b"abcdefgh", 4), "abcd\n…");
     }
 
     #[test]

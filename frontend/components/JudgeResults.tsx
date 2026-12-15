@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { CodePane, Disclosure, VerdictMark } from "./ui";
-import { languageById, ms, type Language, type Sample } from "@/lib/content";
+import { languageById, ms, type Language } from "@/lib/content";
 import { CUSTOM, type CaseResult, type RunResult, type Submission } from "@/lib/judge";
 
 export type ResultsView = "run" | "submissions";
@@ -39,33 +39,36 @@ function Details({ open, children }: { open: boolean; children: ReactNode }) {
 function CaseRow({ c, name, children }: {
   c: CaseResult;
   name: string;
-  children?: ReactNode;
+  children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const row = (
-    <>
-      <span className="case__name mono">{name}</span>
-      <VerdictMark code={c.verdict} full />
-      <span>{ms(c.ms)}</span>
-      <span>{memory(c.memoryKb)}</span>
-      <svg className="case__icon" width="16" height="16" viewBox="0 0 16 16"
-        fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
-        {children ? (
-          <path d="M2 1.5h12v13H2zM5 5.5h6M8 2.5v6M5 11.5h6" />
-        ) : (
-          <path d="M3 7h10v7H3zM5 7V5a3 3 0 016 0v2M8 9.5v2" />
-        )}
-      </svg>
-    </>
-  );
-  if (!children) return <div className="case__line">{row}</div>;
-
   return (
     <>
       <button className="case__line" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {row}
+        <span className="case__name mono">{name}</span>
+        <VerdictMark code={c.verdict} full />
+        <span>{ms(c.ms)}</span>
+        <span>{memory(c.memoryKb)}</span>
+        <svg className="case__icon" width="16" height="16" viewBox="0 0 16 16"
+          fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+          <path d="M2 1.5h12v13H2zM5 5.5h6M8 2.5v6M5 11.5h6" />
+        </svg>
       </button>
       <Details open={open}><div className="case__detail">{children}</div></Details>
+    </>
+  );
+}
+
+/** What a case was given, what it should print, what it printed, and what went wrong. */
+function CaseDetail({ c, compared = true }: { c: CaseResult; compared?: boolean }) {
+  return (
+    <>
+      {c.message && c.verdict !== "EX" && <pre className="res__msg">{c.message}</pre>}
+      <div className="case__io">
+        {c.input != null && <CodePane label="input" text={c.input} empty="Empty input" numbered />}
+        {compared && c.expected != null && <CodePane label="expected" text={c.expected} empty="Empty output" numbered />}
+        {c.output != null && <CodePane label="your output" text={c.output} empty="No output" numbered />}
+      </div>
     </>
   );
 }
@@ -94,32 +97,20 @@ function RunView({ run }: { run: RunResult }) {
       </div>
       {run.message && <pre className="res__msg">{run.message}</pre>}
       {count > 0 && !custom && <Columns />}
-      {cases.map((c, i) => {
-        const detail = (
-          <>
-            {c.message && c.verdict !== "EX" && <pre className="res__msg">{c.message}</pre>}
-            <div className="case__io">
-              {c.input != null && <CodePane label="input" text={c.input} empty="Empty input" numbered />}
-              {!custom && c.expected != null && <CodePane label="expected" text={c.expected} empty="Empty output" numbered />}
-              {c.output != null && (
-                <CodePane label="your output" text={c.output} empty="No output" numbered />
-              )}
-            </div>
-          </>
-        );
-        return custom ? (
-          <div className="case__detail" key={c.id}>{detail}</div>
-        ) : (
-          <CaseRow key={c.id} c={c} name={`sample ${i + 1}`}>
-            {detail}
-          </CaseRow>
-        );
-      })}
+      {cases.map((c, i) => custom ? (
+        <div className="case__detail" key={c.id}><CaseDetail c={c} compared={false} /></div>
+      ) : (
+        <CaseRow key={c.id} c={c} name={`sample ${i + 1}`}><CaseDetail c={c} /></CaseRow>
+      ))}
     </section>
   );
 }
 
-function SubmissionCases({ s, samples }: { s: Submission; samples: Sample[] }) {
+/** The samples come first, numbered from one; the tests after them are numbered from one again. */
+const caseName = (position: number, sampleCount: number) =>
+  position <= sampleCount ? `sample ${position}` : `test ${position - sampleCount}`;
+
+function SubmissionCases({ s, sampleCount }: { s: Submission; sampleCount: number }) {
   const [failedOnly, setFailedOnly] = useState(false);
   const n = s.cases.length;
   const ok = passed(s.cases);
@@ -137,33 +128,18 @@ function SubmissionCases({ s, samples }: { s: Submission; samples: Sample[] }) {
             )}
           </div>
           <Columns />
-          {s.cases.map((c, i) => {
-            if (failedOnly && c.verdict === "AC") return null;
-            // Only the public statement supplies submission details. Even a
-            // legacy API response containing stderr must never open a hidden row.
-            const sample = samples[Number(c.id) - 1];
-            return (
-              <CaseRow
-                key={c.id}
-                c={c}
-                name={`${sample ? "sample" : "hidden"} ${i + 1}`}
-              >
-                {sample && (
-                  <div className="case__io">
-                    <CodePane label="input" text={sample.input} numbered />
-                    <CodePane label="expected" text={sample.output} numbered />
-                  </div>
-                )}
-              </CaseRow>
-            );
-          })}
+          {s.cases.map((c) => failedOnly && c.verdict === "AC" ? null : (
+            <CaseRow key={c.id} c={c} name={caseName(Number(c.id), sampleCount)}>
+              <CaseDetail c={c} />
+            </CaseRow>
+          ))}
         </>
       )}
     </>
   );
 }
 
-function History({ submissions, samples }: { submissions: Submission[]; samples: Sample[] }) {
+function History({ submissions, sampleCount }: { submissions: Submission[]; sampleCount: number }) {
   const [expanded, setExpanded] = useState<string | null>(submissions[0].id);
   return (
     <section className="res__sec">
@@ -184,7 +160,7 @@ function History({ submissions, samples }: { submissions: Submission[]; samples:
               </span>
               {n > 0 && <Peaks result={s} />}
             </button>
-            <Details open={open}><SubmissionCases s={s} samples={samples} /></Details>
+            <Details open={open}><SubmissionCases s={s} sampleCount={sampleCount} /></Details>
           </div>
         );
       })}
@@ -193,7 +169,7 @@ function History({ submissions, samples }: { submissions: Submission[]; samples:
 }
 
 export function JudgeResults({
-  view, run, submissions, busy, error, language, samples = [], clearError,
+  view, run, submissions, busy, error, language, sampleCount = 0, clearError,
 }: {
   view: ResultsView;
   run: RunResult | null;
@@ -201,7 +177,8 @@ export function JudgeResults({
   busy: "run" | "submit" | null;
   error: string | null;
   language: Language;
-  samples?: Sample[];
+  /** how many of a submission's tests, counted from the first, are the statement's samples */
+  sampleCount?: number;
   clearError?: () => void;
 }) {
   const waiting = busy === (view === "run" ? "run" : "submit");
@@ -222,7 +199,7 @@ export function JudgeResults({
         run ? <RunView key={run.id} run={run} /> :
           <p className="res__idle">Choose samples or custom input, then run your {language.label} solution.</p>
       ) : submissions.length ? (
-        <History key={submissions[0].id} submissions={submissions} samples={samples} />
+        <History key={submissions[0].id} submissions={submissions} sampleCount={sampleCount} />
       ) : (
         <p className="res__idle">Submit your solution to check every sample and hidden test.</p>
       )}

@@ -221,15 +221,15 @@ describe("submissions", () => {
     id, problem: "AOJ-P001", language: "cpp20", verdict: "WA", failedOn: 2, ms: 5,
     memoryKb: 900, at: "2026-01-20T10:00:00Z",
     cases: [
-      { id: "1", verdict: "AC", ms: 5, memoryKb: 900 },
-      { id: "2", verdict: "WA", ms: 5, memoryKb: 900 },
+      { id: "1", verdict: "AC", ms: 5, memoryKb: 900, input: "1 2", expected: "3" },
+      { id: "2", verdict: "WA", ms: 5, memoryKb: 900, input: "2 2", expected: "4", output: "5", message: "stderr: 2 2" },
     ],
     ...over,
   });
   const show = (submissions: Submission[]) =>
     render(
       <JudgeResults view="submissions" run={null} submissions={submissions} busy={null} error={null}
-        samples={problem().samples} language={languageById("cpp20")} />,
+        sampleCount={1} language={languageById("cpp20")} />,
     );
 
   it("expands only the newest submission and lets the reader switch attempts", async () => {
@@ -248,18 +248,16 @@ describe("submissions", () => {
     expect(attempts[1]).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("filters to failed hidden tests without exposing any payload or diagnostics", async () => {
-    const attempt = sub("J1");
-    Object.assign(attempt.cases[1], {
-      input: "private input", expected: "private answer", output: "private output", message: "private stderr",
-    });
-    const { container } = show([attempt]);
+  it("numbers the tests after the samples from one, and opens a failed one onto all it has", async () => {
+    const { container } = show([sub("J1")]);
     await userEvent.click(screen.getByRole("button", { name: /Show failed/ }));
     const rows = container.querySelectorAll(".case__line");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent(/hidden 2.*WA.*5 ms.*900 KB/);
-    expect(rows[0]).not.toHaveAttribute("aria-expanded");
-    expect(container).not.toHaveTextContent("private");
+    expect(rows[0]).toHaveTextContent(/test 1.*WA.*5 ms.*900 KB/);
+    await userEvent.click(rows[0]);
+    expect(rows[0]).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("stderr: 2 2")).toBeInTheDocument();
+    expect([...container.querySelectorAll(".cpane__body")].map(n => n.textContent)).toEqual(["2 2", "4", "5"]);
   });
 
   it("say what the compiler said, and count no tests", () => {

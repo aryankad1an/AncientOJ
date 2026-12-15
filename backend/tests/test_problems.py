@@ -292,7 +292,7 @@ def test_own_input_shows_what_it_printed_unless_it_failed(seed, ann, fake, judge
     assert got["cases"][0]["output"] == "out"
 
 
-def test_a_submission_is_judged_on_every_test_and_shows_none_of_them(seed, ann, db, fake, tmp_path):
+def test_a_submission_is_judged_on_every_test_and_shows_each_one(seed, ann, db, fake, tmp_path):
     (tmp_path / "h.in").write_text("8 8")
     (tmp_path / "h.ans").write_text("16")
     problems.add_tests(db, "p001", tmp_path)
@@ -302,7 +302,21 @@ def test_a_submission_is_judged_on_every_test_and_shows_none_of_them(seed, ann, 
     assert [(t["id"], t["input"]) for t in judge.sent["tests"]] == [("1", "1 2"), ("2", "2 2"), ("3", "8 8")]
     assert got["problem"] == "AOJ-P001"
     assert (got["verdict"], got["failedOn"], got["ms"], got["memoryKb"]) == ("RE", 3, 5, 900)
-    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900}
+    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900, "input": "8 8",
+                               "expected": "16", "output": "out", "message": "stderr: 8 8"}
+
+
+def test_a_long_test_shows_its_start_cut_at_a_line(seed, ann, db, fake, tmp_path):
+    big = "\n".join("9" * 9 for _ in range(judging.SHOWN))
+    (tmp_path / "big.in").write_text(big)
+    (tmp_path / "big.ans").write_text("0")
+    problems.add_tests(db, "p001", tmp_path)
+    fake(FakeJudge([{"verdict": "AC"}] * 3, "AC"))
+    shown = ann.post("/submissions", json={"problem": "p001", "language": "cpp20",
+                                            "source": SRC}).json()["cases"][2]["input"]
+    head, more = shown.rsplit("\n", 1)
+    assert more == "…"
+    assert len(head) <= judging.SHOWN and big.startswith(head + "\n")
 
 
 def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):

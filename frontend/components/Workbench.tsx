@@ -163,7 +163,7 @@ export function Workbench({
           run={judge.run}
           submissions={judge.submissions}
           busy={busy}
-          samples={problem.samples}
+          sampleCount={problem.samples.length}
           action={action}
           error={judge.error}
           clearError={judge.clearError}

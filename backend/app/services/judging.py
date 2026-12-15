@@ -16,6 +16,8 @@ CUSTOM = "custom"
 # what a checker the judge does not have yet is called on the page
 CHECKER_NAMES = {"float": "real numbers", "special": "a custom checker"}
 POLL_S = 0.15
+# how much of a test's text a submission shows: enough to see where it went wrong
+SHOWN = 1024
 
 
 class JudgeRefused(Refusal):
@@ -62,11 +64,25 @@ def _terms(db, problem_code: str, language: str):
                "checker": {"kind": kind}}
 
 
+def _clip(text: str | None) -> str | None:
+    """The start of `text`, cut at a line where it can be, with an ellipsis line if anything is left out."""
+    if text is None or len(text) <= SHOWN:
+        return text
+    cut = text.rfind("\n", 0, SHOWN)
+    return text[: cut if cut > 0 else SHOWN] + "\n…"
+
+
 def _case(c: dict, **shown) -> CaseOut:
     return CaseOut(
         id=c["id"], verdict=c["verdict"], ms=c["ms"], memory_kb=c["memoryKb"],
         **shown,
     )
+
+
+def _tested(c: dict, test) -> CaseOut:
+    # the judge sends only the start of what was printed, and marks the cut the same way
+    return _case(c, input=_clip(test.input), expected=_clip(test.answer),
+                 output=c.get("output"), message=c.get("message"))
 
 
 def run(db, form: RunIn) -> RunOut:
@@ -102,6 +118,7 @@ def submit(db, form: SubmitIn) -> SubmissionOut:
     tests = problems.tests_of(db, p)
     if not tests:
         raise Unprocessable("this problem has no tests yet")
+    by_id = {str(t.position): t for t in tests}
     got = judge(
         {**terms, "source": form.source,
          "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
@@ -115,7 +132,7 @@ def submit(db, form: SubmitIn) -> SubmissionOut:
         ms=got["ms"],
         memory_kb=got["memoryKb"],
         at=datetime.now(timezone.utc),
-        # Runtime diagnostics include the program's stderr, which can echo hidden input.
-        cases=[_case(c) for c in got["cases"]],
+        # every test shows its input, its answer and what was printed, as the samples do
+        cases=[_tested(c, by_id[c["id"]]) for c in got["cases"]],
         message=got.get("message"),
     )

@@ -11,7 +11,7 @@ import {
 } from "react";
 import { JudgeResults, type ResultsView } from "./JudgeResults";
 import { Resizer, Segmented, clampPct } from "./ui";
-import type { Language, Sample } from "@/lib/content";
+import type { Language } from "@/lib/content";
 import type { RunResult, Submission } from "@/lib/judge";
 
 const MIN = 26;
@@ -33,7 +33,7 @@ export function ResultsSheet({
   busy,
   error,
   language,
-  samples,
+  sampleCount,
   action,
   clearError,
 }: {
@@ -48,7 +48,7 @@ export function ResultsSheet({
   busy: "run" | "submit" | null;
   error: string | null;
   language: Language;
-  samples?: Sample[];
+  sampleCount?: number;
   action?: "run" | "submit";
   clearError?: () => void;
 }) {
@@ -135,7 +135,7 @@ export function ResultsSheet({
       <JudgeResults
         key={view + (request ?? "")}
         view={view}
-        samples={samples}
+        sampleCount={sampleCount}
         clearError={clearError}
         run={run}
         submissions={submissions}
