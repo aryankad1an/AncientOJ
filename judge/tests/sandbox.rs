@@ -1,0 +1,154 @@
+//! The sandbox's limits, each against a real program.
+
+mod common;
+
+use std::time::Instant;
+
+use judge::sandbox::{Exit, Limits, Outcome, run};
+
+fn sh(script: &str, stdin: Option<&[u8]>, lim: Limits) -> Outcome {
+    let argv = ["/bin/sh".to_string(), "-c".into(), script.into()];
+    run(
+        common::cgroups(),
+        &argv,
+        &common::work(),
+        stdin,
+        common::UID,
+        &lim,
+    )
+    .unwrap()
+}
+
+fn lim() -> Limits {
+    Limits::for_test(1000, 64)
+}
+
+#[test]
+fn a_busy_loop_is_stopped_soon_after_its_cpu_limit() {
+    let out = sh(
+        "while :; do :; done",
+        None,
+        Limits {
+            cpu_ms: 300,
+            wall_ms: 10_000,
+            ..lim()
+        },
+    );
+    assert!(out.cpu_out && !out.wall_out);
+    assert!((300..700).contains(&out.cpu_ms), "cpu {} ms", out.cpu_ms);
+}
+
+#[test]
+fn a_sleeper_is_stopped_at_the_wall_clock_limit() {
+    let out = sh(
+        "sleep 10",
+        None,
+        Limits {
+            wall_ms: 400,
+            ..lim()
+        },
+    );
+    assert!(out.wall_out && !out.cpu_out);
+    assert!(out.wall_ms < 1500, "wall {} ms", out.wall_ms);
+}
+
+#[test]
+fn going_over_memory_is_an_oom_kill() {
+    let argv = [
+        "/usr/bin/python3".to_string(),
+        "-c".into(),
+        "b = b'x' * (200 << 20)".into(),
+    ];
+    let out = run(
+        common::cgroups(),
+        &argv,
+        &common::work(),
+        None,
+        common::UID,
+        &lim(),
+    )
+    .unwrap();
+    assert!(out.oom);
+    assert_eq!(out.exit, Exit::Signal(libc::SIGKILL));
+}
+
+#[test]
+fn peak_memory_is_reported_under_the_limit() {
+    let argv = [
+        "/usr/bin/python3".to_string(),
+        "-c".into(),
+        "b = b'x' * (30 << 20)".into(),
+    ];
+    let out = run(
+        common::cgroups(),
+        &argv,
+        &common::work(),
+        None,
+        common::UID,
+        &lim(),
+    )
+    .unwrap();
+    assert!(!out.oom && out.exit == Exit::Code(0));
+    assert!(out.memory_kb >= 30 * 1024, "peak {} kB", out.memory_kb);
+}
+
+#[test]
+fn output_past_the_cap_stops_the_run_and_keeps_the_cap() {
+    let out = sh(
+        "yes",
+        None,
+        Limits {
+            output_bytes: 1 << 20,
+            ..lim()
+        },
+    );
+    assert!(out.output_out && !out.cpu_out && !out.wall_out);
+    assert_eq!(out.stdout.len(), 1 << 20);
+}
+
+#[test]
+fn stdin_goes_in_and_stdout_comes_back() {
+    let out = sh("cat", Some(b"1 2\n3\n"), lim());
+    assert_eq!(
+        (out.exit, out.stdout.as_slice()),
+        (Exit::Code(0), &b"1 2\n3\n"[..])
+    );
+}
+
+#[test]
+fn it_runs_as_the_runner_with_no_capabilities() {
+    let out = sh(
+        "id -u; grep -E '^(CapEff|NoNewPrivs)' /proc/self/status",
+        None,
+        lim(),
+    );
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(said.starts_with(&format!("{}\n", common::UID)), "{said}");
+    assert!(said.contains("CapEff:\t0000000000000000"), "{said}");
+    assert!(said.contains("NoNewPrivs:\t1"), "{said}");
+}
+
+#[test]
+fn it_has_no_network_but_loopback() {
+    let out = sh("tail -n +3 /proc/net/dev | cut -d: -f1", None, lim());
+    assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), "lo");
+}
+
+#[test]
+fn nothing_it_starts_outlives_the_run() {
+    let started = Instant::now();
+    let out = sh("sleep 30 & echo started", None, lim());
+    assert_eq!(out.stdout, b"started\n");
+    assert!(
+        started.elapsed().as_secs() < 3,
+        "waited for the background sleep"
+    );
+}
+
+#[test]
+fn shared_scratch_space_is_closed_to_it() {
+    for dir in ["/tmp", "/var/tmp", "/dev/shm"] {
+        let out = sh(&format!("echo left > {dir}/note"), None, lim());
+        assert_ne!(out.exit, Exit::Code(0), "{dir} was writable");
+    }
+}

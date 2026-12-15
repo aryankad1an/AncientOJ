@@ -1,0 +1,10 @@
+{
+  "timeMs": 1000,
+  "memoryMb": 64,
+  "checker": { "kind": "tokens" },
+  "tests": [
+    { "id": "1", "input": "2 2\n", "answer": "4\n" },
+    { "id": "2", "input": "1 2\n", "answer": "3\n" },
+    { "id": "3", "input": "1500000000 1500000000\n", "answer": "3000000000\n" }
+  ]
+}
