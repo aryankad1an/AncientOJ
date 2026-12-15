@@ -1849,11 +1849,25 @@ pre.pipe__out {
 
 .sp[data-open="true"] .sp__bar { flex-basis: 1px; }
 
+/*
+ * A hairline to look at, a wide strip to grab. The hairline is the strip's left
+ * edge, so the strip starts on the pane boundary and runs right; `::before`
+ * gives back the grab on the left. Centred, the line was drawn five pixels into
+ * the statement, and every rule there ran on past it.
+ */
+.sp__bar::before,
 .sp__bar::after {
-  /* a hairline to look at, a wide strip to grab */
   content: "";
   position: absolute;
-  inset: 0 -5px;
+  top: 0;
+  bottom: 0;
+}
+
+.sp__bar::before { left: -5px; right: 0; }
+
+.sp__bar::after {
+  left: 0;
+  right: -5px;
   border-left: 1px solid var(--line-2);
 }
 
@@ -5184,6 +5198,11 @@ pre.pipe__out {
   to   { opacity: 1; transform: none; }
 }
 
+@keyframes ink-fall {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
 /* a panel unfolds from the edge it hangs off, rather than floating up */
 @keyframes unroll {
   from { opacity: 0; transform: translateY(-6px) scaleY(0.965); }
@@ -5630,8 +5649,13 @@ pre.pipe__out {
 .pop__panel[data-drop="up"][data-align="end"] { transform-origin: bottom right; }
 .pop__panel[data-drop="up"][data-align="start"] { transform-origin: bottom left; }
 
-/* the options fall in behind the panel, ten deep and then no further */
-.menu__list > .menu__opt { animation: ink-rise 200ms var(--ease) both; }
+/*
+ * The options fall in behind the panel, ten deep and then no further. From
+ * above, not below: a row still on its way up sat past the list's foot, and
+ * that much overflow put a scrollbar on a short list until the last one landed.
+ * Overflow above a box never scrolls.
+ */
+.menu__list > .menu__opt { animation: ink-fall 200ms var(--ease) both; }
 .menu__list > .menu__opt:nth-child(1) { animation-delay: 0ms; }
 .menu__list > .menu__opt:nth-child(2) { animation-delay: calc(var(--step) * 0.5); }
 .menu__list > .menu__opt:nth-child(3) { animation-delay: calc(var(--step) * 1); }

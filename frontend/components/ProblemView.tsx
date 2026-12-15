@@ -53,9 +53,7 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
         }
       >
         <span className="mono dim">{short}</span>
-        <span className="pv__esc mono dim">
-          {solving ? "esc closes the editor" : "or drop a source file anywhere"}
-        </span>
+        {solving && <span className="pv__esc mono dim">esc closes the editor</span>}
       </PageBar>
 
       <SplitPane

@@ -112,6 +112,25 @@ export function CodeEditor({
     return () => ro.disconnect();
   }, []);
 
+  /* The wheel over the code is the code's, even at its ends and even when it is
+     short enough not to scroll at all. `overscroll-behavior: contain` says so in
+     CSS, but only for a box that overflows, and Safari reads it loosely even
+     then; this says it in every browser. Sideways is left to the CSS. */
+  useLayoutEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // a pinch, or sideways
+      if (canScrollInside(e.target, el, e.deltaY)) return;
+      const end = el.scrollHeight - el.clientHeight;
+      if ((e.deltaY < 0 && el.scrollTop <= 0) || (e.deltaY > 0 && el.scrollTop >= end - 1)) {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   /* ------------------------------------------------------------ movement */
 
   const track = useCallback(() => {
@@ -330,4 +349,13 @@ export function CodeEditor({
       </div>
     </div>
   );
+}
+
+/** Something between the pointer and the editor's scroller that can still move that way, such as the completion list. */
+function canScrollInside(target: EventTarget | null, scroller: HTMLElement, dy: number) {
+  for (let n = target instanceof Element ? target : null; n && n !== scroller; n = n.parentElement) {
+    if (n.scrollHeight <= n.clientHeight || !/(auto|scroll)/.test(getComputedStyle(n).overflowY)) continue;
+    if (dy < 0 ? n.scrollTop > 0 : n.scrollTop < n.scrollHeight - n.clientHeight - 1) return true;
+  }
+  return false;
 }

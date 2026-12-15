@@ -14,7 +14,6 @@ import {
   Segmented,
   SelectField,
   TextArea,
-  TextButton,
   VerdictMark,
   useFileSource,
 } from "./ui";
@@ -112,14 +111,12 @@ export function Workbench({
       <FilterBar
         end={
           <>
-            <TextButton onClick={() => file.pick("load")}>upload</TextButton>
-            <TextButton onClick={() => file.pick("submit")} disabled={blocked}>
-              submit file
-            </TextButton>
+            <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
+              upload
+            </BarButton>
             {/* what was written is asked about first; an untouched template just resets */}
             {solution.dirty ? (
               <ConfirmButton
-                quiet
                 onConfirm={reset}
                 question="Start again from the template?"
                 detail="The code in the editor goes. This cannot be undone."
@@ -128,7 +125,7 @@ export function Workbench({
                 template
               </ConfirmButton>
             ) : (
-              <TextButton onClick={reset}>template</TextButton>
+              <BarButton onClick={reset}>template</BarButton>
             )}
           </>
         }
