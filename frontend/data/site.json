@@ -21,16 +21,16 @@
       "label": "Edu"
     },
     {
-      "href": "/profile",
-      "label": "Profile"
-    },
-    {
       "href": "/labs",
       "label": "Labs"
     },
     {
       "href": "/help",
       "label": "Help"
+    },
+    {
+      "href": "/profile",
+      "label": "Profile"
     }
   ],
   "levels": [

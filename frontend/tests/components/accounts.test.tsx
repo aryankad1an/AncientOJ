@@ -428,12 +428,12 @@ describe("Masthead", () => {
     expect(links.filter((a) => a.dataset.on === "true").map((a) => a.textContent)).toEqual(["Blog"]);
   });
 
-  it("goes in the site's order, with no Orgs for now", () => {
+  it("goes in the site's order, the way to you last, with no Orgs for now", () => {
     const labels = () => show().map((a) => a.textContent);
-    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Sign in", "Labs", "Help"]);
+    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Sign in"]);
     cleanup();
     reader(profile());
-    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Profile", "Inbox", "Labs", "Help"]);
+    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Inbox", "Profile"]);
   });
 });
 

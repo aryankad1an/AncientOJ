@@ -21,14 +21,14 @@ export function Masthead() {
   const strip = useRef<HTMLElement>(null);
   const me = useMe();
 
-  /** signed out, the way to a profile is the way in; signed in, the inbox follows it */
+  /** signed out, the way to a profile is the way in; signed in, the inbox comes just before it, so the profile ends the row */
   const items = NAV.flatMap((n) =>
     n.href !== "/profile"
       ? [n]
       : me === null
         ? [{ href: "/signin", label: "Sign in" }]
         : me
-          ? [n, { href: "/inbox", label: "Inbox" }]
+          ? [{ href: "/inbox", label: "Inbox" }, n]
           : [n],
   );
   const unread = useUnread();
