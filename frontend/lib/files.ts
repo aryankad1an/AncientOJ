@@ -1,10 +1,8 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /** The pictures a project carries. Reading and validating live here, not in the upload surface. */
 "use client";
 
 import labsJson from "@/data/labs.json";
-import { today } from "./content";
-import { newId } from "./labs";
+import type { Upload } from "./projects/api";
 
 export type ProjectFile = {
   id: string;
@@ -16,8 +14,8 @@ export type ProjectFile = {
   w: number;
   h: number;
   added: string;
-  /** the picture itself, as a data URL */
-  data: string;
+  /** where the picture is served */
+  url: string;
 };
 
 export const FILES = (labsJson as { files: { maxBytes: number; totalBytes: number; types: string[]; accept: string[] } }).files;
@@ -25,7 +23,7 @@ export const FILES = (labsJson as { files: { maxBytes: number; totalBytes: numbe
 export const kb = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
 
-/** Storage holds text, so a picture is kept as a data URL. */
+/** The picture as a data URL: sent as text, and shown before it is kept. */
 function readDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -47,7 +45,10 @@ function measure(data: string): Promise<{ w: number; h: number }> {
 
 /** A name is a reference, so two files may never answer to the same one. */
 function freeName(wanted: string, taken: string[]): string {
-  const clean = wanted.trim().replace(/\s+/g, "-").toLowerCase() || "image.png";
+  // a statement writes the name inside brackets, so it carries none of its own
+  const clean =
+    wanted.trim().replace(/[\s()[\]{}\\/]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() ||
+    "image.png";
   if (!taken.includes(clean)) return clean;
   const dot = clean.lastIndexOf(".");
   const stem = dot > 0 ? clean.slice(0, dot) : clean;
@@ -58,7 +59,7 @@ function freeName(wanted: string, taken: string[]): string {
   }
 }
 
-type Read = { file: ProjectFile } | { error: string };
+type Read = { file: Upload } | { error: string };
 
 /** One picture off disk. Everything refusable is refused here. */
 export async function readImage(file: File, taken: string[], room: number): Promise<Read> {
@@ -73,16 +74,7 @@ export async function readImage(file: File, taken: string[], room: number): Prom
     const data = await readDataUrl(file);
     const { w, h } = await measure(data);
     return {
-      file: {
-        id: `f${newId()}`,
-        name: freeName(file.name, taken),
-        type: file.type,
-        bytes: file.size,
-        w,
-        h,
-        added: today(),
-        data,
-      },
+      file: { name: freeName(file.name, taken), type: file.type, w, h, data },
     };
   } catch {
     return { error: `${file.name} could not be read` };

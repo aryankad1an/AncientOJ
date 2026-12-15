@@ -1,10 +1,10 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState } from "react";
 import { BarButton, Dialog, FormRow, TextField } from "../ui";
 import { PROJECT_TYPES } from "@/lib/labs";
-import { createProject, type Project, type ProjectKind } from "@/lib/projects";
+import { createProject, type ProjectKind, type Stored } from "@/lib/projects";
+import { reason } from "@/lib/api";
 
 /** Names a new project. Enter creates it. */
 export function NewProject({
@@ -12,13 +12,25 @@ export function NewProject({
   onCreated,
 }: {
   onClose: () => void;
-  onCreated: (project: Project) => void;
+  onCreated: (project: Stored) => void;
 }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<ProjectKind>("problem");
 
-  const ready = name.trim() !== "";
-  const create = () => onCreated(createProject(name, kind));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const ready = name.trim() !== "" && !busy;
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onCreated(await createProject(name, kind));
+    } catch (e) {
+      setError(reason(e));
+      setBusy(false);
+    }
+  };
   const only = PROJECT_TYPES.length === 1 ? PROJECT_TYPES[0] : null;
 
   return (
@@ -28,11 +40,11 @@ export function NewProject({
       onClose={onClose}
       foot={
         <>
-          <span className="mono dim plain dlg__stop">
-            {ready ? "⏎ creates it" : "give it a name first"}
+          <span className={`mono plain dlg__stop ${error ? "acc" : "dim"}`}>
+            {error ?? (busy ? "creating…" : ready ? "⏎ creates it" : "give it a name first")}
           </span>
           <BarButton onClick={onClose}>cancel</BarButton>
-          <BarButton on onClick={create} disabled={!ready} title="⏎">
+          <BarButton on onClick={() => void create()} disabled={!ready} title="⏎">
             create project
           </BarButton>
         </>
@@ -42,13 +54,13 @@ export function NewProject({
         className="nprj"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) create();
+          if (ready) void create();
         }}
         /* handled here rather than by implicit submit, which needs a button nobody can see */
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.shiftKey) return;
           e.preventDefault();
-          if (ready) create();
+          if (ready) void create();
         }}
       >
         <FormRow label="Project name" hint="rename it any time">

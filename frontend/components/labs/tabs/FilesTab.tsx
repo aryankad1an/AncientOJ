@@ -1,4 +1,3 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState } from "react";
@@ -32,19 +31,22 @@ export function FilesTab({ project }: { project: Project }) {
     setHot(false);
     if (!list || list.length === 0) return;
     setError(null);
+    /* the project in hand does not have the pictures this drop adds yet */
+    let room = fileRoom(project).left;
+    const names = project.files.map((f) => f.name);
     for (const picked of Array.from(list)) {
-      const room = fileRoom(project).left;
-      const names = (project.files ?? []).map((f) => f.name);
       const read = await readImage(picked, names, room);
       if ("error" in read) {
         setError(read.error);
         return;
       }
-      const failed = attachFile(project.id, read.file);
+      const failed = await attachFile(project.id, read.file);
       if (failed) {
         setError(failed);
         return;
       }
+      names.push(read.file.name);
+      room -= picked.size;
     }
   };
 
@@ -66,7 +68,10 @@ export function FilesTab({ project }: { project: Project }) {
     }
   };
 
-  const remove = (file: ProjectFile) => detachFile(project.id, file.id);
+  const remove = async (file: ProjectFile) => {
+    const failed = await detachFile(project.id, file.id);
+    if (failed) setError(failed);
+  };
 
   return (
     <>
@@ -121,9 +126,9 @@ export function FilesTab({ project }: { project: Project }) {
               return (
                 <li key={f.id} className="fls__row">
                   <span className="fls__thumb">
-                    {/* a data URL held with the project: there is nothing for next/image to optimise */}
+                    {/* served by Labs to the project's writers only: next/image cannot fetch it */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.data} alt="" width={f.w || undefined} height={f.h || undefined} />
+                    <img src={f.url} alt="" width={f.w || undefined} height={f.h || undefined} />
                   </span>
 
                   <span className="fls__id">
@@ -147,7 +152,7 @@ export function FilesTab({ project }: { project: Project }) {
                       {copied === f.name ? "copied" : "copy"}
                     </BarButton>
                     <ConfirmButton
-                      onConfirm={() => remove(f)}
+                      onConfirm={() => void remove(f)}
                       question="Remove this picture?"
                       detail={f.name}
                     />

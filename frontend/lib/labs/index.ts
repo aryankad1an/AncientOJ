@@ -32,4 +32,3 @@ export * from "./verify";
 export * from "./programs";
 export * from "./validate";
 export * from "./preview";
-export * from "./standin";

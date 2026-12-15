@@ -1,6 +1,6 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   ChipPicker,
   FormGrid,
@@ -12,16 +12,39 @@ import {
 } from "../../ui";
 import { Group } from "../Group";
 import { LEVELS, ORGANISATIONS, type Difficulty } from "@/lib/content";
-import { patchProject, type Project } from "@/lib/projects";
+import { patchProject, type Project, type Stored } from "@/lib/projects";
 import { useJoined } from "@/lib/orgs";
-import { useHandle } from "@/lib/session";
+import { api } from "@/lib/api";
+
+/** Members whose handle starts with what was typed, asked once typing pauses. */
+function useMembers(typed: string, leave: readonly string[]) {
+  const [found, setFound] = useState<string[]>([]);
+  const prefix = typed.trim().replace(/^@/, "");
+  useEffect(() => {
+    if (!prefix) return;
+    let live = true;
+    const t = setTimeout(() => {
+      api
+        .users(prefix)
+        .then((who) => live && setFound(who.map((w) => w.handle)))
+        .catch(() => live && setFound([]));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [prefix]);
+  return prefix ? found.filter((h) => !leave.includes(h)) : [];
+}
 
 /** The title, who filed it, where it sits, and what it costs to run. */
-export function Overview({ project }: { project: Project }) {
+export function Overview({ project }: { project: Stored }) {
   const orgs = ORGANISATIONS;
   const joined = useJoined();
-  const me = useHandle();
+  const owner = project.owner;
+  const mayCredit = project.role === "owner";
   const meta = project.meta;
+  const [typed, setTyped] = useState("");
   const set = (patch: Partial<Project["meta"]>) =>
     patchProject(project.id, { meta: { ...meta, ...patch } });
 
@@ -29,9 +52,9 @@ export function Overview({ project }: { project: Project }) {
   const mine = orgs.filter((o) => joined.has(o.slug)).map((o) => o.slug);
   const orgNames = Object.fromEntries(orgs.map((o) => [o.slug, o.name]));
 
-  /* nobody to choose from until Labs is built and can ask the API who there is */
-  const others: string[] = [];
-  const coauthors = meta.coauthors.filter((h) => h !== me);
+  const coauthors = meta.coauthors.filter((h) => h !== owner);
+  /* who is credited already, then whoever the search turns up */
+  const others = [...coauthors, ...useMembers(typed, [...coauthors, owner])];
 
   const toggle = (handle: string) =>
     set({
@@ -78,27 +101,39 @@ export function Overview({ project }: { project: Project }) {
 
           <Group label="Credit">
             <FormGrid>
-              <FormRow label="Author" hint="the project is yours">
-                <span className="mono frm__static">{me}</span>
+              <FormRow label="Author" hint={mayCredit ? "the project is yours" : "who owns the project"}>
+                <span className="mono frm__static">{owner}</span>
               </FormRow>
+
+              {mayCredit && (
+                <FormRow label="Find a member" hint="by handle; then tick them below">
+                  <TextField value={typed} onChange={setTyped} variant="mono" placeholder="@handle" />
+                </FormRow>
+              )}
 
               <FormRow
                 label="Co-authors"
                 as="group"
                 hint={
-                  coauthors.length === 0
-                    ? "credited beside you on the problem page"
-                    : coauthors.join(", ")
+                  !mayCredit
+                    ? "only the owner changes who writes the project"
+                    : coauthors.length === 0
+                      ? "credited beside you on the problem page, and able to edit"
+                      : coauthors.join(", ")
                 }
               >
+                {mayCredit ? (
                 <ChipPicker
                   options={others}
                   selected={coauthors}
                   label="nobody yet"
-                  empty="no one else is registered"
+                  empty="find a member above to credit them"
                   onToggle={toggle}
                   onClear={() => set({ coauthors: [] })}
                 />
+                ) : (
+                  <span className="mono frm__static">{coauthors.join(", ") || "nobody"}</span>
+                )}
               </FormRow>
             </FormGrid>
           </Group>

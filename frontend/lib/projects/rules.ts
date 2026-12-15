@@ -1,8 +1,7 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /**
- * What can be said about a project without touching storage: which pictures
- * it uses and misses, whether each tab has what it needs, and the problem it
- * would publish as.
+ * What can be said about a project in the browser: which pictures it uses and
+ * misses, each test's file and answer as the last build left them, and the
+ * problem it would publish as. Whether it is ready is the labs service's word.
  */
 import { FILES } from "../files";
 import { spans } from "../markdown";
@@ -16,20 +15,9 @@ import {
   type Resolve,
   type Sample,
 } from "../content";
-import {
-  BUILTINS,
-  TABS,
-  builtinById,
-  constraintLines,
-  isStarter,
-  validate,
-  verifyBounds,
-  verifyFacts,
-  verifyFormat,
-  verifySums,
-  type Test,
-} from "../labs";
+import { builtinById, constraintLines, type Test } from "../labs";
 import { DOC_FIELDS, type Project } from "./model";
+import type { TestBuild } from "./api";
 
 /* ------------------------------------------------------------------ files */
 
@@ -42,7 +30,7 @@ export const fileRoom = (p: Project) => {
 /** Turns a name written in a statement into the picture kept with the project. */
 export const resolver = (p: Project): Resolve => (name) => {
   const found = p.files.find((f) => f.name === name.trim());
-  return found ? { src: found.data, w: found.w, h: found.h } : null;
+  return found ? { src: found.url, w: found.w, h: found.h } : null;
 };
 
 /** Every picture the statement places, in the order the reader meets them. */
@@ -61,25 +49,24 @@ export const missingFiles = (p: Project): string[] =>
 export const fileUsed = (p: Project, name: string) =>
   docBlocks(p).some((b) => b.k === "img" && b.name === name);
 
-/* -------------------------------------------------------------- readiness */
+/* ------------------------------------------------------------------ tests */
 
-export type Section = { id: string; label: string; done: boolean };
+/** What the last build made of each test, by id. */
+export type Builds = Record<string, TestBuild>;
 
-/** A test's file: typed out, or printed by the script that stands for it. */
-const testInput = (t: Test) => (t.origin === "script" ? t.generated : t.input);
+/** A test's file: typed out, or what its script printed at the last build. */
+export const testInput = (t: Test, builds: Builds) =>
+  t.origin === "script" ? (builds[t.id]?.input ?? "") : t.input;
+
+/** A test's answer: typed out, or what the reference solution printed at the last build. */
+export const testAnswer = (t: Test, builds: Builds) =>
+  t.answer === "custom" ? t.expected : (builds[t.id]?.answer ?? "");
 
 /** The tests the statement prints as worked examples. */
-const filledSamples = (p: Project) =>
-  p.tests.filter((t) => t.sample && (testInput(t).trim() !== "" || t.expected.trim() !== ""));
-
-/** Tests the validator rejects, with the reason, in the order they are listed. */
-function invalidTests(p: Project) {
-  if (verifyFormat(p.format, p.bounds).length > 0) return [];
-  return p.tests
-    .map((t, i) => ({ n: i + 1, t, result: validate(testInput(t), p.format, p.bounds, p.sums) }))
-    /* a script that has not been run has no file to read, which is not a fault */
-    .filter((r) => testInput(r.t).trim() !== "" && !r.result.ok);
-}
+const filledSamples = (p: Project, builds: Builds) =>
+  p.tests.filter(
+    (t) => t.sample && (testInput(t, builds).trim() !== "" || testAnswer(t, builds).trim() !== ""),
+  );
 
 /** The comparison the browser can run, given what the checker tab declares. */
 export function toChecker(p: Project): Checker {
@@ -90,65 +77,18 @@ export function toChecker(p: Project): Checker {
   return b.compare === "exact" ? { kind: "exact" } : { kind: "tokens" };
 }
 
-/** Whether each tab has everything it needs. */
-function review(p: Project): Section[] {
-  const samples = filledSamples(p);
-
-  const done: Record<string, boolean> = {
-    overview:
-      p.meta.title.trim() !== "" &&
-      parseTags(p.meta.tags).length > 0 &&
-      p.meta.timeMs > 0 &&
-      p.meta.memoryMb > 0,
-    statement:
-      p.doc.statement.trim() !== "" &&
-      p.doc.input.trim() !== "" &&
-      p.doc.output.trim() !== "",
-    files: missingFiles(p).length === 0,
-    constraints:
-      p.bounds.length > 0 &&
-      verifyBounds(p.bounds).length === 0 &&
-      verifySums(p.sums, p.bounds).length === 0 &&
-      verifyFacts(p.facts).length === 0,
-    /* the format is optional: declared or not, only a contradiction is a fault */
-    format:
-      verifyFormat(p.format, p.bounds).length === 0 &&
-      !(p.validator.on && isStarter("validator", p.validator.code)),
-    solution: !isStarter("solution", p.solution.code),
-    tests:
-      p.tests.length > 0 &&
-      samples.length > 0 &&
-      invalidTests(p).length === 0 &&
-      p.tests.every((t) =>
-        t.origin === "script" ? !isStarter("generator", t.code) : t.input.trim() !== "",
-      ),
-    checker:
-      p.checker.mode === "builtin"
-        ? BUILTINS.some((b) => b.id === p.checker.builtin)
-        : !isStarter("checker", p.checker.code) && p.checker.note.trim() !== "",
-  };
-
-  return TABS.map((t) => ({ id: t.id, label: t.label, done: done[t.id] ?? true }));
-}
-
-/** How far along a project is, for the row in the project list. */
-export function progress(p: Project) {
-  const sections = review(p);
-  return { done: sections.filter((s) => s.done).length, of: sections.length };
-}
-
 /* ---------------------------------------------------------------- preview */
 
 /** The code a preview carries before the archive has given it a real one. */
 export const PREVIEW_CODE = "AOJ-NEW";
 
 /** The project as the archive would store it, so the preview runs through `ProblemStatement`. */
-export function toProblem(p: Project, code: string, author: string): FullProblem {
+export function toProblem(p: Project, code: string, author: string, builds: Builds): FullProblem {
   const resolve = resolver(p);
-  const samples: Sample[] = filledSamples(p).map((t, i) => ({
+  const samples: Sample[] = filledSamples(p, builds).map((t, i) => ({
     id: String(i + 1),
-    input: testInput(t).replace(/\s+$/, ""),
-    output: t.expected.replace(/\s+$/, ""),
+    input: testInput(t, builds).replace(/\s+$/, ""),
+    output: testAnswer(t, builds).replace(/\s+$/, ""),
     note: t.note.trim() || undefined,
   }));
 

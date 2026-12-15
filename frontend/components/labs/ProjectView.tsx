@@ -1,10 +1,10 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BarButton, PageBar, Segmented, TextField } from "../ui";
+import { BarButton, ConfirmButton, PageBar, Segmented, TextField, TextLink, toast } from "../ui";
 import { SectionSlot } from "./SectionActions";
+import { PublishDialog } from "./PublishDialog";
 import { Overview } from "./tabs/Overview";
 import { StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
@@ -14,13 +14,22 @@ import { SolutionTab } from "./tabs/SolutionTab";
 import { TestsTab } from "./tabs/TestsTab";
 import { CheckerTab } from "./tabs/CheckerTab";
 import { TABS } from "@/lib/labs";
-import { PREVIEW_CODE, patchProject, toProblem, type Project } from "@/lib/projects";
+import {
+  PREVIEW_CODE,
+  patchProject,
+  toProblem,
+  unpublish,
+  useBuild,
+  useSaveState,
+  type SaveState,
+  type Stored,
+} from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-import { useHandle } from "@/lib/session";
+import { reason } from "@/lib/api";
 
 const VIEWS = ["build", "preview"] as const;
 
-const PANELS: Record<string, (p: { project: Project }) => ReactNode> = {
+const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   overview: Overview,
   statement: StatementTab,
   files: FilesTab,
@@ -32,10 +41,14 @@ const PANELS: Record<string, (p: { project: Project }) => ReactNode> = {
 };
 
 /** One project, open. The section and the view live in the URL. */
-export function ProjectView({ project }: { project: Project }) {
+export function ProjectView({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
-  const me = useHandle();
+  const save = useSaveState(project.id);
+  const { tests: builds } = useBuild(project.id);
   const [renaming, setRenaming] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const own = project.role === "owner";
+  const published = project.published;
   const [rail, setRail] = useState(true);
   /* the bar is rendered before the panel, so the node it hangs its controls in
      is state rather than a ref — the portal needs it on the same pass */
@@ -61,14 +74,52 @@ export function ProjectView({ project }: { project: Project }) {
             <BarButton onClick={() => setRenaming((r) => !r)} expanded={renaming}>
               rename
             </BarButton>
+            {own && (
+              <BarButton on onClick={() => setPublishing(true)}>
+                {published ? "publish again" : "publish"}
+              </BarButton>
+            )}
           </>
         }
       >
         <span className="mono bar__name" title={project.name}>
           {project.name}
         </span>
-        <span className="mono dim plain">saved as you type</span>
+        <SaveNote save={save} />
       </PageBar>
+
+      {published && (
+        <div className="strip">
+          <span className="mono dim">
+            Published as <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
+            {published.approved ? ", approved." : ", waiting for an operator to review it."} Edits here
+            reach the problem when it is published again.
+          </span>
+          {own && (
+            <ConfirmButton
+              onConfirm={() =>
+                void unpublish(project.id).then(
+                  () => toast(`${published.code} is out of the problemset`),
+                  (e) => toast(reason(e)),
+                )
+              }
+              question="Take the problem out of the problemset?"
+              detail={`${published.code} keeps its page and submissions; publishing again brings it back`}
+              confirm="unpublish"
+            >
+              unpublish
+            </ConfirmButton>
+          )}
+        </div>
+      )}
+
+      {publishing && (
+        <PublishDialog
+          project={project}
+          onClose={() => setPublishing(false)}
+          onPick={(section) => set({ tab: section === TABS[0].id ? null : section, view: null })}
+        />
+      )}
 
       {renaming && (
         <div className="strip">
@@ -89,7 +140,7 @@ export function ProjectView({ project }: { project: Project }) {
       {view === "preview" ? (
         <>
           {/* the segmented control above is the way back, so this only reports */}
-          <ProblemStatement problem={toProblem(project, PREVIEW_CODE, me)} />
+          <ProblemStatement problem={toProblem(project, PREVIEW_CODE, project.owner, builds)} />
         </>
       ) : (
         <div className="wsp" data-rail={rail ? "open" : "shut"}>
@@ -134,5 +185,16 @@ export function ProjectView({ project }: { project: Project }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Whether what was typed is kept yet. */
+function SaveNote({ save }: { save: SaveState }) {
+  if (save === "saved") return <span className="mono dim plain">saved</span>;
+  if (save === "saving") return <span className="mono dim plain">saving…</span>;
+  return (
+    <span className="mono acc plain" title={save.failed}>
+      not saved: {save.failed}
+    </span>
   );
 }

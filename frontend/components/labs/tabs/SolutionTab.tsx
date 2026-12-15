@@ -1,11 +1,12 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { CodeField } from "../CodeField";
-import { Block, SectionBar } from "../../ui";
+import { BuildNote } from "../BuildNote";
+import { SectionActions } from "../SectionActions";
+import { BarButton, Block, SectionBar } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
-import { patchProject, type Project } from "@/lib/projects";
+import { patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
 
 /**
  * The reference solution: what a correct answer is, written out.
@@ -17,9 +18,21 @@ export function SolutionTab({ project }: { project: Project }) {
   const { solution } = project;
   const set = (patch: Partial<Project["solution"]>) =>
     patchProject(project.id, { solution: { ...solution, ...patch } });
+  const { running } = useBuild(project.id);
+  const written = !isStarter("solution", solution.code);
 
   return (
     <>
+      <SectionActions>
+        <BarButton
+          on
+          onClick={() => void startBuild(project.id)}
+          disabled={running || !written || project.tests.length === 0}
+          title={written ? "builds every test and judges the solution on them" : "write the solution first"}
+        >
+          {running ? "running…" : "run on the tests"}
+        </BarButton>
+      </SectionActions>
       <SectionBar
         label="Solution"
         meta={
@@ -37,6 +50,7 @@ export function SolutionTab({ project }: { project: Project }) {
           onChange={set}
         />
       </Block>
+      <BuildNote id={project.id} tally />
     </>
   );
 }

@@ -1,179 +1,265 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 /**
- * Projects in the lab, kept in this browser. Written on every keystroke, so
- * there is no save button; `write` is the one place persistence happens.
+ * Projects, kept by the labs service. An edit shows at once and is sent once
+ * typing pauses: edits made meanwhile are merged into one patch, and patches go
+ * one at a time, in order, so the last one sent is what is kept. A save that
+ * fails is kept and tried again with the next edit.
  */
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { readStored, writeStored } from "../drafts";
-import { isProseMode, type ProseMode } from "../prose";
-import type { ProjectFile } from "../files";
-import { languageById, today } from "../content";
-import { isStarter, newId, reframe, starterOf, test, type Origin } from "../labs";
-import { blankProject, modesFrom, type Project, type ProjectKind, type SampleCase } from "./model";
+import { useEffect, useSyncExternalStore } from "react";
+import { ApiError, reason } from "../api";
+import type { ProjectKind } from "./model";
+import { labs, type Patch, type Stored, type Summary, type Upload } from "./api";
 
-const KEY = "aoj:labs:v1";
+/** How long typing has to pause before an edit is sent. */
+export const SAVE_AFTER = 400;
 
-/* ------------------------------------------------------------------ store */
+export type Loading = "loading" | "ready" | "failed";
+export type SaveState = "saved" | "saving" | { failed: string };
 
-type Store = { items: Project[] };
+type Open = {
+  project: Stored | null;
+  state: Loading;
+  reason: string;
+  save: SaveState;
+  /** edits not sent yet */
+  pending: Patch | null;
+  timer: ReturnType<typeof setTimeout> | null;
+  /** the save under way, which the next waits for */
+  flight: Promise<void> | null;
+};
 
-let state: Store | null = null;
+type Shelf = { items: Summary[]; state: Loading; reason: string };
+
+let shelf: Shelf = { items: [], state: "loading", reason: "" };
+let shelfAsked = false;
+const open = new Map<string, Open>();
 const listeners = new Set<() => void>();
-const EMPTY: Store = { items: [] };
 
-/* The solution has changed shape twice — the language's whole-file template,
-   then a bare function. One still sitting on either is not a written solution,
-   so it starts again from what the section ships today. */
-const startSolution = (lang: string, code: string) =>
-  isStarter("solution", code) || code.trim() === (languageById(lang).template ?? "").trim()
-    ? starterOf("solution", lang)
-    : code;
-
-/** Fills in fields added since a project was stored, so nothing downstream has to ask. */
-function hydrate(p: Project): Project {
-  /* one mode used to cover the whole statement; it becomes each piece's own */
-  const was = p.doc as (Project["doc"] & { mode?: string }) | undefined;
-  const mode = isProseMode(was?.mode ?? "") ? (was!.mode as ProseMode) : "markdown";
-  /* the old list is dropped rather than spread onward, or every read would
-     fold the same samples in again under the ids they already have */
-  const { samples: stored, ...rest } = p as Project & { samples?: SampleCase[] };
-  return {
-    ...rest,
-    doc: { ...p.doc, modes: modesFrom(mode, p.doc?.modes) },
-    meta: { ...p.meta, coauthors: p.meta?.coauthors ?? [] },
-    files: p.files ?? [],
-    facts: p.facts ?? [],
-    validator: p.validator
-      ? { ...p.validator, code: reframe("validator", p.validator.lang, p.validator.code) }
-      : { on: false, lang: "cpp20", code: starterOf("validator", "cpp20") },
-    checker: {
-      ...p.checker,
-      code: reframe("checker", p.checker?.lang ?? "cpp20", p.checker?.code ?? ""),
-    },
-    solution: p.solution
-      ? { ...p.solution, code: startSolution(p.solution.lang, p.solution.code) }
-      : { lang: "cpp20", code: starterOf("solution", "cpp20") },
-    /*
-     * Samples used to be their own list; they are tests that happen to be
-     * printed, so a stored one is folded in as a test marked `sample` and the
-     * old list is dropped. Origin lost its `sample` member in the same move.
-     */
-    tests: [
-      ...(stored ?? [])
-        .filter((s) => s.input.trim() || s.output.trim())
-        .map((s) =>
-          test({
-            id: s.id,
-            sample: true,
-            input: s.input,
-            answer: "custom",
-            expected: s.output,
-            note: s.note,
-          }),
-        ),
-      ...(p.tests ?? []).map((t) => ({
-        ...t,
-        origin: (t.origin === "script" ? "script" : "manual") as Origin,
-        sample: t.sample ?? false,
-        answer: t.answer ?? "custom",
-        lang: t.lang ?? "cpp20",
-        code: reframe("generator", t.lang ?? "cpp20", t.code ?? ""),
-        generated: t.generated ?? "",
-      })),
-    ],
-  };
-}
-
-function load(): Store {
-  if (state) return state;
-  const raw = readStored(KEY);
-  try {
-    const parsed = raw ? (JSON.parse(raw) as Partial<Store>) : null;
-    state = { items: (parsed?.items ?? []).map(hydrate) };
-  } catch {
-    // a half-written or hand-edited value is not worth an error; start clean
-    state = { items: [] };
-  }
-  return state;
-}
-
-/** False when the browser refused to keep it — only a picture is big enough to. */
-function write(next: Store): boolean {
-  const before = state;
-  state = next;
-  const kept = writeStored(KEY, JSON.stringify(next));
-  if (!kept && before) state = before;
-  listeners.forEach((l) => l());
-  return kept;
-}
-
-function subscribe(fn: () => void) {
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
+};
+
+/** Forgets everything; for tests and for signing out. */
+export function resetProjects() {
+  open.forEach((o) => o.timer && clearTimeout(o.timer));
+  open.clear();
+  shelf = { items: [], state: "loading", reason: "" };
+  shelfAsked = false;
+  emit();
 }
 
-/** Every project, newest change first. Server rendering gets an empty shelf. */
-export function useProjects(): Project[] {
-  const store = useSyncExternalStore(subscribe, load, () => EMPTY);
-  return store.items;
+/* ------------------------------------------------------------------ shelf */
+
+export async function loadShelf() {
+  shelfAsked = true;
+  if (shelf.state === "failed") shelf = { ...shelf, state: "loading" };
+  emit();
+  try {
+    shelf = { items: await labs.list(), state: "ready", reason: "" };
+  } catch (e) {
+    shelf = { ...shelf, state: "failed", reason: reason(e) };
+  }
+  emit();
 }
 
-export function createProject(name: string, kind: ProjectKind = "problem"): Project {
-  const project = blankProject(name, kind);
-  write({ items: [project, ...load().items] });
+/** Every project the member writes, the latest edited first. */
+export function useProjects(enabled = true) {
+  const s = useSyncExternalStore(subscribe, () => shelf, () => shelf);
+  useEffect(() => {
+    if (enabled && !shelfAsked) void loadShelf();
+  }, [enabled]);
+  return { ...s, reload: loadShelf };
+}
+
+/** The row a project shows on the shelf, kept in step with the open copy. */
+function toShelf(p: Stored) {
+  const row: Summary = {
+    id: p.id,
+    name: p.name,
+    kind: p.kind,
+    created: p.created,
+    updated: p.updated,
+    title: p.meta.title,
+    owner: p.owner,
+    role: p.role,
+    done: p.done,
+    of: p.of,
+    published: p.published,
+  };
+  const at = shelf.items.findIndex((x) => x.id === p.id);
+  const items = at === -1 ? [row, ...shelf.items] : shelf.items.map((x, i) => (i === at ? row : x));
+  shelf = { ...shelf, items };
+}
+
+/* ---------------------------------------------------------------- project */
+
+const blank = (): Open => ({
+  project: null,
+  state: "loading",
+  reason: "",
+  save: "saved",
+  pending: null,
+  timer: null,
+  flight: null,
+});
+
+function entry(id: string): Open {
+  let o = open.get(id);
+  if (!o) {
+    o = blank();
+    open.set(id, o);
+  }
+  return o;
+}
+
+/** Replaces an entry, so a hook reading it sees a new object. */
+function put(id: string, next: Partial<Open>) {
+  open.set(id, { ...entry(id), ...next });
+  emit();
+}
+
+export async function loadProject(id: string) {
+  put(id, { state: entry(id).project ? "ready" : "loading" });
+  try {
+    const project = await labs.read(id);
+    // edits typed while it loaded stay on top of what came back
+    const pending = entry(id).pending;
+    put(id, { project: pending ? { ...project, ...pending } : project, state: "ready", reason: "" });
+  } catch (e) {
+    const missing = e instanceof ApiError && e.status === 404;
+    put(id, { state: "failed", reason: missing ? "No project with that id." : reason(e) });
+  }
+}
+
+const NONE: Open = blank();
+
+/** One project, open. It is asked for the first time it is wanted. */
+export function useProject(id: string | null) {
+  const o = useSyncExternalStore(
+    subscribe,
+    () => (id ? (open.get(id) ?? NONE) : NONE),
+    () => NONE,
+  );
+  useEffect(() => {
+    if (id && !open.get(id)?.project && open.get(id)?.state !== "failed") void loadProject(id);
+  }, [id]);
+  return { project: o.project, state: o.state, reason: o.reason, reload: () => id && loadProject(id) };
+}
+
+export function useSaveState(id: string): SaveState {
+  return useSyncExternalStore(
+    subscribe,
+    () => open.get(id)?.save ?? "saved",
+    () => "saved" as SaveState,
+  );
+}
+
+/** Sends what is pending, after whatever save is under way. */
+function send(id: string): Promise<void> {
+  const o = entry(id);
+  if (o.timer) clearTimeout(o.timer);
+  // a failed save before this one does not stop this one
+  const before = (o.flight ?? Promise.resolve()).catch(() => {});
+  const flight = before.then(async () => {
+    const patch = entry(id).pending;
+    if (!patch) return;
+    put(id, { pending: null, save: "saving", timer: null });
+    try {
+      const { revision, updated } = await labs.patch(id, patch);
+      const now = entry(id);
+      const project = now.project && { ...now.project, revision, updated };
+      put(id, { project, save: now.pending ? "saving" : "saved" });
+      if (project) toShelf(project);
+    } catch (e) {
+      // kept, under anything typed since, for the next try
+      const now = entry(id);
+      put(id, { pending: { ...patch, ...now.pending }, save: { failed: reason(e) } });
+      throw e;
+    }
+  });
+  // the next save waits on this one, failed or not; the caller hears of a failure through `flight`
+  const settled: Promise<void> = flight.catch(() => {}).finally(() => {
+    if (entry(id).flight === settled) put(id, { flight: null });
+  });
+  put(id, { flight: settled, timer: null });
+  return flight;
+}
+
+/** An edit: shown at once, sent once typing pauses. */
+export function patchProject(id: string, patch: Patch) {
+  const o = entry(id);
+  if (o.timer) clearTimeout(o.timer);
+  const timer = setTimeout(() => void send(id).catch(() => {}), SAVE_AFTER);
+  put(id, {
+    project: o.project && { ...o.project, ...patch },
+    pending: { ...o.pending, ...patch },
+    timer,
+  });
+}
+
+/** Saves now, and says whether it worked: before a build or a publish. */
+export async function flush(id: string) {
+  await send(id);
+}
+
+export async function createProject(name: string, kind: ProjectKind = "problem") {
+  const project = await labs.create(name, kind);
+  put(project.id, { project, state: "ready" });
+  toShelf(project);
+  emit();
   return project;
 }
 
-/** Autosave: every edit is a patch, and every patch is written immediately. */
-export function patchProject(id: string, patch: Partial<Omit<Project, "id" | "created">>) {
-  write({
-    items: load().items.map((p) =>
-      p.id === id ? { ...p, ...patch, updated: today() } : p,
-    ),
-  });
-}
-
-export function removeProject(id: string) {
-  write({ items: load().items.filter((p) => p.id !== id) });
-}
-
-export function duplicateProject(id: string): Project | null {
-  const source = load().items.find((p) => p.id === id);
-  if (!source) return null;
-  const copy: Project = {
-    ...structuredClone(source),
-    id: newId(),
-    name: `${source.name} copy`,
-    created: today(),
-    updated: today(),
-  };
-  write({ items: [copy, ...load().items] });
+export async function duplicateProject(id: string) {
+  await flush(id).catch(() => {});
+  const copy = await labs.duplicate(id);
+  put(copy.id, { project: copy, state: "ready" });
+  toShelf(copy);
+  emit();
   return copy;
 }
 
-export const findProject = (items: Project[], id: string) =>
-  items.find((p) => p.id === id) ?? null;
-
-/** The stored project, for the handlers that run outside a render. */
-const getProject = (id: string) => findProject(load().items, id);
-
-/** Keeps a picture, or says why it could not — the browser refuses by running out of room. */
-export function attachFile(id: string, file: ProjectFile, at?: number): string | null {
-  const project = getProject(id);
-  if (!project) return "that project is no longer on the shelf";
-  const files = [...project.files];
-  files.splice(at ?? files.length, 0, file);
-  const kept = write({
-    items: load().items.map((x) => (x.id === id ? { ...x, files, updated: today() } : x)),
-  });
-  return kept ? null : `there is no room left in this browser for ${file.name}`;
+export async function removeProject(id: string) {
+  await labs.remove(id);
+  const o = open.get(id);
+  if (o?.timer) clearTimeout(o.timer);
+  open.delete(id);
+  shelf = { ...shelf, items: shelf.items.filter((p) => p.id !== id) };
+  emit();
 }
 
-export function detachFile(id: string, fileId: string) {
-  patchProject(id, {
-    files: (getProject(id)?.files ?? []).filter((f) => f.id !== fileId),
-  });
+/** Keeps a picture with the project, or says why it could not. */
+export async function attachFile(id: string, file: Upload): Promise<string | null> {
+  try {
+    const kept = await labs.upload(id, file);
+    const p = entry(id).project;
+    if (p) put(id, { project: { ...p, files: [...p.files, kept] } });
+    return null;
+  } catch (e) {
+    return reason(e);
+  }
 }
 
+export async function detachFile(id: string, fileId: string): Promise<string | null> {
+  try {
+    await labs.dropFile(id, fileId);
+    const p = entry(id).project;
+    if (p) put(id, { project: { ...p, files: p.files.filter((f) => f.id !== fileId) } });
+    return null;
+  } catch (e) {
+    return reason(e);
+  }
+}
+
+/** What publishing changed, so the bar and the shelf show it without asking again. */
+export function markPublished(id: string, published: Summary["published"]) {
+  const p = entry(id).project;
+  if (!p) return;
+  const project = { ...p, published };
+  put(id, { project });
+  toShelf(project);
+  emit();
+}

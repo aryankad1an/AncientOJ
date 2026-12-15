@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { test as newTest } from "@/lib/labs";
+import { blankProject } from "@/lib/projects/model";
+import type { Stored, TestBuild } from "@/lib/projects/api";
+import {
+  SAVE_AFTER,
+  flush,
+  loadProject,
+  patchProject,
+  resetProjects,
+  useSaveState,
+} from "@/lib/projects/store";
+import { toProblem } from "@/lib/projects/rules";
+import { renderHook } from "@testing-library/react";
+
+const stored = (): Stored => ({
+  ...blankProject("hist"),
+  id: "p1",
+  title: "",
+  owner: "ann",
+  role: "owner",
+  done: 0,
+  of: 8,
+  published: null,
+  revision: 1,
+});
+
+type Sent = { method: string; url: string; body: unknown };
+
+/** The API, answering each call from `reply`; every call is kept in `sent`. */
+function server(reply: (s: Sent) => Promise<Response> | Response) {
+  const sent: Sent[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const s = { method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+      sent.push(s);
+      return reply(s);
+    }),
+  );
+  return sent;
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const saved = (revision: number) => json({ revision, updated: "2026-12-16T00:00:00Z" });
+
+beforeEach(() => {
+  resetProjects();
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+async function opened() {
+  server(() => json(stored()));
+  await loadProject("p1");
+}
+
+describe("saving a project", () => {
+  it("sends the edits of one pause as one patch, once typing stops", async () => {
+    await opened();
+    const sent = server(() => saved(2));
+    patchProject("p1", { name: "a" });
+    vi.advanceTimersByTime(SAVE_AFTER - 1);
+    patchProject("p1", { meta: { ...stored().meta, title: "T" } });
+    vi.advanceTimersByTime(SAVE_AFTER - 1);
+    expect(sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ method: "PATCH", url: "/api/labs/projects/p1" });
+    expect(sent[0].body).toMatchObject({ name: "a", meta: { title: "T" } });
+  });
+
+  it("sends a second patch only once the first is answered", async () => {
+    await opened();
+    let answer!: (r: Response) => void;
+    const sent = server(
+      (s) => (s.body as { name: string }).name === "a" ? new Promise((r) => (answer = r)) : saved(3),
+    );
+    patchProject("p1", { name: "a" });
+    const first = flush("p1");
+    await vi.advanceTimersByTimeAsync(0);
+    patchProject("p1", { name: "b" });
+    const second = flush("p1");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent.map((s) => (s.body as { name: string }).name)).toEqual(["a"]);
+    answer(saved(2));
+    await Promise.all([first, second]);
+    expect(sent.map((s) => (s.body as { name: string }).name)).toEqual(["a", "b"]);
+  });
+
+  it("keeps a failed patch, says why, and sends it under the next edit", async () => {
+    await opened();
+    const { result } = renderHook(() => useSaveState("p1"));
+    let sent = server(() => json({ detail: "the project is over 8 MB" }, 413));
+    patchProject("p1", { name: "a" });
+    await expect(flush("p1")).rejects.toThrow("the project is over 8 MB");
+    expect(result.current).toEqual({ failed: "the project is over 8 MB" });
+
+    sent = server(() => saved(2));
+    patchProject("p1", { tests: [] });
+    await flush("p1");
+    expect(sent[0].body).toEqual({ name: "a", tests: [] });
+    expect(result.current).toBe("saved");
+  });
+
+  it("keeps what was typed while the project loaded on top of what came back", async () => {
+    let answer!: (r: Response) => void;
+    server(() => new Promise((r) => (answer = r)));
+    const loading = loadProject("p1");
+    patchProject("p1", { name: "typed" });
+    answer(json(stored()));
+    await loading;
+    const sent = server(() => saved(2));
+    await flush("p1");
+    expect(sent[0].body).toEqual({ name: "typed" });
+  });
+});
+
+describe("the preview", () => {
+  const built = (b: Partial<TestBuild>): TestBuild => ({
+    id: "t",
+    stale: false,
+    input: "",
+    inputBytes: 0,
+    answer: null,
+    answerBytes: 0,
+    output: null,
+    valid: true,
+    fault: null,
+    verdict: null,
+    message: null,
+    ms: 0,
+    memoryKb: 0,
+    ...b,
+  });
+
+  it("prints a scripted sample as its build printed it, and leaves out one never built", () => {
+    const ran = newTest({ id: "s1", origin: "script", sample: true });
+    const unbuilt = newTest({ id: "s2", origin: "script", sample: true });
+    const typed = newTest({ id: "m1", sample: true, input: "3\n", answer: "custom", expected: "6\n" });
+    const p = { ...stored(), tests: [ran, unbuilt, typed] };
+    const page = toProblem(p, "AOJ-NEW", "ann", {
+      s1: built({ id: "s1", input: "2\n1 2\n", answer: "3\n" }),
+    });
+    expect(page.samples.map((s) => [s.input, s.output])).toEqual([
+      ["2\n1 2", "3"],
+      ["3", "6"],
+    ]);
+  });
+});

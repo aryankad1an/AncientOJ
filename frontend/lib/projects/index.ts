@@ -1,14 +1,21 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
-/** Labs projects: the shape, the browser store, and the rules read off a project. */
+/** Labs projects: the shape, the store kept by the labs service, builds, publishing, and the rules read off a project. */
 export type { DocField, Project, ProjectKind } from "./model";
+export type { Build, Issue, Readiness, Stored, Summary, TestBuild, Upload } from "./api";
+export { labs } from "./api";
 export {
   attachFile,
   createProject,
   detachFile,
   duplicateProject,
-  findProject,
+  flush,
   patchProject,
   removeProject,
+  resetProjects,
+  useProject,
   useProjects,
+  useSaveState,
+  type SaveState,
 } from "./store";
+export { byTest, readBuild, resetBuilds, startBuild, useBuild } from "./build";
+export { publish, publishedDoc, unpublish } from "./publish";
 export * from "./rules";

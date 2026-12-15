@@ -1,23 +1,12 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { useState } from "react";
-import { AddRow, SectionBar } from "../../ui";
+import { AddRow, BarButton, SectionBar } from "../../ui";
+import { SectionActions } from "../SectionActions";
+import { BuildNote } from "../BuildNote";
 import { TestRow } from "../TestRow";
-import {
-  LABS,
-  isStarter,
-  standIn,
-  starterOf,
-  test as newTest,
-  validate,
-  type Test,
-} from "@/lib/labs";
-import { patchProject, type Project } from "@/lib/projects";
-
-/** A run is repeatable: the same script, run again, prints the same file. */
-const seed = (t: Test) =>
-  [...`${t.id}${t.code}`].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+import { LABS, isStarter, starterOf, test as newTest, type Test } from "@/lib/labs";
+import { patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
 
 /**
  * The test set. One list: a sample is a test that is also printed in the
@@ -25,9 +14,14 @@ const seed = (t: Test) =>
  * that could disagree with this one.
  */
 export function TestsTab({ project }: { project: Project }) {
-  const { tests, format, bounds, sums, solution } = project;
+  const { tests, solution } = project;
   const room = Math.max(0, LABS.maxTests - tests.length);
   const samples = tests.filter((t) => t.sample).length;
+  const { build, tests: built, running } = useBuild(project.id);
+  const toFix = tests.filter((t) => {
+    const b = built[t.id];
+    return !b || b.stale || b.valid === false || (b.verdict !== null && b.verdict !== "AC") || (!b.verdict && b.message);
+  }).length;
 
   /* one open at a time: two long panels at once is a page nobody can scan */
   const [openId, setOpenId] = useState<string | null>(null);
@@ -44,10 +38,20 @@ export function TestsTab({ project }: { project: Project }) {
 
   return (
     <>
+      <SectionActions>
+        <BarButton on onClick={() => void startBuild(project.id)} disabled={running || tests.length === 0}>
+          {running ? `building ${build.done} of ${build.of}` : "build all"}
+        </BarButton>
+      </SectionActions>
+
       <SectionBar
         label="Tests"
-        meta={`${tests.length} of ${LABS.maxTests} · ${samples} shown in the statement`}
+        meta={`${tests.length} of ${LABS.maxTests} · ${samples} shown in the statement${
+          build.state === "idle" ? "" : toFix === 0 ? " · built" : ` · ${toFix} to fix`
+        }`}
       />
+
+      <BuildNote id={project.id} />
 
       <div className="tst">
         {tests.map((t, i) => (
@@ -56,20 +60,13 @@ export function TestsTab({ project }: { project: Project }) {
             n={i + 1}
             test={t}
             slot={`${project.id}:test`}
+            build={built[t.id]}
+            building={running}
             hasSolution={!isStarter("solution", solution.code)}
-            validated={format.length > 0}
             open={t.id === openId}
             onToggle={() => setOpenId((id) => (id === t.id ? null : t.id))}
-            result={validate(
-              t.origin === "script" ? t.generated : t.input,
-              format,
-              bounds,
-              sums,
-            )}
             onChange={(patch) => patchTest(t.id, patch)}
-            /* no judge here yet, so a run stands in: a file of the declared
-               shape, drawn inside the declared ranges and kept small */
-            onRun={() => patchTest(t.id, { generated: standIn(format, bounds, seed(t)) })}
+            onRun={() => void startBuild(project.id, [t.id])}
             onRemove={() => setTests(tests.filter((x) => x.id !== t.id))}
           />
         ))}

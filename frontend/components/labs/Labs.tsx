@@ -1,25 +1,47 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { ProjectList } from "./ProjectList";
 import { ProjectView } from "./ProjectView";
+import { SignInFirst } from "../SignInFirst";
+import { BarButton, FeedEmpty, Loading } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
-import { findProject, useProjects } from "@/lib/projects";
-import { BarButton, FeedEmpty } from "../ui";
+import { useMe } from "@/lib/session";
+import { useProject } from "@/lib/projects";
 
-/** One shelf of projects, and one project open at a time. The open one is in the URL. */
+/**
+ * One shelf of projects, and one project open at a time. The open one is in
+ * the URL. Projects are kept by the labs service, so only a member has any.
+ */
 export function Labs() {
-  const { get, set } = useUrlState();
-  const projects = useProjects();
+  const me = useMe();
+  const { get } = useUrlState();
   const id = get("project");
-  const open = id ? findProject(projects, id) : null;
 
-  if (id && !open)
-    return (
-      <FeedEmpty action={<BarButton onClick={() => set({ project: null, tab: null })}>back to projects</BarButton>}>
-        No project with that id.
-      </FeedEmpty>
-    );
+  if (me === undefined) return <Loading label="Loading Labs" />;
+  if (me === null) return <SignInFirst next="/labs">Sign in to write problems in Labs.</SignInFirst>;
+  return id ? <OpenProject id={id} /> : <ProjectList />;
+}
 
-  return open ? <ProjectView project={open} /> : <ProjectList />;
+function OpenProject({ id }: { id: string }) {
+  const { set } = useUrlState();
+  const { project, state, reason, reload } = useProject(id);
+  const back = <BarButton onClick={() => set({ project: null, tab: null })}>back to projects</BarButton>;
+
+  if (project) return <ProjectView project={project} />;
+  if (state === "loading") return <Loading label="Opening the project" />;
+  if (reason === "No project with that id.") return <FeedEmpty action={back}>{reason}</FeedEmpty>;
+  return (
+    <FeedEmpty
+      action={
+        <>
+          <BarButton on onClick={() => void reload()}>
+            try again
+          </BarButton>
+          {back}
+        </>
+      }
+    >
+      {`The project could not be opened: ${reason}`}
+    </FeedEmpty>
+  );
 }

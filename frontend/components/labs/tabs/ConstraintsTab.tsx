@@ -1,4 +1,3 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
 import { AddRow, ConfirmButton, Constraints, FormRow, Grip, SectionBar, SelectField, TextField, useReorder } from "../../ui";

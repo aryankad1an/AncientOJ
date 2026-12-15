@@ -60,8 +60,6 @@ export type Test = {
   /** `script`: the language its program is written in, and the program */
   lang: string;
   code: string;
-  /** `script`: the file the last run printed, empty until it is run */
-  generated: string;
 };
 
 export const newId = () => Math.random().toString(36).slice(2, 9);
@@ -91,7 +89,6 @@ const EMPTY_TEST: Omit<Test, "id"> = {
   note: "",
   lang: "cpp20",
   code: "",
-  generated: "",
 };
 
 export const bound = (b: Partial<Bound> = {}): Bound => ({

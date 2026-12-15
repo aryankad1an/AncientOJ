@@ -1,11 +1,21 @@
-// TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
-import { Block, FormGrid, FormRow, SectionBar, Segmented, SelectField, TextArea } from "../../ui";
+import {
+  BarButton,
+  Block,
+  FormGrid,
+  FormRow,
+  SectionBar,
+  Segmented,
+  SelectField,
+  TextArea,
+} from "../../ui";
+import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
+import { SectionActions } from "../SectionActions";
 import { BUILTINS, builtinById, checkerLabel } from "@/lib/labs";
 import { languageById } from "@/lib/content";
-import { patchProject, toChecker, type Project } from "@/lib/projects";
+import { patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
 
 const MODES = ["builtin", "custom"] as const;
 const BUILTIN_IDS = BUILTINS.map((b) => b.id);
@@ -22,11 +32,22 @@ export function CheckerTab({ project }: { project: Project }) {
     patchProject(project.id, { checker: { ...c, ...patch } });
 
   const builtin = builtinById(c.builtin);
-  const running = toChecker(project);
+  const shown = toChecker(project);
+  const { running } = useBuild(project.id);
 
   return (
     <>
-      <SectionBar label="Checker" meta={checkerLabel(running)} />
+      <SectionActions>
+        <BarButton
+          on
+          onClick={() => void startBuild(project.id)}
+          disabled={running || project.tests.length === 0}
+          title="builds every test and judges the reference solution with this checker"
+        >
+          {running ? "running…" : "try on the tests"}
+        </BarButton>
+      </SectionActions>
+      <SectionBar label="Checker" meta={checkerLabel(shown)} />
       <Block>
         <FormGrid>
           <FormRow
@@ -97,6 +118,7 @@ export function CheckerTab({ project }: { project: Project }) {
           </Block>
         </>
       )}
+      <BuildNote id={project.id} tally />
     </>
   );
 }
