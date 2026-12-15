@@ -170,10 +170,9 @@ people.forEach((p) => {
 });
 
 const help = read("help");
-const groups = new Set(help.groups.map((g) => g.id));
 unique("help", help.topics.map((t) => t.id));
 help.topics.forEach((t) => {
-  if (!groups.has(t.group)) fail(`help/${t.id}`, `group ${t.group} is not listed`);
+  if (!labs.syntax?.[t.syntax]?.length) fail(`help/${t.id}`, `no ${t.syntax} examples`);
 });
 
 site.nav.forEach((n) => {

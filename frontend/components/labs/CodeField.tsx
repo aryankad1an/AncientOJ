@@ -2,11 +2,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { BarButton, BarLink, CodeEditor, ConfirmButton, SelectField, useFileSource } from "../ui";
+import { BarButton, CodeEditor, ConfirmButton, SelectField, useFileSource } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
 import { readStored, writeStored } from "@/lib/drafts";
-import { helpFor } from "@/lib/help";
 
 const LANG_IDS = LANGUAGES.map((l) => l.id);
 const LANG_LABELS = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
@@ -78,7 +77,6 @@ export function CodeField({
       <header className="fnc__head">
         {caption && <span className="mono dim">{caption}</span>}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
-        <BarLink href={helpFor(kind)}>help</BarLink>
         <BarButton onClick={() => file.pick()} title="read a source file off disk">
           upload file
         </BarButton>

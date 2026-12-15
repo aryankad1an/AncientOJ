@@ -226,121 +226,6 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
-.hlp__body { margin: 0; max-width: 68ch; color: var(--ink-70); }
-
-/* the points under a section: hanging marks, so the lines read as a column of
-   statements rather than a paragraph broken up */
-.hlp__list {
-  margin: 14px 0 0;
-  padding: 0;
-  max-width: 68ch;
-  list-style: none;
-  display: grid;
-  gap: 7px;
-}
-
-/* a section that is only points starts with them, not with a gap */
-.hlp__list:first-child { margin-top: 0; }
-
-.hlp__item {
-  position: relative;
-  padding-left: 20px;
-  color: var(--ink-70);
-}
-
-.hlp__item::before {
-  content: "—";
-  position: absolute;
-  left: 0;
-  color: var(--ink-30);
-}
-
-/* a worked example on a help page: a specimen, at the measure of the text */
-.hlp__ex {
-  container-type: inline-size;
-  margin-top: 16px;
-  max-width: 96ch;
-}
-
-.hlp__code {
-  margin: 16px 0 0;
-  padding: 14px 16px;
-  max-width: 74ch;
-  border: 1px solid var(--line);
-  background: var(--paper-2);
-  color: var(--ink-70);
-  /* source is read exactly as it is typed, so the mono casing is undone */
-  text-transform: none;
-  letter-spacing: 0.02em;
-  line-height: 1.7;
-  overflow-x: auto;
-}
-
-/* the band above names it, so the table is rows and nothing else */
-.hlp__spec { border: 1px solid var(--line); }
-
-.hlp__spec .gd__row:first-child { border-top: 0; }
-
-.hlp__kits { display: grid; gap: 14px; }
-
-/* a column this narrow cannot hold two, so a recipe reads down it — and the
-   right-hand half is a line of code, so it wraps rather than scrolling out of
-   sight past the edge */
-.hlp__kits .gd__row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-
-.hlp__kits .gd__how { overflow-x: visible; }
-
-.hlp__kits .gd__how > code { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-@media (min-width: 900px) {
-  .hlp__kits { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
-}
-
-/* the index, and the row of neighbours at the foot of every page */
-.hlp__index { border-top: 1px solid var(--line); }
-
-/* a group says who it is for, under its band */
-.hlp__grp-b { padding: 12px var(--gut); max-width: calc(68ch + 2 * var(--gut)); }
-
-/* a topic: hanging numeral, the name, and what it answers */
-.hlp__row {
-  display: grid;
-  grid-template-columns: 4ch minmax(0, 1fr);
-  column-gap: 14px;
-  row-gap: 4px;
-  padding: 16px var(--gut);
-  border-bottom: 1px solid var(--line);
-  transition: background 160ms var(--ease);
-}
-
-.hlp__row-n { grid-row: span 2; padding-top: 5px; }
-
-.hlp__row-t {
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  transition: color var(--t-1) var(--ease);
-}
-
-.hlp__row-b { max-width: 68ch; color: var(--ink-50); }
-
-.hlp__index > .hlp__row:last-child { border-bottom: 0; }
-
-.hlp__more { display: grid; gap: 14px; }
-
-.hlp__grp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; }
-
-.hlp__grp > .mono.dim { flex-basis: 100%; }
-
-.hlp__link { color: var(--ink-70); }
-
-@media (hover: hover) {
-  .hlp__row:hover { background: var(--paper-2); }
-  .hlp__row:hover .hlp__row-t { color: var(--accent); }
-  .hlp__link:hover { color: var(--accent); }
-}
-
 /*
  * A script and the place what it prints ends up. The arrow is drawn rather
  * than typed, so the two halves read as one flow instead of two fields that
@@ -1081,15 +966,11 @@ pre.pipe__out {
    * bottom edge and would drop away from the text.
    */
   .backlink,
-  .hlp__link,
   .row__link {
     display: inline-block;
     padding-block: 8px;
     margin-block: -8px;
   }
-
-  /* wrapped help links sit 8px apart; 16px lets each pad reach only the middle */
-  .hlp__grp { row-gap: 16px; }
 
   /* the help link shares a wrapping row with the tools, so it is as tall as
      they are rather than padded into the row above */
@@ -1141,14 +1022,6 @@ pre.pipe__out {
 }
 
 .foot__repo { margin-left: auto; }
-
-/* on a help page, the other help pages, ruled off above the site's own line */
-.foot__help {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 18px var(--gut);
-  padding: 22px var(--gut);
-  border-bottom: 1px solid var(--line);
-}
 
 /* ---------- MOTION ---------- */
 
@@ -5037,53 +4910,6 @@ pre.pipe__out {
   .ref .syn__cols > span:last-child { padding-inline: 0; }
 }
 
-/*
- * A specimen: what is typed and what a reader gets, one box split by a rule,
- * so the pair reads as a before and after rather than two things that happen
- * to be near each other. Side by side once there is room for both halves.
- */
-.smp {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--line);
-}
-
-.smp__src {
-  margin: 0;
-  padding: 11px 14px;
-  background: var(--paper-2);
-  color: var(--ink-70);
-  /* source is typed exactly as it reads, so the mono label casing is undone */
-  text-transform: none;
-  letter-spacing: 0.02em;
-  line-height: 1.7;
-  /* a long line wraps rather than hiding past the edge; indentation is kept */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* the rendered side keeps a scroller: a wide table or formula cannot wrap */
-.smp__out {
-  min-width: 0;
-  padding: 11px 14px;
-  border-top: 1px solid var(--line);
-  overflow-x: auto;
-}
-
-.smp__out > .rt > :first-child { margin-top: 0; }
-
-.smp__out > .rt > :last-child { margin-bottom: 0; }
-
-/* the guide's examples are small; a figure in one does not need the page's measure */
-.smp__out .fig { margin: 0; }
-
-.smp__out .fig__img { max-height: 120px; }
-
-@container (min-width: 520px) {
-  .smp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
-  .smp__out { border-top: 0; border-left: 1px solid var(--line); }
-}
 
 .gd { border: 1px solid var(--line); }
 
@@ -5717,7 +5543,6 @@ pre.pipe__out {
     .feed > .row,
     .ptab > .ptab__row,
     .ents > .ent,
-    .hlp__index > .hlp__row,
     .fls__row,
     .syn__row,
     .cwk__main > .grp,
@@ -5887,7 +5712,6 @@ html[data-shift]::after {
   .feed > .row,
   .ptab > .ptab__row,
   .ents > .ent,
-  .hlp__index > .hlp__row,
   .fls__row,
   .syn__row,
   .cwk__main > .grp,

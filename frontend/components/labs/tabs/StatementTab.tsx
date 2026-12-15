@@ -1,12 +1,10 @@
 // TBD in other phases: Labs. No page uses this yet; it is kept for when the section is built.
 "use client";
 
-import { BarLink, Block, SectionBar } from "../../ui";
+import { Block, SectionBar } from "../../ui";
 import { ProseField } from "../ProseField";
-import { SectionActions } from "../SectionActions";
 import { patchProject, resolver, type DocField, type Project } from "@/lib/projects";
 import { words } from "@/lib/markdown";
-import { HELP, helpHref } from "@/lib/help";
 import { type ProseMode } from "@/lib/prose";
 
 const PLACEHOLDER: Record<ProseMode, Record<string, string>> = {
@@ -45,14 +43,6 @@ export function StatementTab({ project }: { project: Project }) {
 
   return (
     <>
-      <SectionActions>
-        {HELP.filter((t) => t.kind === "syntax" && t.group === "setting").map((t) => (
-          <BarLink key={t.id} href={helpHref(t.id)}>
-            {t.label.toLowerCase()} guide
-          </BarLink>
-        ))}
-      </SectionActions>
-
       <SectionBar
         label="Statement"
         meta={`${total} ${total === 1 ? "word" : "words"}`}
