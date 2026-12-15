@@ -16,12 +16,12 @@ import { FindBar, useFind } from "./FindBar";
 import type { Language } from "@/lib/content";
 import {
   bracketAt,
-  highlight,
+  highlighter,
   lineOf,
   lineStarts,
-  scanBrackets,
   spanRows,
   visualWidth,
+  type Block,
 } from "@/lib/editor";
 import {
   copyLines,
@@ -75,7 +75,11 @@ export function CodeEditor({
   /* --------------------------------------------------------- derived text */
 
   const lines = useMemo(() => value.split("\n"), [value]);
-  const starts = useMemo(() => lineStarts(value), [value]);
+  const starts = useMemo(() => {
+    const out = [0];
+    for (let i = 0; i < lines.length - 1; i++) out.push(out[i] + lines[i].length + 1);
+    return out;
+  }, [lines]);
 
   /** word → highlight class, built once per language */
   const words = useMemo(() => {
@@ -86,13 +90,14 @@ export function CodeEditor({
     return m;
   }, [language]);
 
-  const index = useMemo(() => highlight(value, language, words), [value, language, words]);
+  // each keystroke tokenises only the lines it touched
+  const [tokenise] = useState(highlighter);
+  const index = useMemo(() => tokenise(lines, language, words), [tokenise, lines, language, words]);
 
   /* the canvas is sized to the text, so one scroller moves gutter, marks and textarea together */
   const cols = useMemo(() => lines.reduce((n, l) => Math.max(n, visualWidth(l, TAB)), 0), [lines]);
 
-  const brackets = useMemo(() => scanBrackets(value, index.ignored), [value, index]);
-  const pair = useMemo(() => bracketAt(caret.at, brackets), [caret.at, brackets]);
+  const pair = useMemo(() => bracketAt(caret.at, index, starts), [caret.at, index, starts]);
 
   /* ------------------------------------------------------------- measure */
 
@@ -399,7 +404,8 @@ export function CodeEditor({
     handleEditingKey(e, e.currentTarget, language.indent);
   };
 
-  const bytes = useMemo(() => new TextEncoder().encode(value).length, [value]);
+  // plain ASCII, the usual case, is one byte a character; only other text needs encoding
+  const bytes = useMemo(() => (/^[\x00-\x7f]*$/.test(value) ? value.length : new TextEncoder().encode(value).length), [value]);
 
   return (
     <div className="ed">
@@ -432,7 +438,7 @@ export function CodeEditor({
               }}
             >
               <div className="ed__deco" aria-hidden>
-                <Guides lines={lines} cell={cell} />
+                <Guides blocks={index.blocks} cell={cell} />
                 <span className="ed__current" style={{ top: PAD.y + (caret.line - 1) * cell.h }} />
                 {decos.map((d) => (
                   <span
@@ -450,7 +456,7 @@ export function CodeEditor({
               </div>
 
               <pre className="ed__hl" aria-hidden>
-                <Highlight html={index.html} height={cell.h} />
+                <Highlight blocks={index.blocks} height={cell.h} />
               </pre>
 
               <textarea
@@ -520,38 +526,60 @@ export function CodeEditor({
   );
 }
 
-// Let React skip unchanged blocks. A normal edit only replaces a few dozen
-// lines of token markup, without depending on scroll events to paint the rest.
-const BLOCK_ROWS = 32;
-const Highlight = memo(function Highlight({ html, height }: { html: string; height: number }) {
-  const rows = html.split("\n");
-  const blocks = [];
-  for (let i = 0; i < rows.length; i += BLOCK_ROWS) {
-    const block = rows.slice(i, i + BLOCK_ROWS);
-    blocks.push(<Block key={i} html={block.join("\n")} height={block.length * height} />);
-  }
-  return blocks;
+// Let React skip unchanged blocks. The highlighter keeps every block a change
+// did not touch, even when lines above it came or went, so a normal edit only
+// replaces a few dozen lines of token markup, without depending on scroll
+// events to paint the rest.
+const Highlight = memo(function Highlight({ blocks, height }: { blocks: Block[]; height: number }) {
+  return blocks.map((b) => <Lines key={b.id} rows={b.rows} height={height} />);
 });
 
-const Block = memo(function Block({ html, height }: { html: string; height: number }) {
-  return <code style={{ height }} dangerouslySetInnerHTML={{ __html: html }} />;
+const Lines = memo(function Lines({ rows, height }: { rows: Block["rows"]; height: number }) {
+  const html = rows.map((r) => r.html).join("\n");
+  return <code style={{ height: rows.length * height }} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
 const LineNumbers = memo(function LineNumbers({ count }: { count: number }) {
   return Array.from({ length: count }, (_, i) => i + 1).join("\n");
 });
 
+/** How many indent levels a line's leading whitespace makes. */
+const depthOf = (text: string) => Math.floor(visualWidth(text.match(/^[ \t]*/)?.[0] ?? "", TAB) / TAB);
+
+// Drawn block by block, like the highlighting, so a keystroke redraws only the
+// strips of the block it touched; a line added above just moves the rest down.
+const Guides = memo(function Guides({ blocks, cell }: { blocks: Block[]; cell: { w: number; h: number } }) {
+  let row = 0;
+  let before = 0;
+  return blocks.map((b, i) => {
+    const top = row;
+    const into = before;
+    row += b.rows.length;
+    // a blank line takes the depth of the last line above it that is not blank
+    const last = b.rows.findLast((r) => r.text !== "");
+    if (last) before = depthOf(last.text);
+    return (
+      <span key={b.id} className="ed__guides" style={{ top: PAD.y + top * cell.h, left: PAD.x }}>
+        <Strips rows={b.rows} before={into} end={i === blocks.length - 1} cell={cell} />
+      </span>
+    );
+  });
+});
+
 // Adjacent lines of equal depth share a single strip, regardless of nesting.
-const Guides = memo(function Guides({ lines, cell }: {
-  lines: string[];
+const Strips = memo(function Strips({ rows, before, end, cell }: {
+  rows: Block["rows"];
+  /** the depth a blank first line takes */
+  before: number;
+  /** the block holds the file's last line, which is never carried */
+  end: boolean;
   cell: { w: number; h: number };
 }) {
   const groups: { start: number; rows: number; depth: number }[] = [];
-  let previous = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const indent = lines[i].match(/^[ \t]*/)?.[0] ?? "";
-    const depth = lines[i] === "" && i < lines.length - 1
-      ? previous : Math.floor(visualWidth(indent, TAB) / TAB);
+  let previous = before;
+  for (let i = 0; i < rows.length; i++) {
+    const text = rows[i].text;
+    const depth = text === "" && !(end && i === rows.length - 1) ? previous : depthOf(text);
     previous = depth;
     if (!depth) continue;
     const group = groups.at(-1);
@@ -560,7 +588,7 @@ const Guides = memo(function Guides({ lines, cell }: {
   }
   return groups.map(({ start, rows, depth }) => (
     <span key={start} className="ed__guide" style={{
-      top: PAD.y + start * cell.h, left: PAD.x, height: rows * cell.h,
+      top: start * cell.h, height: rows * cell.h,
       width: depth * TAB * cell.w, backgroundSize: `${TAB * cell.w}px 100%`,
     }} />
   ));

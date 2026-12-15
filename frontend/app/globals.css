@@ -2459,6 +2459,8 @@ pre.pipe__out {
 .ed__hl .t-n { color: var(--accent); }
 .ed__hl .t-c { color: var(--ink-30); font-style: italic; }
 
+/* one per highlight block, so a block's strips sit where its lines do */
+.ed__guides { position: absolute; }
 .ed__guide {
   position: absolute;
   background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
