@@ -4,13 +4,14 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { JudgeResults } from "./JudgeResults";
-import { Resizer, VerdictMark, clampPct } from "./ui";
-import type { Language, VerdictCode } from "@/lib/content";
+import { JudgeResults, type ResultsView } from "./JudgeResults";
+import { Resizer, Segmented, clampPct } from "./ui";
+import type { Language } from "@/lib/content";
 import type { RunResult, Submission } from "@/lib/judge";
 
 const MIN = 22;
@@ -18,13 +19,14 @@ const MAX = 92;
 
 const clamp = (n: number) => clampPct(n, MIN, MAX);
 
+const VIEWS = ["run", "submissions"] as const;
+
 /** Results arrive over the editor. Not a modal: the editor stays live underneath. */
 export function ResultsSheet({
   open,
   onClose,
   height,
   onHeight,
-  verdict,
   run,
   submissions,
   busy,
@@ -37,7 +39,6 @@ export function ResultsSheet({
   height: number;
   /** the state setter itself, so repeated nudges compose instead of racing */
   onHeight: Dispatch<SetStateAction<number>>;
-  verdict: VerdictCode | null;
   run: RunResult | null;
   submissions: Submission[];
   busy: "run" | "submit" | null;
@@ -45,6 +46,17 @@ export function ResultsSheet({
   language: Language;
 }) {
   const box = useRef<HTMLDivElement>(null);
+
+  // the sheet turns to whatever was just asked for; the switch turns it back
+  const [view, setView] = useState<ResultsView>(() =>
+    busy === "submit" || (!busy && submissions.length > 0 && !run) ? "submissions" : "run",
+  );
+  const [was, setWas] = useState(busy);
+  if (was !== busy) {
+    setWas(busy);
+    if (busy) setView(busy === "run" ? "run" : "submissions");
+  }
+
 
   const move = useCallback(
     (clientY: number) => {
@@ -86,13 +98,16 @@ export function ResultsSheet({
       />
 
       <div className="sheet__head">
-        <span className="mono dim">Results</span>
-        {busy ? (
-          <span className="mono dim sheet__wait">
-            {busy === "run" ? "running…" : "judging…"}
-          </span>
-        ) : (
-          verdict && <VerdictMark code={verdict} full />
+        <Segmented
+          options={VIEWS}
+          value={view}
+          onChange={setView}
+          label={(v) =>
+            v === "run" ? "last run" : `submissions${submissions.length ? ` · ${submissions.length}` : ""}`
+          }
+        />
+        {busy && (
+          <span className="mono dim sheet__wait">{busy === "run" ? "running…" : "judging…"}</span>
         )}
         <button
           type="button"
@@ -106,6 +121,7 @@ export function ResultsSheet({
       </div>
 
       <JudgeResults
+        view={view}
         run={run}
         submissions={submissions}
         busy={busy}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CodePane, CollapseButton, Disclosure, VerdictMark } from "./ui";
 import { ms, type Language } from "@/lib/content";
 import { CUSTOM, type CaseResult, type RunResult, type Submission } from "@/lib/judge";
@@ -8,73 +8,159 @@ import { CUSTOM, type CaseResult, type RunResult, type Submission } from "@/lib/
 /** The judge reports memory in kB; a solution's footprint reads better in MB. */
 const mb = (n: number) => `${(n / 1024).toFixed(1)} MB`;
 
-/** One case of a sample run: a line always, the detail on demand. */
-function CaseRow({ c, index }: { c: CaseResult; index: number }) {
-  const [open, setOpen] = useState(c.verdict !== "AC");
-  const hasDetail =
-    c.input !== undefined || c.output !== undefined || Boolean(c.message);
+const nums = (c: { ms: number; memoryKb: number }) => `${ms(c.ms)} · ${mb(c.memoryKb)}`;
 
-  const toggle = () => hasDetail && setOpen((o) => !o);
+const clock = (at: string) =>
+  new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+export type ResultsView = "run" | "submissions";
+
+/**
+ * A line that folds open. The chevron is the control, for the keyboard and a
+ * screen reader; the rest of the line answers a click too, as a convenience,
+ * without claiming to be a second button around the first.
+ */
+function Fold({
+  line,
+  label,
+  open,
+  onToggle,
+  children,
+  className,
+}: {
+  line: ReactNode;
+  /** what folds, for the chevron's name */
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  /** null when there is nothing more to see */
+  children: ReactNode | null;
+  className: string;
+}) {
+  // drawn the first time it opens, then kept, so a long list costs nothing folded
+  const [seen, setSeen] = useState(open);
+  if (open && !seen) setSeen(true);
+  const live = children !== null;
 
   return (
-    <div className="case" data-open={open || undefined}>
-      {/* the whole line is the target, not just the chevron */}
-      <div
-        className="case__line"
-        data-live={hasDetail || undefined}
-        role={hasDetail ? "button" : undefined}
-        tabIndex={hasDetail ? 0 : undefined}
-        aria-expanded={hasDetail ? open : undefined}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggle();
-          }
-        }}
-      >
-        <span className="mono dim">#{index}</span>
-        <VerdictMark code={c.verdict} full />
-        <span className="mono dim case__nums">
-          {ms(c.ms)} · {mb(c.memoryKb)}
-        </span>
-        {hasDetail && (
-          <CollapseButton open={open} onToggle={toggle} label={`case ${index}`} />
-        )}
+    <div className="fold" data-open={(open && live) || undefined}>
+      <div className={className} data-live={live || undefined} onClick={live ? onToggle : undefined}>
+        {line}
+        {live && <CollapseButton open={open} onToggle={onToggle} label={label} />}
       </div>
+      {live && <Disclosure open={open}>{seen && children}</Disclosure>}
+    </div>
+  );
+}
 
-      {/* the site's one expand/collapse, so this folds like everything else */}
-      <Disclosure open={open && hasDetail}>
+/** One test: its verdict and cost, and what went in and came out on demand. */
+function CaseRow({ c, name }: { c: CaseResult; name: string }) {
+  const [open, setOpen] = useState(c.verdict !== "AC");
+  const detail = c.input !== undefined || c.output !== undefined || Boolean(c.message);
+
+  return (
+    <Fold
+      className="case__line"
+      label={name}
+      open={open}
+      onToggle={() => setOpen((o) => !o)}
+      line={
+        <>
+          <span className="mono dim case__name">{name}</span>
+          <VerdictMark code={c.verdict} />
+          <span className="mono dim case__nums">{nums(c)}</span>
+        </>
+      }
+    >
+      {detail ? (
         <div className="case__detail">
           {c.message && <p className="mono case__msg">{c.message}</p>}
           <div className="case__io">
             {c.input !== undefined && <CodePane label="input" text={c.input} />}
             {c.expected !== undefined && <CodePane label="expected" text={c.expected} />}
-            {c.output !== undefined && (
-              <CodePane label="your output" text={c.output} />
-            )}
+            {c.output !== undefined && <CodePane label="your output" text={c.output} />}
           </div>
         </div>
-      </Disclosure>
-    </div>
+      ) : null}
+    </Fold>
+  );
+}
+
+function RunView({ run }: { run: RunResult }) {
+  const custom = run.cases[0]?.id === CUSTOM;
+  const passed = run.cases.filter((c) => c.verdict === "AC").length;
+  const n = run.cases.length;
+
+  return (
+    <section className="res__sec">
+      <div className="res__head">
+        <VerdictMark code={run.verdict} full />
+        <span className="mono dim">
+          {custom ? "your input" : `${passed} of ${n} sample${n === 1 ? "" : "s"} passed`}
+        </span>
+      </div>
+      {run.message && <p className="mono res__msg">{run.message}</p>}
+      {run.cases.map((c, i) => (
+        // keyed by the run: a fresh run is a fresh row, so a case that has just
+        // started failing opens itself rather than keeping the passing one's fold
+        <CaseRow key={`${run.id}:${c.id}`} c={c} name={custom ? "input" : `sample ${i + 1}`} />
+      ))}
+    </section>
+  );
+}
+
+function SubmissionRow({ s, no, newest }: { s: Submission; no: number; newest: boolean }) {
+  const [open, setOpen] = useState(newest);
+  const n = s.cases.length;
+  const how =
+    n === 0 ? "" : s.failedOn !== null ? `on test ${s.failedOn} of ${n}` : `${n} test${n === 1 ? "" : "s"}`;
+
+  return (
+    <Fold
+      className="sub"
+      label={`submission ${no}`}
+      open={open}
+      onToggle={() => setOpen((o) => !o)}
+      line={
+        <>
+          <span className="mono dim sub__no">#{no}</span>
+          <VerdictMark code={s.verdict} full />
+          <span className="mono dim sub__meta">{how}</span>
+          <span className="mono dim sub__nums">
+            {n > 0 && `${nums(s)} · `}
+            {clock(s.at)}
+          </span>
+        </>
+      }
+    >
+      {s.message || n > 0 ? (
+        <div className="sub__cases">
+          {s.message && <p className="mono res__msg">{s.message}</p>}
+          {s.cases.map((c, i) => (
+            <CaseRow key={`${s.id}:${c.id}`} c={c} name={`test ${i + 1}`} />
+          ))}
+        </div>
+      ) : null}
+    </Fold>
   );
 }
 
 export function JudgeResults({
+  view,
   run,
   submissions,
   busy,
   error,
   language,
 }: {
+  view: ResultsView;
   run: RunResult | null;
   submissions: Submission[];
   busy: "run" | "submit" | null;
   error: string | null;
   language: Language;
 }) {
-  const idle = !run && submissions.length === 0 && !busy && !error;
-  const custom = run?.cases[0]?.id === CUSTOM;
+  const waiting = busy === (view === "run" ? "run" : "submit");
 
   return (
     <div className="res__body">
@@ -84,60 +170,34 @@ export function JudgeResults({
         </p>
       )}
 
-      {idle && (
-        <p className="mono dim res__idle">
-          Nothing run yet. {language.label} · ⌘↵ runs the samples, ⇧⌘↵ submits.
-        </p>
-      )}
-
       {busy && <div className="res__bar" aria-hidden />}
 
-      {run && (
-        <section className="res__sec">
-          <div className="res__head">
-            <span className="mono dim">{custom ? "custom run" : "sample run"}</span>
-            <VerdictMark code={run.verdict} full />
-          </div>
-          {run.message && <p className="mono res__msg">{run.message}</p>}
-          {run.cases.map((c, i) => (
-            // keyed by the run: a fresh run is a fresh row, so a case that
-            // has just started failing opens itself rather than inheriting
-            // the collapsed state of the passing one before it
-            <CaseRow key={`${run.id}:${c.id}`} c={c} index={i + 1} />
-          ))}
-        </section>
-      )}
+      {view === "run" &&
+        (run ? (
+          <RunView run={run} />
+        ) : (
+          !waiting && (
+            <p className="mono dim res__idle">
+              Nothing run yet. ⌘↵ runs the samples in {language.label}; pick custom to run your own
+              input.
+            </p>
+          )
+        ))}
 
-      {submissions.length > 0 && (
-        <section className="res__sec">
-          <div className="res__head">
-            <span className="mono dim">submissions</span>
-            <span className="mono dim">{submissions.length}</span>
-          </div>
-          {submissions.map((s, n) => (
-            <div key={s.id}>
-              <div className="sub">
-                <span className="mono dim">{s.id}</span>
-                <VerdictMark code={s.verdict} full />
-                <span className="mono dim sub__meta">
-                  {s.cases.length === 0
-                    ? ""
-                    : s.failedOn !== null
-                      ? `on test ${s.failedOn} of ${s.cases.length}`
-                      : `${s.cases.length} test${s.cases.length === 1 ? "" : "s"}`}
-                </span>
-                <span className="mono dim sub__nums">
-                  {ms(s.ms)} · {mb(s.memoryKb)}
-                </span>
-              </div>
-              {/* the newest is told test by test; the ones before it, in a line */}
-              {n === 0 && s.message && <p className="mono res__msg">{s.message}</p>}
-              {n === 0 &&
-                s.cases.map((c, i) => <CaseRow key={`${s.id}:${c.id}`} c={c} index={i + 1} />)}
-            </div>
-          ))}
-        </section>
-      )}
+      {view === "submissions" &&
+        (submissions.length > 0 ? (
+          <section className="res__sec">
+            {submissions.map((s, i) => (
+              <SubmissionRow key={s.id} s={s} no={submissions.length - i} newest={i === 0} />
+            ))}
+          </section>
+        ) : (
+          !waiting && (
+            <p className="mono dim res__idle">
+              No submissions yet. ⇧⌘↵ sends this solution to every test.
+            </p>
+          )
+        ))}
     </div>
   );
 }

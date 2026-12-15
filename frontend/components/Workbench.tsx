@@ -176,7 +176,6 @@ export function Workbench({
           onClose={() => setSheet(false)}
           height={sheetH}
           onHeight={setSheetH}
-          verdict={latest}
           run={judge.run}
           submissions={judge.submissions}
           busy={busy}

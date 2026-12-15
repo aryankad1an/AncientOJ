@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeResults } from "@/components/JudgeResults";
+import { ResultsSheet } from "@/components/ResultsSheet";
 import { Workbench } from "@/components/Workbench";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { Submission } from "@/lib/judge";
@@ -63,13 +64,13 @@ describe("submissions", () => {
   });
   const show = (submissions: Submission[]) =>
     render(
-      <JudgeResults run={null} submissions={submissions} busy={null} error={null}
+      <JudgeResults view="submissions" run={null} submissions={submissions} busy={null} error={null}
         language={languageById("cpp20")} />,
     );
 
   it("tell the newest test by test, and the ones before it in a line", () => {
     const { container } = show([sub("J2"), sub("J1")]);
-    expect(container.querySelectorAll(".case")).toHaveLength(2);
+    expect(container.querySelectorAll(".case__line")).toHaveLength(2);
     expect(screen.getAllByText("on test 2 of 2")).toHaveLength(2);
   });
 
@@ -79,5 +80,22 @@ describe("submissions", () => {
     ]);
     expect(screen.getByText("main.cpp:1: error")).toBeInTheDocument();
     expect(within(container.querySelector(".sub__meta")!).queryByText(/tests?/)).toBeNull();
+  });
+});
+
+describe("the results sheet", () => {
+  it("turns to whatever was just asked for, from the first moment it opens", () => {
+    const sheet = (busy: "run" | "submit" | null) => (
+      <ResultsSheet open onClose={() => {}} height={48} onHeight={() => {}} run={null}
+        submissions={[]} busy={busy} error={null} language={languageById("cpp20")} />
+    );
+    const on = (name: RegExp) => screen.getByRole("button", { name }).getAttribute("data-on");
+
+    const { rerender } = render(sheet("submit"));
+    expect(on(/^submissions/)).toBe("true");
+
+    rerender(sheet(null));
+    rerender(sheet("run"));
+    expect(on(/^last run/)).toBe("true");
   });
 });

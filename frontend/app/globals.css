@@ -2463,8 +2463,17 @@ pre.pipe__out {
   color: var(--ink-70);
 }
 
-.case + .case { border-top: 1px solid var(--line); }
-.case[data-open] { background: var(--paper-2); }
+/* a result is a fold: a line, and what is under it on demand */
+.fold + .fold { border-top: 1px solid var(--line); }
+.fold[data-open]:has(> .case__line) { background: var(--paper-2); }
+
+/* a test's name holds its column, so verdicts line up down the list */
+.case__name { min-width: 8ch; }
+
+/* a submission's tests sit under it, a step in */
+.sub__cases { border-top: 1px solid var(--line); }
+.sub__cases .case__line { padding-left: calc(var(--gut) + 3ch); }
+.sub__cases > .res__msg { padding-top: 10px; padding-left: calc(var(--gut) + 3ch); }
 
 .case__line {
   display: flex;
@@ -2503,9 +2512,7 @@ pre.pipe__out {
   padding: 9px var(--gut);
 }
 
-.sub + .sub { border-top: 1px solid var(--line); }
-
-/* see .plain */
+.sub__no { min-width: 4ch; }
 
 .sub__nums { margin-left: auto; }
 
@@ -2602,13 +2609,14 @@ pre.pipe__out {
   transition: background 180ms var(--ease);
 }
 
-.case__line[data-live] { cursor: pointer; }
+.case__line[data-live],
+.sub[data-live] { cursor: pointer; }
 
 @media (hover: hover) {
   .case__line[data-live]:hover,
-  .sub:hover { background: var(--paper-2); }
+  .sub[data-live]:hover { background: var(--paper-2); }
 
-  .case__line[data-live]:hover .clps { color: var(--ink); }
+  :is(.case__line, .sub)[data-live]:hover .clps { color: var(--ink); }
 }
 
 
