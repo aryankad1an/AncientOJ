@@ -5,9 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
+import { Avatar } from "./ui/Avatar";
 import { Count } from "./ui/Count";
 import { Going } from "./ui/Going";
-import { NAV } from "@/lib/content";
+import { initialsOf, NAV } from "@/lib/content";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
 import { useMe } from "@/lib/session";
 import { revealChosen } from "@/lib/strip";
@@ -53,6 +54,20 @@ export function Masthead() {
 
   const count = (href: string) =>
     href === "/inbox" && <Count n={total} label={(n) => `${n} unread`} />;
+  /** what is yours sits apart from the sections: your inbox, and you or the way in */
+  const mine = (href: string) => ["/inbox", "/profile", "/signin"].includes(href) || undefined;
+  /** signed in, the profile link is you: your picture and your handle, as written */
+  const label = (n: { href: string; label: string }) =>
+    n.href === "/profile" && me ? (
+      <span className="you">
+        <span aria-hidden>
+          <Avatar initials={initialsOf(me)} size={20} src={me.avatar} />
+        </span>
+        <span className="you__handle">{me.username}</span>
+      </span>
+    ) : (
+      n.label
+    );
   // the phone strip scrolls sideways; the section you are in is brought into it
   useEffect(() => revealChosen(strip.current, '[data-on="true"]'), [path]);
 
@@ -65,8 +80,15 @@ export function Masthead() {
 
         <nav className="nav">
           {items.map((n) => (
-            <Link key={n.href} href={n.href} className="nav__item mono" data-on={on(n.href)}>
-              {n.label}
+            <Link
+              key={n.href}
+              href={n.href}
+              className="nav__item mono"
+              data-on={on(n.href)}
+              data-mine={mine(n.href)}
+              aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
+            >
+              {label(n)}
               {count(n.href)}
               <Going />
             </Link>
@@ -83,8 +105,14 @@ export function Masthead() {
 
       <nav ref={strip} className="mobnav mono">
         {items.map((n) => (
-          <Link key={n.href} href={n.href} data-on={on(n.href)}>
-            {n.label}
+          <Link
+            key={n.href}
+            href={n.href}
+            data-on={on(n.href)}
+            data-mine={mine(n.href)}
+            aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
+          >
+            {label(n)}
             {count(n.href)}
             <Going />
           </Link>

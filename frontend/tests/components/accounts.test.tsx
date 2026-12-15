@@ -428,12 +428,20 @@ describe("Masthead", () => {
     expect(links.filter((a) => a.dataset.on === "true").map((a) => a.textContent)).toEqual(["Blog"]);
   });
 
-  it("goes in the site's order, the way to you last, with no Orgs for now", () => {
-    const labels = () => show().map((a) => a.textContent);
-    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Sign in"]);
+  it("goes in the site's order, with what is yours set apart at the end, and no Orgs for now", () => {
+    // what each says to somebody who cannot see the picture
+    const name = (a: HTMLAnchorElement) => a.getAttribute("aria-label") ?? a.textContent;
+    const mine = (links: HTMLAnchorElement[]) => links.filter((a) => a.dataset.mine).map(name);
+    let links = show();
+    expect(links.map(name)).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Sign in"]);
+    expect(mine(links)).toEqual(["Sign in"]);
     cleanup();
     reader(profile());
-    expect(labels()).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Inbox", "Profile"]);
+    links = show();
+    expect(links.map(name)).toEqual(["Home", "Problemset", "Blog", "Edu", "Labs", "Help", "Inbox", "Profile, ann"]);
+    expect(mine(links)).toEqual(["Inbox", "Profile, ann"]);
+    // signed in, the profile link shows you: your handle, as you spell it
+    expect(links.at(-1)!.querySelector(".you__handle")).toHaveTextContent(/^ann$/);
   });
 });
 

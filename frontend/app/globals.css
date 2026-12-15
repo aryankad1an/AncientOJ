@@ -454,6 +454,35 @@ pre.pipe__out {
 
 .nav__item[data-on="true"] { color: var(--ink); }
 
+/* what is yours, your inbox and you, is set off from the sections by a hairline */
+.nav__item:not([data-mine]) + .nav__item[data-mine] { margin-left: 13px; }
+.nav__item:not([data-mine]) + .nav__item[data-mine]::before,
+.mobnav a:not([data-mine]) + a[data-mine]::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: var(--line-2);
+}
+.mobnav a:not([data-mine]) + a[data-mine] { margin-left: 9px; }
+
+/* signed in, the profile link is you: a small square picture and your handle
+   as you spell it, not shouted in the labels' capitals */
+.you { display: inline-flex; align-items: center; gap: 8px; }
+.you .avatar { display: grid; }
+.you .avatar__ini { font-family: var(--font-sans), system-ui, sans-serif; letter-spacing: 0; }
+.you__handle {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
 /* the toggle is not a nav destination, so it sits off the end of the list */
 .nav__tgl { margin-left: 14px; }
 
