@@ -1,0 +1,146 @@
+//! What `frontend/data/labs.json` says: the defaults, the program frames, the
+//! alphabets and the shipped checkers. The file is built into the binary, so
+//! the browser and the service never disagree about a starter.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+const LABS_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/labs.json"));
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Defaults {
+    pub time_ms: i64,
+    pub memory_mb: i64,
+    pub max_tests: usize,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Frame {
+    pub head: String,
+    pub body: String,
+    pub tail: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Alphabet {
+    pub id: String,
+    pub chars: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Builtin {
+    pub id: String,
+    pub compare: String,
+    pub eps: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Tab {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Files {
+    #[serde(rename = "maxBytes")]
+    pub max_bytes: usize,
+    #[serde(rename = "totalBytes")]
+    pub total_bytes: usize,
+    pub types: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Labs {
+    pub defaults: Defaults,
+    pub tabs: Vec<Tab>,
+    pub files: Files,
+    pub builtins: Vec<Builtin>,
+    pub alphabets: Vec<Alphabet>,
+    /// kind → language → frame; the kind's earlier shapes sit beside it
+    pub frames: HashMap<String, HashMap<String, Frame>>,
+}
+
+pub fn labs() -> &'static Labs {
+    static L: OnceLock<Labs> = OnceLock::new();
+    L.get_or_init(|| serde_json::from_str(LABS_JSON).expect("data/labs.json parses"))
+}
+
+pub fn defaults() -> &'static Defaults {
+    &labs().defaults
+}
+
+pub const LANGUAGES: [&str; 4] = ["cpp20", "python3", "java17", "rust"];
+
+fn join(f: &Frame) -> String {
+    [f.head.as_str(), f.body.as_str(), f.tail.as_str()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The whole function a kind of program starts as, in a language.
+pub fn starter(kind: &str, lang: &str) -> String {
+    labs()
+        .frames
+        .get(kind)
+        .and_then(|l| l.get(lang))
+        .map(join)
+        .unwrap_or_default()
+}
+
+/// Is this program still one of the starters its kind has ever had? Matched on
+/// the part below the signature, which the format renames.
+pub fn is_starter(kind: &str, code: &str) -> bool {
+    let written = code.trim();
+    if written.is_empty() {
+        return true;
+    }
+    labs()
+        .frames
+        .iter()
+        .filter(|(k, _)| k.starts_with(kind))
+        .flat_map(|(_, by_lang)| by_lang.values())
+        .any(|f| {
+            let below = format!("{}\n{}", f.body, f.tail);
+            let below = below.trim();
+            !below.is_empty() && written.ends_with(below)
+        })
+}
+
+pub fn alphabet(id: &str) -> &'static str {
+    let a = &labs().alphabets;
+    a.iter()
+        .find(|x| x.id == id)
+        .unwrap_or(&a[0])
+        .chars
+        .as_str()
+}
+
+pub fn is_alphabet(id: &str) -> bool {
+    labs().alphabets.iter().any(|a| a.id == id)
+}
+
+pub fn builtin(id: &str) -> Option<&'static Builtin> {
+    labs().builtins.iter().find(|b| b.id == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_starter_is_a_starter_in_every_language_and_an_edit_is_not() {
+        for kind in ["checker", "validator", "generator", "solution"] {
+            for lang in LANGUAGES {
+                let s = starter(kind, lang);
+                assert!(is_starter(kind, &s), "{kind} {lang}");
+                assert!(!is_starter(kind, &format!("{s}\n// mine")), "{kind} {lang}");
+            }
+        }
+        assert!(is_starter("solution", "  \n"));
+    }
+}

@@ -1,0 +1,41 @@
+//! Labs: where members write problems. It keeps projects, their files and
+//! their builds, and runs the setter's programs on the judge. Only the API
+//! calls it (docs/labs/HLD.md).
+
+mod api;
+mod build;
+mod config;
+mod judge;
+mod model;
+mod programs;
+mod rules;
+mod store;
+mod vocab;
+
+use std::sync::Arc;
+
+use config::Config;
+
+#[tokio::main]
+async fn main() {
+    let cfg = Config::from_env();
+    let db = store::connect(&cfg.database_url)
+        .await
+        .unwrap_or_else(|e| panic!("labs: the database at DATABASE_URL: {e}"));
+    let app = Arc::new(api::App {
+        db,
+        judge: judge::Judge::new(&cfg.judge_url),
+        key: cfg.key,
+    });
+    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], cfg.port));
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .unwrap_or_else(|e| panic!("labs: port {}: {e}", cfg.port));
+    println!("labs: listening on {addr}");
+    axum::serve(listener, api::router(app))
+        .with_graceful_shutdown(async {
+            tokio::signal::ctrl_c().await.ok();
+        })
+        .await
+        .expect("labs serves");
+}

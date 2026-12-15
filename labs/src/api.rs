@@ -1,0 +1,564 @@
+//! Labs over HTTP. Only the API calls it: every request carries the shared
+//! key and the member it acts for, and refusals are `{detail}` as the API's
+//! own are.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, State};
+use axum::http::request::Parts;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post, put};
+use axum::{Json, Router};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+
+use crate::build;
+use crate::judge::Judge;
+use crate::model::{self, Doc, KEYS};
+use crate::rules::parse_tags;
+use crate::rules::review::{Built, progress_of, readiness};
+use crate::store::{self, BuildRow, Db, FileRow, ProjectRow, Role};
+use crate::vocab;
+
+pub struct App {
+    pub db: Db,
+    pub judge: Judge,
+    pub key: String,
+}
+
+type Shared = Arc<App>;
+
+/// The most a project's document may hold, its tests' inputs included.
+const MAX_DOC: usize = 8 * 1024 * 1024;
+/// What a build answers of each file; the rest is counted, not sent.
+const SHOW: usize = 64 * 1024;
+
+pub fn router(app: Shared) -> Router {
+    Router::new()
+        .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
+        .route("/projects", get(list).post(create))
+        .route("/projects/{id}", get(read).patch(patch).delete(remove))
+        .route("/projects/{id}/duplicate", post(duplicate))
+        .route("/projects/{id}/files", post(add_file))
+        .route("/projects/{id}/files/{file}", get(file).delete(remove_file))
+        .route("/projects/{id}/build", post(start_build).get(read_build))
+        .route("/projects/{id}/readiness", get(read_readiness))
+        .route("/projects/{id}/package", get(package))
+        .route("/projects/{id}/published", put(published).delete(unpublished))
+        .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
+        .with_state(app)
+}
+
+/* -------------------------------------------------------------- errors */
+
+#[derive(Debug)]
+pub struct Refusal(StatusCode, String, Option<Value>);
+
+fn refuse(status: StatusCode, detail: impl Into<String>) -> Refusal {
+    Refusal(status, detail.into(), None)
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        let mut body = json!({"detail": self.1});
+        if let Some(extra) = self.2 {
+            body["issues"] = extra;
+        }
+        (self.0, Json(body)).into_response()
+    }
+}
+
+impl From<sqlx::Error> for Refusal {
+    fn from(e: sqlx::Error) -> Refusal {
+        eprintln!("labs: database: {e}");
+        refuse(StatusCode::INTERNAL_SERVER_ERROR, "the labs database failed")
+    }
+}
+
+type Answer<T> = Result<T, Refusal>;
+
+const NO_PROJECT: &str = "no project with that id";
+
+/* -------------------------------------------------------------- caller */
+
+/// Who a request acts for, as the API vouches.
+pub struct Caller {
+    pub user: i64,
+    pub internal: bool,
+}
+
+impl FromRequestParts<Shared> for Caller {
+    type Rejection = Refusal;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Shared) -> Result<Caller, Refusal> {
+        let h = |name: &str| parts.headers.get(name).and_then(|v| v.to_str().ok()).map(str::trim);
+        if h("x-labs-key") != Some(app.key.as_str()) {
+            return Err(refuse(StatusCode::UNAUTHORIZED, "not from the API"));
+        }
+        let user = h("x-labs-user")
+            .and_then(|u| u.parse::<i64>().ok())
+            .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "sign in first"))?;
+        Ok(Caller {
+            user,
+            internal: h("x-labs-internal") == Some("1"),
+        })
+    }
+}
+
+async fn access(app: &App, id: &str, who: &Caller) -> Answer<(ProjectRow, Role)> {
+    store::role(&app.db, id, who.user)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))
+}
+
+async fn owned(app: &App, id: &str, who: &Caller, what: &str) -> Answer<ProjectRow> {
+    match access(app, id, who).await? {
+        (row, Role::Owner) => Ok(row),
+        _ => Err(refuse(StatusCode::FORBIDDEN, format!("only the owner {what}"))),
+    }
+}
+
+/* -------------------------------------------------------------- shapes */
+
+fn file_json(f: &FileRow) -> Value {
+    json!({
+        "id": f.id, "name": f.name, "type": f.kind, "bytes": f.bytes, "w": f.w, "h": f.h,
+        "added": f.added.to_string(),
+        "url": format!("/api/labs/projects/{}/files/{}", f.project_id, f.id),
+    })
+}
+
+/// What a build left, as the rules read it.
+fn built_map(doc: &Doc, rows: &[BuildRow]) -> HashMap<String, Built> {
+    let prints: HashMap<&str, String> = doc
+        .tests
+        .iter()
+        .map(|t| (t.id.as_str(), build::fingerprint(doc, t)))
+        .collect();
+    rows.iter()
+        .map(|r| {
+            let b = Built {
+                stale: prints.get(r.test_id.as_str()) != Some(&r.fingerprint),
+                has_input: !r.input.trim().is_empty(),
+                answered: r.answer.is_some(),
+                valid: r.valid,
+                fault: r.fault.clone(),
+                verdict: r.verdict.clone(),
+                message: r.message.clone(),
+            };
+            (r.test_id.clone(), b)
+        })
+        .collect()
+}
+
+/// A project's row in the list, and the head of its page.
+async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<Value>> {
+    let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
+    let files = store::files(&app.db, &ids).await?;
+    let marks = store::build_marks(&app.db, &ids).await?;
+    let owners: Vec<i64> = rows.iter().map(|r| r.owner_id).collect();
+    let handles = store::handles(&app.db, &owners).await?;
+    let codes: Vec<String> = rows.iter().filter_map(|r| r.published_code.clone()).collect();
+    let approved = store::approvals(&app.db, &codes).await;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let doc = Doc::from_value(&r.doc);
+            let names: Vec<String> = files
+                .iter()
+                .filter(|f| f.project_id == r.id)
+                .map(|f| f.name.clone())
+                .collect();
+            let mine: Vec<BuildRow> = marks.iter().filter(|b| b.project_id == r.id).cloned().collect();
+            let (done, of) = progress_of(&doc, &names, &built_map(&doc, &mine));
+            let published = r.published_code.as_ref().map(|code| {
+                json!({"code": code, "approved": approved.get(code).copied().unwrap_or(false)})
+            });
+            json!({
+                "id": r.id, "name": r.name, "kind": r.kind,
+                "created": r.created_at.to_rfc3339(), "updated": r.updated_at.to_rfc3339(),
+                "title": doc.meta.title,
+                "owner": handles.get(&r.owner_id).cloned().unwrap_or_default(),
+                "role": if r.owner_id == who.user { "owner" } else { "coauthor" },
+                "done": done, "of": of,
+                "published": published,
+            })
+        })
+        .collect())
+}
+
+async fn project_json(app: &App, who: &Caller, row: &ProjectRow) -> Answer<Value> {
+    let mut out = summaries(app, who, std::slice::from_ref(row)).await?.remove(0);
+    let doc = Doc::from_value(&row.doc);
+    let co = store::coauthors(&app.db, &row.id).await?;
+    let handles = store::handles(&app.db, &co).await?;
+    let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
+    let o = out.as_object_mut().expect("an object");
+    if let Value::Object(fields) = doc.to_value() {
+        o.extend(fields);
+    }
+    o["meta"]["coauthors"] = json!(co.iter().filter_map(|u| handles.get(u)).collect::<Vec<_>>());
+    o.insert("revision".into(), json!(row.revision));
+    o.insert("files".into(), json!(files.iter().map(file_json).collect::<Vec<_>>()));
+    Ok(out)
+}
+
+/* ------------------------------------------------------------ projects */
+
+async fn list(State(app): State<Shared>, who: Caller) -> Answer<Json<Value>> {
+    let rows = store::list(&app.db, who.user).await?;
+    Ok(Json(json!(summaries(&app, &who, &rows).await?)))
+}
+
+#[derive(Deserialize)]
+struct NewProject {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    kind: Option<String>,
+}
+
+fn project_name(raw: &str) -> String {
+    let name: String = raw.trim().chars().take(80).collect();
+    if name.is_empty() { "Untitled project".into() } else { name }
+}
+
+async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProject>) -> Answer<(StatusCode, Json<Value>)> {
+    let kind = body.kind.unwrap_or_else(|| "problem".into());
+    if kind != "problem" {
+        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "a project is a problem"));
+    }
+    let id = store::create(&app.db, who.user, &project_name(&body.name), &kind, &Doc::blank()).await?;
+    let (row, _) = access(&app, &id, &who).await?;
+    Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
+}
+
+async fn read(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+    let (row, _) = access(&app, &id, &who).await?;
+    Ok(Json(project_json(&app, &who, &row).await?))
+}
+
+async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Map<String, Value>>) -> Answer<Json<Value>> {
+    let (row, role) = access(&app, &id, &who).await?;
+    let unprocessable = |m: String| refuse(StatusCode::UNPROCESSABLE_ENTITY, m);
+
+    let mut keys = Map::new();
+    for key in KEYS {
+        let Some(v) = body.get(key) else { continue };
+        let clean = model::normalize(key, v).ok_or_else(|| unprocessable(format!("{key} is not in the shape a project keeps")))?;
+        keys.insert(key.to_string(), clean);
+    }
+    if let Some(tests) = keys.get("tests").and_then(Value::as_array) {
+        let most = vocab::defaults().max_tests;
+        if tests.len() > most {
+            return Err(unprocessable(format!("a project holds at most {most} tests")));
+        }
+    }
+    let name = match body.get("name") {
+        Some(Value::String(n)) => Some(project_name(n)),
+        Some(_) => return Err(unprocessable("name is not text".into())),
+        None => None,
+    };
+
+    // coauthors are named in meta and kept apart, as accounts
+    if let Some(wanted) = body.get("meta").and_then(|m| m.get("coauthors")) {
+        let wanted: Vec<String> = serde_json::from_value(wanted.clone())
+            .map_err(|_| unprocessable("coauthors are a list of handles".into()))?;
+        let mut ids = Vec::new();
+        for handle in wanted.iter().map(|h| h.trim()).filter(|h| !h.is_empty()) {
+            let (user, _) = store::user_by_handle(&app.db, handle)
+                .await?
+                .ok_or_else(|| unprocessable(format!("no member goes by {handle}")))?;
+            if user != row.owner_id && !ids.contains(&user) {
+                ids.push(user);
+            }
+        }
+        if ids != store::coauthors(&app.db, &id).await? {
+            if role != Role::Owner {
+                return Err(refuse(StatusCode::FORBIDDEN, "only the owner changes who writes the project"));
+            }
+            store::set_coauthors(&app.db, &id, &ids).await?;
+        }
+    }
+
+    let mut merged = row.doc.clone();
+    if let Value::Object(m) = &mut merged {
+        m.extend(keys.clone());
+    }
+    if merged.to_string().len() > MAX_DOC {
+        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB"));
+    }
+    let (revision, updated) = store::patch(&app.db, &id, name.as_deref(), &keys).await?;
+    Ok(Json(json!({"revision": revision, "updated": updated.to_rfc3339()})))
+}
+
+async fn duplicate(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<(StatusCode, Json<Value>)> {
+    let (row, _) = access(&app, &id, &who).await?;
+    let name = project_name(&format!("{} (copy)", row.name));
+    let copy = store::duplicate(&app.db, &row, who.user, &name).await?;
+    let (row, _) = access(&app, &copy, &who).await?;
+    Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
+}
+
+async fn remove(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<StatusCode> {
+    let row = owned(&app, &id, &who, "deletes a project").await?;
+    if row.published_code.is_some() {
+        return Err(refuse(StatusCode::CONFLICT, "unpublish the problem before deleting its project"));
+    }
+    store::delete(&app.db, &id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/* --------------------------------------------------------------- files */
+
+#[derive(Deserialize)]
+struct Upload {
+    name: String,
+    #[serde(rename = "type")]
+    kind: String,
+    data: String,
+    #[serde(default)]
+    w: i32,
+    #[serde(default)]
+    h: i32,
+}
+
+/// A name a statement can write: no folders, no spaces at either end.
+fn file_name(raw: &str) -> Option<String> {
+    let name = raw.trim();
+    let ok = !name.is_empty()
+        && name.chars().count() <= 120
+        && !name.contains(['/', '\\', '(', ')', '[', ']', '{', '}'])
+        && !name.chars().any(|c| c.is_control() || c.is_whitespace());
+    ok.then(|| name.to_string())
+}
+
+async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(up): Json<Upload>) -> Answer<(StatusCode, Json<Value>)> {
+    access(&app, &id, &who).await?;
+    let bad = |m: &str| refuse(StatusCode::UNPROCESSABLE_ENTITY, m);
+    let limits = &vocab::labs().files;
+    let name = file_name(&up.name).ok_or_else(|| bad("a file name has no spaces, slashes or brackets"))?;
+    if !limits.types.contains(&up.kind) {
+        return Err(bad("Files keeps pictures: PNG, JPEG, GIF, WebP or SVG"));
+    }
+    let data = B64.decode(up.data.trim()).map_err(|_| bad("the file is not base64"))?;
+    if data.is_empty() {
+        return Err(bad("the file is empty"));
+    }
+    if data.len() > limits.max_bytes {
+        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, format!("a file is at most {} kB", limits.max_bytes / 1000)));
+    }
+    let used: i64 = store::files(&app.db, std::slice::from_ref(&id)).await?.iter().map(|f| f.bytes as i64).sum();
+    if used as usize + data.len() > limits.total_bytes {
+        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project's files would be over their room"));
+    }
+    let f = store::NewFile { name: &name, kind: &up.kind, w: up.w.max(0), h: up.h.max(0), data: &data };
+    let row = store::add_file(&app.db, &id, f).await?;
+    Ok((StatusCode::CREATED, Json(file_json(&row))))
+}
+
+async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Response> {
+    access(&app, &id, &who).await?;
+    let (kind, data) = store::file_data(&app.db, &id, &file)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, "no file with that id"))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, kind),
+            (header::CACHE_CONTROL, "private, max-age=300".to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            // an SVG opened on its own runs nothing
+            (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; sandbox".to_string()),
+        ],
+        data,
+    )
+        .into_response())
+}
+
+async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<StatusCode> {
+    access(&app, &id, &who).await?;
+    if !store::delete_file(&app.db, &id, &file).await? {
+        return Err(refuse(StatusCode::NOT_FOUND, "no file with that id"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/* -------------------------------------------------------------- builds */
+
+fn shown(s: &str) -> String {
+    if s.len() <= SHOW {
+        return s.to_string();
+    }
+    let mut end = SHOW;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
+}
+
+async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
+    let doc = Doc::from_value(&row.doc);
+    let run = store::run(&app.db, &row.id).await?.unwrap_or(store::RunRow {
+        state: "idle".into(),
+        ..store::RunRow::default()
+    });
+    let rows = store::builds(&app.db, &row.id).await?;
+    let built = built_map(&doc, &rows);
+    let tests: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.test_id,
+                "stale": built.get(&r.test_id).is_some_and(|b| b.stale),
+                "input": shown(&r.input), "inputBytes": r.input.len(),
+                "answer": r.answer.as_deref().map(shown),
+                "answerBytes": r.answer.as_ref().map_or(0, String::len),
+                "output": r.output, "valid": r.valid, "fault": r.fault,
+                "verdict": r.verdict, "message": r.message,
+                "ms": r.ms, "memoryKb": r.memory_kb,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "state": run.state, "step": run.step, "done": run.done, "of": run.of,
+        "message": run.message, "tests": tests,
+    }))
+}
+
+#[derive(Deserialize, Default)]
+struct BuildAsk {
+    #[serde(default)]
+    tests: Option<Vec<String>>,
+}
+
+async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<String>, body: Option<Json<BuildAsk>>) -> Answer<(StatusCode, Json<Value>)> {
+    let (row, _) = access(&app, &id, &who).await?;
+    let doc = Doc::from_value(&row.doc);
+    let only = body.and_then(|Json(b)| b.tests).unwrap_or_default();
+    let of = if only.is_empty() {
+        doc.tests.len()
+    } else {
+        doc.tests.iter().filter(|t| only.contains(&t.id)).count()
+    };
+    if of == 0 {
+        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "there are no tests to build"));
+    }
+    if !store::start_run(&app.db, &id, of as i32).await? {
+        return Err(refuse(StatusCode::CONFLICT, "a build is already running"));
+    }
+    build::spawn(app.db.clone(), app.judge.clone(), id, doc, only);
+    Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row).await?)))
+}
+
+async fn read_build(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+    let (row, _) = access(&app, &id, &who).await?;
+    Ok(Json(build_json(&app, &row).await?))
+}
+
+async fn issues(app: &App, row: &ProjectRow) -> Answer<Value> {
+    let doc = Doc::from_value(&row.doc);
+    let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
+    let names: Vec<String> = files.into_iter().map(|f| f.name).collect();
+    let rows = store::builds(&app.db, &row.id).await?;
+    Ok(json!(readiness(&doc, &names, &built_map(&doc, &rows))))
+}
+
+async fn read_readiness(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+    let (row, _) = access(&app, &id, &who).await?;
+    let issues = issues(&app, &row).await?;
+    let ready = issues.as_array().is_some_and(Vec::is_empty);
+    Ok(Json(json!({"ready": ready, "issues": issues})))
+}
+
+/* ---------------------------------------------------------- publishing */
+
+fn internal(who: &Caller) -> Answer<()> {
+    if who.internal {
+        Ok(())
+    } else {
+        Err(refuse(StatusCode::NOT_FOUND, "no such route"))
+    }
+}
+
+/// Everything the API needs to write the problem: its fields, its tests with
+/// their answers, and its pictures.
+async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+    internal(&who)?;
+    let row = owned(&app, &id, &who, "publishes a project").await?;
+    let issues = issues(&app, &row).await?;
+    if issues.as_array().is_some_and(|i| !i.is_empty()) {
+        return Err(Refusal(StatusCode::CONFLICT, "not ready to publish".into(), Some(issues)));
+    }
+    let doc = Doc::from_value(&row.doc);
+    let builds: HashMap<String, BuildRow> = store::builds(&app.db, &id)
+        .await?
+        .into_iter()
+        .map(|b| (b.test_id.clone(), b))
+        .collect();
+    let tests: Vec<Value> = doc
+        .tests
+        .iter()
+        .filter_map(|t| {
+            let b = builds.get(&t.id)?;
+            Some(json!({
+                "name": t.id, "sample": t.sample, "input": b.input,
+                "answer": b.answer.clone().unwrap_or_default(), "note": t.note,
+            }))
+        })
+        .collect();
+    let files: Vec<Value> = store::file_blobs(&app.db, &id)
+        .await?
+        .into_iter()
+        .map(|(name, kind, data)| json!({"name": name, "type": kind, "data": B64.encode(data)}))
+        .collect();
+    Ok(Json(json!({
+        "owner": row.owner_id,
+        "coauthors": store::coauthors(&app.db, &id).await?,
+        "code": row.published_code,
+        "title": doc.meta.title.trim(),
+        "difficulty": doc.meta.difficulty,
+        "tags": parse_tags(&doc.meta.tags),
+        "org": doc.meta.org.trim(),
+        "limits": {"timeMs": doc.meta.time_ms, "memoryMb": doc.meta.memory_mb},
+        "checker": build::shown_checker(&doc),
+        "judgedBy": build::judged_by(&doc),
+        "tests": tests,
+        "files": files,
+    })))
+}
+
+#[derive(Deserialize)]
+struct Published {
+    code: String,
+}
+
+async fn published(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Published>) -> Answer<StatusCode> {
+    internal(&who)?;
+    owned(&app, &id, &who, "publishes a project").await?;
+    store::set_published(&app.db, &id, Some(body.code.trim())).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn unpublished(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<StatusCode> {
+    internal(&who)?;
+    owned(&app, &id, &who, "unpublishes a project").await?;
+    store::set_published(&app.db, &id, None).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_name;
+
+    #[test]
+    fn a_file_name_is_one_a_statement_can_write() {
+        assert_eq!(file_name(" tree.png ").as_deref(), Some("tree.png"));
+        for bad in ["", "a b.png", "../x.png", "x(1).png", "a\tb"] {
+            assert_eq!(file_name(bad), None, "{bad:?}");
+        }
+    }
+}

@@ -1,0 +1,3 @@
+/target
+# frontend/data/labs.json, copied in by test.sh and the image build
+/data

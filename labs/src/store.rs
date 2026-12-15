@@ -1,0 +1,504 @@
+//! Every SQL statement Labs runs. Its own tables live in the `labs` schema;
+//! `public.users` and `public.problems` belong to the API and are only read.
+
+use std::collections::HashMap;
+
+use chrono::{DateTime, NaiveDate, Utc};
+use serde_json::Value;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{FromRow, PgPool, Row};
+
+use crate::model::{Doc, new_id};
+
+pub type Db = PgPool;
+
+pub async fn connect(url: &str) -> Result<Db, sqlx::Error> {
+    let opts: PgConnectOptions = url.parse()?;
+    // the schema first, so the migrations' own table can live in it
+    let bootstrap = PgPoolOptions::new().max_connections(1).connect_with(opts.clone()).await?;
+    sqlx::query("CREATE SCHEMA IF NOT EXISTS labs").execute(&bootstrap).await?;
+    bootstrap.close().await;
+    let pool = PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(opts.options([("search_path", "labs,public")]))
+        .await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
+    sqlx::query(
+        "UPDATE labs.runs SET state = 'failed', message = 'the labs service restarted during the build',
+         finished_at = now() WHERE state = 'running'",
+    )
+    .execute(&pool)
+    .await?;
+    Ok(pool)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Owner,
+    Coauthor,
+}
+
+#[derive(Clone, Debug, FromRow)]
+pub struct ProjectRow {
+    pub id: String,
+    pub owner_id: i64,
+    pub name: String,
+    pub kind: String,
+    pub doc: Value,
+    pub revision: i32,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub published_code: Option<String>,
+}
+
+const PROJECT_COLS: &str =
+    "p.id, p.owner_id, p.name, p.kind, p.doc, p.revision, p.created_at, p.updated_at, p.published_code";
+
+pub async fn role(db: &Db, project: &str, user: i64) -> Result<Option<(ProjectRow, Role)>, sqlx::Error> {
+    let row: Option<ProjectRow> = sqlx::query_as(&format!("SELECT {PROJECT_COLS} FROM labs.projects p WHERE p.id = $1"))
+        .bind(project)
+        .fetch_optional(db)
+        .await?;
+    let Some(row) = row else { return Ok(None) };
+    if row.owner_id == user {
+        return Ok(Some((row, Role::Owner)));
+    }
+    let co: Option<i32> = sqlx::query_scalar("SELECT 1 FROM labs.coauthors WHERE project_id = $1 AND user_id = $2")
+        .bind(project)
+        .bind(user)
+        .fetch_optional(db)
+        .await?;
+    Ok(co.map(|_| (row, Role::Coauthor)))
+}
+
+/// Every project the member owns or helps write, the latest edited first.
+pub async fn list(db: &Db, user: i64) -> Result<Vec<ProjectRow>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "SELECT {PROJECT_COLS} FROM labs.projects p
+         WHERE p.owner_id = $1 OR EXISTS
+           (SELECT 1 FROM labs.coauthors c WHERE c.project_id = p.id AND c.user_id = $1)
+         ORDER BY p.updated_at DESC"
+    ))
+    .bind(user)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> Result<String, sqlx::Error> {
+    let id = new_id(10);
+    sqlx::query("INSERT INTO labs.projects (id, owner_id, name, kind, doc) VALUES ($1, $2, $3, $4, $5)")
+        .bind(&id)
+        .bind(owner)
+        .bind(name)
+        .bind(kind)
+        .bind(doc.to_value())
+        .execute(db)
+        .await?;
+    Ok(id)
+}
+
+/// Writes the keys given over the stored document, and the name when given.
+/// Answers the new revision and when it was made.
+pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>) -> Result<(i32, DateTime<Utc>), sqlx::Error> {
+    let mut tx = db.begin().await?;
+    let mut doc: Value = sqlx::query_scalar("SELECT doc FROM labs.projects WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if let Value::Object(map) = &mut doc {
+        for (k, v) in keys {
+            map.insert(k.clone(), v.clone());
+        }
+    }
+    let row = sqlx::query(
+        "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1, updated_at = now()
+         WHERE id = $1 RETURNING revision, updated_at",
+    )
+    .bind(id)
+    .bind(&doc)
+    .bind(name)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok((row.get(0), row.get(1)))
+}
+
+pub async fn touch(db: &Db, id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE labs.projects SET revision = revision + 1, updated_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete(db: &Db, id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM labs.projects WHERE id = $1").bind(id).execute(db).await?;
+    Ok(())
+}
+
+/// A copy owned by `owner`, with the files and none of the coauthors.
+pub async fn duplicate(db: &Db, from: &ProjectRow, owner: i64, name: &str) -> Result<String, sqlx::Error> {
+    let id = new_id(10);
+    let mut tx = db.begin().await?;
+    sqlx::query("INSERT INTO labs.projects (id, owner_id, name, kind, doc) VALUES ($1, $2, $3, $4, $5)")
+        .bind(&id)
+        .bind(owner)
+        .bind(name)
+        .bind(&from.kind)
+        .bind(&from.doc)
+        .execute(&mut *tx)
+        .await?;
+    let files: Vec<(String,)> = sqlx::query_as("SELECT id FROM labs.files WHERE project_id = $1")
+        .bind(&from.id)
+        .fetch_all(&mut *tx)
+        .await?;
+    for (file,) in files {
+        sqlx::query(
+            "INSERT INTO labs.files (id, project_id, name, type, bytes, w, h, data, added)
+             SELECT $1, $2, name, type, bytes, w, h, data, added FROM labs.files WHERE id = $3",
+        )
+        .bind(new_id(10))
+        .bind(&id)
+        .bind(file)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(id)
+}
+
+/* ------------------------------------------------------------- people */
+
+/// Handles, by account id.
+pub async fn handles(db: &Db, ids: &[i64]) -> Result<HashMap<i64, String>, sqlx::Error> {
+    let rows: Vec<(i64, String)> = sqlx::query_as("SELECT id::bigint, handle FROM public.users WHERE id = ANY($1)")
+        .bind(ids)
+        .fetch_all(db)
+        .await?;
+    Ok(rows.into_iter().collect())
+}
+
+/// The account a handle names, whatever its case.
+pub async fn user_by_handle(db: &Db, handle: &str) -> Result<Option<(i64, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT id::bigint, handle FROM public.users WHERE lower(handle) = lower($1)")
+        .bind(handle.trim().trim_start_matches('@'))
+        .fetch_optional(db)
+        .await
+}
+
+pub async fn coauthors(db: &Db, project: &str) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT user_id FROM labs.coauthors WHERE project_id = $1 ORDER BY position")
+        .bind(project)
+        .fetch_all(db)
+        .await
+}
+
+pub async fn set_coauthors(db: &Db, project: &str, users: &[i64]) -> Result<(), sqlx::Error> {
+    let mut tx = db.begin().await?;
+    sqlx::query("DELETE FROM labs.coauthors WHERE project_id = $1")
+        .bind(project)
+        .execute(&mut *tx)
+        .await?;
+    for (i, u) in users.iter().enumerate() {
+        sqlx::query("INSERT INTO labs.coauthors (project_id, user_id, position) VALUES ($1, $2, $3)")
+            .bind(project)
+            .bind(u)
+            .bind(i as i32)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await
+}
+
+/* -------------------------------------------------------------- files */
+
+#[derive(Clone, Debug, FromRow)]
+pub struct FileRow {
+    pub id: String,
+    pub project_id: String,
+    pub name: String,
+    #[sqlx(rename = "type")]
+    pub kind: String,
+    pub bytes: i32,
+    pub w: i32,
+    pub h: i32,
+    pub added: NaiveDate,
+}
+
+const FILE_COLS: &str = "id, project_id, name, type, bytes, w, h, added";
+
+/// The files of these projects, oldest first.
+pub async fn files(db: &Db, projects: &[String]) -> Result<Vec<FileRow>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "SELECT {FILE_COLS} FROM labs.files WHERE project_id = ANY($1) ORDER BY added, name"
+    ))
+    .bind(projects)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn file_data(db: &Db, project: &str, file: &str) -> Result<Option<(String, Vec<u8>)>, sqlx::Error> {
+    sqlx::query_as("SELECT type, data FROM labs.files WHERE project_id = $1 AND id = $2")
+        .bind(project)
+        .bind(file)
+        .fetch_optional(db)
+        .await
+}
+
+/// Every file whole, for a package.
+pub async fn file_blobs(db: &Db, project: &str) -> Result<Vec<(String, String, Vec<u8>)>, sqlx::Error> {
+    sqlx::query_as("SELECT name, type, data FROM labs.files WHERE project_id = $1 ORDER BY name")
+        .bind(project)
+        .fetch_all(db)
+        .await
+}
+
+/// `tree.png`, or `tree-2.png` when that is taken.
+pub fn free_name(name: &str, taken: &[String]) -> String {
+    if !taken.iter().any(|t| t == name) {
+        return name.to_string();
+    }
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    (2..)
+        .map(|n| format!("{stem}-{n}{ext}"))
+        .find(|c| !taken.contains(c))
+        .expect("a free name")
+}
+
+pub struct NewFile<'a> {
+    pub name: &'a str,
+    pub kind: &'a str,
+    pub w: i32,
+    pub h: i32,
+    pub data: &'a [u8],
+}
+
+pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>) -> Result<FileRow, sqlx::Error> {
+    let mut tx = db.begin().await?;
+    // one upload at a time per project, so two cannot take the same name
+    sqlx::query("SELECT 1 FROM labs.projects WHERE id = $1 FOR UPDATE")
+        .bind(project)
+        .execute(&mut *tx)
+        .await?;
+    let taken: Vec<String> = sqlx::query_scalar("SELECT name FROM labs.files WHERE project_id = $1")
+        .bind(project)
+        .fetch_all(&mut *tx)
+        .await?;
+    let row: FileRow = sqlx::query_as(&format!(
+        "INSERT INTO labs.files (id, project_id, name, type, bytes, w, h, data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING {FILE_COLS}"
+    ))
+    .bind(new_id(10))
+    .bind(project)
+    .bind(free_name(f.name, &taken))
+    .bind(f.kind)
+    .bind(f.data.len() as i32)
+    .bind(f.w)
+    .bind(f.h)
+    .bind(f.data)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE labs.projects SET revision = revision + 1, updated_at = now() WHERE id = $1")
+        .bind(project)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(row)
+}
+
+pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<bool, sqlx::Error> {
+    let gone = sqlx::query("DELETE FROM labs.files WHERE project_id = $1 AND id = $2")
+        .bind(project)
+        .bind(file)
+        .execute(db)
+        .await?
+        .rows_affected();
+    if gone > 0 {
+        touch(db, project).await?;
+    }
+    Ok(gone > 0)
+}
+
+/* ------------------------------------------------------------- builds */
+
+#[derive(Clone, Debug, Default, FromRow)]
+pub struct BuildRow {
+    pub project_id: String,
+    pub test_id: String,
+    pub fingerprint: String,
+    pub input: String,
+    pub answer: Option<String>,
+    pub output: Option<String>,
+    pub valid: Option<bool>,
+    pub fault: Option<String>,
+    pub verdict: Option<String>,
+    pub message: Option<String>,
+    pub ms: i32,
+    pub memory_kb: i32,
+}
+
+pub async fn builds(db: &Db, project: &str) -> Result<Vec<BuildRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT project_id, test_id, fingerprint, input, answer, output, valid, fault, verdict, message, ms, memory_kb
+         FROM labs.builds WHERE project_id = $1",
+    )
+    .bind(project)
+    .fetch_all(db)
+    .await
+}
+
+/// What the project list needs of every build: no files, only whether there
+/// was one and whether it held.
+pub async fn build_marks(db: &Db, projects: &[String]) -> Result<Vec<BuildRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT project_id, test_id, fingerprint, CASE WHEN input <> '' THEN 'x' ELSE '' END AS input,
+                NULL::text AS answer, NULL::text AS output, valid, NULL::text AS fault, verdict,
+                NULL::text AS message, ms, memory_kb
+         FROM labs.builds WHERE project_id = ANY($1)",
+    )
+    .bind(projects)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn save_build(db: &Db, b: &BuildRow) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO labs.builds (project_id, test_id, fingerprint, input, answer, output, valid, fault, verdict, message, ms, memory_kb, at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+         ON CONFLICT (project_id, test_id) DO UPDATE SET
+           fingerprint = EXCLUDED.fingerprint, input = EXCLUDED.input, answer = EXCLUDED.answer,
+           output = EXCLUDED.output, valid = EXCLUDED.valid, fault = EXCLUDED.fault,
+           verdict = EXCLUDED.verdict, message = EXCLUDED.message, ms = EXCLUDED.ms,
+           memory_kb = EXCLUDED.memory_kb, at = now()",
+    )
+    .bind(&b.project_id)
+    .bind(&b.test_id)
+    .bind(&b.fingerprint)
+    .bind(&b.input)
+    .bind(&b.answer)
+    .bind(&b.output)
+    .bind(b.valid)
+    .bind(&b.fault)
+    .bind(&b.verdict)
+    .bind(&b.message)
+    .bind(b.ms)
+    .bind(b.memory_kb)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Drops what was built for tests the project no longer has.
+pub async fn prune_builds(db: &Db, project: &str, keep: &[String]) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM labs.builds WHERE project_id = $1 AND NOT (test_id = ANY($2))")
+        .bind(project)
+        .bind(keep)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/* --------------------------------------------------------------- runs */
+
+#[derive(Clone, Debug, Default, FromRow)]
+pub struct RunRow {
+    pub state: String,
+    pub step: String,
+    pub done: i32,
+    #[sqlx(rename = "of")]
+    pub of: i32,
+    pub message: Option<String>,
+}
+
+pub async fn run(db: &Db, project: &str) -> Result<Option<RunRow>, sqlx::Error> {
+    sqlx::query_as(r#"SELECT state, step, done, "of", message FROM labs.runs WHERE project_id = $1"#)
+        .bind(project)
+        .fetch_optional(db)
+        .await
+}
+
+/// Starts a build, unless one is running. True when this call started it.
+pub async fn start_run(db: &Db, project: &str, of: i32) -> Result<bool, sqlx::Error> {
+    let started = sqlx::query(
+        r#"INSERT INTO labs.runs (project_id, state, step, done, "of", message, started_at, finished_at)
+           VALUES ($1, 'running', 'generate', 0, $2, NULL, now(), NULL)
+           ON CONFLICT (project_id) DO UPDATE SET state = 'running', step = 'generate', done = 0,
+             "of" = $2, message = NULL, started_at = now(), finished_at = NULL
+           WHERE labs.runs.state <> 'running'"#,
+    )
+    .bind(project)
+    .bind(of)
+    .execute(db)
+    .await?
+    .rows_affected();
+    Ok(started > 0)
+}
+
+pub async fn step(db: &Db, project: &str, step: &str, done: i32) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE labs.runs SET step = $2, done = $3 WHERE project_id = $1")
+        .bind(project)
+        .bind(step)
+        .bind(done)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn finish_run(db: &Db, project: &str, failed: Option<&str>) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"UPDATE labs.runs SET state = $2, message = $3, finished_at = now(),
+             done = CASE WHEN $2 = 'done' THEN "of" ELSE done END
+           WHERE project_id = $1"#,
+    )
+    .bind(project)
+    .bind(if failed.is_some() { "failed" } else { "done" })
+    .bind(failed)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/* ---------------------------------------------------------- published */
+
+pub async fn set_published(db: &Db, project: &str, code: Option<&str>) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE labs.projects SET published_code = $2,
+           published_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END
+         WHERE id = $1",
+    )
+    .bind(project)
+    .bind(code)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Whether each published code has been approved. The API owns the column; a
+/// database it has not migrated yet answers nothing rather than failing.
+pub async fn approvals(db: &Db, codes: &[String]) -> HashMap<String, bool> {
+    if codes.is_empty() {
+        return HashMap::new();
+    }
+    sqlx::query_as::<_, (String, bool)>("SELECT code, approved FROM public.problems WHERE code = ANY($1)")
+        .bind(codes)
+        .fetch_all(db)
+        .await
+        .map(|rows| rows.into_iter().collect())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::free_name;
+
+    #[test]
+    fn a_taken_file_name_gets_the_next_free_number() {
+        let taken = vec!["tree.png".to_string(), "tree-2.png".to_string(), "notes".to_string()];
+        assert_eq!(free_name("graph.png", &taken), "graph.png");
+        assert_eq!(free_name("tree.png", &taken), "tree-3.png");
+        assert_eq!(free_name("notes", &taken), "notes-2");
+    }
+}
