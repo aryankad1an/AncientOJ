@@ -15,6 +15,8 @@ import {
   Block,
   Feed,
   FeedEmpty,
+  Field,
+  FilterBar,
   Segmented,
   ProfileCard,
 } from "./ui";
@@ -100,20 +102,23 @@ function ProfileSections({ profile: p, writing, own = false }: Props & { own?: b
   const router = useRouter();
   return (
     <>
-      <nav className="profile-tabs activity-tabs" aria-label="Profile activity">
-        <Segmented options={["submissions", "blog"] as const}
-          value={writing === undefined ? "submissions" : "blog"}
-          label={v => v === "blog" ? "Blog entries" : "Submissions"}
-          href={v => v === "blog" ? path + "?tab=blog" : path} />
-        {writing && writing.total > 0 && (
-          <span className="profile-tabs__meta">
+      <FilterBar
+        end={writing && writing.total > 0 && (
+          <>
             <span className="mono dim">{writing.total} {writing.total === 1 ? "entry" : "entries"}</span>
             {writing.total > writing.items.length && (
               <BarLink href={`/blog?author=${encodeURIComponent(handle)}`}>all of them</BarLink>
             )}
-          </span>
+          </>
         )}
-      </nav>
+      >
+        <Field label="Show">
+          <Segmented options={["submissions", "blog"] as const}
+            value={writing === undefined ? "submissions" : "blog"}
+            label={v => v === "blog" ? "blog entries" : "submissions"}
+            href={v => v === "blog" ? path + "?tab=blog" : path} />
+        </Field>
+      </FilterBar>
       {writing === undefined ? <ProfileHistory handle={handle} own={own} /> :
         writing ? <Writing handle={handle} own={own} writing={writing} /> :
           <FeedEmpty action={<BarButton onClick={() => router.refresh()}>Try again</BarButton>}>

@@ -388,7 +388,7 @@ describe("a profile", () => {
       throw new Error(url);
     }));
     render(<PersonView profile={p} />, { wrapper: cached() });
-    expect(screen.getByRole("link", { name: "Blog entries" })).toHaveAttribute("href", "/profile/ann?tab=blog");
+    expect(screen.getByRole("link", { name: "blog entries" })).toHaveAttribute("href", "/profile/ann?tab=blog");
     await userEvent.click(await screen.findByText("Sum"));
     expect(await screen.findByText("unknown x")).toBeVisible();
     expect(screen.getByRole("link", { name: "View problem" })).toHaveAttribute("href", "/problemset/p002");

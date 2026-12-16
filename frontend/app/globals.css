@@ -3108,8 +3108,8 @@ button:hover > .result-chevron { color: var(--ink); }
   to { transform: none; opacity: 1; }
 }
 
-/* Profile activity and results share the navigation treatment of the masthead. */
-.profile-tabs, .sheet__head {
+/* The results sheet's runs and submissions share the navigation treatment of the masthead. */
+.sheet__head {
   flex: none;
   display: flex;
   align-items: center;
@@ -3117,8 +3117,6 @@ button:hover > .result-chevron { color: var(--ink); }
   padding-inline: var(--gut);
   border-bottom: 1px solid var(--line-2);
 }
-.profile-tabs { justify-content: space-between; flex-wrap: wrap; }
-.profile-tabs__meta { display: flex; align-items: center; gap: 12px; }
 .activity-tabs > .seg { gap: 24px; padding: 0; flex-wrap: nowrap; }
 .activity-tabs > .seg > :is(button, a) {
   position: relative;
@@ -3224,10 +3222,6 @@ button:hover > .result-chevron { color: var(--ink); }
   .res__body .case__line { overflow-wrap: anywhere; }
   .res__body .case__io { grid-template-columns: minmax(0, 1fr); }
   .case__custom .case__io > :last-child { order: -1; }
-}
-@media (max-width: 500px) {
-  .profile-tabs__meta .dim { display: none; }
-  .profile-tabs__meta .seg a { padding-inline: 6px; }
 }
 
 .sheet__x {
