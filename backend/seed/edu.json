@@ -617,9 +617,7 @@
       "section": "basics-learn-a-language",
       "learners": 6321,
       "needs": [],
-      "problems": [
-        "AOJ-P003"
-      ]
+      "problems": []
     },
     {
       "id": "4-operators",
@@ -1185,9 +1183,7 @@
       "section": "basics-greedy-and-constructive",
       "learners": 886,
       "needs": [],
-      "problems": [
-        "AOJ-P005"
-      ]
+      "problems": []
     },
     {
       "id": "45-basic-constructive-algorithms",
@@ -1197,9 +1193,7 @@
       "section": "basics-greedy-and-constructive",
       "learners": 781,
       "needs": [],
-      "problems": [
-        "AOJ-P004"
-      ]
+      "problems": []
     },
     {
       "id": "46-2d-prefix-sum",
@@ -3519,9 +3513,7 @@
       "needs": [
         "14-big-o-notation-and-time-and-space-complexity-analysis"
       ],
-      "problems": [
-        "AOJ-P001"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -6765,9 +6757,7 @@
       "section": "miscellaneous-permutations",
       "learners": 90,
       "needs": [],
-      "problems": [
-        "AOJ-P004"
-      ]
+      "problems": []
     },
     {
       "id": "546-k-th-root-of-a-permutation",
@@ -6869,9 +6859,7 @@
       "needs": [
         "14-big-o-notation-and-time-and-space-complexity-analysis"
       ],
-      "problems": [
-        "AOJ-P003"
-      ],
+      "problems": [],
       "body": [
         {
           "k": "p",
@@ -7024,9 +7012,7 @@
       "section": "miscellaneous-miscellaneous",
       "learners": 127,
       "needs": [],
-      "problems": [
-        "AOJ-P003"
-      ]
+      "problems": []
     },
     {
       "id": "568-josephus-problem",

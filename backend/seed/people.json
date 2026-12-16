@@ -18,14 +18,7 @@
           "since": "2021"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-20",
-          "code": "AOJ-P001",
-          "verdict": "AC",
-          "ms": 124
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "kvantorium",
@@ -57,26 +50,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 358
-        },
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 124
-        },
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 124
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "devansh_b",
@@ -116,26 +90,7 @@
           "since": "2019"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "CE",
-          "ms": 0
-        },
-        {
-          "date": "2026-09-02",
-          "code": "AOJ-P004",
-          "verdict": "AC",
-          "ms": 249
-        },
-        {
-          "date": "2026-09-02",
-          "code": "AOJ-P004",
-          "verdict": "WA",
-          "ms": 249
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "0x3f3f3f3f",
@@ -153,14 +108,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-09",
-          "code": "AOJ-P003",
-          "verdict": "AC",
-          "ms": 124
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "WA_on_test_2",
@@ -191,14 +139,7 @@
           "since": "2023"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-08-30",
-          "code": "AOJ-P004",
-          "verdict": "AC",
-          "ms": 249
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "segtree_enjoyer",
@@ -213,18 +154,6 @@
         }
       ],
       "recent": [
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 46
-        },
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 93
-        },
         {
           "date": "2026-09-18",
           "code": "AOJ-P002",
@@ -284,26 +213,7 @@
           "since": "2019"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-27",
-          "code": "AOJ-P003",
-          "verdict": "TLE",
-          "ms": 1000
-        },
-        {
-          "date": "2026-09-09",
-          "code": "AOJ-P001",
-          "verdict": "CE",
-          "ms": 0
-        },
-        {
-          "date": "2026-09-09",
-          "code": "AOJ-P001",
-          "verdict": "TLE",
-          "ms": 2000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "mahdi_kh",
@@ -357,14 +267,7 @@
           "since": "2022"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-15",
-          "code": "AOJ-P004",
-          "verdict": "AC",
-          "ms": 187
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "tle_king",
@@ -373,26 +276,7 @@
       "blurb": "O(n^2) is fine if you believe hard enough",
       "lastVisit": "2026-09-28",
       "orgs": [],
-      "recent": [
-        {
-          "date": "2026-09-10",
-          "code": "AOJ-P004",
-          "verdict": "WA",
-          "ms": 421
-        },
-        {
-          "date": "2026-09-10",
-          "code": "AOJ-P004",
-          "verdict": "TLE",
-          "ms": 3000
-        },
-        {
-          "date": "2026-09-10",
-          "code": "AOJ-P004",
-          "verdict": "TLE",
-          "ms": 2000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "farhan_rahman",
@@ -414,26 +298,7 @@
           "since": "2023"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-11",
-          "code": "AOJ-P005",
-          "verdict": "RE",
-          "ms": 62
-        },
-        {
-          "date": "2026-09-04",
-          "code": "AOJ-P003",
-          "verdict": "AC",
-          "ms": 249
-        },
-        {
-          "date": "2026-09-04",
-          "code": "AOJ-P003",
-          "verdict": "RE",
-          "ms": 31
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "lucas_ferreira",
@@ -501,20 +366,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-22",
-          "code": "AOJ-P004",
-          "verdict": "RE",
-          "ms": 124
-        },
-        {
-          "date": "2026-09-22",
-          "code": "AOJ-P004",
-          "verdict": "TLE",
-          "ms": 3000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "hoanglong",
@@ -569,20 +421,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-21",
-          "code": "AOJ-P003",
-          "verdict": "AC",
-          "ms": 608
-        },
-        {
-          "date": "2026-09-21",
-          "code": "AOJ-P003",
-          "verdict": "MLE",
-          "ms": 62
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "dp_or_die",
@@ -642,12 +481,6 @@
           "code": "AOJ-P002",
           "verdict": "CE",
           "ms": 0
-        },
-        {
-          "date": "2026-09-07",
-          "code": "AOJ-P001",
-          "verdict": "AC",
-          "ms": 62
         }
       ]
     },
@@ -676,14 +509,7 @@
       "blurb": "KIT. Former competitive programmer, current competitive procrastinator.",
       "lastVisit": "2026-09-27",
       "orgs": [],
-      "recent": [
-        {
-          "date": "2026-09-27",
-          "code": "AOJ-P004",
-          "verdict": "AC",
-          "ms": 249
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "pupil_to_expert",
@@ -697,14 +523,7 @@
           "since": "2025"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-22",
-          "code": "AOJ-P001",
-          "verdict": "AC",
-          "ms": 31
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "yuki_n",
@@ -722,26 +541,7 @@
           "since": "2021"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-27",
-          "code": "AOJ-P001",
-          "verdict": "AC",
-          "ms": 249
-        },
-        {
-          "date": "2026-09-27",
-          "code": "AOJ-P001",
-          "verdict": "RE",
-          "ms": 31
-        },
-        {
-          "date": "2026-09-27",
-          "code": "AOJ-P001",
-          "verdict": "WA",
-          "ms": 15
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "rustacean_rahul",
@@ -768,14 +568,7 @@
       "blurb": "Porto. XOR basis is my love language.",
       "lastVisit": "2026-09-26",
       "orgs": [],
-      "recent": [
-        {
-          "date": "2026-09-13",
-          "code": "AOJ-P004",
-          "verdict": "AC",
-          "ms": 93
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "gauss_elim",
@@ -789,14 +582,7 @@
           "since": "2024"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-12",
-          "code": "AOJ-P001",
-          "verdict": "WA",
-          "ms": 421
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "sahil_2005",
@@ -814,14 +600,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-24",
-          "code": "AOJ-P003",
-          "verdict": "AC",
-          "ms": 187
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "quietwind",
@@ -830,26 +609,7 @@
       "blurb": ".",
       "lastVisit": "2026-09-28",
       "orgs": [],
-      "recent": [
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P005",
-          "verdict": "WA",
-          "ms": 249
-        },
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P005",
-          "verdict": "WA",
-          "ms": 421
-        },
-        {
-          "date": "2026-09-26",
-          "code": "AOJ-P005",
-          "verdict": "TLE",
-          "ms": 3000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "rng_dice",
@@ -881,26 +641,7 @@
           "since": "2026"
         }
       ],
-      "recent": [
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "AC",
-          "ms": 46
-        },
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "TLE",
-          "ms": 3000
-        },
-        {
-          "date": "2026-09-25",
-          "code": "AOJ-P003",
-          "verdict": "WA",
-          "ms": 62
-        }
-      ]
+      "recent": []
     }
   ]
 }

@@ -1,53 +1,8 @@
 [
   {
-    "code": "AOJ-P005",
-    "title": "Alternating Subsequence",
-    "difficulty": "medium",
-    "tags": [
-      "greedy",
-      "two-pointers",
-      "dp"
-    ],
-    "author": "nikhil_v",
-    "org": "ancientoj-core",
-    "added": "2026-02-08",
-    "solved": 3602,
-    "acceptance": 36
-  },
-  {
-    "code": "AOJ-P004",
-    "title": "Kostya and the Queue",
-    "difficulty": "easy",
-    "tags": [
-      "constructive-algorithms",
-      "sortings",
-      "math"
-    ],
-    "author": "aryan",
-    "org": "ancientoj-core",
-    "added": "2026-02-08",
-    "solved": 8035,
-    "acceptance": 53
-  },
-  {
-    "code": "AOJ-P003",
-    "title": "Sorting the Wall",
-    "difficulty": "easy",
-    "tags": [
-      "greedy",
-      "strings",
-      "math"
-    ],
-    "author": "nikhil_v",
-    "org": "ancientoj-core",
-    "added": "2026-02-08",
-    "solved": 9882,
-    "acceptance": 31
-  },
-  {
     "code": "AOJ-P002",
     "title": "Three Piles",
-    "difficulty": "trivial",
+    "difficulty": "unrated",
     "tags": [
       "math",
       "implementation"
@@ -57,20 +12,5 @@
     "added": "2026-02-08",
     "solved": 12913,
     "acceptance": 64
-  },
-  {
-    "code": "AOJ-P001",
-    "title": "Primes in Ranges",
-    "difficulty": "easy",
-    "tags": [
-      "math",
-      "number-theory",
-      "prefix-sums"
-    ],
-    "author": "devansh_b",
-    "org": null,
-    "added": "2026-01-20",
-    "solved": 3342,
-    "acceptance": 48
   }
 ]
