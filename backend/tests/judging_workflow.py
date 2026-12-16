@@ -69,7 +69,9 @@ def test_labs_to_public_history(ann, anon, bob):
     assert anon.get("/profiles/bob/submissions").json()["items"] == []
     failure = submit(bob, code, "print(2)")
     assert (failure["verdict"], failure["failedOn"]) == ("WA", 2)
-    assert all(set(t) == {"id", "ms", "memoryKb", "verdict"} for t in failure["cases"][1:])
+    # a report carries no test data: a case's input and answer are read when it is opened
+    assert all(set(t) == {"id", "ms", "memoryKb", "verdict", "sample"} and not t["sample"]
+               for t in failure["cases"][1:])
     assert submit(bob, code, source)["verdict"] == "AC"
     assert submit(bob, code, "print(")["verdict"] == "CE"
     assert submit(bob, code, source)["verdict"] == "AC"

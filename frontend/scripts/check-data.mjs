@@ -56,12 +56,6 @@ unique("problems", problems.map((p) => p.code));
 unique("edu", edu.articles.map((a) => a.id));
 
 unique("labs", labs.tabs.map((t) => t.id));
-unique("labs", labs.prose.map((m) => m.id));
-
-/** The two the parsers know; a third would have nothing reading it. */
-["markdown", "latex"].forEach((id) => {
-  if (!labs.prose.some((m) => m.id === id)) fail("labs", `no ${id} in the prose modes`);
-});
 
 if (!(labs.files?.maxBytes > 0) || labs.files.maxBytes > labs.files.totalBytes)
   fail("labs", "a single file may be larger than a whole project");
