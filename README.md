@@ -114,6 +114,7 @@ cd frontend && npm test                        # nothing else needs to be runnin
 backend/test.sh                                # against a throwaway Postgres in Docker
 judge/test.sh                                  # in a container with its own cgroups; needs Docker
 labs/test.sh                                   # in a container, against a Postgres of its own
+backend/test-workflow.sh                       # API through Labs and judge, with disposable Docker services
 ```
 
 ## Pages

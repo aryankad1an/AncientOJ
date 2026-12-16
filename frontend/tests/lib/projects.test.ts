@@ -4,6 +4,10 @@ import { blankProject } from "@/lib/projects/model";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
   SAVE_AFTER,
+  duplicateProject,
+  loadShelf,
+  useProjects,
+  useProject,
   flush,
   loadProject,
   patchProject,
@@ -12,7 +16,9 @@ import {
 } from "@/lib/projects/store";
 import { toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
-import { renderHook } from "@testing-library/react";
+import { POLL_EVERY, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
+import { later, profile, reader } from "../things";
+import { act, renderHook } from "@testing-library/react";
 
 const stored = (): Stored => ({
   ...blankProject("hist"),
@@ -47,6 +53,7 @@ const saved = (revision: number) => json({ revision, updated: "2026-12-16T00:00:
 
 beforeEach(() => {
   resetProjects();
+  resetBuilds();
   vi.useFakeTimers();
 });
 afterEach(() => vi.useRealTimers());
@@ -163,4 +170,56 @@ describe("the preview", () => {
     expect(checker("rcmp6")).toEqual({ kind: "tokens" });
     expect(checker("wcmp")).toEqual({ kind: "tokens" });
   });
+});
+
+it("does not duplicate the old server version when a save fails", async () => {
+  await opened();
+  const sent = server(() => json({ detail: "not saved" }, 422));
+  patchProject("p1", { name: "edited" });
+  await expect(duplicateProject("p1")).rejects.toThrow("not saved");
+  expect(sent.map(s => s.method)).toEqual(["PATCH"]);
+});
+
+it("saves the pending edit when leaving before the debounce", async () => {
+  await opened();
+  const sent = server(() => saved(2));
+  const project = renderHook(() => useProject("p1"));
+  act(() => patchProject("p1", { name: "edited" }));
+  project.unmount();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent.map(s => s.body)).toEqual([{ name: "edited" }]);
+});
+
+it("clears the previous account's projects and ignores a late response", async () => {
+  reader(profile());
+  const pending = later<Response>();
+  server(() => pending.promise);
+  const loading = loadShelf();
+  reader(profile({ username: "bob" }));
+  pending.answer(json([stored()]));
+  await loading;
+  const shelf = renderHook(() => useProjects(false));
+  expect(shelf.result.current.items).toEqual([]);
+});
+
+it("ignores an older build read and resumes polling after a transient error", async () => {
+  const pending = later<Response>();
+  const build = (state: string) => json({ state, tests: [], done: 0, of: 1 });
+  let reads = 0;
+  const sent = server(s => {
+    if (s.method === "POST") return build("running");
+    if (++reads === 1) return pending.promise;
+    return reads === 2 ? json({ detail: "busy" }, 503) : build("done");
+  });
+  const initial = readBuild("p1");
+  await Promise.all([startBuild("p1"), startBuild("p1")]);
+  pending.answer(build("idle"));
+  await initial;
+  const hook = renderHook(() => useBuild("p1"));
+  expect(hook.result.current.running).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
+  expect(hook.result.current.error).toBe("busy");
+  await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
+  expect(hook.result.current.build.state).toBe("done");
+  expect(sent.map(s => s.method)).toEqual(["GET", "POST", "GET", "GET"]);
 });

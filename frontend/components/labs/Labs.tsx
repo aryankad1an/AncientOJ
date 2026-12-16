@@ -19,7 +19,7 @@ export function Labs() {
 
   if (me === undefined) return <Loading label="Loading Labs" />;
   if (me === null) return <SignInFirst next="/labs">Sign in to write problems in Labs.</SignInFirst>;
-  return id ? <OpenProject id={id} /> : <ProjectList />;
+  return id ? <OpenProject key={me.username + ":" + id} id={id} /> : <ProjectList key={me.username} />;
 }
 
 function OpenProject({ id }: { id: string }) {

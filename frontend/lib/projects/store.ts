@@ -33,6 +33,11 @@ type Shelf = { items: Summary[]; state: Loading; reason: string };
 
 let shelf: Shelf = { items: [], state: "loading", reason: "" };
 let shelfAsked = false;
+// A response sent under a previous login must never refill the new shelf.
+let generation = 0;
+function checkSession(start: number) {
+  if (start !== generation) throw new ApiError(401, "the signed-in account changed");
+}
 const open = new Map<string, Open>();
 const listeners = new Set<() => void>();
 
@@ -44,6 +49,7 @@ const subscribe = (fn: () => void) => {
 
 /** Forgets everything; for tests and for signing out. */
 export function resetProjects() {
+  generation++;
   open.forEach((o) => o.timer && clearTimeout(o.timer));
   open.clear();
   shelf = { items: [], state: "loading", reason: "" };
@@ -54,12 +60,16 @@ export function resetProjects() {
 /* ------------------------------------------------------------------ shelf */
 
 export async function loadShelf() {
+  const start = generation;
   shelfAsked = true;
   if (shelf.state === "failed") shelf = { ...shelf, state: "loading" };
   emit();
   try {
-    shelf = { items: await labs.list(), state: "ready", reason: "" };
+    const items = await labs.list();
+    if (start !== generation) return;
+    shelf = { items, state: "ready", reason: "" };
   } catch (e) {
+    if (start !== generation) return;
     shelf = { ...shelf, state: "failed", reason: reason(e) };
   }
   emit();
@@ -122,13 +132,16 @@ function put(id: string, next: Partial<Open>) {
 }
 
 export async function loadProject(id: string) {
+  const start = generation;
   put(id, { state: entry(id).project ? "ready" : "loading" });
   try {
     const project = await labs.read(id);
+    if (start !== generation || !open.has(id)) return;
     // edits typed while it loaded stay on top of what came back
     const pending = entry(id).pending;
     put(id, { project: pending ? { ...project, ...pending } : project, state: "ready", reason: "" });
   } catch (e) {
+    if (start !== generation || !open.has(id)) return;
     const missing = e instanceof ApiError && e.status === 404;
     put(id, { state: "failed", reason: missing ? "No project with that id." : reason(e) });
   }
@@ -144,7 +157,16 @@ export function useProject(id: string | null) {
     () => NONE,
   );
   useEffect(() => {
-    if (id && !open.get(id)?.project && open.get(id)?.state !== "failed") void loadProject(id);
+    if (!id) return;
+    if (!open.get(id)?.project && open.get(id)?.state !== "failed") void loadProject(id);
+    const save = () => {
+      if (open.get(id)?.pending) void send(id, true).catch(() => {});
+    };
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      if (open.get(id)?.pending) void send(id).catch(() => {});
+    };
   }, [id]);
   return { project: o.project, state: o.state, reason: o.reason, reload: () => id && loadProject(id) };
 }
@@ -158,31 +180,37 @@ export function useSaveState(id: string): SaveState {
 }
 
 /** Sends what is pending, after whatever save is under way. */
-function send(id: string): Promise<void> {
+function send(id: string, keepalive = false): Promise<void> {
+  const start = generation;
   const o = entry(id);
   if (o.timer) clearTimeout(o.timer);
   // a failed save before this one does not stop this one
   const before = (o.flight ?? Promise.resolve()).catch(() => {});
   const flight = before.then(async () => {
-    const patch = entry(id).pending;
+    checkSession(start);
+    const patch = open.get(id)?.pending;
     if (!patch) return;
     put(id, { pending: null, save: "saving", timer: null });
     try {
-      const { revision, updated } = await labs.patch(id, patch);
-      const now = entry(id);
+      const { revision, updated } = await labs.patch(id, patch, keepalive);
+      checkSession(start);
+      const now = open.get(id);
+      if (!now) return;
       const project = now.project && { ...now.project, revision, updated };
       put(id, { project, save: now.pending ? "saving" : "saved" });
       if (project) toShelf(project);
     } catch (e) {
       // kept, under anything typed since, for the next try
-      const now = entry(id);
+      checkSession(start);
+      const now = open.get(id);
+      if (!now) return;
       put(id, { pending: { ...patch, ...now.pending }, save: { failed: reason(e) } });
       throw e;
     }
   });
   // the next save waits on this one, failed or not; the caller hears of a failure through `flight`
   const settled: Promise<void> = flight.catch(() => {}).finally(() => {
-    if (entry(id).flight === settled) put(id, { flight: null });
+    if (open.get(id)?.flight === settled) put(id, { flight: null });
   });
   put(id, { flight: settled, timer: null });
   return flight;
@@ -196,6 +224,7 @@ export function patchProject(id: string, patch: Patch) {
   put(id, {
     project: o.project && { ...o.project, ...patch },
     pending: { ...o.pending, ...patch },
+    save: "saving",
     timer,
   });
 }
@@ -206,7 +235,9 @@ export async function flush(id: string) {
 }
 
 export async function createProject(name: string, kind: ProjectKind = "problem") {
+  const start = generation;
   const project = await labs.create(name, kind);
+  checkSession(start);
   put(project.id, { project, state: "ready" });
   toShelf(project);
   emit();
@@ -214,8 +245,11 @@ export async function createProject(name: string, kind: ProjectKind = "problem")
 }
 
 export async function duplicateProject(id: string) {
-  await flush(id).catch(() => {});
+  const start = generation;
+  await flush(id);
+  checkSession(start);
   const copy = await labs.duplicate(id);
+  checkSession(start);
   put(copy.id, { project: copy, state: "ready" });
   toShelf(copy);
   emit();
@@ -223,7 +257,9 @@ export async function duplicateProject(id: string) {
 }
 
 export async function removeProject(id: string) {
+  const start = generation;
   await labs.remove(id);
+  checkSession(start);
   const o = open.get(id);
   if (o?.timer) clearTimeout(o.timer);
   open.delete(id);
@@ -234,7 +270,9 @@ export async function removeProject(id: string) {
 /** Keeps a picture with the project, or says why it could not. */
 export async function attachFile(id: string, file: Upload): Promise<string | null> {
   try {
+    const start = generation;
     const kept = await labs.upload(id, file);
+    checkSession(start);
     const p = entry(id).project;
     if (p) put(id, { project: { ...p, files: [...p.files, kept] } });
     return null;
@@ -245,7 +283,9 @@ export async function attachFile(id: string, file: Upload): Promise<string | nul
 
 export async function detachFile(id: string, fileId: string): Promise<string | null> {
   try {
+    const start = generation;
     await labs.dropFile(id, fileId);
+    checkSession(start);
     const p = entry(id).project;
     if (p) put(id, { project: { ...p, files: p.files.filter((f) => f.id !== fileId) } });
     return null;

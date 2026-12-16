@@ -26,6 +26,7 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     // the notes are prose for the statement: they change no file and no verdict
     let c = &doc.checker;
     let what = json!({
+        "validationVersion": 2,
         "test": {
             "origin": t.origin, "input": t.input, "answer": t.answer,
             "expected": t.expected, "lang": t.lang, "code": t.code, "id": t.id,
@@ -66,6 +67,7 @@ pub fn shown_checker(doc: &Doc) -> Value {
         return json!({"kind": "special", "note": note});
     }
     match c.builtin.as_str() {
+        "yesno" => json!({"kind": "yesno"}),
         "rcmp" => json!({"kind": "float", "eps": c.eps.trim()}),
         _ => json!({"kind": "tokens"}),
     }
@@ -134,6 +136,8 @@ async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) 
         })
         .collect();
 
+    // A failed generation must not leave old ACs available for publishing.
+    save_all(db, &rows).await?;
     generate(db, judge, project, &tests, &mut rows).await?;
     save_all(db, &rows).await?;
     let total: usize = rows.iter().map(|r| r.input.len()).sum();
@@ -299,7 +303,7 @@ async fn grade(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [Bui
     let got = judge
         .submit(&s.lang, &s.code, doc.meta.time_ms, doc.meta.memory_mb, &judged_by(doc), tests)
         .await?;
-    if got.broken {
+    if got.broken || got.verdict.as_deref() == Some("CE") {
         let why = got.message.unwrap_or_else(|| "the judge failed".into());
         return Err(Stop(why));
     }
@@ -343,6 +347,7 @@ mod tests {
         for (id, want) in [("wcmp", "tokens"), ("ncmp", "tokens"), ("yesno", "yesno"), ("rcmp", "float")] {
             d.checker.builtin = id.into();
             assert_eq!(kind(&d), want, "{id}");
+            assert_eq!(shown_checker(&d)["kind"], want);
         }
         d.checker.eps = " 1e-4 ".into();
         assert_eq!(judged_by(&d)["eps"], 1e-4);

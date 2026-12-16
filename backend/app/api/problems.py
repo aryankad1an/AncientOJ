@@ -41,7 +41,7 @@ def picture(code: str, name: str, db: Db) -> Response:
         f.data,
         media_type=f.type,
         headers={
-            "Cache-Control": "public, max-age=86400",
+            "Cache-Control": "public, no-cache",
             # an SVG is a document: shown, never run
             "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
             "X-Content-Type-Options": "nosniff",

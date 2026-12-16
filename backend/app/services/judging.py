@@ -1,5 +1,6 @@
 """Runs and submissions, judged by the judge (docs/judge) and told in the site's shapes."""
 
+import math
 import time
 from datetime import datetime, timezone
 
@@ -31,16 +32,21 @@ def judge(body: dict) -> dict:
         with httpx.Client(base_url=settings.judge_url, timeout=10) as c:
             r = c.post("/submissions", json=body)
             if r.status_code != 202:
-                detail = r.json().get("detail") if r.is_error else None
-                if r.status_code in (413, 422) and detail:
+                data = r.json() if r.is_error else None
+                detail = data.get("detail") if isinstance(data, dict) else None
+                if r.status_code in (413, 422) and isinstance(detail, str) and detail:
                     raise JudgeRefused(422, detail)
                 raise Unavailable("the judge is busy; try again shortly")
             sid = r.json()["id"]
+            if not isinstance(sid, str) or not sid:
+                raise ValueError
             deadline = time.monotonic() + settings.judge_wait_s
             while time.monotonic() < deadline:
                 r = c.get(f"/submissions/{sid}")
                 r.raise_for_status()
                 got = r.json()
+                if got["id"] != sid or got["status"] not in ("queued", "running", "done"):
+                    raise ValueError
                 if got["status"] == "done":
                     _validate(got, body["tests"])
                     return got
@@ -56,15 +62,23 @@ def _validate(result: dict, tests: list[dict]) -> None:
     """Only complete, matching jobs are eligible for a verdict."""
     cases = result.get("cases")
     error = Unavailable("Judge unavailable. Try again shortly.")
-    if result.get("broken") or not isinstance(cases, list):
+
+    def valid_fields(row):
+        return (
+            isinstance(row, dict)
+            and all(type(row.get(k)) is int and row[k] >= 0 for k in ("ms", "memoryKb"))
+            and all(row.get(k) is None or isinstance(row[k], str) for k in ("message", "output"))
+        )
+
+    if result.get("broken") or not isinstance(cases, list) or not valid_fields(result):
         raise error
     if result.get("verdict") == "CE" and not cases:
         return
     severity = ["AC", "WA", "TLE", "MLE", "RE"]
-    if len(cases) != len(tests):
+    if not cases or len(cases) != len(tests):
         raise error
     for case, test in zip(cases, tests):
-        if case["id"] != test["id"] or case["verdict"] not in severity:
+        if not valid_fields(case) or case.get("id") != test["id"] or case.get("verdict") not in severity:
             raise error
     if max((c["verdict"] for c in cases), key=severity.index) != result.get("verdict"):
         raise error
@@ -79,7 +93,10 @@ def checker_of(p) -> dict:
         raise Unprocessable("this problem's checker is not on the judge")
     if kind == "float":
         try:
-            return {"kind": kind, "eps": float(p.checker.get("eps", "1e-6"))}
+            eps = float(p.checker.get("eps", "1e-6"))
+            if not math.isfinite(eps) or eps <= 0:
+                raise ValueError
+            return {"kind": kind, "eps": eps}
         except (TypeError, ValueError):
             raise Unprocessable("this problem's checker has no usable eps") from None
     return {"kind": kind}
@@ -88,7 +105,7 @@ def checker_of(p) -> dict:
 def _terms(db, problem_code: str, language: str):
     if language not in LANGUAGES:
         raise Unprocessable(f"the judge does not run {language} yet")
-    p = problems.find(db, problem_code)
+    p = problems.find(db, problem_code, judging=True)
     if p.withdrawn:
         raise Unprocessable("this problem has been withdrawn")
     return p, {"language": language, "timeMs": p.time_ms, "memoryMb": p.memory_mb,
@@ -148,7 +165,7 @@ def run(db, form: RunIn) -> RunOut:
         terms["checker"] = {"kind": "tokens"}
     else:
         tests = [{"id": t.name, "input": t.input, "answer": t.answer}
-                 for t in problems.tests_of(db, problem) if t.sample]
+                 for t in problems.tests_of(db, problem, samples=True)]
         if not tests:
             raise Unprocessable("this problem has no samples")
     db.commit()

@@ -8,6 +8,7 @@ their problem."""
 import base64
 import json
 from datetime import date
+from urllib.parse import quote
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -22,22 +23,76 @@ PROSE = ("statement", "input", "output", "notes")
 MAX_DOC = 2 * 1024 * 1024
 
 
+def _list_of(items, valid) -> bool:
+    return isinstance(items, list) and all(valid(item) for item in items)
+
+
+def _spans(items) -> bool:
+    return _list_of(items, lambda s: (
+        isinstance(s, dict) and isinstance(s.get("t"), str)
+        and all(isinstance(s.get(k, ""), str) for k in ("a", "m"))
+        and all(isinstance(s.get(k, False), bool) for k in ("b", "i", "c", "hl", "x"))
+    ))
+
+
+def _block(b) -> bool:
+    """Validate nested content before RichText renders it on the public page."""
+    if not isinstance(b, dict):
+        return False
+    match b.get("k"):
+        case "p" | "quote":
+            return _spans(b.get("s"))
+        case "h" | "code" | "math":
+            return isinstance(b.get("t"), str) and type(b.get("lvl", 3)) is int
+        case "list":
+            return _list_of(b.get("items"), _spans) and isinstance(b.get("n", False), bool)
+        case "table":
+            return (
+                _list_of(b.get("align"), lambda a: a in ("l", "c", "r"))
+                and _list_of(b.get("head", []), _spans)
+                and _list_of(b.get("rows"), lambda row: _list_of(row, _spans))
+            )
+        case "img" | "art":
+            return (
+                isinstance(b.get("name"), str)
+                and all(isinstance(b.get(k, ""), str) for k in ("alt", "cap"))
+                and all(type(b.get(k, 0)) is int for k in ("w", "h"))
+            )
+    return False
+
+
 def _blocks(doc: dict, key: str) -> list[dict]:
     got = doc.get(key, [])
-    if not isinstance(got, list) or not all(isinstance(b, dict) and isinstance(b.get("k"), str) for b in got):
+    if not _list_of(got, _block):
         raise Unprocessable(f"{key} is not a list of blocks")
     return got
+
+
+def _contains_nul(value) -> bool:
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, list):
+        return any(map(_contains_nul, value))
+    if isinstance(value, dict):
+        return any(map(_contains_nul, value)) or any(map(_contains_nul, value.values()))
+    return False
 
 
 def _page(doc: dict, code: str, files: set[str]) -> dict:
     """The page's own parts, checked, with each picture pointed at where the problem serves it."""
     if not isinstance(doc, dict):
         raise Unprocessable("the statement is not in the shape a problem keeps")
-    if len(json.dumps(doc)) > MAX_DOC:
+    try:
+        encoded = json.dumps(doc, ensure_ascii=False, allow_nan=False).encode()
+    except (ValueError, RecursionError):
+        raise Unprocessable("the statement contains invalid data") from None
+    if b"\\u0000" in encoded and _contains_nul(doc):
+        raise Unprocessable("the statement contains a NUL character")
+    if len(encoded) > MAX_DOC:
         raise TooLarge("the statement is over 2 MB")
     page = {key: _blocks(doc, key) for key in PROSE}
     origin = doc.get("origin", [])
-    if not isinstance(origin, list) or not all(isinstance(s, dict) for s in origin):
+    if not _spans(origin):
         raise Unprocessable("origin is not a list of spans")
     constraints = doc.get("constraints", [])
     if not isinstance(constraints, list) or not all(isinstance(c, str) for c in constraints):
@@ -50,7 +105,7 @@ def _page(doc: dict, code: str, files: set[str]) -> dict:
             name = b.get("name")
             if name not in files:
                 raise Unprocessable(f"the statement places {name}, which is not in Files")
-            b["src"] = f"/api/problems/{code}/files/{name}"
+            b["src"] = f"/api/problems/{code}/files/{quote(name, safe='')}"
     page["origin"] = origin
     page["constraints"] = constraints
     if not page["notes"]:
@@ -69,10 +124,13 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
     pkg = labs.internal("GET", f"/projects/{project_id}/package", member.id)
     if not pkg["tests"]:
         raise Unprocessable("a problem needs at least one test")
-    problem = db.scalar(select(Problem).where(Problem.project_id == project_id))
+    if len(pkg["org"] or "") > 64 or len(pkg["difficulty"]) > 16:
+        raise Unprocessable("the organisation or difficulty is too long")
+    # Serialize first publication before looking up the project. A concurrent
+    # request for this same project must see the first request's code.
+    db.execute(select(func.pg_advisory_xact_lock(7311)))
+    problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
-        # a code is never handed out twice: two at once take one each
-        db.execute(select(func.pg_advisory_xact_lock(7311)))
         problem = Problem(
             code=_next_code(db), project_id=project_id, source="labs", added=date.today()
         )
@@ -120,7 +178,7 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
 
 def unpublish(db: Session, member: User, project_id: str) -> None:
     """Takes the problem out of the problemset; its page and submissions stay."""
-    problem = db.scalar(select(Problem).where(Problem.project_id == project_id))
+    problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
         raise NotFound("that project is not published")
     if problem.author_id != member.id:

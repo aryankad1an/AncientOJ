@@ -99,7 +99,9 @@ pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> R
 
 /// Writes the keys given over the stored document, and the name when given.
 /// Answers the new revision and when it was made.
-pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>) -> Result<(i32, DateTime<Utc>), sqlx::Error> {
+pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>,
+    credits: Option<&[i64]>, max_bytes: usize,
+) -> Result<Option<(i32, DateTime<Utc>)>, sqlx::Error> {
     let mut tx = db.begin().await?;
     let mut doc: Value = sqlx::query_scalar("SELECT doc FROM labs.projects WHERE id = $1 FOR UPDATE")
         .bind(id)
@@ -109,6 +111,12 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
         for (k, v) in keys {
             map.insert(k.clone(), v.clone());
         }
+    }
+    if doc.to_string().len() > max_bytes {
+        return Ok(None);
+    }
+    if let Some(users) = credits {
+        set_coauthors(&mut tx, id, users).await?;
     }
     let row = sqlx::query(
         "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1, updated_at = now()
@@ -120,7 +128,7 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok((row.get(0), row.get(1)))
+    Ok(Some((row.get(0), row.get(1))))
 }
 
 pub async fn touch(db: &Db, id: &str) -> Result<(), sqlx::Error> {
@@ -193,8 +201,7 @@ pub async fn coauthors(db: &Db, project: &str) -> Result<Vec<i64>, sqlx::Error> 
         .await
 }
 
-pub async fn set_coauthors(db: &Db, project: &str, users: &[i64]) -> Result<(), sqlx::Error> {
-    let mut tx = db.begin().await?;
+async fn set_coauthors(tx: &mut sqlx::PgConnection, project: &str, users: &[i64]) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM labs.coauthors WHERE project_id = $1")
         .bind(project)
         .execute(&mut *tx)
@@ -207,7 +214,7 @@ pub async fn set_coauthors(db: &Db, project: &str, users: &[i64]) -> Result<(), 
             .execute(&mut *tx)
             .await?;
     }
-    tx.commit().await
+    Ok(())
 }
 
 /* -------------------------------------------------------------- files */

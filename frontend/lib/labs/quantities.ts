@@ -13,19 +13,28 @@ export const INT = /^-?\d+$/;
  * are read as such here. A token inside a test file is still plain digits: a
  * judge reading one with `%d` would not accept an exponent.
  */
-const TYPED = /^-?(?:\d+|\d+(?:\.\d+)?[eE]\+?\d+)$/;
+const TYPED = /^(-?\d+)(?:(?:\.(\d+))?[eE]\+?(\d+))?$/;
+export const MIN_INT = BigInt("-9223372036854775808");
+export const MAX_INT = BigInt("9223372036854775807");
 
 /** The whole number a setter typed, or null when it is not one. */
-export const whole = (raw: string): number | null => {
-  const v = raw.trim();
-  if (!TYPED.test(v)) return null;
-  const n = Number(v);
-  return Number.isInteger(n) ? n : null;
+export const whole = (raw: string): bigint | null => {
+  const match = TYPED.exec(raw.trim());
+  if (!match) return null;
+  const [, integer, fraction = "", exponent = "0"] = match;
+  const shift = Number(exponent);
+  if (/[^0]/.test(fraction.slice(shift))) return null;
+  const digits = (integer + fraction.slice(0, shift)).replace(/^-?0*/, "");
+  if (!digits) return BigInt(0);
+  const zeros = Math.max(0, shift - fraction.length);
+  if (digits.length + zeros > 39) return null;
+  const n = BigInt((integer.startsWith("-") ? "-" : "") + digits + "0".repeat(zeros));
+  return BigInt.asIntN(128, n) === n ? n : null;
 };
 
 /** Bounds that parsed cleanly, by name — what the format and generator read. */
-export function boundMap(bounds: Bound[]): Map<string, { lo: number; hi: number }> {
-  const map = new Map<string, { lo: number; hi: number }>();
+export function boundMap(bounds: Bound[]): Map<string, { lo: bigint; hi: bigint }> {
+  const map = new Map<string, { lo: bigint; hi: bigint }>();
   bounds.forEach((b) => {
     const name = b.name.trim();
     const lo = whole(b.lo);

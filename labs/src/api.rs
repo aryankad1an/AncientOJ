@@ -2,7 +2,7 @@
 //! key and the member it acts for, and refusals are `{detail}` as the API's
 //! own are.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, State};
@@ -232,6 +232,9 @@ async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProj
     if kind != "problem" {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "a project is a problem"));
     }
+    if body.name.contains('\0') {
+        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "a name cannot contain NUL"));
+    }
     let id = store::create(&app.db, who.user, &project_name(&body.name), &kind, &Doc::blank()).await?;
     let (row, _) = access(&app, &id, &who).await?;
     Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
@@ -242,10 +245,22 @@ async fn read(State(app): State<Shared>, who: Caller, Path(id): Path<String>) ->
     Ok(Json(project_json(&app, &who, &row).await?))
 }
 
+fn has_nul(v: &Value) -> bool {
+    match v {
+        Value::String(s) => s.contains('\0'),
+        Value::Array(a) => a.iter().any(has_nul),
+        Value::Object(m) => m.iter().any(|(k, v)| k.contains('\0') || has_nul(v)),
+        _ => false,
+    }
+}
+
 async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Map<String, Value>>) -> Answer<Json<Value>> {
     let (row, role) = access(&app, &id, &who).await?;
     let unprocessable = |m: String| refuse(StatusCode::UNPROCESSABLE_ENTITY, m);
 
+    if body.values().any(has_nul) {
+        return Err(unprocessable("a project cannot contain NUL".into()));
+    }
     let mut keys = Map::new();
     for key in KEYS {
         let Some(v) = body.get(key) else { continue };
@@ -257,6 +272,14 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
         if tests.len() > most {
             return Err(unprocessable(format!("a project holds at most {most} tests")));
         }
+        let mut ids = HashSet::new();
+        for t in tests {
+            let key = t["id"].as_str().unwrap_or_default();
+            if key.trim().is_empty() || key.trim() != key || key.chars().count() > 64
+                || key == "custom" || !ids.insert(key) {
+                return Err(unprocessable("each test needs a unique id of 1–64 characters other than custom".into()));
+            }
+        }
     }
     let name = match body.get("name") {
         Some(Value::String(n)) => Some(project_name(n)),
@@ -264,6 +287,7 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
         None => None,
     };
 
+    let mut credits = None;
     // coauthors are named in meta and kept apart, as accounts
     if let Some(wanted) = body.get("meta").and_then(|m| m.get("coauthors")) {
         let wanted: Vec<String> = serde_json::from_value(wanted.clone())
@@ -281,18 +305,13 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
             if role != Role::Owner {
                 return Err(refuse(StatusCode::FORBIDDEN, "only the owner changes who writes the project"));
             }
-            store::set_coauthors(&app.db, &id, &ids).await?;
+            credits = Some(ids);
         }
     }
 
-    let mut merged = row.doc.clone();
-    if let Value::Object(m) = &mut merged {
-        m.extend(keys.clone());
-    }
-    if merged.to_string().len() > MAX_DOC {
-        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB"));
-    }
-    let (revision, updated) = store::patch(&app.db, &id, name.as_deref(), &keys).await?;
+    let (revision, updated) = store::patch(&app.db, &id, name.as_deref(), &keys, credits.as_deref(), MAX_DOC)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB"))?;
     Ok(Json(json!({"revision": revision, "updated": updated.to_rfc3339()})))
 }
 
@@ -334,7 +353,7 @@ struct Upload {
 /// A name a statement can write: no folders, no spaces at either end.
 fn file_name(raw: &str) -> Option<String> {
     let name = raw.trim();
-    let ok = !name.is_empty()
+    let ok = !name.is_empty() && name != "." && name != ".."
         && name.chars().count() <= 120
         && !name.contains(['/', '\\', '(', ')', '[', ']', '{', '}'])
         && !name.chars().any(|c| c.is_control() || c.is_whitespace());
@@ -463,17 +482,29 @@ async fn read_build(State(app): State<Shared>, who: Caller, Path(id): Path<Strin
     Ok(Json(build_json(&app, &row).await?))
 }
 
-async fn issues(app: &App, row: &ProjectRow) -> Answer<Value> {
+async fn issues(app: &App, row: &ProjectRow, rows: &[BuildRow]) -> Answer<Value> {
     let doc = Doc::from_value(&row.doc);
     let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
     let names: Vec<String> = files.into_iter().map(|f| f.name).collect();
-    let rows = store::builds(&app.db, &row.id).await?;
-    Ok(json!(readiness(&doc, &names, &built_map(&doc, &rows))))
+    let mut issues = readiness(&doc, &names, &built_map(&doc, rows));
+    let ids: HashSet<_> = doc.tests.iter().map(|t| &t.id).collect();
+    let bytes: usize = rows.iter().filter(|r| ids.contains(&r.test_id))
+        .map(|r| r.input.len() + r.answer.as_ref().map_or(0, String::len)).sum();
+    let reason = if bytes > build::MAX_BYTES {
+        Some("the tests come to more than 64 MB")
+    } else if store::run(&app.db, &row.id).await?.is_some_and(|r| r.state == "running") {
+        Some("wait for the build to finish")
+    } else { None };
+    if let Some(text) = reason {
+        issues.push(crate::rules::review::Missing { section: "tests".into(), at: "Tests".into(), text: text.into() });
+    }
+    Ok(json!(issues))
 }
 
 async fn read_readiness(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
     let (row, _) = access(&app, &id, &who).await?;
-    let issues = issues(&app, &row).await?;
+    let rows = store::builds(&app.db, &id).await?;
+    let issues = issues(&app, &row, &rows).await?;
     let ready = issues.as_array().is_some_and(Vec::is_empty);
     Ok(Json(json!({"ready": ready, "issues": issues})))
 }
@@ -493,25 +524,25 @@ fn internal(who: &Caller) -> Answer<()> {
 async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
     internal(&who)?;
     let row = owned(&app, &id, &who, "publishes a project").await?;
-    let issues = issues(&app, &row).await?;
+    let rows = store::builds(&app.db, &id).await?;
+    let issues = issues(&app, &row, &rows).await?;
     if issues.as_array().is_some_and(|i| !i.is_empty()) {
         return Err(Refusal(StatusCode::CONFLICT, "not ready to publish".into(), Some(issues)));
     }
     let doc = Doc::from_value(&row.doc);
-    let builds: HashMap<String, BuildRow> = store::builds(&app.db, &id)
-        .await?
-        .into_iter()
+    // Package the exact rows that passed readiness, even if a rebuild starts now.
+    let builds: HashMap<String, BuildRow> = rows.into_iter()
         .map(|b| (b.test_id.clone(), b))
         .collect();
     let tests: Vec<Value> = doc
         .tests
         .iter()
-        .filter_map(|t| {
-            let b = builds.get(&t.id)?;
-            Some(json!({
+        .map(|t| {
+            let b = &builds[&t.id];
+            json!({
                 "name": t.id, "sample": t.sample, "input": b.input,
-                "answer": b.answer.clone().unwrap_or_default(), "note": t.note,
-            }))
+                "answer": b.answer, "note": t.note,
+            })
         })
         .collect();
     let files: Vec<Value> = store::file_blobs(&app.db, &id)

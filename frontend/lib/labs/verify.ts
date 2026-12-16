@@ -1,6 +1,6 @@
 /** The verifiers: what is wrong with the ranges, the format, the sums and the facts, said as what to do. */
 import type { Bound, Fact, Field, SumRule } from "./model";
-import { INT, nameList, repeatAt, whole } from "./quantities";
+import { INT, MIN_INT, MAX_INT, nameList, repeatAt, whole } from "./quantities";
 import { ALPHABETS } from "./vocab";
 
 /** One thing wrong, said as the thing to do about it. */
@@ -8,9 +8,6 @@ export type Issue = { where: string; text: string };
 
 /** A quantity's name: `n`, or `a[i]` / `a[i][j]` for any element. */
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,15}(\[[A-Za-z][A-Za-z0-9_]{0,7}\]){0,2}$/;
-
-/** 2^63 − 1: past this a judge's own arithmetic stops being trustworthy. */
-const LIMIT = 9223372036854775807;
 
 /** The constraint verifier: bounds impossible to satisfy, ambiguous, or unsafe to generate from. */
 export function verifyBounds(bounds: Bound[]): Issue[] {
@@ -46,7 +43,7 @@ export function verifyBounds(bounds: Bound[]): Issue[] {
     const hi = whole(b.hi);
     if (lo !== null && hi !== null) {
       if (lo > hi) out.push({ where, text: "the lower bound is above the upper one" });
-      if (Math.abs(lo) > LIMIT || Math.abs(hi) > LIMIT)
+      if (lo < MIN_INT || lo > MAX_INT || hi < MIN_INT || hi > MAX_INT)
         out.push({ where, text: "outside signed 64-bit range" });
     }
   });

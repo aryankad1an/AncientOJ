@@ -41,7 +41,7 @@ type Column = {
 
 /** The table as data: header order, names, alignment and comparator together, so they cannot drift. */
 const COLUMNS: Column[] = [
-  { id: "code", head: "code", words: true, by: (a, b) => a.code.localeCompare(b.code) },
+  { id: "code", head: "code", words: true, by: (a, b) => a.code.localeCompare(b.code, "en", { numeric: true }) },
   { id: "title", head: "problem", label: "title", words: true, by: (a, b) => a.title.localeCompare(b.title) },
   { id: "author", head: "author", words: true, by: (a, b) => a.author.localeCompare(b.author) },
   { id: "solved", head: "solved", label: "solve count", align: "right", by: (a, b) => a.solved - b.solved },

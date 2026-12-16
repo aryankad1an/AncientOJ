@@ -85,7 +85,9 @@ export type SubmissionReport = {
 /* ------------------------------------------------------------------ calls */
 
 export function runSamples(req: Omit<RunRequest, "cases">, samples: Sample[]) {
-  const cases = samples.map((s) => ({ id: s.id, input: s.input, expected: s.output }));
+  // The API uses its published samples. Sending their text back can exceed
+  // the request limit on large examples.
+  const cases = samples.map((s) => ({ id: s.id, input: "", expected: "" }));
   return call<RunResult>("POST", "/run", { ...req, cases });
 }
 

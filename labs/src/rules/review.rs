@@ -95,8 +95,8 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
         match id {
             "overview" => {
                 !doc.meta.title.trim().is_empty()
-                    && doc.meta.time_ms > 0
-                    && doc.meta.memory_mb > 0
+                    && (100..=10_000).contains(&doc.meta.time_ms)
+                    && (16..=1024).contains(&doc.meta.memory_mb)
             }
             "statement" => {
                 !doc.doc.statement.trim().is_empty()
@@ -154,7 +154,7 @@ pub fn progress_of(doc: &Doc, files: &[String], built: &HashMap<String, Built>) 
 /// What a section that is not done is missing, in a word the setter acts on.
 fn why(id: &str) -> &'static str {
     match id {
-        "overview" => "give it a title, and time and memory limits",
+        "overview" => "give it a title, 100–10000 ms and 16–1024 MB",
         "statement" => "write the statement, the input and the output",
         "files" => "the statement places a picture that is not in Files",
         "constraints" => "fix the ranges, sums or facts the verifier reports",
@@ -182,15 +182,20 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
         at,
         text,
     };
+    let mut ids = HashSet::new();
     for (i, t) in doc.tests.iter().enumerate() {
         let at = format!("test {}", i + 1);
+        if !ids.insert(&t.id) {
+            out.push(test(at, "two tests have the same id".into()));
+            continue;
+        }
         let Some(b) = built.get(&t.id) else {
             out.push(test(at, "not built yet".into()));
             continue;
         };
         if b.stale {
             out.push(test(at, "edited since the last build — build again".into()));
-        } else if b.valid == Some(false) {
+        } else if b.valid != Some(true) {
             out.push(test(at, b.fault.clone().unwrap_or_else(|| "not a valid test".into())));
         } else if !b.answered {
             let why = b.message.clone().unwrap_or_else(|| "has no answer".into());

@@ -244,3 +244,24 @@ async fn a_copy_is_the_copier_s_own_with_the_pictures_and_none_of_the_credit() {
     assert_eq!(copy["meta"]["coauthors"], json!([]));
     assert_eq!(ann.go("GET", &format!("/projects/{}", copy["id"].as_str().unwrap()), None).await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn invalid_patches_do_not_change_the_document_or_credits() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "invalid patches").await;
+    let path = format!("/projects/{id}");
+    let ann = Ask::new(&app, ANN);
+    for body in [
+        json!({"tests": [{"id":"a"}, {"id":"a"}]}),
+        json!({"tests": [{"id":"custom"}]}),
+        json!({"tests": [{"id":"  "}]}),
+        json!({"tests": [{"id":"a".repeat(65)}]}),
+        json!({"doc": {"statement": "bad\0text"}}),
+    ] {
+        assert_eq!(ann.go("PATCH", &path, Some(body)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let big = json!({"meta":{"coauthors":["bob"]}, "doc":{"statement":"x".repeat(8 * 1024 * 1024)}});
+    assert_eq!(ann.go("PATCH", &path, Some(big)).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(Ask::new(&app, BOB).go("GET", &path, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(ann.go("GET", &path, None).await.1["revision"], 1);
+}

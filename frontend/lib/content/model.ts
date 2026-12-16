@@ -127,6 +127,8 @@ export type Sample = {
 
 /** How a submitted answer is compared with the expected one. */
 export type Checker =
+  | { kind: "ints" }
+  | { kind: "yesno" }
   | { kind: "exact" }
   | { kind: "tokens" }
   | { kind: "float"; eps: string }

@@ -515,3 +515,45 @@ def test_failed_commit_never_confirms_a_save(seed, ann, fake, monkeypatch):
     monkeypatch.setattr(Session, "commit", reject)
     assert ann.post("/submissions", json=submission()).status_code == 503
     assert ann.get("/profiles/ann/submissions").json()["items"] == []
+
+
+def test_retiring_a_seed_with_history_keeps_only_the_submission(seed, ann, anon, fake):
+    fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    saved = ann.post("/submissions", json=submission()).json()
+    seed(**{"AOJ-P002": doc("AOJ-P002")})
+    assert anon.get("/problems/p001").status_code == 404
+    assert ann.post("/submissions", json=submission()).status_code == 404
+    assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P002"]
+    assert anon.get("/submissions/" + saved["id"]).json() == saved
+    seed(**{"AOJ-P001": doc("AOJ-P001")})
+    assert anon.get("/problems/p001").json()["judgeable"] is True
+
+
+@pytest.mark.parametrize("bad", [
+    {"id": "wrong-job"}, {"ms": -1}, {"memoryKb": None}, {"message": {}},
+    {"cases": [{}]}, {"cases": [None, None]}, {"verdict": "WA"},
+])
+def test_malformed_judgements_are_unavailable_and_never_saved(seed, ann, fake, bad):
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    judge.more.update(bad)
+    assert ann.post("/submissions", json=submission()).status_code == 503
+    assert ann.get("/profiles/ann/submissions").json()["items"] == []
+
+
+def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    wait = Barrier(6, timeout=10)
+
+    def judge(body):
+        wait.wait()
+        return {"id": "J1", "verdict": "CE", "ms": 0, "memoryKb": 0, "cases": []}
+
+    monkeypatch.setattr(judging, "judge", judge)
+    body = submission()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        responses = list(pool.map(lambda _: ann.post("/submissions", json=body), range(6)))
+    assert all(r.status_code == 200 for r in responses)
+    assert len({r.json()["id"] for r in responses}) == 1
+    assert db.scalar(select(func.count()).select_from(Submission)) == 1

@@ -64,7 +64,15 @@
   "checkers": [
     {
       "id": "exact",
-      "label": "byte for byte"
+      "label": "text, ignoring trailing file whitespace"
+    },
+    {
+      "id": "ints",
+      "label": "signed 64-bit integers"
+    },
+    {
+      "id": "yesno",
+      "label": "one YES or NO, any case"
     },
     {
       "id": "tokens",

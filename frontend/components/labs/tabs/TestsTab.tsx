@@ -19,7 +19,7 @@ export function TestsTab({ project }: { project: Project }) {
   const { build, tests: built, running } = useBuild(project.id);
   const toFix = tests.filter((t) => {
     const b = built[t.id];
-    return !b || b.stale || b.valid === false || (b.verdict !== null && b.verdict !== "AC") || (!b.verdict && b.message);
+    return !b || b.stale || b.valid !== true || b.answer === null || b.verdict !== "AC";
   }).length;
 
   /* the samples stand open, since they are what the statement prints; the rest open when asked */
@@ -53,7 +53,7 @@ export function TestsTab({ project }: { project: Project }) {
           </BarButton>
         }
         meta={`${tests.length} of ${LABS.maxTests} · ${samples} shown in the statement${
-          build.state === "idle" ? "" : toFix === 0 ? " · built" : ` · ${toFix} to fix`
+          build.state !== "done" || tests.length === 0 ? "" : toFix === 0 ? " · built" : ` · ${toFix} to fix`
         }`}
       />
 

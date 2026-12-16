@@ -91,6 +91,7 @@ pub struct CaseResult {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Solution {
+    pub verdict: Option<String>,
     pub status: String,
     #[serde(default)]
     pub broken: bool,

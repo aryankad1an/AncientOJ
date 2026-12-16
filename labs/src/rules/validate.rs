@@ -67,6 +67,7 @@ struct Reader<'a> {
     lines: Vec<&'a str>,
     at: usize,
     declared: HashMap<String, Range>,
+    header: HashMap<String, i128>,
     values: HashMap<String, i128>,
     totals: HashMap<String, i128>,
 }
@@ -81,7 +82,7 @@ impl Reader<'_> {
         if is_int(v) {
             return v.parse().ok();
         }
-        self.values.get(v).copied()
+        self.values.get(v).or_else(|| self.header.get(v)).copied()
     }
 
     fn int(&self, token: &str, line: usize, bound: &str, what: &str) -> Step<i128> {
@@ -91,6 +92,9 @@ impl Reader<'_> {
         let Ok(n) = token.parse::<i128>() else {
             return fail(line, format!("{what} is not a whole number: “{token}”"));
         };
+        if i64::try_from(n).is_err() {
+            return fail(line, format!("{what} is outside signed 64-bit range"));
+        }
         if let Some(b) = self.declared.get(bound) {
             if n < b.lo || n > b.hi {
                 return fail(line, format!("{what} is {n}, outside {} ≤ {bound} ≤ {}", b.lo, b.hi));
@@ -102,6 +106,14 @@ impl Reader<'_> {
     fn keep(&mut self, name: &str, v: i128) {
         self.values.insert(name.to_string(), v);
         *self.totals.entry(name.to_string()).or_insert(0) += v;
+    }
+
+    fn element(&mut self, token: &str, line: usize, name: &str) -> Step<i128> {
+        let value = self.int(token, line, name, "an element")?;
+        if let Some(total) = self.totals.get_mut(name) {
+            *total += value;
+        }
+        Ok(value)
     }
 
     fn field(&mut self, f: &Field) -> Step<Read> {
@@ -144,7 +156,7 @@ impl Reader<'_> {
                 }
                 let mut vals = Vec::new();
                 for t in &toks[1..] {
-                    vals.push(self.int(t, no, f.of.trim(), "an element")?);
+                    vals.push(self.element(t, no, f.of.trim())?);
                 }
                 if !name.is_empty() {
                     self.keep(name, n);
@@ -195,6 +207,9 @@ impl Reader<'_> {
                     let n = if matrix { &f.cols } else { &f.count };
                     return fail(no, format!("{n} has not been read yet"));
                 };
+                if rows < 0 || cols < 0 {
+                    return fail(no, "a dimension cannot be negative");
+                }
                 let mut grid = Vec::new();
                 for r in 0..rows {
                     let no = self.at + 1;
@@ -207,7 +222,7 @@ impl Reader<'_> {
                     }
                     let mut vals = Vec::new();
                     for t in toks {
-                        vals.push(self.int(t, no, f.of.trim(), "an element")?);
+                        vals.push(self.element(t, no, f.of.trim())?);
                     }
                     grid.push(vals);
                     self.at += 1;
@@ -218,7 +233,7 @@ impl Reader<'_> {
                     Read::Array(grid.pop().unwrap_or_default())
                 })
             }
-            _ => Ok(Read::Nothing),
+            _ => fail(no, "unknown input field"),
         }
     }
 }
@@ -232,13 +247,14 @@ pub fn validate(input: &str, format: &[Field], bounds: &[Bound], sums: &[SumRule
         };
     }
     let text = input.replace("\r\n", "\n");
-    let text = text.trim_end_matches('\n');
+    let text = text.strip_suffix('\n').unwrap_or(&text);
     let mut r = Reader {
         lines: text.split('\n').collect(),
         at: 0,
         declared: bound_map(bounds),
+        header: HashMap::new(),
         values: HashMap::new(),
-        totals: HashMap::new(),
+        totals: sums.iter().map(|s| (s.over.trim().to_string(), 0)).collect(),
     };
     match run(&mut r, format, sums) {
         Ok((note, parsed)) => Validation::Ok { note, parsed },
@@ -261,11 +277,20 @@ fn run(r: &mut Reader, format: &[Field], sums: &[SumRule]) -> Step<(String, Pars
         let Some(t) = r.resolve(&format[s].count) else {
             return fail(r.at + 1, format!("{} has not been read yet", format[s].count));
         };
+        if t < 0 {
+            return fail(r.at + 1, "the number of cases cannot be negative");
+        }
         cases = t;
+        r.header = std::mem::take(&mut r.values);
         for _ in 0..t {
+            r.values.clear();
+            let before = r.at;
             let mut case = Vec::new();
             for f in block {
                 case.push(r.field(f)?);
+            }
+            if before == r.at {
+                return fail(r.at + 1, "a repeated block must read at least one line");
             }
             parsed.cases.push(case);
         }
@@ -384,6 +409,28 @@ mod tests {
             validate("2\naB", &format, &bounds, &[]).fault(),
             Some("line 2 · “B” is outside the alphabet abcdefghijkl…".into())
         );
+    }
+
+    #[test]
+    fn repeat_lengths_are_scoped_and_summed_per_case() {
+        let format = [f("ints", "t", "", ""), f("repeat", "", "t", ""), f("string", "", "n", "")];
+        let sums = [SumRule { over: "n".into(), limit: "4".into(), ..SumRule::default() }];
+        assert!(validate("2\na\nabc", &format, &bounds(), &sums).ok());
+        assert!(!validate("2\nabc\nabc", &format, &bounds(), &sums).ok());
+        let sums = [SumRule { over: "a[i]".into(), limit: "9".into(), ..SumRule::default() }];
+        assert!(!validate("1\n2\n4 6", &cases(), &bounds(), &sums).ok());
+    }
+
+    #[test]
+    fn invalid_counts_and_non_consuming_repeats_stop_immediately() {
+        let mut format = cases()[..2].to_vec();
+        assert!(!validate("9223372036854775807", &format, &[], &[]).ok());
+        format.push(Field { cols: "1".into(), ..f("matrix", "", "0", "a[i]") });
+        assert!(!validate("9223372036854775807", &format, &[], &[]).ok());
+        assert!(!validate("-1", &format, &[], &[]).ok());
+        format[2].count = "-1".into();
+        assert!(!validate("1", &format, &[], &[]).ok());
+        assert!(validate("1\n\n", &[f("ints", "n", "", ""), Field::new("blank")], &[], &[]).ok());
     }
 
     #[test]

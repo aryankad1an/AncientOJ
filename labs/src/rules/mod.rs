@@ -21,21 +21,30 @@ fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 /// A token of a test file: plain digits, with a sign.
 pub fn is_int(s: &str) -> bool {
     static R: OnceLock<Regex> = OnceLock::new();
-    re(&R, r"^-?\d+$").is_match(s)
+    re(&R, r"^-?[0-9]+$").is_match(s)
 }
 
 /// The whole number a setter typed, `1e5` and `2E9` included, or None.
 pub fn whole(raw: &str) -> Option<i128> {
     static R: OnceLock<Regex> = OnceLock::new();
     let v = raw.trim();
-    if !re(&R, r"^-?(?:\d+|\d+(?:\.\d+)?[eE]\+?\d+)$").is_match(v) {
+    if !re(&R, r"^-?(?:[0-9]+|[0-9]+(?:\.[0-9]+)?[eE]\+?[0-9]+)$").is_match(v) {
         return None;
     }
     if is_int(v) {
         return v.parse::<i128>().ok();
     }
-    let f: f64 = v.parse().ok()?;
-    (f.is_finite() && f.fract() == 0.0 && f.abs() < 1e37).then_some(f as i128)
+    // Decimal shifts must stay exact even at the signed 64-bit boundary.
+    let (mantissa, exponent) = v.split_once(['e', 'E'])?;
+    let (integer, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let shift = exponent.parse::<usize>().ok()?;
+    let keep = shift.min(fraction.len());
+    if !fraction[keep..].bytes().all(|c| c == b'0') {
+        return None;
+    }
+    let value = format!("{integer}{}", &fraction[..keep]).parse::<i128>().ok()?;
+    if value == 0 { return Some(0); }
+    value.checked_mul(10_i128.checked_pow((shift - keep).try_into().ok()?)?)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,5 +95,8 @@ mod tests {
         assert_eq!(whole("1.5"), None);
         assert_eq!(whole("2.5e0"), None);
         assert_eq!(whole("n"), None);
+        assert_eq!(whole("9.223372036854775807e18"), Some(i64::MAX as i128));
+        assert_eq!(whole("1.0000000000000000001e18"), None);
+        assert_eq!(whole("1e999999999"), None);
     }
 }

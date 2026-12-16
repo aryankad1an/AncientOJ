@@ -266,3 +266,50 @@ def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_pa
     db.execute(update(User).where(User.handle == "ann").values(archive_handle="ann"))
     with pytest.raises(Conflict, match="AOJ-P001 in seed/ is a problem published from Labs"):
         problems.load_seed(db, tmp_path)
+
+
+@pytest.mark.parametrize("block", [
+    {"k": "p"}, {"k": "list", "items": [None]},
+    {"k": "img", "name": []}, {"k": "table", "rows": [[{}]], "align": ["c"]},
+    {"k": "p", "s": [{"t": {"bad": 1}}]}, {"k": "math", "t": "bad\x00text"},
+])
+def test_malformed_blocks_cannot_break_a_published_page(ann, fake, db, block):
+    fake(FakeProject(*ids(db, "ann")))
+    path = "/labs/projects/p1/publish"
+    assert ann.post(path, json={"doc": page()}).status_code == 200
+    bad = {**page(), "statement": [block]}
+    assert ann.post(path, json={"doc": bad}).status_code == 422
+    assert ann.get("/problems/p001").json()["statement"] == page()["statement"]
+
+
+def test_a_long_picture_name_with_url_punctuation_survives_publish(ann, fake, db):
+    service = fake(FakeProject(*ids(db, "ann")))
+    pack = service.package()
+    name = "x" * 88 + "#1?%.png"
+    pack["files"][0]["name"] = name
+    service.package = lambda: pack
+    res = ann.post("/labs/projects/p1/publish", json={"doc": page(name)})
+    assert res.status_code == 200
+    src = res.json()["statement"][1]["src"]
+    assert src.endswith("%231%3F%25.png")
+    assert ann.get(src.removeprefix("/api")).content == PNG
+
+
+def test_concurrent_first_publishes_keep_one_code(ann, db, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    wait = Barrier(6, timeout=10)
+    project = FakeProject(*ids(db, "ann"))
+
+    def internal(method, *args):
+        if method == "GET":
+            wait.wait()
+            return project.package()
+
+    monkeypatch.setattr(labs, "internal", internal)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda _: ann.post("/labs/projects/p1/publish", json={"doc": page()}), range(6)))
+    assert all(r.status_code == 200 for r in results)
+    assert {r.json()["code"] for r in results} == {"AOJ-P001"}
+    assert db.scalar(select(func.count()).select_from(ProblemTest)) == 2

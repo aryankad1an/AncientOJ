@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { reason } from "../api";
+import { ApiError, reason } from "../api";
 import { labs, type Build, type TestBuild } from "./api";
 import { flush } from "./store";
 
@@ -13,6 +13,8 @@ type Held = { build: Build | null; error: string };
 
 const IDLE: Build = { state: "idle", step: "", done: 0, of: 0, message: null, tests: [] };
 const held = new Map<string, Held>();
+const requests = new Map<string, symbol>();
+const refresh = new Set<string>();
 const polls = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 const NONE: Held = { build: null, error: "" };
@@ -41,24 +43,52 @@ function follow(id: string, build: Build) {
 }
 
 export async function readBuild(id: string) {
+  if (requests.has(id)) return;
+  const request = Symbol();
+  requests.set(id, request);
   try {
     const build = await labs.readBuild(id);
+    if (requests.get(id) !== request) return;
     hold(id, { build, error: "" });
     follow(id, build);
   } catch (e) {
-    hold(id, { build: held.get(id)?.build ?? null, error: reason(e) });
+    if (requests.get(id) !== request) return;
+    const build = held.get(id)?.build ?? null;
+    const retry = !(e instanceof ApiError) || !e.status || e.status >= 500;
+    hold(id, { build: retry ? build : null, error: reason(e) });
+    if (retry && build) follow(id, build);
+  } finally {
+    if (requests.get(id) === request) {
+      requests.delete(id);
+      if (refresh.delete(id)) void readBuild(id);
+    }
   }
 }
 
-/** Saves what was typed, then builds every test, or only the ones named. */
+/** A new build supersedes any earlier poll, including an initial idle response. */
 export async function startBuild(id: string, tests?: string[]) {
+  if (held.get(id)?.build?.state === "running") return;
+  const request = Symbol();
+  requests.set(id, request);
+  refresh.delete(id);
+  const previous = held.get(id)?.build ?? null;
+  hold(id, { build: { ...IDLE, state: "running", of: tests?.length ?? 0 }, error: "" });
   try {
     await flush(id);
+    if (requests.get(id) !== request) return;
     const build = await labs.build(id, tests);
+    if (requests.get(id) !== request) return;
     hold(id, { build, error: "" });
     follow(id, build);
   } catch (e) {
-    hold(id, { build: held.get(id)?.build ?? null, error: reason(e) });
+    if (requests.get(id) !== request) return;
+    hold(id, { build: previous, error: reason(e) });
+    if (e instanceof ApiError && e.status === 409) {
+      requests.delete(id);
+      await readBuild(id);
+    }
+  } finally {
+    if (requests.get(id) === request) requests.delete(id);
   }
 }
 
@@ -66,20 +96,27 @@ export async function startBuild(id: string, tests?: string[]) {
 export function resetBuilds() {
   polls.forEach((t) => clearTimeout(t));
   polls.clear();
+  requests.clear();
+  refresh.clear();
   held.clear();
   emit();
 }
 
 /** The project's build, its tests by id, and why the last call failed. */
-export function useBuild(id: string) {
+export function useBuild(id: string, revision?: number) {
   const h = useSyncExternalStore(
     subscribe,
     () => held.get(id) ?? NONE,
     () => NONE,
   );
   useEffect(() => {
-    if (!held.has(id)) void readBuild(id);
-  }, [id]);
+    // A save may invalidate previously accepted tests. The service computes
+    // staleness from the saved document, including the reference solution.
+    if (revision !== undefined && held.get(id)?.build?.state !== "running") {
+      if (requests.has(id)) refresh.add(id);
+      else void readBuild(id);
+    } else if (!held.has(id)) void readBuild(id);
+  }, [id, revision]);
   const build = h.build ?? IDLE;
   return { build, tests: byTest(build), error: h.error, running: build.state === "running" };
 }

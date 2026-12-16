@@ -31,7 +31,7 @@ export function PublishDialog({
   /** opens the section an issue names */
   onPick: (section: string) => void;
 }) {
-  const { tests } = useBuild(project.id);
+  const { tests, running } = useBuild(project.id);
   const [ready, setReady] = useState<Readiness | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export function PublishDialog({
     return () => {
       live = false;
     };
-  }, [project.id]);
+  }, [project.id, running]);
 
   const go = async () => {
     setBusy(true);
@@ -72,7 +72,7 @@ export function PublishDialog({
         <>
           {error && <span className="mono acc plain dlg__stop">{error}</span>}
           <BarButton onClick={onClose}>cancel</BarButton>
-          <BarButton on onClick={() => void go()} disabled={!ready?.ready || busy}>
+          <BarButton on onClick={() => void go()} disabled={!ready?.ready || busy || running}>
             {busy ? "publishing…" : "publish"}
           </BarButton>
         </>

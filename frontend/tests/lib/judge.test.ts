@@ -12,10 +12,10 @@ const sent = () => {
 
 const req = { problem: "AOJ-P001", language: "cpp20", source: "int main(){}" };
 
-it("runs on the samples, each sample's output the answer expected", async () => {
+it("requests published samples by id without uploading their contents", async () => {
   const last = sent();
   await runSamples(req, [{ id: "1", input: "1 2", output: "3", note: "n" }]);
-  expect(last()).toEqual(["/api/run", { ...req, cases: [{ id: "1", input: "1 2", expected: "3" }] }]);
+  expect(last()).toEqual(["/api/run", { ...req, cases: [{ id: "1", input: "", expected: "" }] }]);
 });
 
 it("runs on the reader's own input with nothing expected", async () => {

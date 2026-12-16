@@ -6,13 +6,13 @@ from collections import defaultdict
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, SampleOut
-from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, User
+from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, Submission, User
 from app.services import accounts, testgen
 
 SEED = BACKEND / "seed"
@@ -30,21 +30,27 @@ def code_of(raw: str) -> str:
     return c if c.startswith("AOJ-") else f"AOJ-{c}"
 
 
-def find(db: Session, code: str) -> Problem:
-    problem = db.scalar(select(Problem).where(Problem.code == code_of(code)))
+def _visible(code: str):
+    # Retired seed rows may still be referenced by public submission history.
+    return (Problem.code == code_of(code)) & ~((Problem.source == "seed") & Problem.withdrawn)
+
+
+def find(db: Session, code: str, *, judging: bool = False) -> Problem:
+    query = select(Problem).where(_visible(code))
+    if judging:
+        # Keep the checker, limits and tests on the same publication until commit.
+        query = query.with_for_update(read=True)
+    problem = db.scalar(query)
     if problem is None:
         raise NotFound("there is no such problem")
     return problem
 
 
-def tests_of(db: Session, problem: Problem) -> list[ProblemTest]:
-    return list(
-        db.scalars(
-            select(ProblemTest)
-            .where(ProblemTest.problem_id == problem.id)
-            .order_by(ProblemTest.position)
-        )
-    )
+def tests_of(db: Session, problem: Problem, *, samples: bool = False) -> list[ProblemTest]:
+    query = select(ProblemTest).where(ProblemTest.problem_id == problem.id)
+    if samples:
+        query = query.where(ProblemTest.sample)
+    return list(db.scalars(query.order_by(ProblemTest.position)))
 
 
 def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:
@@ -64,6 +70,18 @@ def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:
 def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
     """The list's lines. Setters go by their handle now: a rename follows them here."""
     co = _coauthors(db, [p.id for p, _ in problems])
+    # Imported counts include archive activity. Labs has a complete local history.
+    ids = [p.id for p, _ in problems if p.source == "labs"]
+    stats = {}
+    if ids:
+        accepted = Submission.verdict == "AC"
+        totals = db.execute(
+            select(Submission.problem_id, func.count(Submission.user_id.distinct()).filter(accepted),
+                   func.count().filter(accepted), func.count())
+            .where(Submission.problem_id.in_(ids))
+            .group_by(Submission.problem_id)
+        )
+        stats = {pid: (solved, (100 * ac + total // 2) // total) for pid, solved, ac, total in totals}
     return [
         ProblemOut(
             code=p.code,
@@ -74,8 +92,8 @@ def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
             coauthors=co[p.id],
             org=p.org,
             added=p.added,
-            solved=p.solved,
-            acceptance=p.acceptance,
+            solved=stats[p.id][0] if p.id in stats else p.solved,
+            acceptance=stats[p.id][1] if p.id in stats else p.acceptance,
             approved=p.approved,
             withdrawn=p.withdrawn,
         )
@@ -90,7 +108,7 @@ def _with_author(query):
 def listing(db: Session) -> list[ProblemOut]:
     """Every problem but a withdrawn one; whether to show unreviewed ones is the reader's."""
     query = _with_author(select(Problem)).where(Problem.withdrawn.is_(False))
-    return _rows(db, list(db.execute(query.order_by(Problem.code))))
+    return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))))
 
 
 def approve(db: Session, me: User, code: str, approved: bool) -> FullProblemOut:
@@ -115,14 +133,14 @@ def file(db: Session, code: str, name: str) -> ProblemFile:
 
 
 def full(db: Session, code: str) -> FullProblemOut:
-    got = db.execute(_with_author(select(Problem)).where(Problem.code == code_of(code))).first()
+    query = _with_author(select(Problem)).where(_visible(code)).with_for_update(read=True, of=Problem)
+    got = db.execute(query).first()
     if got is None:
         raise NotFound("there is no such problem")
     p = got[0]
     samples = [
         SampleOut(id=t.name, input=t.input, output=t.answer, note=t.note)
-        for t in tests_of(db, p)
-        if t.sample
+        for t in tests_of(db, p, samples=True)
     ]
     return FullProblemOut(
         **_rows(db, [tuple(got)])[0].model_dump(),
@@ -182,7 +200,7 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
     """Makes the problemset what `seed/problems.json` and `statements.json` say, and
     whoever set them an account. Samples are replaced, then come the tests `testgen`
     makes, then tests added by hand. Made tests are made again only when the makers'
-    version moves. A problem the seed no longer has goes, with its tests."""
+    version moves. Retired problems with history stay hidden for their submissions."""
     rows = json.loads((seed / "problems.json").read_text())
     docs = json.loads((seed / "statements.json").read_text())
     who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
@@ -191,13 +209,17 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
     held = db.scalars(select(Problem.code).where(Problem.code.in_(codes), Problem.source != "seed")).all()
     if held:
         raise Conflict(f"{', '.join(sorted(held))} in seed/ is a problem published from Labs")
-    db.execute(delete(Problem).where(Problem.source == "seed", Problem.code.not_in(codes)))
+    retired = (Problem.source == "seed") & Problem.code.not_in(codes)
+    db.execute(update(Problem).where(retired).values(withdrawn=True))
+    referenced = select(Submission.id).where(Submission.problem_id == Problem.id).exists()
+    db.execute(delete(Problem).where(retired, ~referenced))
     for r in rows:
         d = docs[r["code"]]
         p = db.scalar(select(Problem).where(Problem.code == r["code"]))
         if p is None:
             p = Problem(code=r["code"])
             db.add(p)
+        p.withdrawn = False
         p.title = r["title"]
         p.difficulty = r["difficulty"]
         p.tags = r["tags"]

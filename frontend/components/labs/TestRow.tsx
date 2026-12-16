@@ -290,5 +290,5 @@ function Status({
       </>
     );
   if (build.message) return <span className="acc plain">{build.message}</span>;
-  return <span className="dim plain">valid</span>;
+  return <span className="dim plain">{build.valid ? "valid input, no verdict" : "not validated"}</span>;
 }

@@ -44,7 +44,7 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
 export function ProjectView({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
   const save = useSaveState(project.id);
-  const { tests: builds } = useBuild(project.id);
+  const { tests: builds } = useBuild(project.id, project.revision);
   const [renaming, setRenaming] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const own = project.role === "owner";

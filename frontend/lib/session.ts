@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { ApiError, api, reason } from "./api";
 import type { Profile } from "./content";
+import { resetProjects } from "./projects/store";
+import { resetBuilds } from "./projects/build";
 import { signInHref } from "./nav";
 
 /** `undefined` until the API has answered; `null` for nobody. */
@@ -18,7 +20,12 @@ let asked = false;
 const listeners = new Set<() => void>();
 
 export function setMe(next: Me) {
+  const changed = me && me.username !== next?.username;
   me = next;
+  if (changed) {
+    resetProjects();
+    resetBuilds();
+  }
   listeners.forEach((l) => l());
 }
 

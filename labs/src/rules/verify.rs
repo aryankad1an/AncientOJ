@@ -25,8 +25,6 @@ pub fn issue(at: impl Into<String>, text: impl Into<String>) -> Issue {
     }
 }
 
-const LIMIT: i128 = i64::MAX as i128;
-
 fn name_ok(name: &str) -> bool {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
@@ -69,7 +67,7 @@ pub fn verify_bounds(bounds: &[Bound]) -> Vec<Issue> {
             if lo > hi {
                 out.push(issue(&at, "the lower bound is above the upper one"));
             }
-            if lo.abs() > LIMIT || hi.abs() > LIMIT {
+            if i64::try_from(lo).is_err() || i64::try_from(hi).is_err() {
                 out.push(issue(&at, "outside signed 64-bit range"));
             }
         }

@@ -52,7 +52,7 @@ export function Overview({ project }: { project: Stored }) {
 
           <Group label="Limits">
             <FormGrid cols>
-              <FormRow label="Time limit" hint="per test">
+              <FormRow label="Time limit" hint="100–10000 ms per test">
                 <NumberField
                   value={meta.timeMs}
                   onChange={(v) => set({ timeMs: v })}
@@ -61,7 +61,7 @@ export function Overview({ project }: { project: Stored }) {
                 />
               </FormRow>
 
-              <FormRow label="Memory limit" hint="per test">
+              <FormRow label="Memory limit" hint="16–1024 MB per test">
                 <NumberField
                   value={meta.memoryMb}
                   onChange={(v) => set({ memoryMb: v })}
