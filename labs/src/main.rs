@@ -35,9 +35,20 @@ async fn main() {
         .unwrap_or_else(|e| panic!("labs: port {}: {e}", cfg.port));
     println!("labs: listening on {addr}");
     axum::serve(listener, api::router(app))
-        .with_graceful_shutdown(async {
-            tokio::signal::ctrl_c().await.ok();
-        })
+        .with_graceful_shutdown(stopped())
         .await
         .expect("labs serves");
+}
+
+/// SIGTERM is how Docker stops a container, and as PID 1 nothing else handles it:
+/// without this Docker waits out its timeout and kills Labs. A build cut off here
+/// is marked failed when Labs starts again (store::connect).
+async fn stopped() {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut term = signal(SignalKind::terminate()).expect("a SIGTERM handler");
+    tokio::select! {
+        _ = term.recv() => {},
+        _ = tokio::signal::ctrl_c() => {},
+    }
+    println!("labs: stopping");
 }
