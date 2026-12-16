@@ -7,9 +7,7 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde::Serialize;
 
-use super::parse_tags;
-use super::validate::validate;
-use super::verify::{verify_bounds, verify_facts, verify_format, verify_sums};
+use super::verify::{verify_bounds, verify_facts, verify_sums};
 use crate::model::{Doc, Test};
 use crate::vocab::{self, is_starter};
 
@@ -42,20 +40,14 @@ pub struct Built {
     pub message: Option<String>,
 }
 
-/// The names of the pictures a piece of prose places, in its own language.
-pub fn picture_refs(text: &str, mode: &str) -> Vec<String> {
+/// The names of the pictures a piece of Markdown places.
+pub fn picture_refs(text: &str) -> Vec<String> {
     static MD: OnceLock<Regex> = OnceLock::new();
-    static TEX: OnceLock<Regex> = OnceLock::new();
-    let re = if mode == "latex" {
-        TEX.get_or_init(|| Regex::new(r"\\includegraphics\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}").unwrap())
-    } else {
-        MD.get_or_init(|| {
-            Regex::new(r#"!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?\)"#).unwrap()
-        })
-    };
-    let group = if mode == "latex" { 1 } else { 2 };
+    let re = MD.get_or_init(|| {
+        Regex::new(r#"!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?\)"#).unwrap()
+    });
     re.captures_iter(text)
-        .filter_map(|c| c.get(group))
+        .filter_map(|c| c.get(2))
         .map(|m| m.as_str().trim().to_string())
         .filter(|n| !n.is_empty())
         .collect()
@@ -65,14 +57,8 @@ pub fn missing_pictures(doc: &Doc, files: &[String]) -> Vec<String> {
     let have: HashSet<&str> = files.iter().map(String::as_str).collect();
     let p = &doc.doc;
     let mut out = Vec::new();
-    for (field, text) in [
-        ("statement", &p.statement),
-        ("input", &p.input),
-        ("output", &p.output),
-        ("notes", &p.notes),
-    ] {
-        let mode = p.modes.get(field).map(String::as_str).unwrap_or("markdown");
-        for name in picture_refs(text, mode) {
+    for text in [&p.statement, &p.input, &p.output, &p.notes] {
+        for name in picture_refs(text) {
             if !have.contains(name.as_str()) && !out.contains(&name) {
                 out.push(name);
             }
@@ -90,14 +76,10 @@ fn has_input(t: &Test, built: &HashMap<String, Built>) -> bool {
     }
 }
 
-/// Is the test's file one the format rejects? A typed file is read here; a
-/// printed one goes by what its build found.
-fn rejected(doc: &Doc, t: &Test, built: &HashMap<String, Built>) -> bool {
-    if t.scripted() {
-        built.get(&t.id).is_some_and(|b| b.valid == Some(false))
-    } else {
-        !t.input.trim().is_empty() && !validate(&t.input, &doc.format, &doc.bounds, &doc.sums).ok()
-    }
+/// Did the test's script print no test at its last build? A typed test is one
+/// once it has a file; what its build says of it is readiness's to report.
+fn rejected(t: &Test, built: &HashMap<String, Built>) -> bool {
+    t.scripted() && built.get(&t.id).is_some_and(|b| b.valid == Some(false))
 }
 
 fn has_sample(doc: &Doc, built: &HashMap<String, Built>) -> bool {
@@ -107,14 +89,12 @@ fn has_sample(doc: &Doc, built: &HashMap<String, Built>) -> bool {
 }
 
 pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Vec<Section> {
-    let format_ok = verify_format(&doc.format, &doc.bounds).is_empty();
-    let invalid = format_ok && doc.tests.iter().any(|t| rejected(doc, t, built));
+    let invalid = doc.tests.iter().any(|t| rejected(t, built));
     let checker = &doc.checker;
     let done = |id: &str| -> bool {
         match id {
             "overview" => {
                 !doc.meta.title.trim().is_empty()
-                    && !parse_tags(&doc.meta.tags).is_empty()
                     && doc.meta.time_ms > 0
                     && doc.meta.memory_mb > 0
             }
@@ -130,7 +110,6 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
                     && verify_sums(&doc.sums, &doc.bounds).is_empty()
                     && verify_facts(&doc.facts).is_empty()
             }
-            "format" => format_ok && !(doc.validator.on && is_starter("validator", &doc.validator.code)),
             "solution" => !is_starter("solution", &doc.solution.code),
             "tests" => {
                 !doc.tests.is_empty()
@@ -149,6 +128,7 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
                     !is_starter("checker", &checker.code) && !checker.note.trim().is_empty()
                 } else {
                     vocab::builtin(&checker.builtin).is_some()
+                        && (checker.builtin != "rcmp" || checker.tolerance().is_some())
                 }
             }
             _ => true,
@@ -174,14 +154,13 @@ pub fn progress_of(doc: &Doc, files: &[String], built: &HashMap<String, Built>) 
 /// What a section that is not done is missing, in a word the setter acts on.
 fn why(id: &str) -> &'static str {
     match id {
-        "overview" => "give it a title, at least one tag, and time and memory limits",
+        "overview" => "give it a title, and time and memory limits",
         "statement" => "write the statement, the input and the output",
         "files" => "the statement places a picture that is not in Files",
         "constraints" => "fix the ranges, sums or facts the verifier reports",
-        "format" => "fix the input format, or write the validator you turned on",
         "solution" => "write the reference solution",
         "tests" => "every test needs an input or a script, at least one sample, and a valid file",
-        "checker" => "write the custom checker and say what counts as valid",
+        "checker" => "pick a shipped checker and give the reals a tolerance, or write your own and say what counts as valid",
         _ => "not done",
     }
 }
@@ -228,12 +207,11 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Field, Program};
+    use crate::model::Program;
 
     fn ready_doc() -> Doc {
         let mut d = Doc::blank();
         d.meta.title = "Sum".into();
-        d.meta.tags = "math".into();
         d.doc.statement = "Add.".into();
         d.doc.input = "n".into();
         d.doc.output = "the sum".into();
@@ -261,7 +239,7 @@ mod tests {
             .filter(|s| s.done)
             .map(|s| s.id)
             .collect();
-        assert_eq!(done, ["checker", "format", "files"]);
+        assert_eq!(done, ["checker", "files"]);
     }
 
     #[test]
@@ -295,17 +273,7 @@ mod tests {
     fn a_picture_the_statement_places_must_be_in_files() {
         let mut d = ready_doc();
         d.doc.statement = "See ![a tree](tree.png) and ![](x.svg \"cap\").".into();
-        d.doc.modes.insert("notes".into(), "latex".into());
-        d.doc.notes = r"\includegraphics[width=3cm]{ fig.png }".into();
+        d.doc.notes = "![](fig.png) and ![](tree.png) again".into();
         assert_eq!(missing_pictures(&d, &["x.svg".into()]), ["tree.png", "fig.png"]);
-    }
-
-    #[test]
-    fn a_test_the_format_rejects_keeps_the_tests_section_open() {
-        let mut d = ready_doc();
-        d.format = vec![Field { names: "n".into(), ..Field::new("ints") }];
-        d.tests[0].input = "500".into();
-        let tests = review(&d, &[], &HashMap::new()).into_iter().find(|s| s.id == "tests").unwrap();
-        assert!(!tests.done);
     }
 }

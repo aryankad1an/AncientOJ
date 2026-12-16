@@ -3,6 +3,7 @@
 //! its copy as the setter types; this one decides what is built and published.
 
 pub mod review;
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub mod validate;
 pub mod verify;
 
@@ -38,12 +39,14 @@ pub fn whole(raw: &str) -> Option<i128> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub struct Range {
     pub lo: i128,
     pub hi: i128,
 }
 
 /// Ranges that parsed cleanly, by name; the first of a name wins.
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn bound_map(bounds: &[Bound]) -> HashMap<String, Range> {
     let mut map = HashMap::new();
     for b in bounds {
@@ -70,18 +73,6 @@ pub fn base_name(raw: &str) -> String {
     re(&R, r"\[[^\]]*\]").replace_all(raw, "").trim().to_string()
 }
 
-/// `stack, Monotonic, stack` → `["stack", "monotonic"]`.
-pub fn parse_tags(input: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for t in input.split(',') {
-        let t = t.trim().to_lowercase();
-        if !t.is_empty() && !out.contains(&t) {
-            out.push(t);
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,10 +86,5 @@ mod tests {
         assert_eq!(whole("1.5"), None);
         assert_eq!(whole("2.5e0"), None);
         assert_eq!(whole("n"), None);
-    }
-
-    #[test]
-    fn tags_are_lowercased_trimmed_and_said_once() {
-        assert_eq!(parse_tags("Stack, monotonic,, stack "), ["stack", "monotonic"]);
     }
 }

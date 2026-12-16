@@ -95,6 +95,7 @@ pub fn params(format: &[Field]) -> (Vec<Param>, bool) {
 /// call's parameters in order. An int is one token; ints are a length then
 /// the values; a grid is rows, cols, then the values; text is its length then
 /// itself, when it has one.
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn stream(parsed: &Parsed, format: &[Field]) -> String {
     let (lines, per_case) = handed(format);
     let calls: Vec<&Vec<Read>> = if per_case {

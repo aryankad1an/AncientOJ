@@ -1,7 +1,6 @@
 /** What a Labs project is, and how a new one starts out. */
-import { isProseMode, type ProseMode } from "../prose";
 import type { ProjectFile } from "../files";
-import { today, type Difficulty } from "../content";
+import { today } from "../content";
 import {
   LABS,
   bound,
@@ -18,14 +17,12 @@ import {
 
 export type ProjectKind = "problem";
 
+/** The source of a problem set here first. */
+export const ORIGINAL = "AncientOJ";
+
 /** The four pieces of prose a problem is written in. */
 export const DOC_FIELDS = ["statement", "input", "output", "notes"] as const;
 export type DocField = (typeof DOC_FIELDS)[number];
-
-export const modesFrom = (mode: ProseMode, held?: Partial<Record<DocField, ProseMode>>) =>
-  Object.fromEntries(
-    DOC_FIELDS.map((f) => [f, isProseMode(held?.[f] ?? "") ? held![f]! : mode]),
-  ) as Record<DocField, ProseMode>;
 
 /** A sample as it was stored before samples became tests; read on the way in. */
 export type SampleCase = { id: string; input: string; output: string; note: string };
@@ -39,22 +36,15 @@ export type Project = {
   /** everything the problemset row and the head of the page carry */
   meta: {
     title: string;
-    difficulty: Difficulty;
-    tags: string;
-    org: string;
+    /** where the problem is from: this archive, unless it was set elsewhere first */
     origin: string;
     /** handles in `data/people.json`, credited beside you */
     coauthors: string[];
     timeMs: number;
     memoryMb: number;
   };
-  /**
-   * The statement, previewed as it is typed. Each piece is written in the
-   * language that suits it: a statement in Markdown beside an input format
-   * pasted out of a LaTeX source is ordinary, so the mode is per piece.
-   */
+  /** The statement, in Markdown with maths between `$` signs, as a blog entry is written. */
   doc: {
-    modes: Record<DocField, ProseMode>;
     statement: string;
     input: string;
     output: string;
@@ -97,15 +87,12 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
     updated: today(),
     meta: {
       title: "",
-      difficulty: "medium",
-      tags: "",
-      org: "",
-      origin: "",
+      origin: ORIGINAL,
       coauthors: [],
       timeMs: LABS.timeMs,
       memoryMb: LABS.memoryMb,
     },
-    doc: { modes: modesFrom("markdown"), statement: "", input: "", output: "", notes: "" },
+    doc: { statement: "", input: "", output: "", notes: "" },
     files: [],
     bounds: [bound({ name: "n", lo: "1", hi: "", note: "" })],
     sums: [],

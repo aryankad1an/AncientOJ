@@ -25,6 +25,7 @@ pub struct Frame {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub struct Alphabet {
     pub id: String,
     pub chars: String,
@@ -33,8 +34,6 @@ pub struct Alphabet {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Builtin {
     pub id: String,
-    pub compare: String,
-    pub eps: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -58,6 +57,7 @@ pub struct Labs {
     pub tabs: Vec<Tab>,
     pub files: Files,
     pub builtins: Vec<Builtin>,
+    #[allow(dead_code)] // input validation is off for now: see `check` in build.rs
     pub alphabets: Vec<Alphabet>,
     /// kind → language → frame; the kind's earlier shapes sit beside it
     pub frames: HashMap<String, HashMap<String, Frame>>,
@@ -111,6 +111,7 @@ pub fn is_starter(kind: &str, code: &str) -> bool {
         })
 }
 
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn alphabet(id: &str) -> &'static str {
     let a = &labs().alphabets;
     a.iter()
@@ -120,6 +121,7 @@ pub fn alphabet(id: &str) -> &'static str {
         .as_str()
 }
 
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn is_alphabet(id: &str) -> bool {
     labs().alphabets.iter().any(|a| a.id == id)
 }

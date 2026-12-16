@@ -1,5 +1,6 @@
 /** Labs projects: the shape, the store kept by the labs service, builds, publishing, and the rules read off a project. */
 export type { DocField, Project, ProjectKind } from "./model";
+export { ORIGINAL } from "./model";
 export type { Build, Issue, Readiness, Stored, Summary, TestBuild, Upload } from "./api";
 export { labs } from "./api";
 export {

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { AddRow, BarButton, SectionBar } from "../../ui";
-import { SectionActions } from "../SectionActions";
 import { BuildNote } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, starterOf, test as newTest, type Test } from "@/lib/labs";
@@ -23,8 +22,16 @@ export function TestsTab({ project }: { project: Project }) {
     return !b || b.stale || b.valid === false || (b.verdict !== null && b.verdict !== "AC") || (!b.verdict && b.message);
   }).length;
 
-  /* one open at a time: two long panels at once is a page nobody can scan */
-  const [openId, setOpenId] = useState<string | null>(null);
+  /* the samples stand open, since they are what the statement prints; the rest open when asked */
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set(tests.filter((t) => t.sample).map((t) => t.id)),
+  );
+  const toggle = (id: string) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const setTests = (next: Test[]) => patchProject(project.id, { tests: next });
   const patchTest = (id: string, patch: Partial<Test>) =>
@@ -32,20 +39,19 @@ export function TestsTab({ project }: { project: Project }) {
 
   const add = () => {
     const made = newTest({ code: starterOf("generator", "cpp20") });
-    setOpenId(made.id);
+    setOpen((was) => new Set(was).add(made.id));
     setTests([...tests, made]);
   };
 
   return (
     <>
-      <SectionActions>
-        <BarButton on onClick={() => void startBuild(project.id)} disabled={running || tests.length === 0}>
-          {running ? `building ${build.done} of ${build.of}` : "build all"}
-        </BarButton>
-      </SectionActions>
-
       <SectionBar
         label="Tests"
+        actions={
+          <BarButton on onClick={() => void startBuild(project.id)} disabled={running || tests.length === 0}>
+            {running ? `building ${build.done} of ${build.of}` : "build all"}
+          </BarButton>
+        }
         meta={`${tests.length} of ${LABS.maxTests} · ${samples} shown in the statement${
           build.state === "idle" ? "" : toFix === 0 ? " · built" : ` · ${toFix} to fix`
         }`}
@@ -63,8 +69,8 @@ export function TestsTab({ project }: { project: Project }) {
             build={built[t.id]}
             building={running}
             hasSolution={!isStarter("solution", solution.code)}
-            open={t.id === openId}
-            onToggle={() => setOpenId((id) => (id === t.id ? null : t.id))}
+            open={open.has(t.id)}
+            onToggle={() => toggle(t.id)}
             onChange={(patch) => patchTest(t.id, patch)}
             onRun={() => void startBuild(project.id, [t.id])}
             onRemove={() => setTests(tests.filter((x) => x.id !== t.id))}

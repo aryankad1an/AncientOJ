@@ -4,11 +4,8 @@
  * problem it would publish as. Whether it is ready is the labs service's word.
  */
 import { FILES } from "../files";
-import { spans } from "../markdown";
-import { parseProse } from "../prose";
+import { parseMarkdown, spans } from "../markdown";
 import {
-  LEVELS,
-  parseTags,
   type Block,
   type Checker,
   type FullProblem,
@@ -16,7 +13,7 @@ import {
   type Sample,
 } from "../content";
 import { builtinById, constraintLines, type Test } from "../labs";
-import { DOC_FIELDS, type Project } from "./model";
+import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
 import type { TestBuild } from "./api";
 
 /* ------------------------------------------------------------------ files */
@@ -28,7 +25,7 @@ export const fileRoom = (p: Project) => {
 };
 
 /** Turns a name written in a statement into the picture kept with the project. */
-export const resolver = (p: Project): Resolve => (name) => {
+export const resolver = (p: Pick<Project, "files">): Resolve => (name) => {
   const found = p.files.find((f) => f.name === name.trim());
   return found ? { src: found.url, w: found.w, h: found.h } : null;
 };
@@ -36,7 +33,7 @@ export const resolver = (p: Project): Resolve => (name) => {
 /** Every picture the statement places, in the order the reader meets them. */
 const docBlocks = (p: Project): Block[] => {
   const resolve = resolver(p);
-  return DOC_FIELDS.flatMap((f) => parseProse(p.doc[f], p.doc.modes[f], resolve));
+  return DOC_FIELDS.flatMap((f) => parseMarkdown(p.doc[f], resolve));
 };
 
 /** Names the statement writes that no file answers to. */
@@ -73,8 +70,8 @@ export function toChecker(p: Project): Checker {
   if (p.checker.mode === "custom")
     return { kind: "special", note: p.checker.note.trim() || "a custom checker decides this" };
   const b = builtinById(p.checker.builtin);
-  if (b.compare === "float") return { kind: "float", eps: b.eps ?? p.checker.eps };
-  return b.compare === "exact" ? { kind: "exact" } : { kind: "tokens" };
+  if (b.compare === "float") return { kind: "float", eps: p.checker.eps.trim() };
+  return { kind: "tokens" };
 }
 
 /* ---------------------------------------------------------------- preview */
@@ -95,33 +92,34 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
   return {
     code,
     title: p.meta.title.trim() || p.name,
-    difficulty: LEVELS.includes(p.meta.difficulty) ? p.meta.difficulty : "medium",
-    tags: parseTags(p.meta.tags),
+    /* rated and tagged once it is on the problemset, not by its setter */
+    difficulty: "unrated",
+    tags: [],
     author,
     coauthors: p.meta.coauthors.filter((h) => h !== author),
-    org: p.meta.org || null,
+    org: null,
     added: p.updated,
     solved: 0,
     acceptance: 0,
-    origin: spans(p.meta.origin.trim() || "original to this archive"),
+    origin: spans(p.meta.origin.trim() || ORIGINAL),
     limits: { timeMs: p.meta.timeMs, memoryMb: p.meta.memoryMb },
     checker: toChecker(p),
-    statement: parseProse(p.doc.statement, p.doc.modes.statement, resolve),
-    input: parseProse(p.doc.input, p.doc.modes.input, resolve),
+    statement: parseMarkdown(p.doc.statement, resolve),
+    input: parseMarkdown(p.doc.input, resolve),
     /*
      * a custom checker's sentence prints with the output format: it is the rule
      * an answer is judged by, and unguessable from the format alone
      */
     output: [
-      ...parseProse(p.doc.output, p.doc.modes.output, resolve),
+      ...parseMarkdown(p.doc.output, resolve),
       ...(p.checker.mode === "custom" && p.checker.note.trim()
-        ? parseProse(p.checker.note.trim(), p.doc.modes.output, resolve)
+        ? parseMarkdown(p.checker.note.trim(), resolve)
         : []),
     ],
     constraints: constraintLines(p.bounds, p.sums, p.facts),
     samples,
     notes: p.doc.notes.trim()
-      ? parseProse(p.doc.notes, p.doc.modes.notes, resolve)
+      ? parseMarkdown(p.doc.notes, resolve)
       : undefined,
   };
 }

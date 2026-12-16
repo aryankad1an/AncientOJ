@@ -696,23 +696,6 @@ pre.pipe__out {
 }
 
 /*
- * The open section hangs its own controls here, in the project's bar, so a
- * section is a name and its work rather than a name and a second bar. The rule
- * keeps the two groups apart: what the section does, then what the project does.
- */
-.bar__slot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.bar__slot:not(:empty) {
-  padding-right: 14px;
-  border-right: 1px solid var(--line-2);
-}
-
-/*
  * A folding bar's filters are ordinary bar items until a phone folds them.
  * Its reset lives with the filters and is ordered after the actions, so
  * unfolded the bar reads as it always has: filters, then actions, then reset.
@@ -2517,6 +2500,15 @@ pre.pipe__out {
   cursor: pointer;
   white-space: nowrap;
 }
+/* a row that is a button lays out as the row does: the handle, then the name at the end */
+.ed__ac li > button {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  text-align: left;
+}
 .ed__ac-kind { width: 2ch; text-align: center; color: var(--ink-70); }
 .ed__ac-l, .ed__ac-d { overflow: hidden; text-overflow: ellipsis; }
 .ed__ac-l { flex-shrink: 0; max-width: 65%; }
@@ -2525,6 +2517,18 @@ pre.pipe__out {
 .ed__ac li[data-on="true"] { background: var(--ink); color: var(--paper); }
 .ed__ac li[data-on="true"] :is(.ed__ac-kind, .ed__ac-d, strong) { color: inherit; }
 @media (pointer: coarse) { .ed__ac li { min-height: 44px; } }
+
+/*
+ * A list of members grown by handle: the chosen as chips that a click takes
+ * away, and under them the field that finds the next, its suggestions hung
+ * under it as a mention's are under the caret.
+ */
+.mpick { display: grid; gap: 10px; }
+.mpick__chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+.mpick__none { font-size: 12px; text-transform: none; letter-spacing: 0.04em; }
+.mpick__find { position: relative; display: flex; gap: 8px; }
+.mpick__find .frm__in { flex: 1; min-width: 0; }
+.mpick__menu { top: calc(100% + 4px); left: 0; }
 
 .ed__foot {
   display: flex;
@@ -4592,50 +4596,16 @@ button:hover > .result-chevron { color: var(--ink); }
 
 .mdws { display: grid; gap: 26px; }
 
-.mdw { border: 1px solid var(--line-2); }
+.mdw { display: grid; gap: 8px; min-width: 0; }
 
 .mdw__head {
   display: flex;
   align-items: baseline;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 13px;
-  border-bottom: 1px solid var(--line);
-  background: var(--paper-2);
 }
 
 .mdw__hint { color: var(--ink-50); }
-
-/* each piece is written in the language that suits it, so the switch is here
-   rather than one switch above all four */
-.mdw__mode { margin-left: auto; align-self: center; }
-
-.mdw__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 900px) {
-  .mdw__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .mdw__body > .mdw__pane + .mdw__pane { border-left: 1px solid var(--line); border-top: none; }
-}
-
-.mdw__pane {
-  display: grid;
-  gap: 7px;
-  align-content: start;
-  padding: 12px 13px;
-  min-width: 0;
-}
-
-.mdw__pane + .mdw__pane { border-top: 1px solid var(--line); }
-
-.mdw__prev {
-  min-height: 60px;
-  max-height: 420px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
 
 /* ---------- MATHS ---------- */
 
@@ -5022,7 +4992,6 @@ button:hover > .result-chevron { color: var(--ink); }
 .tst__empty { padding: 20px var(--gut) 24px; max-width: 74ch; line-height: 1.6; }
 
 .ck__note,
-.ck__eps { max-width: 74ch; line-height: 1.6; }
 
 /* the field that renames a project, sitting in the strip above it */
 .strip__field { display: flex; align-items: center; gap: 10px; }
@@ -5666,8 +5635,15 @@ button:hover > .result-chevron { color: var(--ink); }
 .addrow,
 .cat__t { transition-duration: var(--t-1); transition-timing-function: var(--ease); }
 
-/* the way a ledger grows turns its mark rather than only lighting it */
-.addrow::before { transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease-over); }
+/*
+ * The way a ledger grows turns its mark rather than only lighting it. The mark
+ * is one character at the left of a column wider than it, so it turns about
+ * its own middle; about the column's it would swing out of the line.
+ */
+.addrow::before {
+  transform-origin: 0.5ch 50%;
+  transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease-over);
+}
 
 @media (hover: hover) {
   .addrow:hover:not(:disabled)::before { transform: rotate(90deg) scale(1.15); }

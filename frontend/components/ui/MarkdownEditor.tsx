@@ -14,6 +14,7 @@ import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
 import { useMentions } from "./MentionMenu";
 import { parseMarkdown } from "@/lib/markdown";
+import type { Resolve } from "@/lib/content";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
 import { breakAt, enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
@@ -54,8 +55,8 @@ function endOf(blocks: string[]): [string[], number] {
  * A block as it reads. Drawn again only when its own source changes, so a
  * keystroke in one block does not parse and draw every other block again.
  */
-const View = memo(function View({ src }: { src: string }) {
-  return <RichText blocks={parseMarkdown(src)} />;
+const View = memo(function View({ src, resolve }: { src: string; resolve?: Resolve }) {
+  return <RichText blocks={parseMarkdown(src, resolve)} />;
 });
 
 /**
@@ -107,6 +108,7 @@ export function MarkdownEditor({
   variant = "comment",
   autoFocus = false,
   onKeyDown,
+  resolve,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -118,6 +120,8 @@ export function MarkdownEditor({
   autoFocus?: boolean;
   /** the keys the host owns — send, cancel — after the editor has had its turn */
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
+  /** finds a picture named in the text, where pictures are kept beside it; keep it stable */
+  resolve?: Resolve;
 }) {
   // asked to take focus on arrival, it arrives already open at the end
   const [start] = useState(() => (autoFocus ? endOf(segment(value)) : ([segment(value), null] as const)));
@@ -543,7 +547,7 @@ export function MarkdownEditor({
             />
           ) : src.trim() === "" ? null : (
             <div key={`view-${i}`} className="mde__blk" data-kind={kindOf(src)} onMouseDown={pick(i)}>
-              <View src={src} />
+              <View src={src} resolve={resolve} />
             </div>
           ),
         )}

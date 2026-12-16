@@ -77,6 +77,7 @@ pub fn verify_bounds(bounds: &[Bound]) -> Vec<Issue> {
     out
 }
 
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
     let mut out = Vec::new();
     let declared: HashSet<String> = bounds

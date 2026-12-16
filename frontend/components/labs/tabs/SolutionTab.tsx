@@ -2,7 +2,6 @@
 
 import { CodeField } from "../CodeField";
 import { BuildNote } from "../BuildNote";
-import { SectionActions } from "../SectionActions";
 import { BarButton, Block, SectionBar } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
@@ -23,18 +22,18 @@ export function SolutionTab({ project }: { project: Project }) {
 
   return (
     <>
-      <SectionActions>
-        <BarButton
-          on
-          onClick={() => void startBuild(project.id)}
-          disabled={running || !written || project.tests.length === 0}
-          title={written ? "builds every test and judges the solution on them" : "write the solution first"}
-        >
-          {running ? "running…" : "run on the tests"}
-        </BarButton>
-      </SectionActions>
       <SectionBar
         label="Solution"
+        actions={
+          <BarButton
+            on
+            onClick={() => void startBuild(project.id)}
+            disabled={running || !written || project.tests.length === 0}
+            title={written ? "builds every test and judges the solution on them" : "write the solution first"}
+          >
+            {running ? "running…" : "run on the tests"}
+          </BarButton>
+        }
         meta={
           isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label
         }

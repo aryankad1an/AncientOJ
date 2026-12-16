@@ -1,7 +1,16 @@
 import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { expect, it, vi } from "vitest";
 import { ProjectRow } from "@/components/labs/ProjectList";
-import type { Summary } from "@/lib/projects/api";
+import { TestsTab } from "@/components/labs/tabs/TestsTab";
+import { MemberPicker } from "@/components/ui";
+import { api } from "@/lib/api";
+import { test as newTest } from "@/lib/labs";
+import { forgetMentions } from "@/lib/mentions";
+import { labs, type Summary } from "@/lib/projects/api";
+import { resetBuilds } from "@/lib/projects/build";
+import { blankProject } from "@/lib/projects/model";
 
 const summary = (published: Summary["published"]): Summary => ({
   id: "p1",
@@ -31,4 +40,56 @@ it("a project in the problemset is unpublished before it is removed", () => {
   row({ code: "AOJ-P003", approved: false, withdrawn: false });
   expect(screen.getByText(/published, not reviewed yet/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "remove" })).toBeDisabled();
+});
+
+/** The co-authors field as the overview holds it, for the owner ann. */
+function Credits({ start }: { start: string[] }) {
+  const [credited, setCredited] = useState(start);
+  return <MemberPicker value={credited} onChange={setCredited} leave={["ann"]} label="Co-authors" empty="nobody yet" />;
+}
+
+it("credits a member found by handle, and takes one off with a click", async () => {
+  forgetMentions();
+  const members = ["ann", "bob", "cal", "cat"];
+  vi.spyOn(api, "users").mockImplementation(async (q) =>
+    members.filter((h) => h.startsWith(q)).map((handle) => ({ handle, firstName: "", lastName: "", avatar: null })),
+  );
+  const user = userEvent.setup();
+  render(<Credits start={["bob"]} />);
+  const field = screen.getByRole("combobox", { name: "add to co-authors" });
+
+  // the owner is never offered, nor anybody credited already
+  await user.type(field, "@");
+  expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["@cal", "@cat"]);
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(screen.getByRole("button", { name: "remove @cat" })).toBeInTheDocument();
+  expect(field).toHaveValue("");
+
+  // a handle typed out in full is looked up when it is added, suggestions or not
+  await user.type(field, "cal");
+  await user.click(screen.getByRole("button", { name: "add" }));
+  expect(await screen.findByRole("button", { name: "remove @cal" })).toBeInTheDocument();
+  await user.type(field, "zed{Enter}");
+  expect(await screen.findByText("no member goes by @zed")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "remove @bob" }));
+  expect(screen.getAllByRole("button", { name: /^remove @/ }).map((b) => b.textContent)).toEqual(["@cat ×", "@cal ×"]);
+});
+
+it("opens every sample when the tests are opened, and any other test when asked", async () => {
+  resetBuilds();
+  vi.spyOn(labs, "readBuild").mockReturnValue(new Promise(() => {}));
+  const tests = [
+    newTest({ id: "a", sample: true, input: "1\n" }),
+    newTest({ id: "b", input: "2\n" }),
+    newTest({ id: "c", sample: true, input: "3\n" }),
+  ];
+  const { container } = render(<TestsTab project={{ ...blankProject("sum"), id: "p1", tests }} />);
+  const open = () => [...container.querySelectorAll(".case")].map((c) => c.hasAttribute("data-open"));
+  expect(open()).toEqual([true, false, true]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Expand test 2" }));
+  expect(open()).toEqual([true, true, true]);
+  // the build is the section's own, so it is on the section's bar
+  expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "build all" }));
 });

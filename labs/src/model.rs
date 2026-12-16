@@ -2,8 +2,6 @@
 //! Every field has a default, so a document stored before a field existed, or
 //! a patch that carries one key, still reads.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -13,9 +11,6 @@ use crate::vocab;
 #[serde(default, rename_all = "camelCase")]
 pub struct Meta {
     pub title: String,
-    pub difficulty: String,
-    pub tags: String,
-    pub org: String,
     pub origin: String,
     pub time_ms: i64,
     pub memory_mb: i64,
@@ -24,7 +19,6 @@ pub struct Meta {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Prose {
-    pub modes: BTreeMap<String, String>,
     pub statement: String,
     pub input: String,
     pub output: String,
@@ -109,6 +103,14 @@ pub struct Test {
     pub code: String,
 }
 
+impl Checker {
+    /// The reals checker's tolerance, when it is a number above 0 and below 1:
+    /// what `toleranceOk` in `frontend/lib/labs/vocab.ts` accepts.
+    pub fn tolerance(&self) -> Option<f64> {
+        self.eps.trim().parse::<f64>().ok().filter(|x| *x > 0.0 && *x < 1.0)
+    }
+}
+
 impl Test {
     pub fn scripted(&self) -> bool {
         self.origin == "script"
@@ -172,21 +174,14 @@ impl Doc {
     /// What a new project starts with: the frontend's `blankProject`.
     pub fn blank() -> Doc {
         let d = vocab::defaults();
-        let modes = ["statement", "input", "output", "notes"]
-            .into_iter()
-            .map(|f| (f.to_string(), "markdown".to_string()))
-            .collect();
         Doc {
             meta: Meta {
-                difficulty: "medium".into(),
+                origin: "AncientOJ".into(),
                 time_ms: d.time_ms,
                 memory_mb: d.memory_mb,
                 ..Meta::default()
             },
-            doc: Prose {
-                modes,
-                ..Prose::default()
-            },
+            doc: Prose::default(),
             bounds: vec![Bound {
                 id: new_id(7),
                 name: "n".into(),
@@ -274,6 +269,16 @@ mod tests {
         .unwrap();
         assert_eq!(got[0]["code"], "x");
         assert!(got[0].get("generated").is_none());
+    }
+
+    #[test]
+    fn a_tolerance_is_a_number_above_0_and_below_1() {
+        let at = |eps: &str| Checker { eps: eps.into(), ..Checker::default() }.tolerance();
+        assert_eq!(at(" 1e-6 "), Some(1e-6));
+        assert_eq!(at("0.25"), Some(0.25));
+        for bad in ["", "0", "1", "-1e-6", "1e-6x", "NaN", "inf"] {
+            assert_eq!(at(bad), None, "{bad:?}");
+        }
     }
 
     #[test]

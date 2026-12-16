@@ -50,7 +50,7 @@ export function TestRow({
   building: boolean;
   /** false when no reference solution has been written yet */
   hasSolution: boolean;
-  /** one test is open at a time, and the list is what knows which */
+  /** the list keeps which are open: its samples, to begin with */
   open: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<Test>) => void;

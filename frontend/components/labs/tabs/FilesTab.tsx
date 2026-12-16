@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { BarButton, ConfirmButton, SectionBar, useFilePicker } from "../../ui";
-import { SectionActions } from "../SectionActions";
 import {
   attachFile,
   detachFile,
@@ -12,10 +11,11 @@ import {
   type Project,
 } from "@/lib/projects";
 import { FILES, kb, readImage, type ProjectFile } from "@/lib/files";
-import { figureRef } from "@/lib/prose";
-import { proseLabel } from "@/lib/labs";
 
 /** The pictures a project carries. A statement places one by name. */
+/** How the statement places a picture. */
+const figureRef = (name: string) => `![](${name})`;
+
 export function FilesTab({ project }: { project: Project }) {
   const [error, setError] = useState<string | null>(null);
   const [hot, setHot] = useState(false);
@@ -23,9 +23,6 @@ export function FilesTab({ project }: { project: Project }) {
 
   const { used, of } = fileRoom(project);
   const missing = missingFiles(project);
-  /* a picture is placed in the statement, so its reference is written the way
-     the statement is */
-  const mode = project.doc.modes.statement;
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
@@ -57,7 +54,7 @@ export function FilesTab({ project }: { project: Project }) {
   });
 
   const copy = async (name: string) => {
-    const text = figureRef(name, mode);
+    const text = figureRef(name);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(name);
@@ -91,13 +88,15 @@ export function FilesTab({ project }: { project: Project }) {
         </div>
       )}
 
-      <SectionActions>
-        <BarButton on onClick={picker.open}>
-          add a picture
-        </BarButton>
-      </SectionActions>
-
-      <SectionBar label="Files" meta={`${kb(used)} of ${kb(of)}`} />
+      <SectionBar
+        label="Files"
+        meta={`${kb(used)} of ${kb(of)}`}
+        actions={
+          <BarButton on onClick={picker.open}>
+            add a picture
+          </BarButton>
+        }
+      />
 
       <div
         className="fls"
@@ -144,10 +143,10 @@ export function FilesTab({ project }: { project: Project }) {
                   </span>
 
                   <span className="fls__acts">
-                    <code className="mono plain fls__ref">{figureRef(f.name, mode)}</code>
+                    <code className="mono plain fls__ref">{figureRef(f.name)}</code>
                     <BarButton
                       onClick={() => void copy(f.name)}
-                      title={`copy the ${proseLabel(mode)} that places it`}
+                      title="copy the Markdown that places it"
                     >
                       {copied === f.name ? "copied" : "copy"}
                     </BarButton>

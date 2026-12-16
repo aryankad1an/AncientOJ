@@ -31,7 +31,6 @@ type LabsFile = {
   defaults: { timeMs: number; memoryMb: number; maxTests: number };
   types: Named[];
   tabs: Named[];
-  prose: Named[];
   checkers: Named[];
   builtins: Builtin[];
   fields: Named[];
@@ -57,7 +56,6 @@ const file = labsJson as LabsFile;
 export const LABS = file.defaults;
 export const PROJECT_TYPES = file.types;
 export const TABS = file.tabs;
-export const PROSE = file.prose;
 const CHECKERS = file.checkers;
 export const BUILTINS = file.builtins;
 export const FIELDS = file.fields;
@@ -86,9 +84,14 @@ export const fieldLabel = (kind: string) => labelOf(FIELDS, kind);
 export const fieldHint = (kind: string) => hintOf(FIELDS, kind);
 export const fieldDesc = (kind: string) => descOf(FIELDS, kind);
 
-export const proseLabel = (mode: string) => labelOf(PROSE, mode);
 export const originLabel = (origin: string) => labelOf(ORIGINS, origin);
 export const builtinById = (id: string) => BUILTINS.find((b) => b.id === id) ?? BUILTINS[0];
+
+/** A reals checker's tolerance: a number above 0 and below 1, as `1e-6` or `0.000001`. */
+export const toleranceOk = (eps: string) => {
+  const x = Number(eps.trim());
+  return eps.trim() !== "" && Number.isFinite(x) && x > 0 && x < 1;
+};
 
 /** How the problem page says a submitted answer will be compared. */
 export const checkerLabel = (c: Checker) =>

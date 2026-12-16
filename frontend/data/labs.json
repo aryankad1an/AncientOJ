@@ -38,24 +38,8 @@
       "label": "Checker"
     },
     {
-      "id": "format",
-      "label": "Input validation"
-    },
-    {
       "id": "files",
       "label": "Files"
-    }
-  ],
-  "prose": [
-    {
-      "id": "markdown",
-      "label": "Markdown",
-      "hint": "headings, lists, tables and pictures, with maths between $ signs"
-    },
-    {
-      "id": "latex",
-      "label": "LaTeX",
-      "hint": "sections, itemize, verbatim, figures and $$…$$ — paste a statement file whole"
     }
   ],
   "files": {
@@ -98,55 +82,24 @@
   "builtins": [
     {
       "id": "wcmp",
-      "label": "wcmp",
+      "label": "tokens",
       "compare": "tokens",
-      "desc": "tokens, any whitespace",
-      "hint": "splits both files on whitespace and compares token by token. The safest default: line breaks and trailing spaces never decide a verdict."
-    },
-    {
-      "id": "ncmp",
-      "label": "ncmp",
-      "compare": "tokens",
-      "desc": "integers, any whitespace",
-      "hint": "the same as wcmp, for a sequence of signed 64-bit integers — 007 and 7 are the same number, and both files must hold as many."
+      "desc": "words and numbers, any whitespace",
+      "hint": "splits both outputs on whitespace and compares them token by token, so line breaks and trailing spaces never decide a verdict. Right for almost every problem."
     },
     {
       "id": "yesno",
-      "label": "yesno",
+      "label": "yes or no",
       "compare": "tokens",
-      "desc": "one YES or NO, any case",
-      "hint": "a single word per test, compared without case. Use it when the answer is a decision rather than a value."
+      "desc": "YES or NO, any case",
+      "hint": "one word per answer, compared without case, so YES, Yes and yes are the same. For answers that are a decision."
     },
     {
-      "id": "fcmp",
-      "label": "fcmp",
-      "compare": "exact",
-      "desc": "line by line, whitespace counts",
-      "hint": "compares the two files as text, so a trailing space or a missing newline rejects. Only for output where the layout is part of the answer."
-    },
-    {
-      "id": "rcmp4",
-      "label": "rcmp4",
+      "id": "rcmp",
+      "label": "reals",
       "compare": "float",
-      "eps": "1e-4",
-      "desc": "reals, within 1e-4",
-      "hint": "reals accepted when they are within 1e-4 absolutely or relatively — the tolerance most geometry problems state."
-    },
-    {
-      "id": "rcmp6",
-      "label": "rcmp6",
-      "compare": "float",
-      "eps": "1e-6",
-      "desc": "reals, within 1e-6",
-      "hint": "reals accepted when they are within 1e-6 absolutely or relatively."
-    },
-    {
-      "id": "rcmp9",
-      "label": "rcmp9",
-      "compare": "float",
-      "eps": "1e-9",
-      "desc": "reals, within 1e-9",
-      "hint": "reals accepted when they are within 1e-9 absolutely or relatively — only for answers a solution can really print that precisely."
+      "desc": "reals, within a tolerance",
+      "hint": "a number is accepted within the tolerance below, absolutely or relatively; anything else must match as a token. For answers a solution computes rather than counts."
     }
   ],
   "fields": [
@@ -236,290 +189,6 @@
     }
   ],
   "syntax": {
-    "markdown": [
-      {
-        "group": "Structure",
-        "what": "heading",
-        "how": "## Reading the input\n\nThe first line holds n, the number of bars."
-      },
-      {
-        "group": "Structure",
-        "what": "sub-heading",
-        "how": "### Edge cases\n\nWhen n is 1 the answer is the only bar's height."
-      },
-      {
-        "group": "Structure",
-        "what": "paragraph",
-        "how": "The array is 0-indexed.\n\nA blank line starts the next paragraph."
-      },
-      {
-        "group": "Structure",
-        "what": "quote",
-        "how": "> Answers may be printed in any order.\n\nSo any valid ordering scores full marks."
-      },
-      {
-        "group": "Text",
-        "what": "bold",
-        "how": "Print **-1** when no pair exists. Do not print 0."
-      },
-      {
-        "group": "Text",
-        "what": "italic",
-        "how": "The array is *not* sorted, so a two-pointer scan needs a sort first."
-      },
-      {
-        "group": "Text",
-        "what": "inline code",
-        "how": "Read with `scanf` when n is large; `cin` without `sync_with_stdio(false)` is slower."
-      },
-      {
-        "group": "Text",
-        "what": "a person",
-        "how": "Prepared by @aryan for the archive."
-      },
-      {
-        "group": "Text",
-        "what": "link",
-        "how": "Read the [editorial](/blog) before the hints in the thread."
-      },
-      {
-        "group": "Lists",
-        "what": "bullet list",
-        "how": "- the array is 0-indexed\n- values may repeat\n- n fits in a 32-bit int"
-      },
-      {
-        "group": "Lists",
-        "what": "numbered list",
-        "how": "1. read n\n2. read the array\n3. print the answer"
-      },
-      {
-        "group": "Tables",
-        "what": "table, with column alignment",
-        "how": "| n | binary search | linear scan |\n| :-- | ---: | ---: |\n| 10^5 | 0.02 s | 0.4 s |\n| 10^6 | 0.03 s | 4.1 s |"
-      },
-      {
-        "group": "Code",
-        "what": "code block",
-        "how": "```\nwhile (l < r) {\n  int m = (l + r) / 2;\n  if (ok(m)) r = m; else l = m + 1;\n}\n```"
-      },
-      {
-        "group": "Maths",
-        "what": "inline maths",
-        "how": "Each query is answered in $O(\\log n)$ time."
-      },
-      {
-        "group": "Maths",
-        "what": "maths on its own line",
-        "how": "$$\\sum_{i=1}^{n} a_i \\le 10^9$$"
-      },
-      {
-        "group": "Maths",
-        "what": "relations",
-        "how": "$1 \\le n \\le 2 \\cdot 10^5$, and $a_i \\ne a_j$ whenever $i \\ne j$."
-      },
-      {
-        "group": "Maths",
-        "what": "powers and indices",
-        "how": "The grid cell is $a_{i,j}$, and the answer fits in $10^{18}$."
-      },
-      {
-        "group": "Maths",
-        "what": "fraction and root",
-        "how": "Block size $\\sqrt{n}$ gives depth $\\frac{n}{2}$."
-      },
-      {
-        "group": "Maths",
-        "what": "big operators",
-        "how": "The spread is $\\max_{1 \\le i \\le n} a_i - \\min_{1 \\le i \\le n} a_i$."
-      },
-      {
-        "group": "Maths",
-        "what": "sets and logic",
-        "how": "$a_i \\in \\{0, 1\\}$ and $S \\subseteq \\{1, \\ldots, n\\}$."
-      },
-      {
-        "group": "Maths",
-        "what": "floor and ceiling",
-        "how": "The middle is $\\lfloor \\frac{l + r}{2} \\rfloor$, and there are $\\lceil \\frac{n}{k} \\rceil$ blocks."
-      },
-      {
-        "group": "Maths",
-        "what": "modular arithmetic",
-        "how": "Print the count $\\bmod 10^9 + 7$, so $a \\equiv b \\pmod{m}$."
-      },
-      {
-        "group": "Maths",
-        "what": "operator names",
-        "how": "$\\gcd(a, b) = 1$, and the depth is $\\log_2 n$."
-      },
-      {
-        "group": "Maths",
-        "what": "greek letters",
-        "how": "Union-find runs in $O(n \\alpha(n))$, where $\\alpha$ grows slower than $\\log n$."
-      },
-      {
-        "group": "Maths",
-        "what": "implication",
-        "how": "$x \\in S \\implies x \\le n$, and $u \\leftrightarrow v$ is an edge."
-      },
-      {
-        "group": "Maths",
-        "what": "sized brackets",
-        "how": "The answer is $\\left( \\sum_{i=1}^{n} a_i \\right) \\bmod p$."
-      },
-      {
-        "group": "Maths",
-        "what": "words inside maths",
-        "how": "$\\text{answer} = \\max(0, r - l + 1)$"
-      },
-      {
-        "group": "Pictures",
-        "what": "picture",
-        "how": "![a histogram of five bars](histogram.png)"
-      },
-      {
-        "group": "Pictures",
-        "what": "picture with a caption",
-        "how": "![a histogram of five bars](histogram.png \"the largest rectangle spans bars 2 to 4\")"
-      }
-    ],
-    "latex": [
-      {
-        "group": "Structure",
-        "what": "heading",
-        "how": "\\section*{Reading the input}\n\nThe first line holds n, the number of bars."
-      },
-      {
-        "group": "Structure",
-        "what": "sub-heading",
-        "how": "\\subsection*{Edge cases}\n\nWhen n is 1 the answer is the only bar's height."
-      },
-      {
-        "group": "Structure",
-        "what": "paragraph",
-        "how": "The array is 0-indexed.\n\nA blank line starts the next paragraph."
-      },
-      {
-        "group": "Structure",
-        "what": "centred block",
-        "how": "\\begin{center}\n  Answers may be printed in any order.\n\\end{center}\n\nSo any valid ordering scores full marks."
-      },
-      {
-        "group": "Text",
-        "what": "bold",
-        "how": "Print \\textbf{-1} when no pair exists. Do not print 0."
-      },
-      {
-        "group": "Text",
-        "what": "italic",
-        "how": "The array is \\emph{not} sorted, so a two-pointer scan needs a sort first."
-      },
-      {
-        "group": "Text",
-        "what": "inline code",
-        "how": "Read with \\texttt{scanf} when n is large; \\texttt{cin} is slower."
-      },
-      {
-        "group": "Lists",
-        "what": "bullet list",
-        "how": "\\begin{itemize}\n  \\item the array is 0-indexed\n  \\item values may repeat\n  \\item n fits in a 32-bit int\n\\end{itemize}"
-      },
-      {
-        "group": "Lists",
-        "what": "numbered list",
-        "how": "\\begin{enumerate}\n  \\item read n\n  \\item read the array\n  \\item print the answer\n\\end{enumerate}"
-      },
-      {
-        "group": "Tables",
-        "what": "table, with column alignment",
-        "how": "\\begin{tabular}{lrr}\n  n & binary search & linear scan \\\\ \\hline\n  10^5 & 0.02 s & 0.4 s \\\\\n  10^6 & 0.03 s & 4.1 s \\\\\n\\end{tabular}"
-      },
-      {
-        "group": "Code",
-        "what": "verbatim block",
-        "how": "\\begin{verbatim}\nwhile (l < r) {\n  int m = (l + r) / 2;\n  if (ok(m)) r = m; else l = m + 1;\n}\n\\end{verbatim}"
-      },
-      {
-        "group": "Maths",
-        "what": "inline maths",
-        "how": "Each query is answered in $O(\\log n)$ time."
-      },
-      {
-        "group": "Maths",
-        "what": "maths on its own line",
-        "how": "\\[ \\sum_{i=1}^{n} a_i \\le 10^9 \\]"
-      },
-      {
-        "group": "Maths",
-        "what": "relations",
-        "how": "$1 \\le n \\le 2 \\cdot 10^5$, and $a_i \\ne a_j$ whenever $i \\ne j$."
-      },
-      {
-        "group": "Maths",
-        "what": "powers and indices",
-        "how": "The grid cell is $a_{i,j}$, and the answer fits in $10^{18}$."
-      },
-      {
-        "group": "Maths",
-        "what": "fraction and root",
-        "how": "Block size $\\sqrt{n}$ gives depth $\\frac{n}{2}$."
-      },
-      {
-        "group": "Maths",
-        "what": "big operators",
-        "how": "The spread is $\\max_{1 \\le i \\le n} a_i - \\min_{1 \\le i \\le n} a_i$."
-      },
-      {
-        "group": "Maths",
-        "what": "sets and logic",
-        "how": "$a_i \\in \\{0, 1\\}$ and $S \\subseteq \\{1, \\ldots, n\\}$."
-      },
-      {
-        "group": "Maths",
-        "what": "floor and ceiling",
-        "how": "The middle is $\\lfloor \\frac{l + r}{2} \\rfloor$, and there are $\\lceil \\frac{n}{k} \\rceil$ blocks."
-      },
-      {
-        "group": "Maths",
-        "what": "modular arithmetic",
-        "how": "Print the count $\\bmod 10^9 + 7$, so $a \\equiv b \\pmod{m}$."
-      },
-      {
-        "group": "Maths",
-        "what": "operator names",
-        "how": "$\\gcd(a, b) = 1$, and the depth is $\\log_2 n$."
-      },
-      {
-        "group": "Maths",
-        "what": "greek letters",
-        "how": "Union-find runs in $O(n \\alpha(n))$, where $\\alpha$ grows slower than $\\log n$."
-      },
-      {
-        "group": "Maths",
-        "what": "implication",
-        "how": "$x \\in S \\implies x \\le n$, and $u \\leftrightarrow v$ is an edge."
-      },
-      {
-        "group": "Maths",
-        "what": "sized brackets",
-        "how": "The answer is $\\left( \\sum_{i=1}^{n} a_i \\right) \\bmod p$."
-      },
-      {
-        "group": "Maths",
-        "what": "words inside maths",
-        "how": "$\\text{answer} = \\max(0, r - l + 1)$"
-      },
-      {
-        "group": "Pictures",
-        "what": "picture",
-        "how": "\\includegraphics{histogram.png}"
-      },
-      {
-        "group": "Pictures",
-        "what": "picture with a caption",
-        "how": "\\begin{figure}\n  \\includegraphics{histogram.png}\n  \\caption{the largest rectangle spans bars 2 to 4}\n\\end{figure}"
-      }
-    ],
     "blog": [
       {
         "group": "Structure",

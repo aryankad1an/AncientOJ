@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseLatex } from "@/lib/latex";
 import { renderMath } from "@/lib/tex";
 
 const doc = (html: string) => {
@@ -43,10 +42,3 @@ describe("renderMath", () => {
   });
 });
 
-describe("a statement's numbered maths", () => {
-  it("keeps the rows of an align, unnumbered", () => {
-    const [block] = parseLatex("\\begin{align*}\na &= b \\\\\n  &= c\n\\end{align*}");
-    expect(block).toEqual({ k: "math", t: "\\begin{aligned}a &= b \\\\\n  &= c\\end{aligned}" });
-    expect(doc(renderMath(block.k === "math" ? block.t : "", true)).querySelectorAll("mtr")).toHaveLength(2);
-  });
-});

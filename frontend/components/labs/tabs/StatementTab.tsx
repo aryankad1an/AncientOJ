@@ -1,99 +1,66 @@
 "use client";
 
-import { Block, SectionBar } from "../../ui";
-import { ProseField } from "../ProseField";
+import { useMemo } from "react";
+import { Block, MarkdownEditor, SectionBar } from "../../ui";
 import { patchProject, resolver, type DocField, type Project } from "@/lib/projects";
 import { words } from "@/lib/markdown";
-import { type ProseMode } from "@/lib/prose";
 
-const PLACEHOLDER: Record<ProseMode, Record<string, string>> = {
-  markdown: {
-    statement:
-      "A histogram is a row of rectangles standing on a common baseline.\n\n" +
-      "Find the largest rectangle that fits inside it, where $1 \\le n \\le 10^5$.\n\n" +
-      "![the third bar decides it](histogram.png)",
-    input: "The first line contains $n$.\n\nThe second line contains $h_1 \\ldots h_n$.",
-    output: "Print one integer — the largest area.",
-    notes: "In the first sample the bars of height 4 and 5 give $2 \\times 4 = 8$.",
+/** The four pieces, each written as a blog entry is: Markdown, with maths between `$` signs. */
+const PIECES: { field: DocField; label: string; hint?: string; placeholder: string; long?: boolean }[] = [
+  {
+    field: "statement",
+    label: "Statement",
+    placeholder: "A histogram is a row of rectangles on one baseline. Find the largest rectangle inside it.",
+    long: true,
   },
-  latex: {
-    statement:
-      "\\section*{Histogram}\n\n" +
-      "A histogram is a row of rectangles standing on a common baseline.\n" +
-      "Find the largest rectangle that fits inside it, where $1 \\le n \\le 10^5$.\n\n" +
-      "\\begin{itemize}\n  \\item every bar has width one\n  \\item heights may repeat\n\\end{itemize}",
-    input: "The first line contains $n$.\n\nThe second line contains $h_1 \\ldots h_n$.",
-    output: "Print one integer --- the largest area.",
-    notes: "In the first sample the bars of height 4 and 5 give $$2 \\times 4 = 8$$",
+  { field: "input", label: "Input format", placeholder: "The first line contains $n$ ($1 \\le n \\le 10^5$)." },
+  {
+    field: "output",
+    label: "Output format",
+    hint: "say so here when several answers are accepted",
+    placeholder: "Print one integer — the largest area.",
   },
-};
+  {
+    field: "notes",
+    label: "Notes",
+    hint: "optional",
+    placeholder: "In the first sample the bars of height 4 and 5 give $2 \\times 4 = 8$.",
+  },
+];
 
 /** The problem in words. Constraints are declared on their own tab, not here. */
 export function StatementTab({ project }: { project: Project }) {
   const doc = project.doc;
-  const resolve = resolver(project);
+  const files = project.files;
+  // kept while the pictures are, so a keystroke does not draw every block again
+  const resolve = useMemo(() => resolver({ files }), [files]);
   const set = (patch: Partial<Project["doc"]>) =>
     patchProject(project.id, { doc: { ...doc, ...patch } });
-  const setMode = (field: DocField, mode: ProseMode) =>
-    set({ modes: { ...doc.modes, [field]: mode } });
 
   const total = words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`);
-  const place = (field: DocField) => PLACEHOLDER[doc.modes[field]][field];
 
   return (
     <>
-      <SectionBar
-        label="Statement"
-        meta={`${total} ${total === 1 ? "word" : "words"}`}
-      />
+      <SectionBar label="Statement" meta={`${total} ${total === 1 ? "word" : "words"}`} />
 
       <Block>
         <div className="mdws">
-          <ProseField
-            label="Statement"
-            mode={doc.modes.statement}
-            onMode={(m) => setMode("statement", m)}
-            resolve={resolve}
-            value={doc.statement}
-            onChange={(v) => set({ statement: v })}
-            rows={12}
-            placeholder={place("statement")}
-          />
-
-          <ProseField
-            label="Input format"
-            mode={doc.modes.input}
-            onMode={(m) => setMode("input", m)}
-            resolve={resolve}
-            value={doc.input}
-            onChange={(v) => set({ input: v })}
-            rows={6}
-            placeholder={place("input")}
-          />
-
-          <ProseField
-            label="Output format"
-            hint="say so here when several answers are accepted"
-            mode={doc.modes.output}
-            onMode={(m) => setMode("output", m)}
-            resolve={resolve}
-            value={doc.output}
-            onChange={(v) => set({ output: v })}
-            rows={6}
-            placeholder={place("output")}
-          />
-
-          <ProseField
-            label="Notes"
-            hint="optional"
-            mode={doc.modes.notes}
-            onMode={(m) => setMode("notes", m)}
-            resolve={resolve}
-            value={doc.notes}
-            onChange={(v) => set({ notes: v })}
-            rows={6}
-            placeholder={place("notes")}
-          />
+          {PIECES.map((p) => (
+            <section key={p.field} className="mdw" aria-label={p.label}>
+              <header className="mdw__head">
+                <span className="mono">{p.label}</span>
+                {p.hint && <span className="mono dim plain mdw__hint">{p.hint}</span>}
+              </header>
+              <MarkdownEditor
+                label={p.label}
+                variant={p.long ? "entry" : "comment"}
+                value={doc[p.field]}
+                onChange={(v) => set({ [p.field]: v })}
+                placeholder={p.placeholder}
+                resolve={resolve}
+              />
+            </section>
+          ))}
         </div>
       </Block>
     </>

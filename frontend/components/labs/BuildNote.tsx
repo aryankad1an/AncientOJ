@@ -5,7 +5,6 @@ import { useBuild } from "@/lib/projects";
 /** What each step of a build is doing, as the strip says it. */
 const STEPS: Record<string, string> = {
   generate: "running the test scripts",
-  validate: "validating the files",
   answer: "running the reference solution",
   judge: "judging the reference solution",
 };

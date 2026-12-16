@@ -19,7 +19,6 @@ use serde_json::{Map, Value, json};
 use crate::build;
 use crate::judge::Judge;
 use crate::model::{self, Doc, KEYS};
-use crate::rules::parse_tags;
 use crate::rules::review::{Built, progress_of, readiness};
 use crate::store::{self, BuildRow, Db, FileRow, ProjectRow, Role};
 use crate::vocab;
@@ -525,9 +524,10 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
         "coauthors": store::coauthors(&app.db, &id).await?,
         "code": row.published_code,
         "title": doc.meta.title.trim(),
-        "difficulty": doc.meta.difficulty,
-        "tags": parse_tags(&doc.meta.tags),
-        "org": doc.meta.org.trim(),
+        // rated and tagged once it is on the problemset, not by its setter
+        "difficulty": "unrated",
+        "tags": [],
+        "org": "",
         "limits": {"timeMs": doc.meta.time_ms, "memoryMb": doc.meta.memory_mb},
         "checker": build::shown_checker(&doc),
         "judgedBy": build::judged_by(&doc),

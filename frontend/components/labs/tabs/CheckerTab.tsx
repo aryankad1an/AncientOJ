@@ -9,11 +9,11 @@ import {
   Segmented,
   SelectField,
   TextArea,
+  TextField,
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
-import { SectionActions } from "../SectionActions";
-import { BUILTINS, builtinById, checkerLabel } from "@/lib/labs";
+import { BUILTINS, builtinById, checkerLabel, toleranceOk } from "@/lib/labs";
 import { languageById } from "@/lib/content";
 import { patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
 
@@ -37,17 +37,20 @@ export function CheckerTab({ project }: { project: Project }) {
 
   return (
     <>
-      <SectionActions>
-        <BarButton
-          on
-          onClick={() => void startBuild(project.id)}
-          disabled={running || project.tests.length === 0}
-          title="builds every test and judges the reference solution with this checker"
-        >
-          {running ? "running…" : "try on the tests"}
-        </BarButton>
-      </SectionActions>
-      <SectionBar label="Checker" meta={checkerLabel(shown)} />
+      <SectionBar
+        label="Checker"
+        meta={checkerLabel(shown)}
+        actions={
+          <BarButton
+            on
+            onClick={() => void startBuild(project.id)}
+            disabled={running || project.tests.length === 0}
+            title="builds every test and judges the reference solution with this checker"
+          >
+            {running ? "running…" : "try on the tests"}
+          </BarButton>
+        }
+      />
       <Block>
         <FormGrid>
           <FormRow
@@ -82,9 +85,23 @@ export function CheckerTab({ project }: { project: Project }) {
               </FormRow>
 
               {builtin.compare === "float" && (
-                <p className="mono dim plain ck__eps">
-                  tolerance {builtin.eps} — fixed by the checker, not by the problem
-                </p>
+                <FormRow
+                  label="Tolerance"
+                  bad={!toleranceOk(c.eps)}
+                  hint={
+                    toleranceOk(c.eps)
+                      ? "absolute or relative; the statement prints it"
+                      : "a number above 0 and below 1, such as 1e-6"
+                  }
+                >
+                  <TextField
+                    value={c.eps}
+                    onChange={(v) => set({ eps: v })}
+                    variant="mono"
+                    placeholder="1e-6"
+                    maxLength={16}
+                  />
+                </FormRow>
               )}
             </>
           ) : (

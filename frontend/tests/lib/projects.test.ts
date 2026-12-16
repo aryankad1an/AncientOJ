@@ -10,7 +10,8 @@ import {
   resetProjects,
   useSaveState,
 } from "@/lib/projects/store";
-import { toProblem } from "@/lib/projects/rules";
+import { toChecker, toProblem } from "@/lib/projects/rules";
+import { spans } from "@/lib/markdown";
 import { renderHook } from "@testing-library/react";
 
 const stored = (): Stored => ({
@@ -146,5 +147,20 @@ describe("the preview", () => {
       ["2\n1 2", "3"],
       ["3", "6"],
     ]);
+  });
+
+  it("names the archive as the source unless the setter names another", () => {
+    const origin = (o: string) => toProblem({ ...stored(), meta: { ...stored().meta, origin: o } }, "AOJ-NEW", "ann", {}).origin;
+    expect(stored().meta.origin).toBe("AncientOJ");
+    expect(origin("  ")).toEqual(origin("AncientOJ"));
+    expect(origin("Ulm Local Contest, 2003")).toEqual(spans("Ulm Local Contest, 2003"));
+  });
+
+  it("compares reals within the setter's tolerance, and a checker no longer shipped as tokens", () => {
+    const checker = (builtin: string, eps = "1e-6") =>
+      toChecker({ ...stored(), checker: { ...stored().checker, builtin, eps } });
+    expect(checker("rcmp", " 1e-4 ")).toEqual({ kind: "float", eps: "1e-4" });
+    expect(checker("rcmp6")).toEqual({ kind: "tokens" });
+    expect(checker("wcmp")).toEqual({ kind: "tokens" });
   });
 });

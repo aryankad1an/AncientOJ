@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
 import { BarButton, ConfirmButton, PageBar, Segmented, TextField, TextLink, toast } from "../ui";
-import { SectionSlot } from "./SectionActions";
 import { PublishDialog } from "./PublishDialog";
 import { Overview } from "./tabs/Overview";
 import { StatementTab } from "./tabs/StatementTab";
@@ -34,6 +33,7 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   statement: StatementTab,
   files: FilesTab,
   constraints: ConstraintsTab,
+  /* input validation is off for now: its section comes back with its tab in data/labs.json */
   format: FormatTab,
   solution: SolutionTab,
   tests: TestsTab,
@@ -50,9 +50,6 @@ export function ProjectView({ project }: { project: Stored }) {
   const own = project.role === "owner";
   const published = project.published;
   const [rail, setRail] = useState(true);
-  /* the bar is rendered before the panel, so the node it hangs its controls in
-     is state rather than a ref — the portal needs it on the same pass */
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const wanted = get("tab");
   const tab = TABS.some((t) => t.id === wanted) ? wanted : TABS[0].id;
@@ -65,7 +62,6 @@ export function ProjectView({ project }: { project: Stored }) {
         back={{ onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            <span className="bar__slot" ref={setSlot} />
             <Segmented
               options={VIEWS}
               value={view}
@@ -186,9 +182,7 @@ export function ProjectView({ project }: { project: Stored }) {
           </nav>
 
           <div className="tabs__panel">
-            <SectionSlot value={slot}>
-              <Panel project={project} />
-            </SectionSlot>
+            <Panel project={project} />
           </div>
         </div>
       )}

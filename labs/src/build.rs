@@ -1,6 +1,5 @@
 //! A build turns a project's tests into files the judge can use: it prints the
-//! scripted ones, checks every file against the format and the validator,
-//! answers them with the reference solution, then judges that solution the
+//! scripted ones, checks every test has a file, answers them with the reference solution, then judges that solution the
 //! way a contestant's would be. Each step writes its results as it ends.
 
 use std::collections::HashMap;
@@ -11,9 +10,8 @@ use sha2::{Digest, Sha256};
 use crate::judge::{Failed, Judge, RunInput, TestCase};
 use crate::model::{Doc, Test};
 use crate::programs::{self, wrap};
-use crate::rules::validate::{Validation, validate};
 use crate::store::{self, BuildRow, Db};
-use crate::vocab::{self, is_starter};
+use crate::vocab::is_starter;
 
 /// The most a project's tests may come to, inputs and answers together.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -27,20 +25,11 @@ const HELPER_MB: i64 = 1024;
 pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     // the notes are prose for the statement: they change no file and no verdict
     let c = &doc.checker;
-    let bounds: Vec<Value> = doc
-        .bounds
-        .iter()
-        .map(|b| json!({"name": b.name, "lo": b.lo, "hi": b.hi}))
-        .collect();
     let what = json!({
         "test": {
             "origin": t.origin, "input": t.input, "answer": t.answer,
             "expected": t.expected, "lang": t.lang, "code": t.code, "id": t.id,
         },
-        "format": doc.format,
-        "bounds": bounds,
-        "sums": doc.sums,
-        "validator": doc.validator,
         "solution": doc.solution,
         "checker": {"mode": c.mode, "builtin": c.builtin, "eps": c.eps, "lang": c.lang, "code": c.code},
         "timeMs": doc.meta.time_ms,
@@ -60,17 +49,11 @@ pub fn judged_by(doc: &Doc) -> Value {
             "source": wrap("checker", &c.lang, &c.code, &doc.format),
         });
     }
+    // a checker no longer shipped compares token by token, as the default does
     match c.builtin.as_str() {
-        "ncmp" => json!({"kind": "ints"}),
         "yesno" => json!({"kind": "yesno"}),
-        "fcmp" => json!({"kind": "exact"}),
-        id => match vocab::builtin(id) {
-            Some(b) if b.compare == "float" => {
-                let eps = b.eps.as_deref().unwrap_or(&c.eps);
-                json!({"kind": "float", "eps": eps.trim().parse::<f64>().unwrap_or(1e-6)})
-            }
-            _ => json!({"kind": "tokens"}),
-        },
+        "rcmp" => json!({"kind": "float", "eps": c.tolerance().unwrap_or(1e-6)}),
+        _ => json!({"kind": "tokens"}),
     }
 }
 
@@ -82,9 +65,8 @@ pub fn shown_checker(doc: &Doc) -> Value {
         let note = if note.is_empty() { "a custom checker decides this" } else { note };
         return json!({"kind": "special", "note": note});
     }
-    match vocab::builtin(&c.builtin) {
-        Some(b) if b.compare == "float" => json!({"kind": "float", "eps": b.eps.clone().unwrap_or(c.eps.clone())}),
-        Some(b) if b.compare == "exact" => json!({"kind": "exact"}),
+    match c.builtin.as_str() {
+        "rcmp" => json!({"kind": "float", "eps": c.eps.trim()}),
         _ => json!({"kind": "tokens"}),
     }
 }
@@ -159,7 +141,7 @@ async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) 
         return Err(Stop("the tests come to more than 64 MB".into()));
     }
 
-    check(db, judge, project, doc, &mut rows).await?;
+    check(&mut rows);
     save_all(db, &rows).await?;
 
     if is_starter("solution", &doc.solution.code) {
@@ -240,61 +222,16 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
     Ok(())
 }
 
-/// Step 2: each file against the format, the ranges and the sums; then
-/// against the setter's validator, when it is on.
-async fn check(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [BuildRow]) -> Result<(), Stop> {
-    store::step(db, project, "validate", 0).await?;
-    let mut streams: Vec<(usize, String)> = Vec::new();
-    let (params, _) = programs::params(&doc.format);
-    for (i, r) in rows.iter_mut().enumerate() {
-        if r.valid == Some(false) {
-            continue;
-        }
+/// Step 2: a test is one when it has a file. Reading the file against the
+/// input format is off for now, with the Input validation section.
+fn check(rows: &mut [BuildRow]) {
+    for r in rows.iter_mut().filter(|r| r.valid != Some(false)) {
         if r.input.trim().is_empty() {
             invalid(r, "the test has no input".into());
-            continue;
-        }
-        match validate(&r.input, &doc.format, &doc.bounds, &doc.sums) {
-            Validation::Bad { line, text } => invalid(r, format!("line {line} · {text}")),
-            Validation::Ok { parsed, .. } => {
-                r.valid = Some(true);
-                let stdin = if params.is_empty() {
-                    r.input.clone()
-                } else {
-                    programs::stream(&parsed, &doc.format)
-                };
-                streams.push((i, stdin));
-            }
+        } else {
+            r.valid = Some(true);
         }
     }
-    let v = &doc.validator;
-    if v.on && !is_starter("validator", &v.code) && !streams.is_empty() {
-        let runs = streams
-            .iter()
-            .map(|(i, stdin)| RunInput {
-                id: rows[*i].test_id.clone(),
-                input: stdin.clone(),
-            })
-            .collect();
-        let source = wrap("validator", &v.lang, &v.code, &doc.format);
-        let ex = judge.execute(&v.lang, &source, HELPER_MS, HELPER_MB, runs).await?;
-        if let Some(why) = ex.compile {
-            return Err(Stop(format!("the validator does not compile: {}", clip(&why, 2000))));
-        }
-        for (i, _) in &streams {
-            let r = &mut rows[*i];
-            match ex.runs.iter().find(|o| o.id == r.test_id) {
-                Some(o) if o.clean() => {}
-                Some(o) if o.outcome == "ok" && o.exit == Some(1) => {
-                    invalid(r, "the validator rejects this test".into())
-                }
-                Some(o) => invalid(r, format!("the validator failed: it {}", o.ending())),
-                None => invalid(r, "the judge did not run the validator".into()),
-            }
-        }
-    }
-    store::step(db, project, "validate", rows.len() as i32).await?;
-    Ok(())
 }
 
 /// Step 3: the reference solution's output for every valid test. A test
@@ -391,10 +328,9 @@ mod tests {
         d.tests[0].sample = false;
         d.checker.note = "any order is accepted".into();
         d.bounds[0].note = "bars in the histogram".into();
-        assert_eq!(fingerprint(&d, &d.tests[0]), before);
+        // the ranges are the statement's while nothing reads a file against them
         d.bounds[0].hi = "10".into();
-        assert_ne!(fingerprint(&d, &d.tests[0]), before);
-        d.bounds[0].hi.clear();
+        assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);
     }
@@ -403,11 +339,14 @@ mod tests {
     fn each_shipped_checker_is_judged_by_its_own_comparison() {
         let mut d = Doc::blank();
         let kind = |d: &Doc| judged_by(d)["kind"].as_str().unwrap().to_string();
-        for (id, want) in [("wcmp", "tokens"), ("ncmp", "ints"), ("yesno", "yesno"), ("fcmp", "exact"), ("rcmp6", "float")] {
+        // one no longer shipped compares as the default does
+        for (id, want) in [("wcmp", "tokens"), ("ncmp", "tokens"), ("yesno", "yesno"), ("rcmp", "float")] {
             d.checker.builtin = id.into();
             assert_eq!(kind(&d), want, "{id}");
         }
-        assert_eq!(judged_by(&d)["eps"], 1e-6);
+        d.checker.eps = " 1e-4 ".into();
+        assert_eq!(judged_by(&d)["eps"], 1e-4);
+        assert_eq!(shown_checker(&d)["eps"], "1e-4");
         d.checker.mode = "custom".into();
         assert_eq!(kind(&d), "custom");
         assert!(judged_by(&d)["source"].as_str().unwrap().contains("aoj_file(\"output.txt\")"));

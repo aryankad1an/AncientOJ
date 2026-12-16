@@ -31,7 +31,7 @@ export { Popover } from "./Popover";
 export { Dialog } from "./Dialog";
 export { Loading } from "./Loading";
 export { Going } from "./Going";
-export { ChipPicker } from "./ChipPicker";
+export { MemberPicker } from "./MemberPicker";
 export { TextButton } from "./TextButton";
 export { BarButton, BarLink, Segmented } from "./BarButton";
 export { ConfirmButton } from "./ConfirmButton";
