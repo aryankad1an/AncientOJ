@@ -2,9 +2,10 @@
 
 import os
 
-os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+psycopg://ancientoj@127.0.0.1:5433/ancientoj_test"
-)
+# backend/test.sh starts a throwaway Postgres and says where it is
+if "TEST_DATABASE_URL" not in os.environ:
+    raise SystemExit("run the tests with backend/test.sh, which gives them a database of their own")
+os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 
 import pytest
 from alembic import command

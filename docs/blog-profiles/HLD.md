@@ -1,6 +1,6 @@
 # HLD — Blog and profiles
 
-    Browser ──> Next.js :3000 ──/api/*──> FastAPI :8000 ──> PostgreSQL :5433
+    Browser ──> Next.js :3000 ──/api/*──> FastAPI :8000 ──> PostgreSQL (db)
                 pages, Markdown           accounts, blog,
                 rendering                 profiles
 
@@ -9,8 +9,8 @@
   FastAPI, so cookies are first-party and there is no CORS. Blog and profile
   pages are rendered per request from the API, passing the reader's cookie on.
 - **FastAPI**, one service, Python 3.12: routes → services → models.
-- **PostgreSQL** holds everything, pictures included. Development runs its own
-  cluster inside `backend/`, separate from any other on the machine.
+- **PostgreSQL** holds everything, pictures included. It is compose's `db`
+  service, the one database, made in the C collation.
 
 ## Decisions
 | Topic | Decision | Reason |

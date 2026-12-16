@@ -10,7 +10,8 @@ BACKEND = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND / ".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://ancientoj@127.0.0.1:5433/ancientoj"
+    # always given: compose's `db` for the site, backend/test.sh's throwaway one for the tests
+    database_url: str
     # where the site is served from; a write sent from any other origin is refused
     site_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     # on wherever the site is served over https

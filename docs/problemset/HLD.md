@@ -12,8 +12,8 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   a sample) are kept in a table of their own, so a problem can have many
   tests without the statement carrying them. A CLI loads
   `backend/seed/problems.json` and `statements.json`; it is idempotent, and
-  each sample becomes a test. `backend/run.sh` runs it on every start, so a
-  developer always has the problems. A container deployment runs it by hand.
+  each sample becomes a test. compose's `migrate` service runs it on every
+  start, so the site always has the problems.
 - **The API is the only way in to the judge.** It checks the member, the
   language and the checker, then:
   1. builds the judge's request from the problem: its limits, its checker,

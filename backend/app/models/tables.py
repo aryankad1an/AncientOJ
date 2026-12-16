@@ -49,7 +49,7 @@ class User(Base):
     operator: Mapped[bool] = mapped_column(server_default=text("false"))
 
     __table_args__ = (
-        # in the C collation `db.sh` makes the database with, this also answers
+        # in the C collation compose makes the database with, this also answers
         # who a half-typed `@ar` could be, in order
         Index("uq_users_handle", text("lower(handle)"), unique=True),
         Index("uq_users_email", text("lower(email)"), unique=True),

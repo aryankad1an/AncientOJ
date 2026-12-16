@@ -15,22 +15,17 @@ labs/       Rust · Postgres — Labs' projects: kept, built on the judge, packa
 
 ## Run it
 
-```bash
-./dev.sh              # both halves
-```
-
-or separately:
+Everything runs as containers, against one database (more under **Run it as containers**):
 
 ```bash
-cd frontend && npm install && npm run dev      # localhost:3000
-backend/run.sh                                 # the API, and its database: localhost:8000
+docker compose up --build -d                   # localhost:3000
 ```
 
 ### The judge
 
 The judge (`docs/judge/`) is its own service and runs only as a container, since
 it needs Linux cgroups. The API sends it every run and submission, at `JUDGE_URL`
-(`http://127.0.0.1:8090` unless told). Without it, problems can be read but not judged.
+(`http://judge:8080` in compose). Without it, problems can be read but not judged.
 
 ```bash
 docker compose up --build -d judge     # localhost:8090
@@ -39,27 +34,22 @@ python3 judge/try.py my.cpp            # one file, against judge/examples/sum
 ```
 
 Then sign in, open a problem under `/problemset`, press **solve**, and **run samples** or **submit**.
-A submission is judged on every test the problem has. `backend/run.sh` loads the sample problems
+A submission is judged on every test the problem has. The `migrate` service loads the sample problems
 on every start, each with its samples and the tests `backend/app/services/testgen.py` makes for it:
 edge cases, random cases, and full-size cases that a slow solution, an `int` that overflows or a
 memory hog fails, answered by a reference solution beside each generator. To give a problem more
 tests of your own, put `name.in`/`name.ans` pairs in a folder:
 
 ```bash
-cd backend && .venv/bin/python -m app.cli tests p002 path/to/tests
+docker compose run --rm -v "$PWD/path/to/tests:/tests:ro" api python -m app.cli tests p002 /tests
 ```
 
 ### Labs
 
 Labs (`docs/labs/`) is its own service too, and runs only as a container. It keeps projects in
 a `labs` schema of the same database, runs setters' programs on the judge, and is called by the
-API alone, at `LABS_URL` (`http://127.0.0.1:8091` unless told). Without it, `/labs` says the
+API alone, at `LABS_URL` (`http://labs:8081` in compose). Without it, `/labs` says the
 service is not running; the rest of the site does not need it.
-
-```bash
-docker compose up --build -d judge     # Labs builds tests on the judge
-labs/run.sh                            # localhost:8091, against the database backend/run.sh uses
-```
 
 A published project is a problem at once, under the next free code, and marked unreviewed until
 an operator approves it from its page; the problemset shows approved problems unless the reader
@@ -89,9 +79,10 @@ docker compose down                            # stop; `down -v` also drops the 
 | `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000), this machine only |
 | `caddy`   | HTTPS in front of `web`; with `--profile public` only   | 80 and 443         |
 
-The containers have a database of their own, which starts empty. Set
-`WEB_PORT=3200` to run them beside `./dev.sh`. The site's own commands run in
-the API container:
+The `db` volume holds the site's only database, made in the C collation the
+handle index relies on: it starts empty, `migrate` loads the problemset into it
+on every `up`, and `down` keeps it. Set `WEB_PORT` to serve the site on another
+port. The site's own commands run in the API container:
 
 ```bash
 docker compose run --rm api python -m app.cli operator HANDLE
@@ -120,8 +111,7 @@ same `up` command; back up with
 
 ```bash
 cd frontend && npm test                        # nothing else needs to be running
-cd backend  && .venv/bin/pip install -r requirements-dev.txt \
-            && .venv/bin/python -m pytest      # on a database of its own; needs `./db.sh start`
+backend/test.sh                                # against a throwaway Postgres in Docker
 judge/test.sh                                  # in a container with its own cgroups; needs Docker
 labs/test.sh                                   # in a container, against a Postgres of its own
 ```

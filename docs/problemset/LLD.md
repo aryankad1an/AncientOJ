@@ -53,7 +53,7 @@ Refusals:
   - In a run, a `custom` case's AC or WA becomes EX, with the message "custom
     input: nothing to compare against". Its other verdicts stand.
 - `cli problems` calls `load_seed`, and `cli tests CODE DIR` calls
-  `add_tests`. `run.sh` runs `cli problems -q` after migrating.
+  `add_tests`. compose's `migrate` runs `cli problems` after migrating.
 
 ## Frontend
 - `app/problemset/page.tsx` reads `/problems`, then renders `ProblemTable

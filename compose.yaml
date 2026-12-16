@@ -24,6 +24,8 @@ services:
       POSTGRES_USER: ancientoj
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ancientoj}
       POSTGRES_DB: ancientoj
+      # a new volume only; in C, lower(handle) LIKE 'ar%' uses the handle index
+      POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
     volumes:
       - db:/var/lib/postgresql/data
     healthcheck:
@@ -81,8 +83,8 @@ services:
     restart: unless-stopped
 
   # runs solutions against tests (docs/judge); the API sends it every run and
-  # submission. Published on this machine's loopback too, so an API run by hand
-  # (backend/run.sh) reaches it at its default JUDGE_URL. Alone:
+  # submission. Published on this machine's loopback too, for judge/try.py.
+  # Alone:
   #
   #   docker compose up --build -d judge
   #
