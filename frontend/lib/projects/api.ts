@@ -6,8 +6,12 @@ import type { Problem } from "../content";
 import type { ProjectFile } from "../files";
 import type { Project, ProjectKind } from "./model";
 
-/** Whether the problem a project published is approved, under its code. */
-export type Published = { code: string; approved: boolean } | null;
+/**
+ * The problem a project published, under its code: whether an operator has
+ * approved it, and whether it has been taken out of the problemset. A
+ * withdrawn problem keeps its code, which publishing again brings back.
+ */
+export type Published = { code: string; approved: boolean; withdrawn: boolean } | null;
 
 /** A project as the shelf lists it. */
 export type Summary = {

@@ -102,7 +102,7 @@ export function ProjectList() {
 const typeLabel = (kind: string) =>
   PROJECT_TYPES.find((t) => t.id === kind)?.label ?? kind;
 
-function ProjectRow({
+export function ProjectRow({
   project,
   n,
   onOpen,
@@ -136,7 +136,11 @@ function ProjectRow({
           {published ? (
             <>
               <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
-              {published.approved ? " · published" : " · published, not reviewed yet"}
+              {published.withdrawn
+                ? " · out of the problemset"
+                : published.approved
+                  ? " · published"
+                  : " · published, not reviewed yet"}
             </>
           ) : (
             `${done} of ${of} sections done`
@@ -155,8 +159,12 @@ function ProjectRow({
               onConfirm={onRemove}
               question="Remove this project?"
               detail={project.name}
-              disabled={published !== null}
-              title={published ? "unpublish the problem before removing its project" : undefined}
+              disabled={published !== null && !published.withdrawn}
+              title={
+                published && !published.withdrawn
+                  ? "unpublish the problem before removing its project"
+                  : undefined
+              }
             />
           )}
         </span>

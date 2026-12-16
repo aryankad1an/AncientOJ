@@ -125,7 +125,7 @@ def unpublish(db: Session, member: User, project_id: str) -> None:
         raise NotFound("that project is not published")
     if problem.author_id != member.id:
         raise Forbidden("only the owner unpublishes a project")
+    # labs keeps the code, which publishing again brings back, and reads the
+    # withdrawal from the problem itself
     problem.withdrawn = True
-    db.flush()
-    labs.internal("DELETE", f"/projects/{project_id}/published", member.id)
     db.commit()

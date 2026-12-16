@@ -88,7 +88,15 @@ export function ProjectView({ project }: { project: Stored }) {
         <SaveNote save={save} />
       </PageBar>
 
-      {published && (
+      {published?.withdrawn && (
+        <div className="strip">
+          <span className="mono dim">
+            <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink> is out of the
+            problemset. Its page and submissions stay, and publishing again brings it back under its code.
+          </span>
+        </div>
+      )}
+      {published && !published.withdrawn && (
         <div className="strip">
           <span className="mono dim">
             Published as <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
@@ -98,7 +106,7 @@ export function ProjectView({ project }: { project: Stored }) {
           {own && (
             <ConfirmButton
               onConfirm={() =>
-                void unpublish(project.id).then(
+                void unpublish(project.id, published).then(
                   () => toast(`${published.code} is out of the problemset`),
                   (e) => toast(reason(e)),
                 )

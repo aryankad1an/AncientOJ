@@ -48,7 +48,7 @@ pub fn router(app: Shared) -> Router {
         .route("/projects/{id}/build", post(start_build).get(read_build))
         .route("/projects/{id}/readiness", get(read_readiness))
         .route("/projects/{id}/package", get(package))
-        .route("/projects/{id}/published", put(published).delete(unpublished))
+        .route("/projects/{id}/published", put(published))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .with_state(app)
 }
@@ -163,7 +163,7 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
     let owners: Vec<i64> = rows.iter().map(|r| r.owner_id).collect();
     let handles = store::handles(&app.db, &owners).await?;
     let codes: Vec<String> = rows.iter().filter_map(|r| r.published_code.clone()).collect();
-    let approved = store::approvals(&app.db, &codes).await;
+    let standing = store::standings(&app.db, &codes).await;
     Ok(rows
         .iter()
         .map(|r| {
@@ -176,7 +176,8 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
             let mine: Vec<BuildRow> = marks.iter().filter(|b| b.project_id == r.id).cloned().collect();
             let (done, of) = progress_of(&doc, &names, &built_map(&doc, &mine));
             let published = r.published_code.as_ref().map(|code| {
-                json!({"code": code, "approved": approved.get(code).copied().unwrap_or(false)})
+                let s = standing.get(code).copied().unwrap_or_default();
+                json!({"code": code, "approved": s.approved, "withdrawn": s.withdrawn})
             });
             json!({
                 "id": r.id, "name": r.name, "kind": r.kind,
@@ -306,8 +307,12 @@ async fn duplicate(State(app): State<Shared>, who: Caller, Path(id): Path<String
 
 async fn remove(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<StatusCode> {
     let row = owned(&app, &id, &who, "deletes a project").await?;
-    if row.published_code.is_some() {
-        return Err(refuse(StatusCode::CONFLICT, "unpublish the problem before deleting its project"));
+    if let Some(code) = &row.published_code {
+        // a withdrawn problem keeps its page without the project behind it
+        let standing = store::standings(&app.db, std::slice::from_ref(code)).await;
+        if !standing.get(code).is_some_and(|s| s.withdrawn) {
+            return Err(refuse(StatusCode::CONFLICT, "unpublish the problem before deleting its project"));
+        }
     }
     store::delete(&app.db, &id).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -539,14 +544,7 @@ struct Published {
 async fn published(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Published>) -> Answer<StatusCode> {
     internal(&who)?;
     owned(&app, &id, &who, "publishes a project").await?;
-    store::set_published(&app.db, &id, Some(body.code.trim())).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn unpublished(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<StatusCode> {
-    internal(&who)?;
-    owned(&app, &id, &who, "unpublishes a project").await?;
-    store::set_published(&app.db, &id, None).await?;
+    store::set_published(&app.db, &id, body.code.trim()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

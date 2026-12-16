@@ -5,7 +5,7 @@
  */
 "use client";
 
-import { labs } from "./api";
+import { labs, type Published } from "./api";
 import { markPublished, flush } from "./store";
 import { toProblem, type Builds } from "./rules";
 import type { Project } from "./model";
@@ -27,12 +27,16 @@ export function publishedDoc(p: Project, builds: Builds, author: string) {
 export async function publish(p: Project, builds: Builds, author: string): Promise<string> {
   await flush(p.id);
   const problem = await labs.publish(p.id, publishedDoc(p, builds, author));
-  markPublished(p.id, { code: problem.code, approved: Boolean((problem as { approved?: boolean }).approved) });
+  markPublished(p.id, {
+    code: problem.code,
+    approved: Boolean((problem as { approved?: boolean }).approved),
+    withdrawn: false,
+  });
   return problem.code;
 }
 
-/** Takes the problem out of the problemset; the project stays. */
-export async function unpublish(id: string) {
+/** Takes the problem out of the problemset; the project and the code stay. */
+export async function unpublish(id: string, published: NonNullable<Published>) {
   await labs.unpublish(id);
-  markPublished(id, null);
+  markPublished(id, { ...published, withdrawn: true });
 }

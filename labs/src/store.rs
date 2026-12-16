@@ -463,12 +463,10 @@ pub async fn finish_run(db: &Db, project: &str, failed: Option<&str>) -> Result<
 
 /* ---------------------------------------------------------- published */
 
-pub async fn set_published(db: &Db, project: &str, code: Option<&str>) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE labs.projects SET published_code = $2,
-           published_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END
-         WHERE id = $1",
-    )
+/// The code a project is published under. It is kept when the problem is
+/// withdrawn, since publishing again brings it back under the same code.
+pub async fn set_published(db: &Db, project: &str, code: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE labs.projects SET published_code = $2, published_at = now() WHERE id = $1")
     .bind(project)
     .bind(code)
     .execute(db)
@@ -476,17 +474,30 @@ pub async fn set_published(db: &Db, project: &str, code: Option<&str>) -> Result
     Ok(())
 }
 
-/// Whether each published code has been approved. The API owns the column; a
-/// database it has not migrated yet answers nothing rather than failing.
-pub async fn approvals(db: &Db, codes: &[String]) -> HashMap<String, bool> {
+/// Where a published problem stands in the problemset.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Standing {
+    pub approved: bool,
+    pub withdrawn: bool,
+}
+
+/// How each published code stands. The API owns these columns; a database it
+/// has not migrated yet answers nothing rather than failing.
+pub async fn standings(db: &Db, codes: &[String]) -> HashMap<String, Standing> {
     if codes.is_empty() {
         return HashMap::new();
     }
-    sqlx::query_as::<_, (String, bool)>("SELECT code, approved FROM public.problems WHERE code = ANY($1)")
+    sqlx::query_as::<_, (String, bool, bool)>(
+        "SELECT code, approved, withdrawn FROM public.problems WHERE code = ANY($1)",
+    )
         .bind(codes)
         .fetch_all(db)
         .await
-        .map(|rows| rows.into_iter().collect())
+        .map(|rows| {
+            rows.into_iter()
+                .map(|(code, approved, withdrawn)| (code, Standing { approved, withdrawn }))
+                .collect()
+        })
         .unwrap_or_default()
 }
 

@@ -160,16 +160,34 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     let ann = Ask::new(&app, ANN);
     let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
 
-    // the publishing routes are the API's own, not the member's
+    // the publishing route is the API's own, not the member's
     assert_eq!(ann.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NOT_FOUND);
     assert_eq!(inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NO_CONTENT);
     let (_, p) = ann.go("GET", &path, None).await;
-    // test.sh files AOJ-P901 as approved
-    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true}));
+    // test.sh files AOJ-P901 as approved and in the problemset
+    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false}));
 
     let (status, said) = ann.go("DELETE", &path, None).await;
     assert_eq!((status, said["detail"].as_str()), (StatusCode::CONFLICT, Some("unpublish the problem before deleting its project")));
-    assert_eq!(inside.go("DELETE", &format!("{path}/published"), None).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(ann.go("GET", &path, None).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_withdrawn_project_keeps_its_code_and_may_be_deleted() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "withdrawn").await;
+    let path = format!("/projects/{id}");
+    let ann = Ask::new(&app, ANN);
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+
+    // test.sh files AOJ-P902 as withdrawn by the API
+    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P902"}))).await;
+    let (_, p) = ann.go("GET", &path, None).await;
+    assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true}));
+    let (_, shelf) = ann.go("GET", "/projects", None).await;
+    let listed = shelf.as_array().unwrap().iter().find(|s| s["id"] == json!(id)).unwrap();
+    assert_eq!(listed["published"]["withdrawn"], json!(true));
+
     assert_eq!(ann.go("DELETE", &path, None).await.0, StatusCode::NO_CONTENT);
     assert_eq!(ann.go("GET", &path, None).await.0, StatusCode::NOT_FOUND);
 }
