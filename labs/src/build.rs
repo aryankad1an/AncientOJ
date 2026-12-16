@@ -25,17 +25,24 @@ const HELPER_MB: i64 = 1024;
 
 /// What decides a test's build: if any of it changes, the build is stale.
 pub fn fingerprint(doc: &Doc, t: &Test) -> String {
+    // the notes are prose for the statement: they change no file and no verdict
+    let c = &doc.checker;
+    let bounds: Vec<Value> = doc
+        .bounds
+        .iter()
+        .map(|b| json!({"name": b.name, "lo": b.lo, "hi": b.hi}))
+        .collect();
     let what = json!({
         "test": {
             "origin": t.origin, "input": t.input, "answer": t.answer,
             "expected": t.expected, "lang": t.lang, "code": t.code, "id": t.id,
         },
         "format": doc.format,
-        "bounds": doc.bounds,
+        "bounds": bounds,
         "sums": doc.sums,
         "validator": doc.validator,
         "solution": doc.solution,
-        "checker": doc.checker,
+        "checker": {"mode": c.mode, "builtin": c.builtin, "eps": c.eps, "lang": c.lang, "code": c.code},
         "timeMs": doc.meta.time_ms,
         "memoryMb": doc.meta.memory_mb,
     });
@@ -377,12 +384,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_test_goes_stale_when_what_builds_it_changes_and_not_its_note() {
+    fn a_test_goes_stale_when_what_builds_it_changes_and_not_a_note() {
         let mut d = Doc::blank();
         let before = fingerprint(&d, &d.tests[0]);
         d.tests[0].note = "explains the sample".into();
         d.tests[0].sample = false;
+        d.checker.note = "any order is accepted".into();
+        d.bounds[0].note = "bars in the histogram".into();
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
+        d.bounds[0].hi = "10".into();
+        assert_ne!(fingerprint(&d, &d.tests[0]), before);
+        d.bounds[0].hi.clear();
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);
     }
