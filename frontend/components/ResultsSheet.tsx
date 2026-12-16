@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { History, JudgeResults, runSummary } from "./JudgeResults";
 import { CustomInput } from "./Workbench";
-import { BarLink, CollapseButton, Resizer, Segmented, clampPct } from "./ui";
+import { BarLink, CollapseButton, Field, Resizer, Segmented, clampPct } from "./ui";
 import { problemHref, verdictLabel, type FullProblem } from "@/lib/content";
 import { signInHref } from "@/lib/nav";
 import type { Action, Runner } from "@/lib/runner";
@@ -99,10 +99,10 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, view, se
         <Resizer axis="y" label="Resize results" onMove={move}
           onNudge={step => onHeight(h => clamp(h - step * 4))} onReset={() => onHeight(48)} />
         <div className="sheet__head">
-          <div className="activity-tabs">
+          <Field label="Show">
             <Segmented options={["run", "submit"] as const} value={view} onChange={setView}
-              label={v => v === "run" ? "Runs" : "Submissions"} />
-          </div>
+              label={v => v === "run" ? "runs" : "submissions"} />
+          </Field>
           <span className="sheet__context">{view === "run" ? "Private · This visit only" : problem.title}</span>
           <button className="sheet__x sheet__size" type="button"
             aria-label={height === MAX ? "Restore results" : "Expand results"}
@@ -122,8 +122,10 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, view, se
           <>
             <div ref={runPanel} hidden={view !== "run"} className="res__body">
               <div className="run-options">
-                <Segmented options={["samples", "custom"] as const} value={judge.mode} onChange={judge.setMode}
-                  label={v => v === "samples" ? "Samples" : "Custom input"} />
+                <Field label="Run on">
+                  <Segmented options={["samples", "custom"] as const} value={judge.mode} onChange={judge.setMode}
+                    label={v => v === "samples" ? "samples" : "custom input"} />
+                </Field>
                 <span className="run-private">Private</span>
               </div>
               {judge.mode === "custom" && <CustomInput value={judge.custom} onChange={judge.setCustom}

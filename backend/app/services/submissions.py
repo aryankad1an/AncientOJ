@@ -1,5 +1,7 @@
-"""One public snapshot per deliberate submit. Never look up current tests for history."""
+"""One public snapshot per deliberate submit. Never look up current tests for history: a
+download hands out the problem's test only while it is still the one that was judged."""
 
+import hashlib
 from datetime import datetime
 from uuid import UUID
 
@@ -9,10 +11,29 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unavailable, Unprocessable
-from app.models.schemas import SubmissionOut, SubmissionPage, SubmissionReport, SubmissionSummary, SubmitIn
-from app.models.tables import Problem, Submission
+from app.models.schemas import (
+    CaseData, SubmissionOut, SubmissionPage, SubmissionReport, SubmissionSummary, SubmitIn,
+)
+from app.models.tables import Problem, ProblemTest, Submission
 
 PAGE = 20
+# what a report says of each case; the rest is read a case at a time, as it is opened
+LISTED = ("id", "verdict", "ms", "memoryKb")
+
+
+def digest(input: str, answer: str) -> str:
+    """Which test a case was judged on, so a later download can tell it is still that test."""
+    return hashlib.sha256(f"{len(input)}:{input}{answer}".encode()).hexdigest()
+
+
+def _sample(case: dict) -> bool:
+    # a submission from before cases said so kept the data of its samples alone
+    return case.get("sample", "input" in case)
+
+
+def _listed(report: dict) -> dict:
+    return {**report, "cases": [{**{k: c[k] for k in LISTED}, "sample": _sample(c)}
+                                for c in report["cases"]]}
 
 
 def listing(db: Session, user_id: int, before: int | None, problem_id: int | None = None) -> SubmissionPage:
@@ -41,7 +62,50 @@ def report(db: Session, sid: int) -> SubmissionReport:
     data = db.scalar(select(Submission.report).where(Submission.id == sid))
     if data is None:
         raise NotFound("there is no such submission")
-    return SubmissionReport(**data)
+    return SubmissionReport(**_listed(data))
+
+
+def case(db: Session, sid: int, n: int) -> CaseData:
+    """The `n`th case of a submission, from 1, as it was judged."""
+    row = db.execute(select(Submission.report["cases"][n - 1], Submission.problem_id)
+                     .where(Submission.id == sid)).one_or_none()
+    if row is None:
+        raise NotFound("there is no such submission")
+    c, problem_id = row
+    if c is None:
+        raise NotFound("the submission has no such case")
+    return CaseData(input=c.get("input"), expected=c.get("expected"), output=c.get("output"),
+                    message=c.get("message"), downloadable=_judged_on(db, problem_id, c) is not None)
+
+
+def _judged_on(db: Session, problem_id: int, c: dict) -> ProblemTest | None:
+    """The problem's test this case was judged on, while it is still that test."""
+    if "digest" not in c:
+        return None
+    test = db.scalar(select(ProblemTest).where(ProblemTest.problem_id == problem_id,
+                                               ProblemTest.position == int(c["id"])))
+    return test if test and digest(test.input, test.answer) == c["digest"] else None
+
+
+def test_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
+    """The whole input or answer of the test the `n`th case was judged on, and a name to save it as."""
+    row = db.execute(select(Submission.report, Problem.id, Problem.code)
+                     .join(Problem).where(Submission.id == sid)).one_or_none()
+    if row is None:
+        raise NotFound("there is no such submission")
+    report, problem_id, code = row
+    cases = report["cases"]
+    if n > len(cases):
+        raise NotFound("the submission has no such case")
+    c = cases[n - 1]
+    test = _judged_on(db, problem_id, c)
+    if test is None:
+        raise Conflict("this test has changed since the submission was judged" if "digest" in c
+                       else "this submission was judged before its tests could be downloaded")
+    kind = _sample(c)
+    k = sum(_sample(x) == kind for x in cases[:n])
+    name = f"{code}-{'sample' if kind else 'test'}-{k}.{'in' if part == 'input' else 'ans'}"
+    return name, test.input if part == "input" else test.answer
 
 
 def source(db: Session, sid: int) -> str:
@@ -58,7 +122,7 @@ def detail(db: Session, *conditions) -> SubmissionOut:
         raise NotFound("there is no such submission")
     s, code, title = row
     return SubmissionOut(id=str(s.id), problem=code, title=title, at=s.at, language=s.language,
-                         verdict=s.verdict, source=s.source, **s.report)
+                         verdict=s.verdict, source=s.source, **_listed(s.report))
 
 
 def request(db: Session, user_id: int, request_id: UUID) -> SubmissionOut:

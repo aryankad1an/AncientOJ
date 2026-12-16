@@ -1,6 +1,6 @@
 "use client";
 
-import { useSubmission, type HistoryState } from "@/lib/submissions";
+import { caseFileHref, useCase, useSubmission, type HistoryState } from "@/lib/submissions";
 import { useState, type ReactNode } from "react";
 import { BarButton, BarLink, CodePane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
@@ -43,21 +43,25 @@ function Details({ open, children }: { open: boolean; children: ReactNode }) {
   return <Disclosure open={open}>{seen && children}</Disclosure>;
 }
 
-function CaseRow({ c, sample, children }: {
-  sample?: number;
+/** A case's row, opening onto what it was given and printed. Open by itself, unless `open` and `onToggle` say. */
+function CaseRow({ c, name, practice = false, open: shown, onToggle, children }: {
   c: CaseResult;
+  name: string;
+  /** a run on the samples, told as passed or not rather than by verdict */
+  practice?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const practice = sample !== undefined;
-  const name = practice ? `Sample ${sample}` : `Test ${c.id} · Sample`;
+  const [own, setOwn] = useState(false);
+  const open = shown ?? own;
   const result = practice && c.verdict === "AC" ? "Passed" :
     practice && c.verdict === "WA" ? "Output differs" : verdictLabel(c.verdict);
   return (
     <>
-      <button className="case__line" type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+      <button className="case__line" type="button" aria-expanded={open} onClick={onToggle ?? (() => setOwn(!own))}
         aria-label={`${name}, ${result}, ${ms(c.ms)}, ${memory(c.memoryKb)}`}>
-        <span className="case__name mono">{practice ? name : <><span>Test </span>{c.id} · Sample</>}</span>
+        <span className="case__name mono">{name}</span>
         {practice ? <span className="practice-result" data-pass={c.verdict === "AC"}>{result}</span>
           : <VerdictMark code={c.verdict} full />}
         <span>{ms(c.ms)}</span>
@@ -113,7 +117,7 @@ function RunView({ run, open, toggle }: { run: Practice; open: boolean; toggle: 
         {cases.map((c, i) => custom ? (
           <div className="case__detail case__custom" key={c.id}><CaseDetail c={c} compared={false} /></div>
         ) : (
-          <CaseRow key={c.id} c={c} sample={i + 1}><CaseDetail c={c} /></CaseRow>
+          <CaseRow key={c.id} c={c} name={`Sample ${i + 1}`} practice><CaseDetail c={c} /></CaseRow>
         ))}
       </Details>
     </section>
@@ -141,6 +145,53 @@ function Source({ id }: { id: string }) {
   return <CodePane label="Submitted code" text={source.data} numbered />;
 }
 
+/** "Sample 1", "Sample 2", "Test 1", …: samples and tests are each counted from 1. */
+export function caseNames(cases: CaseResult[]) {
+  const seen = { sample: 0, test: 0 };
+  return cases.map((c) => {
+    const kind = c.sample ? "sample" : "test";
+    seen[kind] += 1;
+    return `${c.sample ? "Sample" : "Test"} ${seen[kind]}`;
+  });
+}
+
+/** A submission's case, read from the API the first time it is opened. */
+function SavedCase({ id, n, c, name, open, onToggle }: {
+  id: string;
+  /** its place in the report, from 1 */
+  n: number;
+  c: CaseResult;
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const [asked, setAsked] = useState(open);
+  if (open && !asked) setAsked(true);
+  const data = useCase(id, n, asked);
+  return (
+    <CaseRow c={c} name={name} open={open} onToggle={onToggle}>
+      {data.data ? (
+        <>
+          <CaseDetail c={{ ...c, ...data.data }} />
+          {data.data.downloadable && (
+            <div className="case__files">
+              <BarLink href={caseFileHref(id, n, "input")} download>download input</BarLink>
+              <BarLink href={caseFileHref(id, n, "answer")} download>download answer</BarLink>
+            </div>
+          )}
+          {data.data.input === undefined && (
+            <p className="mono dim">Judged before tests were kept with submissions: only its verdict is known.</p>
+          )}
+        </>
+      ) : data.isError ? (
+        <FeedEmpty action={<BarButton onClick={() => void data.refetch()}>Try again</BarButton>}>
+          Couldn’t load {name.toLowerCase()}.
+        </FeedEmpty>
+      ) : <Loading label={`Loading ${name.toLowerCase()}…`} />}
+    </CaseRow>
+  );
+}
+
 function SubmissionCases({ row, s, profile }: {
   row: SubmissionSummary;
   s: SubmissionReport;
@@ -148,8 +199,17 @@ function SubmissionCases({ row, s, profile }: {
 }) {
   const [failedOnly, setFailedOnly] = useState(false);
   const [code, setCode] = useState(false);
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const n = s.cases.length;
   const ok = passed(s.cases);
+  const names = caseNames(s.cases);
+  const shown = s.cases.flatMap((c, i) => failedOnly && c.verdict === "AC" ? [] : [i]);
+  const allOpen = shown.length > 0 && shown.every((i) => open.has(i));
+  const toggle = (i: number) => setOpen((was) => {
+    const next = new Set(was);
+    if (!next.delete(i)) next.add(i);
+    return next;
+  });
   return (
     <>
       <div className="report-tools">
@@ -157,12 +217,15 @@ function SubmissionCases({ row, s, profile }: {
           <>
             <div className="sub__counts">
               <strong>{ok} of {n} passed</strong>
-              {s.failedOn && <span>First failure · Test {s.failedOn}</span>}
+              {s.failedOn && <span>First failure · {names[s.failedOn - 1]}</span>}
               {ok > 0 && ok < n && (
                 <button type="button" aria-pressed={failedOnly} onClick={() => setFailedOnly(!failedOnly)}>
                   {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
                 </button>
               )}
+              <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...shown]))}>
+                {allOpen ? "Collapse all" : "Expand all"}
+              </button>
             </div>
             <Peaks result={s} />
           </>
@@ -182,18 +245,9 @@ function SubmissionCases({ row, s, profile }: {
       {n > 0 && (
         <>
           <Columns />
-          {s.cases.map((c) => failedOnly && c.verdict === "AC" ? null : (
-            c.input === undefined ? (
-              <div key={c.id} className="case__line">
-                <span className="case__name mono"><span>Test </span>{c.id} · Hidden</span>
-                <VerdictMark code={c.verdict} full />
-                <span>{ms(c.ms)}</span><span>{memory(c.memoryKb)}</span>
-              </div>
-            ) : (
-              <CaseRow key={c.id} c={c}>
-                <CaseDetail c={c} />
-              </CaseRow>
-            )
+          {shown.map((i) => (
+            <SavedCase key={s.cases[i].id} id={row.id} n={i + 1} c={s.cases[i]} name={names[i]}
+              open={open.has(i)} onToggle={() => toggle(i)} />
           ))}
         </>
       )}

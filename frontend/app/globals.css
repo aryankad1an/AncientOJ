@@ -2657,7 +2657,6 @@ button:hover > .result-chevron { color: var(--ink); }
   .res__peaks { margin: 0; gap: 16px; }
   .res__peaks > span { display: flex; align-items: baseline; gap: 6px; font-size: 12px; }
   .res__body .case__line, .case__cols { grid-template-columns: minmax(72px, 1.35fr) minmax(0, 1fr) minmax(45px, 0.75fr) minmax(58px, 0.95fr) 16px; gap: 5px; }
-  .case__name > span { display: none; }
   .res__body .case__line .vd__code { display: inline-block; }
   .res__head .res__peaks { grid-row: 2; grid-column: 1 / -1; }
   .case__line .case__name { letter-spacing: 0; }
@@ -3108,35 +3107,15 @@ button:hover > .result-chevron { color: var(--ink); }
   to { transform: none; opacity: 1; }
 }
 
-/* The results sheet's runs and submissions share the navigation treatment of the masthead. */
+/* The results sheet's head: which results, what they are of, and the sheet's own buttons. */
 .sheet__head {
   flex: none;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
   padding-inline: var(--gut);
   border-bottom: 1px solid var(--line-2);
-}
-.activity-tabs > .seg { gap: 24px; padding: 0; flex-wrap: nowrap; }
-.activity-tabs > .seg > :is(button, a) {
-  position: relative;
-  height: 44px;
-  padding: 0;
-  margin: 0;
-  border: none;
-  font: 600 14px var(--font-sans), sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.activity-tabs > .seg > :is(button, a)::before { display: none; }
-.activity-tabs > .seg > :is(button, a)[data-on="true"],
-.activity-tabs > .seg > :is(button, a)[data-on="true"]:hover:not(:disabled) { color: var(--ink); }
-.activity-tabs > .seg > [data-on="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--accent);
 }
 .sheet__context {
   font-size: 12px;
@@ -3206,7 +3185,6 @@ button:hover > .result-chevron { color: var(--ink); }
   .sheet__head { gap: 2px; }
   .sheet__context { display: none; }
   .run-private { display: block; margin-left: auto; color: var(--ink-70); font-size: 12px; }
-  .activity-tabs > .seg { gap: 18px; }
   .row--submission, .profile-history .row--submission { grid-template-columns: auto 1fr 16px; gap: 4px 10px; padding-block: 10px; }
   .row--submission .vd { grid-column: 1 / 3; }
   .row--submission .result-chevron, .profile-history .row--submission .result-chevron { grid-area: 1 / 3; }
@@ -6406,3 +6384,6 @@ html[data-shift]::after {
   animation-duration: 260ms;
   animation-timing-function: var(--ease-draw);
 }
+
+/* a submission's case, opened: its whole test to save */
+.case__files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

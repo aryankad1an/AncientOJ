@@ -1,17 +1,19 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import Db, Member
 from app.models.schemas import (
-    ApprovalIn, FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage, SubmissionReport, SubmitIn,
+    ApprovalIn, CaseData, FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage,
+    SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
 from app.services import judging, problems, profiles, submissions
 
 Before = Annotated[int | None, Query(gt=0, lt=2**63)]
 SubmissionId = Annotated[int, Path(gt=0, lt=2**63)]
+CaseNumber = Annotated[int, Path(gt=0, lt=2**31)]
 
 router = APIRouter(tags=["problems"])
 
@@ -83,6 +85,20 @@ def detail(sid: SubmissionId, db: Db) -> SubmissionOut:
 @router.get("/submissions/{sid}/report")
 def report(sid: SubmissionId, db: Db) -> SubmissionReport:
     return submissions.report(db, sid)
+
+
+@router.get("/submissions/{sid}/cases/{n}")
+def case(sid: SubmissionId, n: CaseNumber, db: Db) -> CaseData:
+    return submissions.case(db, sid, n)
+
+
+@router.get("/submissions/{sid}/cases/{n}/{part}")
+def case_file(sid: SubmissionId, n: CaseNumber, part: Literal["input", "answer"], db: Db) -> Response:
+    name, text = submissions.test_file(db, sid, n, part)
+    return Response(text, media_type="text/plain; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="{name}"',
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/submissions/{sid}/source")

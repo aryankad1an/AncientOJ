@@ -6,7 +6,7 @@ import { ProblemView } from "@/components/ProblemView";
 import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
 import { languageById, type FullProblem } from "@/lib/content";
-import type { RunResult, Submission } from "@/lib/judge";
+import type { CaseData, RunResult, Submission } from "@/lib/judge";
 import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
 import { cached, later, profile, reader } from "../things";
@@ -190,8 +190,8 @@ describe("the workbench", () => {
     show();
     await userEvent.click(button("submit"));
     await screen.findByRole("button", { name: "View code" });
-    await userEvent.click(button("Runs"));
-    await userEvent.click(button("Custom input"));
+    await userEvent.click(button("runs"));
+    await userEvent.click(button("custom input"));
     await userEvent.type(screen.getByLabelText("custom input"), "42");
     await userEvent.click(button("Run custom input"));
     expect(screen.getByRole("status")).toHaveTextContent("Runtime error");
@@ -207,13 +207,13 @@ describe("the workbench", () => {
     expect(results).not.toBeVisible();
     await userEvent.click(button(/Results/));
     expect(screen.getByLabelText("custom input")).toHaveValue("42");
-    await userEvent.click(button("Samples"));
+    await userEvent.click(button("samples"));
     await userEvent.click(button("Run samples"));
     expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed");
     expect(button(/Custom input · Runtime error/)).toBeVisible();
     await userEvent.click(button("hide editor"));
     await userEvent.click(button(/Show my submissions/));
-    expect(button("Submissions")).toHaveAttribute("aria-pressed", "true");
+    expect(button("submissions")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText(saved.source)).toBeNull();
     await userEvent.click(button("View code"));
     expect(screen.getByText(saved.source)).toBeVisible();
@@ -271,18 +271,30 @@ function sub(id: string, over: Partial<Submission> = {}): Submission {
     id, problem: "AOJ-P001", title: "Sum", source: "solution " + id, language: "cpp20",
     verdict: "WA", failedOn: 2, ms: 5, memoryKb: 900, at: "2026-01-20T10:00:00Z",
     cases: [
-      { id: "1", verdict: "AC", ms: 5, memoryKb: 900, input: "1 2", expected: "3" },
-      { id: "2", verdict: "WA", ms: 5, memoryKb: 900 },
+      { id: "1", verdict: "AC", ms: 5, memoryKb: 900, sample: true },
+      { id: "2", verdict: "WA", ms: 5, memoryKb: 900, sample: false },
     ],
     ...over,
   };
 }
 
 describe("submissions", () => {
+  /** what opening each case of a submission asks the API for, in order */
+  let opened: string[] = [];
+  const caseData: Record<string, CaseData> = {
+    "1": { input: "1 2", expected: "3", downloadable: true },
+    "2": { input: "8 8", expected: "16", output: "15", downloadable: false },
+  };
   const openHistory = async (items: Submission[]) => {
     reader(profile());
+    opened = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/submissions")) return Response.json({ items, next: null });
+      const asked = url.match(/\/submissions\/(\w+)\/cases\/(\d+)$/);
+      if (asked) {
+        opened.push(url);
+        return Response.json(caseData[asked[2]]);
+      }
       const item = items.find(s => url.includes("/" + s.id + "/"));
       return Response.json(url.endsWith("/source") ? item?.source : item);
     }));
@@ -298,10 +310,13 @@ describe("submissions", () => {
     expect(container.querySelectorAll(".case__line")).toHaveLength(2);
     const attempts = [...container.querySelectorAll(".row--submission")];
     expect(attempts[0]).toHaveAttribute("aria-expanded", "true");
-    const sample = button(/Test 1 · Sample/);
+    const sample = button(/^Sample 1,/);
     expect(sample).toHaveAttribute("aria-expanded", "false");
+    expect(opened).toEqual([]);
     await userEvent.click(sample);
+    await screen.findByRole("link", { name: "download input" });
     expect([...container.querySelectorAll(".sheet .cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
+    expect(screen.getByRole("link", { name: "download answer" })).toHaveAttribute("href", "/api/submissions/2/cases/1/answer");
     await userEvent.click(button("View code"));
     expect(await screen.findByText("solution 2")).toBeVisible();
     expect(container.querySelectorAll(".sheet .cpane__lines")).toHaveLength(3);
@@ -313,13 +328,28 @@ describe("submissions", () => {
     expect(await screen.findByText("solution 1")).toBeVisible();
   });
 
-  it("keeps hidden tests locked and numbered consistently when filtering failures", async () => {
+  it("counts samples and tests apart and opens a hidden test with a request of its own", async () => {
     const { container } = await openHistory([sub("1")]);
+    expect(screen.getByText("First failure · Test 1")).toBeVisible();
     await userEvent.click(button(/Show failed/));
     const rows = container.querySelectorAll(".case__line");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent(/Test 2 · Hidden.*WA.*5 ms.*900 KB/);
-    expect(rows[0].matches("button, [role=button], [tabindex]")).toBe(false);
+    expect(rows[0]).toHaveTextContent(/^Test 1.*WA.*5 ms.*900 KB/);
+    await userEvent.click(button(/^Test 1,/));
+    expect(await screen.findByText("15")).toBeVisible();
+    expect(opened).toEqual(["/api/submissions/1/cases/2"]);
+    expect(screen.queryByRole("link", { name: /download/ })).toBeNull();
+  });
+
+  it("expands every case at once, asking for each once", async () => {
+    await openHistory([sub("1")]);
+    await userEvent.click(button("Expand all"));
+    expect(await screen.findByText("15")).toBeVisible();
+    expect(opened.sort()).toEqual(["/api/submissions/1/cases/1", "/api/submissions/1/cases/2"]);
+    await userEvent.click(button("Collapse all"));
+    expect(button(/^Sample 1,/)).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button("Expand all"));
+    expect(opened).toHaveLength(2);
   });
 
   it("shows compiler feedback with no test table", async () => {
@@ -336,9 +366,9 @@ it("opens the requested view immediately and respects collapse and account chang
     url === "/api/run" ? pending.promise : Response.json({ items: [], next: null })));
   show();
   await userEvent.click(button(/Results/));
-  await userEvent.click(button("Submissions"));
+  await userEvent.click(button("submissions"));
   await userEvent.click(button("Run samples"));
-  expect(button("Runs")).toHaveAttribute("aria-pressed", "true");
+  expect(button("runs")).toHaveAttribute("aria-pressed", "true");
   expect(button("submit")).toBeDisabled();
   await userEvent.click(button("Collapse results"));
   reader(profile({ username: "bob" }));
@@ -407,7 +437,7 @@ it("keeps a previous sample accessible after a custom run and switches back with
   }));
   show();
   await userEvent.click(button("Run samples"));
-  await userEvent.click(button("Custom input"));
+  await userEvent.click(button("custom input"));
   await userEvent.click(button("use sample 1"));
   const input = screen.getByLabelText("custom input");
   expect(input).toHaveValue("1 2");
@@ -430,14 +460,14 @@ it("retries history, test report and source independently without losing results
   }));
   show();
   await userEvent.click(button(/Results/));
-  await userEvent.click(button("Submissions"));
+  await userEvent.click(button("submissions"));
   const retry = () => screen.findByRole("button", { name: "Try again" });
   await userEvent.click(await retry());
   await screen.findByText("Couldn’t load this submission.");
   await userEvent.click(await retry());
   await userEvent.click(await screen.findByRole("button", { name: "View code" }));
   await screen.findByText("Couldn’t load submitted code.");
-  expect(button(/Test 1 · Sample/)).toBeVisible();
+  expect(button(/^Sample 1,/)).toBeVisible();
   await userEvent.click(await retry());
   expect(await screen.findByText(row.source)).toBeVisible();
   const list = "/api/problems/AOJ-P001/submissions";

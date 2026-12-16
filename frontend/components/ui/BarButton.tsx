@@ -45,21 +45,30 @@ export function BarButton({
   );
 }
 
-/** The same control as an anchor, for when the action is "go somewhere". */
+/** The same control as an anchor, for when the action is "go somewhere", or, with `download`, "save this file". */
 export function BarLink({
   href,
   children,
   on = false,
+  download = false,
 }: {
   href: string;
   children: ReactNode;
   on?: boolean;
+  /** a file the server sends as an attachment, saved rather than opened */
+  download?: boolean;
 }) {
   return (
     <div className="seg">
-      <Link href={href} data-on={on}>
-        {children}
-      </Link>
+      {download ? (
+        <a href={href} download data-on={on}>
+          {children}
+        </a>
+      ) : (
+        <Link href={href} data-on={on}>
+          {children}
+        </Link>
+      )}
     </div>
   );
 }

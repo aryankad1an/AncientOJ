@@ -298,7 +298,7 @@ def submission(source=SRC):
     return {"problem": "p001", "language": "cpp20", "source": source, "requestId": str(uuid4())}
 
 
-def test_a_submission_only_exposes_comparisons_for_samples(seed, ann, anon, db, fake, tmp_path):
+def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, db, fake, tmp_path):
     (tmp_path / "h.in").write_text("8 8")
     (tmp_path / "h.ans").write_text("16")
     problems.add_tests(db, "p001", tmp_path)
@@ -311,15 +311,54 @@ def test_a_submission_only_exposes_comparisons_for_samples(seed, ann, anon, db, 
     assert anon.get("/submissions/" + got["id"]).json() == got
     report = anon.get(f"/submissions/{got['id']}/report").json()
     assert report == {k: got[k] for k in ("cases", "failedOn", "ms", "memoryKb", "message")}
-    assert db.scalar(select(Submission.report))["cases"][2] == got["cases"][2]
-    assert got["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900}
+    # the list carries no test data, a hidden test's included: each case is its own request
+    assert report["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900, "sample": False}
+    assert [c["sample"] for c in report["cases"]] == [True, True, False]
+    assert anon.get(f"/submissions/{got['id']}/cases/3").json() == {
+        "input": "8 8", "expected": "16", "output": "out", "message": "stderr: 8 8", "downloadable": True}
+    assert anon.get(f"/submissions/{got['id']}/cases/4").status_code == 404
+    answer = anon.get(f"/submissions/{got['id']}/cases/3/answer")
+    assert answer.text == "16"
+    assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1.ans"'
+
+
+def test_a_case_downloads_its_whole_test_only_while_the_problem_still_has_it(seed, ann, anon, fake):
+    big = "1 2\n" * judging.SHOWN
+    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "3"),))})
+    fake(FakeJudge([{"verdict": "AC"}], "AC"))
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    got = anon.get(f"/submissions/{sid}/cases/1/input")
+    assert got.text == big
+    assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1.in"'
+    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "4"),))})
+    assert anon.get(f"/submissions/{sid}/cases/1").json()["downloadable"] is False
+    changed = anon.get(f"/submissions/{sid}/cases/1/answer")
+    assert (changed.status_code, changed.json()["detail"]) == (
+        409, "this test has changed since the submission was judged")
+
+
+def test_a_submission_judged_before_cases_were_kept_still_opens(seed, ann, anon, db, fake):
+    fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"}], "AC"))
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    saved = db.get(Submission, int(sid))
+    saved.report = {"failedOn": None, "ms": 5, "memoryKb": 900, "cases": [
+        {"id": "1", "verdict": "AC", "ms": 5, "memoryKb": 900, "input": "1 2", "expected": "3", "output": "3"},
+        {"id": "2", "verdict": "AC", "ms": 5, "memoryKb": 900},
+    ]}
+    db.commit()
+    assert [c["sample"] for c in anon.get(f"/submissions/{sid}/report").json()["cases"]] == [True, False]
+    assert anon.get(f"/submissions/{sid}/cases/1").json() == {
+        "input": "1 2", "expected": "3", "output": "3", "downloadable": False}
+    assert anon.get(f"/submissions/{sid}/cases/2").json() == {"downloadable": False}
+    assert anon.get(f"/submissions/{sid}/cases/1/input").status_code == 409
 
 
 def test_a_long_public_sample_has_a_bounded_preview(seed, ann, fake):
     big = "\n".join("9" * 9 for _ in range(judging.SHOWN))
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "0"),))})
     fake(FakeJudge([{"verdict": "AC", "output": "abc\x00def"}], "AC"))
-    case = ann.post("/submissions", json=submission("x")).json()["cases"][0]
+    sid = ann.post("/submissions", json=submission("x")).json()["id"]
+    case = ann.get(f"/submissions/{sid}/cases/1").json()
     assert case["output"] == "abc␀def"
     head, more = case["input"].rsplit("\n", 1)
     assert more == "…"

@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { call } from "./api";
-import type { Submission, SubmissionReport, SubmissionSummary } from "./judge";
+import type { CaseData, Submission, SubmissionReport, SubmissionSummary } from "./judge";
 
 type Page = { items: SubmissionSummary[]; next: string | null };
 type Part = { source: string; report: SubmissionReport };
@@ -16,6 +16,21 @@ export function useSubmission<K extends keyof Part>(id: string, part: K) {
     retry: false,
   });
 }
+
+/** The `n`th case of a submission (from 1), asked for once its row is first opened, then kept. */
+export function useCase(id: string, n: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["submission", id, "case", n],
+    queryFn: () => call<CaseData>("GET", `/submissions/${id}/cases/${n}`),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** Where the whole input or answer of a submission's `n`th case downloads from. */
+export const caseFileHref = (id: string, n: number, part: "input" | "answer") =>
+  `/api/submissions/${id}/cases/${n}/${part}`;
 
 export type HistoryState = ReturnType<typeof useHistory>;
 

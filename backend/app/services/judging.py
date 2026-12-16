@@ -115,11 +115,13 @@ def _preview(value: str | None) -> str | None:
     return _clip(value.replace("\x00", "␀")) if value is not None else None
 
 
-def _tested(c: dict, test) -> CaseOut:
-    if not test.sample:
-        return _case(c)
-    return _case(c, input=_clip(test.input), expected=_clip(test.answer),
-                 output=_preview(c.get("output")), message=_preview(c.get("message")))
+def _tested(c: dict, test) -> dict:
+    """A case as its submission keeps it: what the report lists, then what opening it shows,
+    clipped, and which test it was, for a download."""
+    shown = _case(c, input=_clip(test.input), expected=_clip(test.answer),
+                  output=_preview(c.get("output")), message=_preview(c.get("message")))
+    return {**shown.model_dump(by_alias=True), "sample": test.sample,
+            "digest": submissions.digest(test.input, test.answer)}
 
 
 def run(db, form: RunIn) -> RunOut:
@@ -176,6 +178,6 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
         db, user_id, form, p, at, got["verdict"],
         failedOn=next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
         ms=got["ms"], memoryKb=got["memoryKb"],
-        cases=[_tested(c, t).model_dump(by_alias=True) for c, t in zip(got["cases"], tests)],
+        cases=[_tested(c, t) for c, t in zip(got["cases"], tests)],
         message=_preview(got.get("message")) if got["verdict"] == "CE" else None,
     )

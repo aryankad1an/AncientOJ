@@ -388,6 +388,8 @@ class CaseOut(Sparse):
     verdict: str
     ms: int
     memory_kb: int
+    # in a submission's report: a printed sample rather than one of the tests
+    sample: bool | None = None
     output: str | None = None
     expected: str | None = None
     input: str | None = None
@@ -413,6 +415,17 @@ class SubmissionSummary(Wire):
 class SubmissionPage(Wire):
     items: list[SubmissionSummary]
     next: str | None
+
+
+class CaseData(Sparse):
+    """One case of a submission, read when it is opened: each part clipped to its start."""
+
+    input: str | None = None
+    expected: str | None = None
+    output: str | None = None
+    message: str | None = None
+    # its test can be downloaded whole, the problem still having it as it was judged
+    downloadable: bool
 
 
 class SubmissionReport(Wire):

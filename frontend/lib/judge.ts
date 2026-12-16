@@ -34,6 +34,18 @@ export type CaseResult = {
   expected?: string;
   input?: string;
   message?: string;
+  /** in a submission's report: a printed sample rather than one of the tests */
+  sample?: boolean;
+};
+
+/** One case of a submission, read when its row is opened: each part clipped to its start. */
+export type CaseData = {
+  input?: string;
+  expected?: string;
+  output?: string;
+  message?: string;
+  /** the whole test can be downloaded: the problem still has it as it was judged */
+  downloadable: boolean;
 };
 
 export type RunResult = {
