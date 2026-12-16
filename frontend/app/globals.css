@@ -4327,6 +4327,11 @@ button:hover > .result-chevron { color: var(--ink); }
   border-bottom: 1px solid var(--line);
   background: var(--paper-2);
   animation: rise 180ms var(--ease) both;
+  /* the animation makes the strip a stacking context, so a popover opened from
+     it stays under the page that follows unless the strip itself sits above that
+     page; it still slides under the page bar (.subbar, 30) */
+  position: relative;
+  z-index: 10;
 }
 
 @media (prefers-reduced-motion: reduce) {
