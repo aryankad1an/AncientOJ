@@ -40,6 +40,9 @@ services:
     # then the problemset from backend/seed, again if it is there
     command: ["sh", "-c", "alembic upgrade head && python -m app.cli problems"]
     environment: *database
+    # the image leaves the seed out (backend/.dockerignore); this checkout's is read
+    volumes:
+      - ./backend/seed:/api/seed:ro
     depends_on:
       db:
         condition: service_healthy
