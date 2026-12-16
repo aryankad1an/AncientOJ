@@ -13,8 +13,8 @@ and loads the starting content before the API starts (see the root README).
     app/models/     tables, and what goes over the wire
     app/core/       settings, database, passwords
     migrations/     alembic
-    seed/           the sample content: people and entries a new database starts with, and what
-                    the sections still to be built will need
+    seed/           the problemset `migrate` loads, and what the sections still to be built will
+                    need: organisations, the curriculum, the people they name
 
 `app/core/config.py` lists every setting; `DATABASE_URL` is always given.
 
@@ -31,8 +31,17 @@ In the running stack, `docker compose exec api python -m app.cli …`:
     python -m app.cli testers [COUNT]        make tester_001 … (300 unless told): accounts to
                                              mention while trying things out; nobody can sign in
     python -m app.cli testers --off          remove them all
+    python -m app.cli problems [-q]          load the problemset from seed/ again (migrate does it on
+                                             every start)
+    python -m app.cli tests CODE DIR         add DIR's name.in and name.ans pairs to a problem's tests
+    python -m app.cli rejudge [ID ...]       judge submissions again on their problems' tests as they
+                                             are now; with no IDs, those judged before their cases
+                                             kept which test they were
 
-A password set here has to pass the same strength check as one chosen on the site.
+A password set here has to pass the same strength check as one chosen on the site. `tests` reads
+a folder inside the container, so mount it there:
+
+    docker compose run --rm -v "$PWD/path/to/tests:/tests:ro" api python -m app.cli tests p002 /tests
 
 ## Tests
 
@@ -40,3 +49,9 @@ A password set here has to pass the same strength check as one chosen on the sit
 
 It makes the venv if it is missing (Python 3.12), then runs the tests against a Postgres of their
 own in Docker, thrown away afterwards, and never the site's database.
+
+    ./test-workflow.sh
+
+runs the API through a real judge and Labs (`tests/judging_workflow.py`): AOJ-P002 judged on every
+test it generates, and a Labs project taken from its first build to a published problem a member
+is judged on. The judge, Labs and the database are made for the run and removed after it.

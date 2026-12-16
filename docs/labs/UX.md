@@ -1,5 +1,21 @@
 # UX: Labs
 
+> **This is the plan Labs was built from, kept as it was written.** Where it and
+> the code differ, the code is right. Since it was written:
+>
+> - The Overview is a title, a source (AncientOJ unless the problem was set
+>   elsewhere first), limits and the co-authors. Tags, difficulty and the
+>   organisation are gone: a published problem starts unrated and untagged.
+> - Co-authors are one field (`MemberPicker`) that finds members by handle.
+> - Every text of the statement is Markdown with maths between `$` signs, in
+>   the blog's editor. The LaTeX mode, its parser and `\includegraphics`
+>   pictures are gone.
+> - Three checkers ship: `wcmp` (tokens), `yesno`, and `rcmp` (reals, within
+>   the tolerance the project sets). `ncmp`, `fcmp` and `rcmpN` are gone.
+> - Input validation is off for now. Its tab and the build's validate step are
+>   gone; its code is kept, marked as unused, to come back.
+> - A section's own button sits on that section's bar, not the project's.
+
 The screens already exist from before the backend (`components/labs/`). This
 feature keeps their layout and adds four things: build state on the tests and
 the solution, a publish control, the operator's approval, and the
