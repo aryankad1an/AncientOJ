@@ -14,6 +14,6 @@ exec docker run --rm --name aoj-labs-dev \
   -p "127.0.0.1:${LABS_PORT:-8091}:8081" \
   -e PORT=8081 \
   -e DATABASE_URL="postgres://ancientoj@host.docker.internal:5433/ancientoj" \
-  -e JUDGE_URL="http://host.docker.internal:8090" \
+  -e JUDGE_URL="http://host.docker.internal:${JUDGE_PORT:-8090}" \
   -e LABS_KEY="${LABS_KEY:-dev-labs-key}" \
   ancientoj/labs
