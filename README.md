@@ -1,45 +1,43 @@
 # AncientOJ
 
-An online judge and an open archive of algorithmic knowledge, in one place.
-Problems, the editorials that explain them, and the arguments behind both.
+AncientOJ is an online judge and an open archive of algorithms. It holds
+problems, the editorials that explain them, and the arguments behind both.
 
-AncientOJ is a site on the web, and this repository is its source. It is open so
-the people who use it can improve it. It is not a product to install and host
-yourself. Nothing here is packaged for that, and nothing will be. What is merged
-into `main` is what the site runs.
+This repository is the source of the live site. We keep it open so the people
+who use the site can fix and improve it. You can't install it as a product and
+host your own copy, and we don't plan to package it for that. The site runs
+whatever we merge into `main`.
 
-## How the site changes
+## How a change reaches the site
 
-1. **An issue says what is wrong or missing.** Anyone can open one: a bug you
-   hit on the site, a problem statement that is unclear, a feature you want.
-2. **A pull request fixes it.** Fork, branch from `main`, make the change, and
-   open the PR against `main` with the issue it closes.
-3. **It is reviewed and merged.** Once it is merged, the change goes live on the
-   site.
+1. Someone opens an issue. It can be a bug you hit on the site, a problem
+   statement that reads badly, or a feature you want. Anyone can open one.
+2. You send a pull request that fixes it. Fork the repository, branch from
+   `main`, make the change, and open the PR against `main`. Name the issue it
+   closes.
+3. A maintainer reviews it and merges it. The change then goes live on the site.
 
-Planned: CI checks every pull request with the tests below, and a merge to
-`main` deploys the site on its own, so a merged change is live within minutes.
-Until that lands, the maintainer deploys `main` by hand after a merge.
+We plan to add CI that runs the tests below on every pull request. After that,
+a merge to `main` will deploy the site by itself, within minutes. Until then,
+the maintainer deploys `main` by hand after each merge.
 
-What is still to build is in [`TODO.md`](TODO.md). Each item there is a good
-first issue for someone.
+[`TODO.md`](TODO.md) lists what we still need to build. Each item there makes a
+good first issue.
 
-## Contributing
+## Before you open a pull request
 
-- **Work in the running stack.** The whole site runs on your machine with one
-  command (below), against its own database. Try your change there before you
-  open the PR.
-- **Tests come with the change.** Add a test for any new behaviour, and only one
-  that no other test already covers. Every suite below must pass.
-- **Build from the site's own pieces.** Every control comes from
-  `frontend/components/ui/`. If none fits, add a primitive there instead of a
-  one-off look-alike. A switch between views or options is `Segmented`, in a
-  `FilterBar` or a `Field`.
-- **Write commit messages as plain sentences** about what the site now does.
-- **Security holes go to the maintainer privately**, never in a public issue.
-  The site is live, so a public report is an open door until it is fixed.
+- Try your change on the running stack. One command runs the whole site on your
+  machine, with its own database (see below).
+- Add a test for any new behaviour. Add only tests that no other test already
+  covers, and make sure every suite below passes.
+- Build every control from `frontend/components/ui/`. If nothing there fits,
+  add a primitive there. Don't make a one-off look-alike. A switch between views
+  or options is always `Segmented`, inside a `FilterBar` or a `Field`.
+- Write each commit message as a plain sentence about what the site now does.
+- **Report security holes to the maintainer privately**, never in a public
+  issue. The site is live, so a public report stays an open door until we fix it.
 
-## Working on it
+## Run the site on your machine
 
 Everything runs as containers, against one database:
 
@@ -51,7 +49,7 @@ docker compose down                            # stop; `down -v` also drops the 
 ```
 
 Set `WEB_PORT` to serve the site on another port. [`.env.example`](.env.example)
-lists every setting compose reads. None is needed to work on the site.
+lists every setting that compose reads. You need none of them to work on the site.
 
 | service   | what it is                                              | port               |
 |-----------|---------------------------------------------------------|--------------------|
@@ -63,11 +61,13 @@ lists every setting compose reads. None is needed to work on the site.
 | `web`     | Next's standalone server, forwarding `/api` to `api`    | `WEB_PORT` (3000), this machine only |
 | `caddy`   | the live site's HTTPS front, started with `--profile public` | 80 and 443    |
 
-The `db` volume holds the site's only database, made in the C collation the
-handle index relies on. It starts empty, `migrate` loads the problemset into it
-on every `up`, and `down` keeps it. A new database has no accounts: sign up, and
-make yourself an operator to approve problems and feature entries. The site's own
-commands run in the API container (`backend/README.md` lists them all):
+The `db` volume holds the site's only database. Postgres makes it in the C
+collation, which the handle index needs. The database starts empty, `migrate`
+loads the problemset into it on every `up`, and `down` keeps it.
+
+A new database has no accounts. Sign up, then make yourself an operator, so you
+can approve problems and feature entries. The site's own commands run in the
+API container, and `backend/README.md` lists them all:
 
 ```bash
 docker compose exec api python -m app.cli operator HANDLE
@@ -75,15 +75,15 @@ docker compose exec api python -m app.cli testers   # accounts to mention while 
 docker compose exec db psql -U ancientoj           # the database
 ```
 
-To judge, sign in, open a problem under `/problemset`, press **solve**, then
-**run samples** or **submit**. To try the judge on its own:
+To judge a solution, sign in and open a problem under `/problemset`. Press
+**solve**, then **run samples** or **submit**. To try the judge on its own:
 
 ```bash
 python3 judge/try.py                   # every example, test by test
 python3 judge/try.py my.cpp            # one file, against judge/examples/sum
 ```
 
-## Test it
+## Run the tests
 
 ```bash
 cd frontend && npm test                        # nothing else needs to be running
@@ -94,7 +94,7 @@ labs/test.sh                                   # in a container, against a Postg
 backend/test-workflow.sh                       # the API through a real Labs and judge, all disposable
 ```
 
-## How it fits together
+## How the parts fit
 
 ```
 frontend/   Next.js 16 · App Router · TypeScript
@@ -104,25 +104,29 @@ labs/       Rust · Postgres — Labs' projects: kept, built on the judge, packa
 docs/       the plan each part was built from: requirements, design, stories
 ```
 
-The blog, profiles, the inbox, the problemset and Labs are built: the API keeps
-them and the site shows them. Edu and organisations are under construction.
+The blog, profiles, the inbox, the problemset and Labs all work: the API keeps
+their data and the site shows it. Edu and organisations are still under
+construction.
 
-The browser talks to the site alone. Next forwards `/api/*` to the API, and the
-API calls the judge (`JUDGE_URL`) and Labs (`LABS_URL`, vouching for the member
-with `LABS_KEY`). Neither the judge nor Labs is reachable from outside.
+The browser talks only to the site. Next forwards `/api/*` to the API. The API
+calls the judge at `JUDGE_URL`, and Labs at `LABS_URL`, vouching for the member
+with `LABS_KEY`. Nobody can reach the judge or Labs from outside.
 
-**The judge** (`judge/`, `docs/judge/`) runs only as a container, because it needs
-Linux cgroups. The API sends it every run and submission. A submission is judged
-on every test its problem has, and it keeps what the code printed on each test.
-The test itself is read from the problem when a case is opened.
+The judge (`judge/`, `docs/judge/`) runs only as a container, because it needs
+Linux cgroups. The API sends it every run and every submission. The judge runs a
+submission on every test its problem has. The submission keeps what the code
+printed on each test. When you open a case, the API reads that test from the
+problem.
 
-**Labs** (`labs/`, `docs/labs/`) keeps projects in a `labs` schema of the same
-database and runs setters' programs on the judge. Publishing a project makes it a
-problem at once, under the next free code, marked unreviewed until an operator
-approves it. The problemset shows approved problems unless the reader asks for
-all. Unpublishing withdraws a problem: it leaves the list and is no longer
-judged, but its page and submissions stay, and publishing again brings it back
-under the same code.
+Labs (`labs/`, `docs/labs/`) keeps projects in a `labs` schema of the same
+database, and runs setters' programs on the judge. Publishing a project makes it
+a problem at once, under the next free code. The problem stays unreviewed until
+an operator approves it. The problemset shows approved problems unless the
+reader asks for all.
+
+Unpublishing withdraws a problem from the list, and the judge stops judging it.
+Its page and its submissions stay. If you publish it again, it comes back under
+the same code.
 
 ### Pages
 
@@ -143,27 +147,28 @@ under the same code.
 | `/help`            | Guides for using the site, then for setting problems                   |
 | `/help/[topic]`    | One guide                                                              |
 
-`/setter` is an old address for Labs and redirects there.
+`/setter` is an old address for Labs, and it redirects there.
 
-Nothing a reader sees is kept in the frontend. `frontend/data/*.json` holds only
-how the site works: its navigation, the help pages, and the judge's and Labs'
+The frontend keeps nothing a reader sees. `frontend/data/*.json` only holds how
+the site works: its navigation, the help pages, and the judge's and Labs'
 vocabulary. A page asks the API for what it shows and nothing more. A list
-carries an entry's opening words; the entry itself is fetched when it is opened,
-and its comments when they are.
+carries each entry's opening words. The page fetches the entry when you open it,
+and its comments when you open those.
 
-`backend/seed/` holds the problemset the API loads (AOJ-P002 with its statement,
-and tests `backend/app/services/testgen.py` makes for it) and the organisations,
-curriculum and people the sections still to be built will need.
-`npm run data:check` verifies that every reference between those files resolves.
+`backend/seed/` holds the problemset that the API loads. Today that is AOJ-P002,
+with its statement and the tests `backend/app/services/testgen.py` makes for it.
+The seed also holds the organisations, the curriculum and the people that the
+sections still to come will need. `npm run data:check` checks that every
+reference between those files resolves.
 
-Entries, comments and problem statements are written in Markdown, with maths
-between `$` signs, and parsed by `frontend/lib/markdown.ts`.
+You write entries, comments and problem statements in Markdown, with maths
+between `$` signs. `frontend/lib/markdown.ts` parses all of them.
 
 ### Labs
 
-Labs (`/labs`, `frontend/components/labs/`) is where a problem is written. The
-shelf holds your projects and those you are credited on. A project has seven
-tabs, saved to the labs service as you type:
+Labs (`/labs`, `frontend/components/labs/`) is where you write a problem. The
+shelf holds your projects and the ones that credit you. A project has seven
+tabs, and Labs saves each edit to the labs service as you type:
 
 | Tab | What it holds |
 | --- | --- |
@@ -175,21 +180,24 @@ tabs, saved to the labs service as you type:
 | Checker | tokens, yes or no, or reals within a tolerance; or a custom one in any of the four languages |
 | Files | the pictures the statement places, named by the reference that places them |
 
-The browser checks what it can as it is typed (`frontend/lib/labs/`): the
-constraints for contradictions, the statement for pictures it places and does
-not have. The rest runs where it will be judged. The labs service wraps each
-program in a harness that reads the input for it, generates the tests on the
-judge, answers them with the reference solution, and judges that solution with
-the checker. A project whose tests all build is ready, and the owner publishes it
-from its own dialog. A published problem starts unrated and untagged: the setter
-does not rate their own problem, and rating and tagging on the problemset is still
-to build. Input validation is switched off for now; its code is kept to come back.
+The browser checks what it can while you type, in `frontend/lib/labs/`. It looks
+for contradictions in the constraints, and for pictures the statement places but
+doesn't have. Everything else runs where the problem will be judged.
 
-### TBD in other phases
+The labs service wraps each program in a harness that reads its input. It
+generates the tests on the judge and answers them with the reference solution.
+Then it judges that solution with the checker. Once every test builds, the
+project is ready, and its owner publishes it from its own dialog.
 
-The screens for the sections under construction were built before there was a
-backend. They are kept for the phases that will build those sections. No page
-uses them yet, and every such file opens with `TBD in other phases`:
+A published problem starts unrated and untagged, since setters don't rate their
+own problems. Rating and tagging on the problemset is still to build. Input
+validation is switched off for now, and we kept its code so it can come back.
+
+### Screens kept for later
+
+We built the screens for Edu and organisations before the site had a backend.
+We keep them for the phases that will finish those sections. No page uses them
+yet, and each such file opens with `TBD in other phases`:
 
 | Section    | Screens                                                        | Behind them                                    | Sample content, in `backend/seed/`    |
 | ---------- | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
@@ -200,40 +208,44 @@ uses them yet, and every such file opens with `TBD in other phases`:
 
 ## Design
 
-Quiet brutalism: the structure stays visible (a hairline grid, mono metadata,
-gutter labels, square corners), but nothing shouts. No oversized caps, no drop
-shadows, no inverted rows. Archivo for text, a serif (Instrument Serif) for the
-wordmark, Space Mono for metadata, one accent (`#ff3b00`) used only for state.
-Rows mark hover with a 2px accent edge and a faint tint. Light and dark are an
-ink/paper swap on `data-theme`, cross-faded; the toggle is a single icon whose
-sun and moon rotate and scale past each other. The shell is full-bleed: the grid
-runs edge to edge, with `--gut` doing the breathing.
+The style is quiet brutalism. The structure stays visible, with a hairline
+grid, mono metadata, gutter labels and square corners, but nothing shouts. There
+are no oversized caps, no drop shadows and no inverted rows.
 
-The mark is a binary tree filling a delta silhouette, an algorithm structure
-that also reads as the "A" in AncientOJ, set against a serif wordmark. It lives
-in `components/Logo.tsx` and `app/icon.svg`.
+Text is set in Archivo, the wordmark in a serif (Instrument Serif), and metadata
+in Space Mono. One accent, `#ff3b00`, marks state and nothing else. A row marks
+hover with a 2px accent edge and a faint tint.
 
-Pages carry no headers: the nav says where you are, so a page opens straight on
-its content. Blocks are separated by full-width section bands, and nothing on
-the home page appears twice.
+Light and dark swap ink and paper on `data-theme`, with a cross-fade. The toggle
+is one icon, and its sun and moon rotate and scale past each other. The shell is
+full-bleed: the grid runs edge to edge, and `--gut` gives it room.
 
-UI primitives are in `frontend/components/ui/` and exported from its `index.ts`.
-They include:
+The mark is a binary tree inside a delta shape. It is an algorithm's structure,
+and it also reads as the "A" in AncientOJ. It sits beside a serif wordmark, in
+`components/Logo.tsx` and `app/icon.svg`.
 
-- **Layout:** `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Dialog`, `Popover`.
-- **Lists:** `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`.
-- **Filtering and choosing:** `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`, `TagPicker`, `useTagFilter`), `Menu`.
-- **Forms:** `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, and `MemberPicker` for crediting members.
-- **Writing:** `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`.
-- **People:** `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`.
-- **Feedback:** `Going`, `Loading`, `ErrorBox`, `toast`, `TextButton`, `ConfirmButton`.
+Pages have no headers. The nav says where you are, so each page opens straight
+on its content. Full-width section bands separate the blocks, and nothing on the
+home page appears twice.
 
-Pages compose those; nothing re-implements a row, a filter, a button or an
-expand. Every animated expand on the site is `Disclosure`, and every control in
-a filter bar is `BarButton`, so heights and timings match by construction.
-Filters are one line: tags sit behind a popover that also holds the any/every
-switch. Tags render as plain dim mono text, not pills.
+The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
+them. They include:
+
+- Layout: `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Dialog`, `Popover`.
+- Lists: `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`.
+- Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`, `TagPicker`, `useTagFilter`), `Menu`.
+- Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, and `MemberPicker` for crediting members.
+- Writing: `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`.
+- People: `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`.
+- Feedback: `Going`, `Loading`, `ErrorBox`, `toast`, `TextButton`, `ConfirmButton`.
+
+Pages build from those, and none re-implements a row, a filter, a button or an
+expand. Every animated expand on the site is `Disclosure`. Every control in a
+filter bar is `BarButton`, so heights and timings always match.
+
+Each filter bar fits on one line. Tags sit behind a popover, which also holds
+the any/every switch. Tags show as plain dim mono text, not pills.
 
 ## Licence
 
-MIT, as the site's footer says: see [`LICENSE`](LICENSE).
+AncientOJ is MIT-licensed, as the site's footer says. See [`LICENSE`](LICENSE).
