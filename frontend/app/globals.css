@@ -3137,6 +3137,10 @@ button:hover > .result-chevron { color: var(--ink); }
   padding: 8px var(--gut);
   border-bottom: 1px solid var(--line);
 }
+/* Under a profile's Show bar, whichever list it shows, and the note when it is empty, start the same
+   way down: a gap, then a row's own padding. */
+.profile-section { padding-top: 12px; }
+.profile-section .empty { padding-block: 10px; }
 .profile-history { container: bench / inline-size; overflow: visible; }
 .attempt { border-bottom: 1px solid var(--line); }
 .attempt .load { min-height: 0; padding-block: 14px; }
@@ -3151,6 +3155,11 @@ button:hover > .result-chevron { color: var(--ink); }
   scroll-margin-top: var(--mast);
 }
 .profile-history .row--submission { grid-template-columns: minmax(180px, 24%) 1fr 16% auto 16px; }
+/* a profile lists many of them: a line each */
+.profile-history .row--submission { padding-block: 9px; gap: 4px 18px; }
+.profile-history .row--submission .vd__full { font-size: 13px; }
+.profile-history .attempt-title { font-size: 14px; }
+.profile-history :is(.attempt-lang, .row--submission time) { font-size: 12px; }
 .row--submission:focus-visible { outline-offset: -2px; }
 .row--submission:is(:hover, [aria-expanded="true"]) { background: var(--paper-2); }
 .row--submission[aria-expanded="true"] { border-bottom: 1px solid var(--line); }

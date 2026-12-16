@@ -324,7 +324,8 @@ describe("submissions", () => {
     expect(attempts[0]).toHaveAttribute("aria-expanded", "false");
     expect(attempts[1]).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(await screen.findByRole("button", { name: "View code", expanded: false }));
-    expect(screen.queryByText("solution 2")).toBeNull();
+    // the closed attempt folds away, keeping what it showed for when it opens again
+    expect(screen.getByText("solution 2").closest(".disc")).not.toHaveAttribute("data-open");
     expect(await screen.findByText("solution 1")).toBeVisible();
   });
 
@@ -348,17 +349,6 @@ describe("submissions", () => {
     expect(await screen.findByText(/This test has changed since the submission was judged/)).toBeVisible();
     expect(screen.getByText("15")).toBeVisible();
     caseData["2"] = { input: "8 8", expected: "16", output: "15", downloadable: false };
-  });
-
-  it("expands every case at once, asking for each once", async () => {
-    await openHistory([sub("1")]);
-    await userEvent.click(button("Expand all"));
-    expect(await screen.findByText("15")).toBeVisible();
-    expect(opened.sort()).toEqual(["/api/submissions/1/cases/1", "/api/submissions/1/cases/2"]);
-    await userEvent.click(button("Collapse all"));
-    expect(button(/^Sample 1,/)).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(button("Expand all"));
-    expect(opened).toHaveLength(2);
   });
 
   it("shows compiler feedback with no test table", async () => {

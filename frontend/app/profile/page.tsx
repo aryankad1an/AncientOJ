@@ -1,4 +1,4 @@
-import type { Query } from "@/lib/nav";
+import { queryPage, type Query } from "@/lib/nav";
 import { ProfileView } from "@/components/ProfileView";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
@@ -11,8 +11,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const me = await readMe();
   if (me === null) return <SignInFirst next="/profile">Sign in to see your profile.</SignInFirst>;
   if (!me) return <Unreachable />;
-  const blog = (await searchParams).tab === "blog";
-  if (!blog) return <ProfileView profile={me} />;
+  const query = await searchParams;
+  if (query.tab !== "blog") return <ProfileView profile={me} page={queryPage(query)} />;
   const writing = await readWriting(me.username);
   return <ProfileView profile={me} writing={writing ? briefPage(writing) : null} />;
 }

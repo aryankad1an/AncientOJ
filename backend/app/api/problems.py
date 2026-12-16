@@ -6,7 +6,7 @@ from fastapi import APIRouter, Path, Query, Response
 from app.api.deps import Db, Member
 from app.models.schemas import (
     ApprovalIn, CaseData, FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage,
-    SubmissionReport, SubmitIn,
+    SubmissionPages, SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
 from app.services import judging, problems, profiles, submissions
@@ -61,8 +61,8 @@ def submit(form: SubmitIn, db: Db, me: Member) -> SubmissionOut:
 
 
 @router.get("/profiles/{handle}/submissions")
-def history(handle: str, db: Db, before: Before = None) -> SubmissionPage:
-    return submissions.listing(db, profiles.get(db, handle).id, before)
+def history(handle: str, db: Db, page: Annotated[int, Query(ge=1, lt=2**31)] = 1) -> SubmissionPages:
+    return submissions.numbered(db, profiles.get(db, handle).id, page)
 
 
 @router.get("/problems/{code}/submissions")

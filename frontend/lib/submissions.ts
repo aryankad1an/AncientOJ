@@ -1,10 +1,12 @@
 "use client";
 
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { call } from "./api";
 import type { CaseData, Submission, SubmissionReport, SubmissionSummary } from "./judge";
 
 type Page = { items: SubmissionSummary[]; next: string | null };
+/** a numbered page of a profile's submissions */
+type Pages = { items: SubmissionSummary[]; page: number; pages: number; total: number };
 type Part = { source: string; report: SubmissionReport };
 const detailKey = (id: string, part: keyof Part) => ["submission", id, part] as const;
 
@@ -34,12 +36,23 @@ export const caseFileHref = (id: string, n: number, part: "input" | "answer") =>
 
 export type HistoryState = ReturnType<typeof useHistory>;
 
-/** The problem list is always the current member's. Profile lists are public. */
-export function useHistory(handle?: string, problem?: string) {
+/** The `page`th page of somebody's submissions, from 1, the latest first: each page its own request,
+ * the one before staying on screen until the next is there. */
+export function useProfileHistory(handle: string, page: number) {
+  return useQuery({
+    queryKey: ["submissions", handle, "page", page],
+    queryFn: () => call<Pages>("GET", `/profiles/${encodeURIComponent(handle)}/submissions?page=${page}`),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** The current member's submissions to one problem, older ones asked for below them. */
+export function useHistory(handle: string | undefined, problem: string) {
   const client = useQueryClient();
   const key = ["submissions", handle, problem] as const;
-  const path = problem ? "/problems/" + encodeURIComponent(problem)
-    : "/profiles/" + encodeURIComponent(handle ?? "");
+  const path = "/problems/" + encodeURIComponent(problem);
   const query = useInfiniteQuery({
     queryKey: key,
     enabled: !!handle,

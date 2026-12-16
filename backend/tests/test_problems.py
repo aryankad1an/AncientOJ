@@ -321,7 +321,7 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
     assert anon.get(f"/submissions/{got['id']}/cases/4").status_code == 404
     answer = anon.get(f"/submissions/{got['id']}/cases/3/answer")
     assert answer.text == "16"
-    assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1.ans"'
+    assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1-answer.txt"'
 
 
 def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake):
@@ -331,7 +331,7 @@ def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it
     sid = ann.post("/submissions", json=submission()).json()["id"]
     got = anon.get(f"/submissions/{sid}/cases/1/input")
     assert got.text == big
-    assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1.in"'
+    assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1-input.txt"'
     kept = db.get(Submission, int(sid)).report["cases"][0]
     assert "input" not in kept and "expected" not in kept
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "4"),))})
@@ -447,7 +447,7 @@ def test_public_history_follows_the_member_and_keeps_exact_source(seed, ann, ano
                                        "lastName": "", "bio": ""}).status_code == 200
     seed(**{"AOJ-P001": doc("AOJ-P001")})
     history = anon.get("/profiles/renamed/submissions").json()
-    assert history == ann.get("/problems/p001/submissions").json()
+    assert history["items"] == ann.get("/problems/p001/submissions").json()["items"]
     assert history["items"] == [{k: saved[k] for k in ("id", "title", "problem", "at", "language", "verdict")}]
     assert anon.get("/submissions/" + saved["id"]).json() == saved
     assert anon.get(f"/submissions/{saved['id']}/source").json() == body["source"]
@@ -472,7 +472,7 @@ def test_replay_is_distinct_from_another_intentional_submission(seed, ann, fake)
 def test_new_submissions_do_not_shift_the_next_page(seed, ann, fake, monkeypatch):
     monkeypatch.setattr("app.services.submissions.PAGE", 2)
     fake(FakeJudge([], "CE"))
-    path = "/profiles/ann/submissions"
+    path = "/problems/p001/submissions"
     ids = [ann.post("/submissions", json=submission()).json()["id"] for _ in range(3)]
     page = ann.get(path).json()
     assert [r["id"] for r in page["items"]] == ids[:0:-1]
@@ -480,6 +480,18 @@ def test_new_submissions_do_not_shift_the_next_page(seed, ann, fake, monkeypatch
     rest = ann.get(path, params={"before": page["next"]}).json()
     assert [r["id"] for r in rest["items"]] == ids[:1]
     assert rest["next"] is None
+
+
+def test_a_profile_pages_its_submissions_by_number_the_latest_first(seed, ann, anon, fake, monkeypatch):
+    monkeypatch.setattr("app.services.submissions.PAGE", 2)
+    fake(FakeJudge([], "CE"))
+    ids = [ann.post("/submissions", json=submission()).json()["id"] for _ in range(5)]
+    path = "/profiles/ann/submissions"
+    pages = [anon.get(path, params={"page": n}).json() for n in (1, 2, 3)]
+    assert [[r["id"] for r in p["items"]] for p in pages] == [ids[:2:-1], ids[2:0:-1], ids[:1]]
+    assert [(p["page"], p["pages"], p["total"]) for p in pages] == [(1, 3, 5), (2, 3, 5), (3, 3, 5)]
+    assert anon.get(path, params={"page": 9}).json()["page"] == 3
+    assert anon.get(path, params={"page": 0}).status_code == 422
 
 
 def test_practice_and_failed_jobs_never_publish(seed, ann, fake):

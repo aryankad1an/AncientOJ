@@ -417,6 +417,14 @@ class SubmissionPage(Wire):
     next: str | None
 
 
+class SubmissionPages(Wire):
+    """A profile's submissions, a numbered page of them, the latest first."""
+    items: list[SubmissionSummary]
+    page: int
+    pages: int
+    total: int
+
+
 class CaseData(Sparse):
     """One case of a submission, read when it is opened: each part clipped to its start."""
 

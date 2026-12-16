@@ -5,14 +5,15 @@ import hashlib
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, text, tuple_
+from sqlalchemy import func, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unavailable, Unprocessable
 from app.models.schemas import (
-    CaseData, SubmissionOut, SubmissionPage, SubmissionReport, SubmissionSummary, SubmitIn,
+    CaseData, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
+    SubmitIn,
 )
 from app.models.tables import Problem, ProblemTest, Submission
 
@@ -44,6 +45,26 @@ def _sample(case: dict) -> bool:
 def _listed(report: dict) -> dict:
     return {**report, "cases": [{**{k: c[k] for k in LISTED}, "sample": _sample(c)}
                                 for c in report["cases"]]}
+
+
+def _summaries(db: Session, q) -> list[SubmissionSummary]:
+    rows = db.execute(
+        q.add_columns(Submission.id, Problem.code, Problem.title, Submission.at,
+                      Submission.language, Submission.verdict)
+        .join(Problem).order_by(Submission.at.desc(), Submission.id.desc())
+    ).all()
+    return [SubmissionSummary(id=str(r.id), problem=r.code, title=r.title, at=r.at,
+                              language=r.language, verdict=r.verdict) for r in rows]
+
+
+def numbered(db: Session, user_id: int, page: int) -> SubmissionPages:
+    """The `page`th PAGE of somebody's submissions, from 1, the latest first; past the last, the last."""
+    total = db.scalar(select(func.count()).select_from(Submission).where(Submission.user_id == user_id)) or 0
+    pages = max(1, -(-total // PAGE))
+    page = min(page, pages)
+    items = _summaries(db, select().select_from(Submission).where(Submission.user_id == user_id)
+                       .limit(PAGE).offset((page - 1) * PAGE))
+    return SubmissionPages(items=items, page=page, pages=pages, total=total)
 
 
 def listing(db: Session, user_id: int, before: int | None, problem_id: int | None = None) -> SubmissionPage:
@@ -130,7 +151,7 @@ def test_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
                        else "this submission was judged before its tests could be downloaded")
     kind = _sample(c)
     k = sum(_sample(x) == kind for x in cases[:n])
-    name = f"{code}-{'sample' if kind else 'test'}-{k}.{'in' if part == 'input' else 'ans'}"
+    name = f"{code}-{'sample' if kind else 'test'}-{k}-{part}.txt"
     return name, test.input if part == "input" else test.answer
 
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { History, JudgeResults, runSummary } from "./JudgeResults";
+import { JudgeResults, ProblemHistory, runSummary } from "./JudgeResults";
 import { CustomInput } from "./Workbench";
 import { BarLink, CollapseButton, Field, Resizer, Segmented, clampPct } from "./ui";
 import { problemHref, verdictLabel, type FullProblem } from "@/lib/content";
@@ -140,7 +140,7 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, view, se
               {judge.uncertain && !judge.busy && judge.error?.action !== "submit" &&
                 <button className="res__idle" onClick={judge.check}>Check history</button>}
               {(judge.busy !== "submit" || judge.history.items.length > 0) &&
-                <History history={judge.history} reveal={reveal} visible={open && view === "submit"} />}
+                <ProblemHistory history={judge.history} reveal={reveal} visible={open && view === "submit"} />}
             </div>
           </>
         )}

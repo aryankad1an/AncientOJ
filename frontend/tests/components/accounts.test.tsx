@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditProfile } from "@/components/EditProfile";
@@ -374,11 +374,11 @@ describe("a profile", () => {
     reader(null);
     let reads = 0;
     const row = { id: "2", problem: "AOJ-P002", at: "2026-01-01T13:24:11Z", title: "Sum", language: "cpp20", verdict: "CE" };
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url === "/api/profiles/ann/submissions")
-        return Response.json({ items: [row], next: "2" });
-      if (url === "/api/profiles/ann/submissions?before=2")
-        return Response.json({ items: [{ ...row, id: "1", title: "Earlier" }], next: null });
+    const fetched = vi.fn(async (url: string) => {
+      if (url === "/api/profiles/ann/submissions?page=1")
+        return Response.json({ items: [row], page: 1, pages: 2, total: 21 });
+      if (url === "/api/profiles/ann/submissions?page=2")
+        return Response.json({ items: [{ ...row, id: "1", title: "Earlier" }], page: 2, pages: 2, total: 21 });
       if (url === "/api/submissions/2/report")
         return Response.json({ cases: [], message: "unknown x" });
       if (url === "/api/submissions/2/source") {
@@ -386,8 +386,9 @@ describe("a profile", () => {
         return Response.json("x < y");
       }
       throw new Error(url);
-    }));
-    render(<PersonView profile={p} />, { wrapper: cached() });
+    });
+    vi.stubGlobal("fetch", fetched);
+    const { rerender } = render(<PersonView profile={p} />, { wrapper: cached() });
     expect(screen.getByRole("link", { name: "blog entries" })).toHaveAttribute("href", "/profile/ann?tab=blog");
     await userEvent.click(await screen.findByText("Sum"));
     expect(await screen.findByText("unknown x")).toBeVisible();
@@ -400,9 +401,13 @@ describe("a profile", () => {
     await userEvent.click(button("View code"));
     expect(screen.getByText("x < y")).toBeVisible();
     expect(reads).toBe(1);
-    await userEvent.click(button("Older submissions"));
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Pagination" })).getByRole("button", { name: "2" }));
+    expect(router.push).toHaveBeenLastCalledWith("/profile/ann?page=2", { scroll: false });
+    rerender(<PersonView profile={p} page={2} />);
     expect(await screen.findByText("Earlier")).toBeInTheDocument();
-    expect(screen.getByText("x < y")).toBeInTheDocument();
+    expect(screen.queryByText("Sum")).toBeNull();
+    const lists = fetched.mock.calls.map(([url]) => url).filter(url => url.includes("/profiles/"));
+    expect(lists).toEqual(["/api/profiles/ann/submissions?page=1", "/api/profiles/ann/submissions?page=2"]);
   });
 
   it("of your own opens to be edited, and closes again", async () => {

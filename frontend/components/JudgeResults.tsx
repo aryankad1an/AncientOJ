@@ -206,7 +206,6 @@ function SubmissionCases({ row, s, profile }: {
   const ok = passed(s.cases);
   const names = caseNames(s.cases);
   const shown = s.cases.flatMap((c, i) => failedOnly && c.verdict === "AC" ? [] : [i]);
-  const allOpen = shown.length > 0 && shown.every((i) => open.has(i));
   const toggle = (i: number) => setOpen((was) => {
     const next = new Set(was);
     if (!next.delete(i)) next.add(i);
@@ -225,9 +224,6 @@ function SubmissionCases({ row, s, profile }: {
                   {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
                 </button>
               )}
-              <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set([...open, ...shown]))}>
-                {allOpen ? "Collapse all" : "Expand all"}
-              </button>
             </div>
             <Peaks result={s} />
           </>
@@ -266,18 +262,50 @@ function SavedDetail({ row, profile }: { row: SubmissionSummary; profile: boolea
   </FeedEmpty>;
 }
 
-export function History({ history, profile, reveal = 0, visible = true }: {
+/** A list of submissions as far as it has been read, and how to read it again. */
+export type HistoryList = {
+  items: SubmissionSummary[];
+  pending: boolean;
+  /** the list itself couldn't be read */
+  failed: boolean;
+  retry: () => void;
+};
+
+/** The current member's submissions to a problem, each opening onto its report, older ones below. */
+export function ProblemHistory({ history, reveal, visible }: {
   history: HistoryState;
+  reveal: number;
+  visible: boolean;
+}) {
+  const { query, items } = history;
+  return (
+    <History reveal={reveal} visible={visible}
+      list={{ items, pending: query.isPending, failed: query.isError && !query.isFetchNextPageError,
+        retry: () => void query.refetch() }}
+      footer={
+        <FeedMore more={query.hasNextPage} busy={query.isFetchingNextPage}
+          error={query.isFetchNextPageError ? "Couldn’t load older submissions." : null}
+          onMore={() => void query.fetchNextPage()}>
+          {query.isFetchNextPageError ? "Try again" : "Older submissions"}
+        </FeedMore>
+      } />
+  );
+}
+
+/** Submissions, each opening onto its report: the report is asked for when it is first opened. */
+export function History({ list, footer, profile, reveal = 0, visible = true }: {
+  list: HistoryList;
+  /** the way to more of them */
+  footer?: ReactNode;
   profile?: "own" | "other";
   reveal?: number;
   visible?: boolean;
 }) {
-  const { query, items } = history;
+  const { items, failed } = list;
   const latest = items[0]?.id;
   const [selection, select] = useState<{ reveal: number; id: string | null }>();
   const expanded = selection?.reveal === reveal ? selection.id : profile ? null : latest;
-  if (query.isPending) return <Loading label="Loading submissions…" />;
-  const failed = query.isError && !query.isFetchNextPageError;
+  if (list.pending) return <Loading label="Loading submissions…" />;
   if (!items.length && !failed) return (
     <FeedEmpty action={profile && <BarLink href="/problemset">View problemset</BarLink>}>
       {profile === "other" ? "No submissions yet." : "You haven’t submitted a solution yet."}
@@ -285,7 +313,7 @@ export function History({ history, profile, reveal = 0, visible = true }: {
   );
   return (
     <div className={profile ? "res__body profile-history" : "submission-history"}>
-      {failed && <FeedEmpty action={<BarButton onClick={() => void query.refetch()}>Try again</BarButton>}>
+      {failed && <FeedEmpty action={<BarButton onClick={list.retry}>Try again</BarButton>}>
         Couldn’t load submissions.
       </FeedEmpty>}
       <Feed>
@@ -302,16 +330,12 @@ export function History({ history, profile, reveal = 0, visible = true }: {
                 <When iso={s.at} precise />
                 <Chevron />
               </button>
-              {open && visible && <SavedDetail row={s} profile={!!profile} />}
+              <Details open={open && visible}><SavedDetail row={s} profile={!!profile} /></Details>
             </section>
           );
         })}
       </Feed>
-      <FeedMore more={query.hasNextPage} busy={query.isFetchingNextPage}
-        error={query.isFetchNextPageError ? "Couldn’t load older submissions." : null}
-        onMore={() => void query.fetchNextPage()}>
-        {query.isFetchNextPageError ? "Try again" : "Older submissions"}
-      </FeedMore>
+      {footer}
     </div>
   );
 }
