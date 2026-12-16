@@ -10,6 +10,9 @@
                                              mention while trying things out; --off removes them
     python -m app.cli problems [-q]          load the problemset from seed/, again if it is there
     python -m app.cli tests CODE DIR         add DIR's name.in and name.ans pairs to a problem's tests
+    python -m app.cli rejudge [ID ...]       judge submissions again on their problems' tests as they
+                                             are now; with no IDs, those judged before their cases
+                                             kept which test they were
 """
 
 import argparse
@@ -23,7 +26,7 @@ from app.core.db import SessionLocal
 from app.core.errors import Refusal
 from app.core.security import weakness
 from app.models.schemas import Password
-from app.services import accounts, blog, problems, profiles, testers
+from app.services import accounts, blog, judging, problems, profiles, submissions, testers
 
 
 def ask_password(about: list[str]) -> str:
@@ -59,6 +62,7 @@ def main() -> int:
     tests = sub.add_parser("tests")
     tests.add_argument("code")
     tests.add_argument("dir", type=Path)
+    sub.add_parser("rejudge").add_argument("ids", nargs="*", type=int)
     args = parser.parse_args()
 
     with SessionLocal() as db:
@@ -77,6 +81,12 @@ def main() -> int:
                 loaded = problems.load_seed(db)
                 if not args.quiet:
                     print(f"{loaded} problems loaded")
+            elif args.what == "rejudge":
+                ids = args.ids or submissions.unkept(db)
+                for sid in ids:
+                    was, now = judging.rejudge(db, sid)
+                    print(f"{sid}: {was} → {now}" if was != now else f"{sid}: {now}")
+                print(f"{len(ids)} submissions judged again")
             elif args.what == "tests":
                 added = problems.add_tests(db, args.code, args.dir)
                 print(f"{added} tests added to {problems.code_of(args.code)}")

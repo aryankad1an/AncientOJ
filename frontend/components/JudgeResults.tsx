@@ -179,7 +179,9 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
               <BarLink href={caseFileHref(id, n, "answer")} download>download answer</BarLink>
             </div>
           )}
-          {data.data.input === undefined && (
+          {data.data.changed ? (
+            <p className="mono dim">This test has changed since the submission was judged: only what the code printed is kept.</p>
+          ) : data.data.input === undefined && (
             <p className="mono dim">Judged before tests were kept with submissions: only its verdict is known.</p>
           )}
         </>

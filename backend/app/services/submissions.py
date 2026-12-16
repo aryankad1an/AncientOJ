@@ -5,7 +5,7 @@ import hashlib
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -19,6 +19,16 @@ from app.models.tables import Problem, ProblemTest, Submission
 PAGE = 20
 # what a report says of each case; the rest is read a case at a time, as it is opened
 LISTED = ("id", "verdict", "ms", "memoryKb")
+# how much of a test's text a submission shows: enough to see where it went wrong
+SHOWN = 1024
+
+
+def clip(text: str | None) -> str | None:
+    """The start of `text`, cut at a line where it can be, with an ellipsis line if anything is left out."""
+    if text is None or len(text) <= SHOWN:
+        return text
+    cut = text.rfind("\n", 0, SHOWN)
+    return text[: cut if cut > 0 else SHOWN] + "\n…"
 
 
 def digest(input: str, answer: str) -> str:
@@ -65,8 +75,19 @@ def report(db: Session, sid: int) -> SubmissionReport:
     return SubmissionReport(**_listed(data))
 
 
+def unkept(db: Session) -> list[int]:
+    """Submissions judged before each case said which test it was: their tests can't be shown
+    or downloaded until they are judged again."""
+    return list(db.scalars(
+        select(Submission.id).where(text(
+            "exists (select 1 from jsonb_array_elements(submissions.report->'cases') c where not c ? 'digest')"
+        )).order_by(Submission.id)
+    ))
+
+
 def case(db: Session, sid: int, n: int) -> CaseData:
-    """The `n`th case of a submission, from 1, as it was judged."""
+    """The `n`th case of a submission, from 1, as it was judged. A submission keeps what its code
+    printed; the test's input and answer are the problem's, shown while it is still that test."""
     row = db.execute(select(Submission.report["cases"][n - 1], Submission.problem_id)
                      .where(Submission.id == sid)).one_or_none()
     if row is None:
@@ -74,8 +95,13 @@ def case(db: Session, sid: int, n: int) -> CaseData:
     c, problem_id = row
     if c is None:
         raise NotFound("the submission has no such case")
-    return CaseData(input=c.get("input"), expected=c.get("expected"), output=c.get("output"),
-                    message=c.get("message"), downloadable=_judged_on(db, problem_id, c) is not None)
+    test = _judged_on(db, problem_id, c)
+    if test is None:
+        # an older submission kept its samples' text; a test since changed has none to show
+        return CaseData(input=c.get("input"), expected=c.get("expected"), output=c.get("output"),
+                        message=c.get("message"), changed="digest" in c, downloadable=False)
+    return CaseData(input=clip(test.input), expected=clip(test.answer), output=c.get("output"),
+                    message=c.get("message"), downloadable=True)
 
 
 def _judged_on(db: Session, problem_id: int, c: dict) -> ProblemTest | None:

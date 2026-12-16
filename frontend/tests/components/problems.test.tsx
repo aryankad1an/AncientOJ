@@ -341,6 +341,15 @@ describe("submissions", () => {
     expect(screen.queryByRole("link", { name: /download/ })).toBeNull();
   });
 
+  it("says when a case's test has changed since it was judged", async () => {
+    caseData["2"] = { output: "15", downloadable: false, changed: true };
+    await openHistory([sub("1")]);
+    await userEvent.click(button(/^Test 1,/));
+    expect(await screen.findByText(/This test has changed since the submission was judged/)).toBeVisible();
+    expect(screen.getByText("15")).toBeVisible();
+    caseData["2"] = { input: "8 8", expected: "16", output: "15", downloadable: false };
+  });
+
   it("expands every case at once, asking for each once", async () => {
     await openHistory([sub("1")]);
     await userEvent.click(button("Expand all"));

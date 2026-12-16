@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.models.tables import ProblemTest, Submission, User
-from app.services import judging, problems, testgen
+from app.services import judging, problems, submissions, testgen
 
 PEOPLE = {
     "items": [
@@ -239,9 +239,10 @@ class FakeJudge:
 @pytest.fixture
 def fake(monkeypatch):
     monkeypatch.setattr(judging, "POLL_S", 0)
+    real = httpx.Client
 
+    # installed again, the judge is replaced rather than wrapped
     def install(judge: FakeJudge) -> FakeJudge:
-        real = httpx.Client
         monkeypatch.setattr(
             judging.httpx, "Client",
             lambda **kw: real(transport=httpx.MockTransport(judge), **kw),
@@ -315,29 +316,33 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
     assert report["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900, "sample": False}
     assert [c["sample"] for c in report["cases"]] == [True, True, False]
     assert anon.get(f"/submissions/{got['id']}/cases/3").json() == {
-        "input": "8 8", "expected": "16", "output": "out", "message": "stderr: 8 8", "downloadable": True}
+        "input": "8 8", "expected": "16", "output": "out", "message": "stderr: 8 8", "downloadable": True,
+        "changed": False}
     assert anon.get(f"/submissions/{got['id']}/cases/4").status_code == 404
     answer = anon.get(f"/submissions/{got['id']}/cases/3/answer")
     assert answer.text == "16"
     assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1.ans"'
 
 
-def test_a_case_downloads_its_whole_test_only_while_the_problem_still_has_it(seed, ann, anon, fake):
+def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake):
     big = "1 2\n" * judging.SHOWN
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "3"),))})
-    fake(FakeJudge([{"verdict": "AC"}], "AC"))
+    fake(FakeJudge([{"verdict": "AC", "output": "3"}], "AC"))
     sid = ann.post("/submissions", json=submission()).json()["id"]
     got = anon.get(f"/submissions/{sid}/cases/1/input")
     assert got.text == big
     assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1.in"'
+    kept = db.get(Submission, int(sid)).report["cases"][0]
+    assert "input" not in kept and "expected" not in kept
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "4"),))})
-    assert anon.get(f"/submissions/{sid}/cases/1").json()["downloadable"] is False
+    assert anon.get(f"/submissions/{sid}/cases/1").json() == {
+        "output": "3", "downloadable": False, "changed": True}
     changed = anon.get(f"/submissions/{sid}/cases/1/answer")
     assert (changed.status_code, changed.json()["detail"]) == (
         409, "this test has changed since the submission was judged")
 
 
-def test_a_submission_judged_before_cases_were_kept_still_opens(seed, ann, anon, db, fake):
+def test_a_submission_judged_before_cases_were_kept_opens_until_it_is_judged_again(seed, ann, anon, db, fake):
     fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"}], "AC"))
     sid = ann.post("/submissions", json=submission()).json()["id"]
     saved = db.get(Submission, int(sid))
@@ -348,9 +353,17 @@ def test_a_submission_judged_before_cases_were_kept_still_opens(seed, ann, anon,
     db.commit()
     assert [c["sample"] for c in anon.get(f"/submissions/{sid}/report").json()["cases"]] == [True, False]
     assert anon.get(f"/submissions/{sid}/cases/1").json() == {
-        "input": "1 2", "expected": "3", "output": "3", "downloadable": False}
-    assert anon.get(f"/submissions/{sid}/cases/2").json() == {"downloadable": False}
+        "input": "1 2", "expected": "3", "output": "3", "downloadable": False, "changed": False}
+    assert anon.get(f"/submissions/{sid}/cases/2").json() == {"downloadable": False, "changed": False}
     assert anon.get(f"/submissions/{sid}/cases/1/input").status_code == 409
+    assert submissions.unkept(db) == [int(sid)]
+
+    fake(FakeJudge([{"verdict": "AC", "output": "3"}, {"verdict": "WA", "output": "15"}], "WA"))
+    assert judging.rejudge(db, int(sid)) == ("AC", "WA")
+    assert submissions.unkept(db) == []
+    assert anon.get(f"/submissions/{sid}/report").json()["failedOn"] == 2
+    assert anon.get(f"/submissions/{sid}/cases/2").json() == {
+        "input": "2 2", "expected": "4", "output": "15", "downloadable": True, "changed": False}
 
 
 def test_a_long_public_sample_has_a_bounded_preview(seed, ann, fake):

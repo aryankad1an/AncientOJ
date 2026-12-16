@@ -6,15 +6,15 @@ from datetime import datetime, timezone
 import httpx
 
 from app.core.config import settings
-from app.core.errors import Refusal, Unavailable, Unprocessable
+from app.core.errors import NotFound, Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
+from app.models.tables import Problem, Submission
 from app.services import problems, submissions
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CUSTOM = "custom"
 POLL_S = 0.15
-# how much of a test's text a submission shows: enough to see where it went wrong
-SHOWN = 1024
+SHOWN = submissions.SHOWN
 
 
 class JudgeRefused(Refusal):
@@ -95,12 +95,7 @@ def _terms(db, problem_code: str, language: str):
                "checker": checker_of(p)}
 
 
-def _clip(text: str | None) -> str | None:
-    """The start of `text`, cut at a line where it can be, with an ellipsis line if anything is left out."""
-    if text is None or len(text) <= SHOWN:
-        return text
-    cut = text.rfind("\n", 0, SHOWN)
-    return text[: cut if cut > 0 else SHOWN] + "\n…"
+_clip = submissions.clip
 
 
 def _case(c: dict, **shown) -> CaseOut:
@@ -116,12 +111,25 @@ def _preview(value: str | None) -> str | None:
 
 
 def _tested(c: dict, test) -> dict:
-    """A case as its submission keeps it: what the report lists, then what opening it shows,
-    clipped, and which test it was, for a download."""
-    shown = _case(c, input=_clip(test.input), expected=_clip(test.answer),
-                  output=_preview(c.get("output")), message=_preview(c.get("message")))
-    return {**shown.model_dump(by_alias=True), "sample": test.sample,
+    """A case as its submission keeps it: what the report lists, what the program printed, clipped,
+    and which test it was. The test itself stays the problem's, read when the case is opened."""
+    kept = _case(c, output=_preview(c.get("output")), message=_preview(c.get("message")))
+    return {**kept.model_dump(by_alias=True), "sample": test.sample,
             "digest": submissions.digest(test.input, test.answer)}
+
+
+def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict]:
+    """`source` judged on `tests`: its verdict, and the report a submission keeps."""
+    got = judge(
+        {**terms, "source": source,
+         "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
+    )
+    return got["verdict"], {
+        "failedOn": next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
+        "ms": got["ms"], "memoryKb": got["memoryKb"],
+        "cases": [_tested(c, t) for c, t in zip(got["cases"], tests)],
+        "message": _preview(got.get("message")) if got["verdict"] == "CE" else None,
+    }
 
 
 def run(db, form: RunIn) -> RunOut:
@@ -170,14 +178,22 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
     if old is not None:
         return old
     db.commit()
-    got = judge(
-        {**terms, "source": form.source,
-         "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
-    )
-    return submissions.save(
-        db, user_id, form, p, at, got["verdict"],
-        failedOn=next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
-        ms=got["ms"], memoryKb=got["memoryKb"],
-        cases=[_tested(c, t) for c, t in zip(got["cases"], tests)],
-        message=_preview(got.get("message")) if got["verdict"] == "CE" else None,
-    )
+    verdict, report = _judged(terms, form.source, tests)
+    return submissions.save(db, user_id, form, p, at, verdict, **report)
+
+
+def rejudge(db, sid: int) -> tuple[str, str]:
+    """A submission judged again, its code on its problem's tests as they are now, withdrawn or
+    not: its verdict before and after. It keeps its time, language and code."""
+    s = db.get(Submission, sid)
+    if s is None:
+        raise NotFound("there is no such submission")
+    p = db.get(Problem, s.problem_id)
+    tests = problems.tests_of(db, p)
+    if not tests:
+        raise Unprocessable(f"{p.code} has no tests to judge it on")
+    terms = {"language": s.language, "timeMs": p.time_ms, "memoryMb": p.memory_mb, "checker": checker_of(p)}
+    was = s.verdict
+    s.verdict, s.report = _judged(terms, s.source, tests)
+    db.commit()
+    return was, s.verdict

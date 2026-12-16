@@ -426,6 +426,8 @@ class CaseData(Sparse):
     message: str | None = None
     # its test can be downloaded whole, the problem still having it as it was judged
     downloadable: bool
+    # the problem's test has changed since, so only what the code printed is left to show
+    changed: bool = False
 
 
 class SubmissionReport(Wire):

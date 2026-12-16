@@ -46,6 +46,8 @@ export type CaseData = {
   message?: string;
   /** the whole test can be downloaded: the problem still has it as it was judged */
   downloadable: boolean;
+  /** the problem's test has changed since, so only what the code printed is left */
+  changed?: boolean;
 };
 
 export type RunResult = {
