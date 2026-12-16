@@ -76,7 +76,7 @@ fn float(output: &[u8], answer: &[u8], eps: f64) -> bool {
             (None, None) => return true,
             (Some(x), Some(y)) => match (real(x), real(y)) {
                 (Some(x), Some(y)) => {
-                    if (x - y).abs() > eps * y.abs().max(1.0) + 1e-15 {
+                    if (x - y).abs() > eps * y.abs().max(1.0) {
                         return false;
                     }
                 }
@@ -152,6 +152,16 @@ mod tests {
         // relative for large answers: 1e9 with an error of 500 is within 1e-6
         assert!(ok(Float, b"1000000500", b"1e9"));
         assert!(!ok(Float, b"1000002000", b"1e9"));
+    }
+
+    #[test]
+    fn tiny_tolerances_do_not_get_an_extra_absolute_allowance() {
+        let tiny = CheckerSpec { eps: Some(1e-18), ..spec(Float) };
+        assert!(check(&tiny, b"1e-18", b"0"));
+        assert!(!check(&tiny, b"2e-18", b"0"));
+        for bad in ["NaN", "inf", "-Inf", "1e999"] {
+            assert!(!check(&tiny, bad.as_bytes(), b"0"));
+        }
     }
 
     #[test]

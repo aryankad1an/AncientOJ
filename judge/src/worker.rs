@@ -202,7 +202,7 @@ fn run_checker(env: &Env, cdir: &Path, argv: &[String], test: &TestCase, output:
         let _ = fs::remove_file(cdir.join(name));
     }
     let out = out?;
-    Ok(if out.cpu_out || out.wall_out || out.oom {
+    Ok(if out.output_out || out.cpu_out || out.wall_out || out.oom || out.cpu_ms > CHECKER_LIMITS.cpu_ms {
         Compared::Failed("the checker failed: it ran past its limits".into())
     } else {
         match out.exit {

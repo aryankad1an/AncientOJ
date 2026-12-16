@@ -98,6 +98,15 @@ fn a_custom_checker_accepts_rejects_and_fails_by_its_exit_code() {
 }
 
 #[test]
+fn an_over_limit_checker_cannot_accept_a_submission() {
+    let checker = "import os\nos.write(1, b'x' * (2 << 20))";
+    let s = judged(json!({"kind": "custom", "language": "python3", "source": checker}), "444");
+    assert_eq!(s.cases.len(), 3);
+    assert!(s.cases.iter().all(|c| c.verdict == Verdict::RE
+        && c.message.as_deref() == Some("the checker failed: it ran past its limits")));
+}
+
+#[test]
 fn a_checker_that_does_not_compile_judges_nothing() {
     let s = judged(json!({"kind": "custom", "language": "cpp20", "source": "int main( {"}), "444");
     assert!(s.broken && s.verdict.is_none() && s.cases.is_empty());
