@@ -1,14 +1,16 @@
 # backend
 
-FastAPI and Postgres: accounts, the blog, profiles, the problemset and submissions. The browser
-never calls it directly; the Next.js site forwards `/api/*` here. It sends runs and submissions to
-the judge (`JUDGE_URL`), and passes a member's `/labs/*` calls on to the labs service (`LABS_URL`,
-vouching for them with `LABS_KEY`). Publishing a Labs project is its own: it writes the problem.
+FastAPI serves [GraphQL](../docs/graphql.md) at `POST /graphql`. Next.js forwards
+browser requests from `/api/graphql`. The API sends runs and submissions to the
+judge (`JUDGE_URL`) and project requests to Labs (`LABS_URL`), authenticating
+with `LABS_KEY`. Publishing writes the problem to Postgres. Existing HTTP
+routes still serve images, test downloads and clients using the REST API.
 
 It runs as compose's `api` service, and its `migrate` service brings the database up to date
 and loads the starting content before the API starts (see the root README).
 
-    app/api/        routes
+    app/graph/      GraphQL schema, request limits and resolvers
+    app/api/        HTTP routes and shared request handlers
     app/services/   the rules
     app/models/     tables, and what goes over the wire
     app/core/       settings, database, passwords
@@ -50,8 +52,14 @@ a folder inside the container, so mount it there:
 It makes the venv if it is missing (Python 3.12), then runs the tests against a Postgres of their
 own in Docker, thrown away afterwards, and never the site's database.
 
+The suite checks the generated GraphQL operations against the schema. After
+changing the schema or a named query, run the following from `backend/`.
+
+    .venv/bin/python scripts/generate_graphql.py
+    .venv/bin/python scripts/generate_graphql.py --check
     ./test-workflow.sh
 
-runs the API through a real judge and Labs (`tests/judging_workflow.py`): AOJ-P002 judged on every
-test it generates, and a Labs project taken from its first build to a published problem a member
-is judged on. The judge, Labs and the database are made for the run and removed after it.
+The workflow exercises the same operations the site uses against a real judge
+and Labs. It judges AOJ-P002, builds and publishes a Labs project, checks public
+submission history and downloads a judged answer. Docker removes the services
+and their test database after the run.

@@ -42,7 +42,7 @@ vi.mock("@/lib/server", () => {
   };
   return {
     read,
-    readMe: () => read("me"),
+    readViewer: () => read("viewer"),
     readWriting: (handle: string) => read("posts", { author: handle }),
   };
 });
@@ -77,34 +77,38 @@ describe("the blog", () => {
   const blog = (q = {}) => page(Blog({ searchParams: given(q) }));
 
   it("asks for what the address says", async () => {
-    api.said["posts"] = pageOf([]);
+    api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ author: "a.b-c", sort: "top", page: "3" });
-    expect(api.vars.posts).toEqual({ per: 20, page: 3, author: "a.b-c", sort: "top" });
+    expect(api.vars.blogPage).toEqual({ codes: [], per: 20, page: 3, author: "a.b-c", sort: "top" });
   });
 
   it("asks for none of what makes no sense", async () => {
-    api.said["posts"] = pageOf([]);
+    api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ author: "../x&y", sort: "sideways", page: "-1" });
-    expect(api.vars.posts).toEqual({ per: 20, page: 1 });
+    expect(api.vars.blogPage).toEqual({ codes: [], per: 20, page: 1 });
   });
 
   it("finds an entry the address opens, wherever it has moved to", async () => {
     const [here, far] = [post({ code: "AOJ-B030" }), post({ code: "AOJ-B002" })];
-    api.said = { "posts": pageOf([here]), "post:b002": far, "post:b999": null };
+    api.said.blogPage = { ...pageOf([here]), linked: [far] };
     const { type, props } = await blog({ read: ["b030", "b002", "b999", "b777", "nonsense", "../auth"] });
     expect(type).toBe(PostList);
     expect(props.linked).toEqual([far]);
-    expect(api.asked).toHaveLength(4);
+    expect(api.asked).toEqual(["blogPage"]);
+    expect(api.vars.blogPage).toMatchObject({ codes: ["b30", "b2", "b999", "b777"] });
   });
 
   it("shows an entry once, however its number is written", async () => {
     const [here, far] = [post({ code: "AOJ-B030" }), post({ code: "AOJ-B002" })];
-    api.said = { "posts": pageOf([here]), "post:b002": far, "post:b2": far, "post:b30": here };
+    api.said.blogPage = { ...pageOf([here]), linked: [far] };
     expect((await blog({ read: ["b002", "b2", "b002", "b30"] })).props.linked).toEqual([far]);
+    expect(api.vars.blogPage).toMatchObject({ codes: ["b2", "b30"] });
   });
 
   it("sends whole only what the address opens", async () => {
-    api.said["posts"] = pageOf([post({ code: "AOJ-B030" }), post({ code: "AOJ-B029" })], { total: 9 });
+    api.said.blogPage = {
+      ...pageOf([post({ code: "AOJ-B030" }), post({ code: "AOJ-B029" })], { total: 9 }), linked: [],
+    };
     const { props } = await blog({ read: "b030" });
     expect(props.posts).toEqual({
       ...pageOf([]),
@@ -114,9 +118,10 @@ describe("the blog", () => {
   });
 
   it("does not go and look for any number of them", async () => {
-    api.said["posts"] = pageOf([]);
+    api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ read: Array.from({ length: 50 }, (_, i) => `b${i + 1}`) });
-    expect(api.asked).toHaveLength(6);
+    expect(api.asked).toEqual(["blogPage"]);
+    expect(api.vars.blogPage).toMatchObject({ codes: Array.from({ length: 25 }, (_, i) => `b${i + 1}`) });
   });
 
   it("says when nothing answered", async () => {
@@ -128,9 +133,9 @@ describe("the blog", () => {
 describe("a new entry", () => {
   it("is for members", async () => {
     expect((await page(NewEntry())).type).toBe(Unreachable);
-    api.said["me"] = null;
+    api.said["viewer"] = null;
     expect(await page(NewEntry())).toMatchObject({ type: SignInFirst, props: { next: "/blog/new" } });
-    api.said["me"] = profile();
+    api.said["viewer"] = profile();
     expect(await page(NewEntry())).toMatchObject({ type: PostEditor, props: { handle: "ann" } });
   });
 });
@@ -140,19 +145,19 @@ describe("editing an entry", () => {
   const mine = post({ author: "ann" });
 
   it("is for its author", async () => {
-    api.said = { "me": profile(), "post:b029": mine };
+    api.said = { "viewer": profile(), "post:b029": mine };
     expect(await edit()).toMatchObject({ type: PostEditor, props: { handle: "ann", entry: mine } });
     api.said["post:b029"] = post({ author: "bob" });
     await expect(edit()).rejects.toThrow("not found");
   });
 
   it("asks who you are first", async () => {
-    api.said = { "me": null, "post:b029": mine };
+    api.said = { "viewer": null, "post:b029": mine };
     expect(await edit()).toMatchObject({ type: SignInFirst, props: { next: "/blog/b029/edit" } });
   });
 
   it("is not there when the entry is not", async () => {
-    api.said = { "me": profile(), "post:b029": null };
+    api.said = { "viewer": profile(), "post:b029": null };
     await expect(edit()).rejects.toThrow("not found");
   });
 
@@ -162,7 +167,7 @@ describe("editing an entry", () => {
   });
 
   it("says when either does not answer", async () => {
-    api.said = { "me": profile() };
+    api.said = { "viewer": profile() };
     expect((await edit()).type).toBe(Unreachable);
     api.said = { "post:b029": mine };
     expect((await edit()).type).toBe(Unreachable);
@@ -192,39 +197,40 @@ describe("the inbox", () => {
   const thread = (handle: string) => page(Thread({ params: given({ handle }) }));
 
   it("is for members, every page of it", async () => {
-    api.said = { "me": null };
+    api.said = { viewer: null, alerts: null, chats: null };
     for (const made of [Inbox(), Messages(), Thread({ params: given({ handle: "bob" }) })])
       expect((await page(made)).type).toBe(SignInFirst);
     expect((await thread("bob")).props.next).toBe("/inbox/messages/bob");
   });
 
   it("shows your alerts, and your conversations", async () => {
-    api.said = { "me": profile(), "alerts": alerts, "chats": [] };
+    api.said = { alerts, chats: [] };
     expect(await page(Inbox())).toMatchObject({ type: AlertsView, props: { page: alerts } });
     expect(await page(Messages())).toMatchObject({ type: ChatsView, props: { chats: [] } });
+    expect(api.asked).toEqual(["alerts", "chats"]);
   });
 
   it("shows a conversation, asking for the handle and nothing more", async () => {
-    api.said = { "me": profile(), "openChat:bob": chat };
+    api.said = { "viewer": profile(), "openChat:bob": chat };
     expect(await thread("bob")).toMatchObject({ type: ThreadView, props: { page: chat } });
     await thread("a/b");
     expect(api.asked).toContain("openChat:a/b");
   });
 
   it("has no conversation with yourself, whatever the case", async () => {
-    api.said = { "me": profile() };
+    api.said = { "viewer": profile() };
     await expect(thread("ANN")).rejects.toThrow("redirect /inbox/messages");
   });
 
   it("has no conversation with nobody", async () => {
-    api.said = { "me": profile(), "openChat:nobody": null };
+    api.said = { "viewer": profile(), "openChat:nobody": null };
     await expect(thread("nobody")).rejects.toThrow("not found");
   });
 
   it("says when nothing answered", async () => {
     for (const made of [Inbox(), Messages(), Thread({ params: given({ handle: "bob" }) })])
       expect((await page(made)).type).toBe(Unreachable);
-    api.said = { "me": profile() };
+    api.said = { "viewer": profile() };
     for (const made of [Inbox(), Messages(), Thread({ params: given({ handle: "bob" }) })])
       expect((await page(made)).type).toBe(Unreachable);
   });
@@ -241,7 +247,7 @@ describe("somebody's profile", () => {
 
   it("is there for anybody", async () => {
     for (const me of [null, profile()]) {
-      api.said = { "me": me, "profile:bob": bob, "posts": pageOf([]) };
+      api.said = { "viewer": me, "profile:bob": bob, "posts": pageOf([]) };
       expect(await person("bob")).toMatchObject({ type: PersonView, props: { profile: bob } });
     }
   });
@@ -252,12 +258,12 @@ describe("somebody's profile", () => {
   });
 
   it("goes to your own when it is you, whatever the case", async () => {
-    api.said = { "me": profile(), "profile:ANN": profile(), "posts": pageOf([]) };
+    api.said = { "profile:ANN": { ...profile(), isSelf: true } };
     await expect(person("ANN")).rejects.toThrow("redirect /profile");
   });
 
   it("is not there for nobody", async () => {
-    api.said = { "me": null, "profile:nobody": null };
+    api.said = { "viewer": null, "profile:nobody": null };
     await expect(person("nobody")).rejects.toThrow("not found");
   });
 
@@ -269,7 +275,7 @@ describe("somebody's profile", () => {
 
   it("asks about the handle and nothing more", async () => {
     await person("a/b?c");
-    expect(api.asked).toContain("profile:a/b?c");
+    expect(api.asked).toEqual(["profile:a/b?c"]);
   });
 
   it("is named for them", async () =>
@@ -285,7 +291,7 @@ describe.each([
   const show = (next?: string) => page(Page({ searchParams: given({ next }) }));
 
   it("goes on to somewhere on this site", async () => {
-    api.said["me"] = null;
+    api.said["viewer"] = null;
     expect(await show("/blog?read=b029")).toMatchObject({ type: Form, props: { next: "/blog?read=b029" } });
     expect((await show("https://evil.test")).props.next).toBe("/");
     expect((await show("//evil.test")).props.next).toBe("/");
@@ -293,7 +299,7 @@ describe.each([
   });
 
   it("is passed over by somebody already signed in", async () => {
-    api.said["me"] = profile();
+    api.said["viewer"] = profile();
     await expect(show("/blog")).rejects.toThrow("redirect /blog");
     await expect(show("//evil.test")).rejects.toThrow("redirect /");
   });

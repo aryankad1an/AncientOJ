@@ -86,19 +86,19 @@ python3 judge/try.py my.cpp            # one file, against judge/examples/sum
 ## Run the tests
 
 ```bash
-cd frontend && npm test                        # nothing else needs to be running
-cd frontend && npx tsc --noEmit && npm run lint && npm run data:check
+(cd frontend && npm test)                      # nothing else needs to be running
+(cd frontend && npx tsc --noEmit && npm run lint && npm run data:check)
 backend/test.sh                                # against a throwaway Postgres in Docker
 judge/test.sh                                  # in a container with its own cgroups; needs Docker
 labs/test.sh                                   # in a container, against a Postgres of its own
-backend/test-workflow.sh                       # the API through a real Labs and judge, all disposable
+backend/test-workflow.sh                       # GraphQL through a real Labs and judge, all disposable
 ```
 
 ## How the parts fit
 
 ```
 frontend/   Next.js 16 · App Router · TypeScript
-backend/    FastAPI · Postgres — accounts, the blog, profiles, problems, submissions
+backend/    FastAPI · GraphQL · Postgres — accounts, the blog, profiles, problems, submissions
 judge/      Rust · Docker — runs solutions against tests, under time and memory limits
 labs/       Rust · Postgres — Labs' projects: kept, built on the judge, packaged to publish
 docs/       the plan each part was built from: requirements, design, stories
@@ -108,11 +108,34 @@ The blog, profiles, the inbox, the problemset and Labs all work: the API keeps
 their data and the site shows it. Edu and organisations are still under
 construction.
 
-The browser sends [GraphQL](docs/graphql.md) operations to `/api/graphql`.
-Next forwards `/api/*` to the API. Server-rendered pages use the same operations
-at `/graphql`. Images and test downloads have direct URLs. The API
-calls the judge at `JUDGE_URL`, and Labs at `LABS_URL`, vouching for the member
-with `LABS_KEY`. Nobody can reach the judge or Labs from outside.
+### GraphQL
+
+The browser posts queries and mutations to `/api/graphql`. Next forwards them
+to FastAPI at `/graphql`. Server-rendered pages call that endpoint directly.
+Both use the [same client](frontend/lib/graphql/client.ts) and the same session
+cookie. The API calls the judge at `JUDGE_URL` and Labs at `LABS_URL`, vouching
+for the member with `LABS_KEY`.
+
+The [schema](backend/app/graph/schema.graphql) defines what you can ask for.
+Use [named queries](frontend/lib/graphql/queries.graphql) to pick just the
+fields a screen needs. For example, the blog gets its page and up to five
+linked entries in one request. The inbox checks the session as it reads your
+alerts. Images and downloadable tests keep direct URLs. The API returns the
+download links only while the original test is available.
+
+After editing the schema or a query, regenerate the TypeScript documents and
+variable types. Run these commands from the repository root after
+`backend/test.sh` has set up the Python environment.
+
+```bash
+backend/.venv/bin/python backend/scripts/generate_graphql.py
+backend/.venv/bin/python backend/scripts/generate_graphql.py --check
+```
+
+Commit the [generated file](frontend/lib/graphql/documents.ts) with the change.
+The [GraphQL guide](docs/graphql.md) covers requests, errors and limits.
+
+### Judging and publishing
 
 The judge (`judge/`, `docs/judge/`) runs only as a container, because it needs
 Linux cgroups. The API sends it every run and every submission. The judge runs a
@@ -169,10 +192,16 @@ between `$` signs. `frontend/lib/markdown.ts` parses all of them.
 ### Labs
 
 Labs (`/labs`, `frontend/components/labs/`) is where you write a problem. The
-shelf holds your projects and the ones that credit you. A project has seven
-tabs, and Labs saves each edit to the labs service as you type:
+project list includes work you own and work you help write. Search by name,
+filter by publication status or sort by recent edits. Your filters stay in the
+address when you open a project and return to the list.
 
-| Tab | What it holds |
+The section list shows which parts are ready. Select an issue in **Project
+checks** to open the section or test that needs work. Switch between **Edit**
+and **Preview** to see the problem as a reader would. Labs saves as you type
+and offers **retry save** if a request fails.
+
+| Section | What it holds |
 | --- | --- |
 | Overview | title, source (AncientOJ unless set elsewhere first), limits, and the co-authors credited |
 | Statement | statement, input and output format, notes: each in the blog's Markdown editor, maths between `$` signs |
@@ -188,8 +217,10 @@ doesn't have. Everything else runs where the problem will be judged.
 
 The labs service wraps each program in a harness that reads its input. It
 generates the tests on the judge and answers them with the reference solution.
-Then it judges that solution with the checker. Once every test builds, the
-project is ready, and its owner publishes it from its own dialog.
+Then it judges that solution with the checker. While a build runs, Labs polls
+for progress without fetching the test files on each update. When the build
+finishes, it loads the full report. Once all publication checks pass, the
+owner can publish the problem.
 
 A published problem starts unrated and untagged, since setters don't rate their
 own problems. Rating and tagging on the problemset is still to build. Input

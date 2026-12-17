@@ -283,8 +283,9 @@ describe("submissions", () => {
   /** what opening each case of a submission asks the API for, in order */
   let opened: string[] = [];
   const caseData: Record<string, CaseData> = {
-    "1": { input: "1 2", expected: "3", downloadable: true },
-    "2": { input: "8 8", expected: "16", output: "15", downloadable: false },
+    "1": { input: "1 2", expected: "3", downloadable: true,
+      downloads: { input: "/files/in", answer: "/files/answer" } },
+    "2": { input: "8 8", expected: "16", output: "15", downloadable: false, downloads: null },
   };
   const openHistory = async (items: Submission[]) => {
     reader(profile());
@@ -316,7 +317,7 @@ describe("submissions", () => {
     await userEvent.click(sample);
     await screen.findByRole("link", { name: "download input" });
     expect([...container.querySelectorAll(".sheet .cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
-    expect(screen.getByRole("link", { name: "download answer" })).toHaveAttribute("href", "/api/submissions/2/cases/1/answer");
+    expect(screen.getByRole("link", { name: "download answer" })).toHaveAttribute("href", "/files/answer");
     await userEvent.click(button("View code"));
     expect(await screen.findByText("solution 2")).toBeVisible();
     expect(container.querySelectorAll(".sheet .cpane__lines")).toHaveLength(3);
@@ -343,12 +344,12 @@ describe("submissions", () => {
   });
 
   it("says when a case's test has changed since it was judged", async () => {
-    caseData["2"] = { output: "15", downloadable: false, changed: true };
+    caseData["2"] = { output: "15", downloadable: false, downloads: null, changed: true };
     await openHistory([sub("1")]);
     await userEvent.click(button(/^Test 1,/));
     expect(await screen.findByText(/This test has changed since the submission was judged/)).toBeVisible();
     expect(screen.getByText("15")).toBeVisible();
-    caseData["2"] = { input: "8 8", expected: "16", output: "15", downloadable: false };
+    caseData["2"] = { input: "8 8", expected: "16", output: "15", downloadable: false, downloads: null };
   });
 
   it("shows compiler feedback with no test table", async () => {

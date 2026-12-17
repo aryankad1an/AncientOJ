@@ -19,7 +19,10 @@ export class ApiError extends Error {
 /** Bind the schema to the narrower domain types consumed by the UI. */
 export type Result = {
   me: Profile | null;
-  profile: Profile;
+  viewer: Pick<Profile, "username"> | null;
+  profile: Profile & { isSelf: boolean };
+  blogPage: PostPage & { linked: Post[] };
+  buildProgress: Omit<Build, "tests">;
   handleCheck: HandleCheck;
   users: Who[];
   posts: PostPage;

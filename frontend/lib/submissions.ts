@@ -30,10 +30,6 @@ export function useCase(id: string, n: number, enabled: boolean) {
   });
 }
 
-/** Where the whole input or answer of a submission's `n`th case downloads from. */
-export const caseFileHref = (id: string, n: number, part: "input" | "answer") =>
-  `/api/submissions/${id}/cases/${n}/${part}`;
-
 export type HistoryState = ReturnType<typeof useHistory>;
 
 /** The `page`th page of somebody's submissions, from 1, the latest first: each page its own request,

@@ -47,7 +47,16 @@ export async function readBuild(id: string) {
   const request = Symbol();
   requests.set(id, request);
   try {
-    const build = await labs.readBuild(id);
+    const last = held.get(id)?.build;
+    let build: Build;
+    if (last?.state === "running") {
+      const progress = await labs.progress(id);
+      if (requests.get(id) !== request) return;
+      // Keep the last test details visible until the new report is complete.
+      build = progress.state === "running" ? { ...progress, tests: last.tests } : await labs.readBuild(id);
+    } else {
+      build = await labs.readBuild(id);
+    }
     if (requests.get(id) !== request) return;
     hold(id, { build, error: "" });
     follow(id, build);

@@ -8,7 +8,8 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import Response
-from graphql import GraphQLError, build_schema
+from graphql import GraphQLError, build_schema, get_named_type
+from graphql.execution.collect_fields import collect_sub_fields
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,7 @@ from app.api import auth, comments, deps, inbox, posts, problems, profiles, temp
 from app.core.errors import Refusal, Unavailable, Unprocessable
 from app.models import schemas as s
 from app.models.tables import User
-from app.services import labs, publishing
+from app.services import blog, labs, publishing
 
 
 @dataclass
@@ -70,7 +71,11 @@ def history(c, handle, page=1):
 def case(c, id, n):
     if n < 1:
         raise Unprocessable("expected a positive case number")
-    return problems.case(positive(id), n, c.db)
+    sid = positive(id)
+    data = problems.case(sid, n, c.db)
+    base = f"/api/submissions/{sid}/cases/{n}"
+    downloads = {"input": f"{base}/input", "answer": f"{base}/answer"} if data.downloadable else None
+    return {**wire(data), "downloads": downloads}
 
 
 def avatar(c, data):
@@ -89,10 +94,10 @@ def segment(value):
     return value
 
 
-def project(c, method, id=None, suffix="", body=None):
+def project(c, method, id=None, suffix="", body=None, *, query=""):
     path = "projects" + (f"/{segment(id)}" if id is not None else "") + suffix
     content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode() if body is not None else b""
-    status, data, _ = labs.forward(method, path, "", content, "application/json", c.member.id)
+    status, data, _ = labs.forward(method, path, query, content, "application/json", c.member.id)
     if status == 204:
         return True
     try:
@@ -105,6 +110,28 @@ def project(c, method, id=None, suffix="", body=None):
         error.status = status
         raise error
     return result
+
+
+def project_build(c, id, *, info):
+    # Resolve aliases, fragments and @skip/@include before deciding whether Labs needs test files.
+    selected = collect_sub_fields(
+        info.schema, info.fragments, info.variable_values, get_named_type(info.return_type), info.field_nodes
+    )
+    tests = any(node.name.value == "tests" for group in selected.values() for node in group)
+    return project(c, "GET", id, "/build", query="" if tests else "progress=true")
+
+
+def linked(page, info, codes):
+    # Room for the largest page plus the five off-page links.
+    if len(codes) > 100 + 5:
+        raise GraphQLError("too many linked entries", extensions={"status": 422})
+    c = info.context
+    return wire(blog.linked_posts(c.db, c.reader, codes, [p["code"] for p in page["items"]]))
+
+
+def is_self(profile, info):
+    reader = info.context.reader
+    return reader is not None and reader.handle == profile["username"]
 
 
 QUERIES = {
@@ -133,7 +160,7 @@ QUERIES = {
     "submissionCase": case,
     "projects": lambda c: project(c, "GET"),
     "project": lambda c, id: project(c, "GET", id),
-    "projectBuild": lambda c, id: project(c, "GET", id, "/build"),
+    "projectBuild": project_build,
     "projectReadiness": lambda c, id: project(c, "GET", id, "/readiness"),
 }
 
@@ -191,7 +218,10 @@ def resolve(_, info, **kwargs):
     try:
         if any(isinstance(v, str) and "\x00" in v for v in kwargs.values()):
             raise Unprocessable("contains a character that cannot be stored")
-        result = roots[info.field_name](info.context, **kwargs)
+        resolver = roots[info.field_name]
+        if resolver is project_build:
+            kwargs["info"] = info
+        result = resolver(info.context, **kwargs)
     except Refusal as e:
         raise GraphQLError(e.detail, extensions={"status": e.status}) from None
     except ValidationError as e:
@@ -204,6 +234,8 @@ def resolve(_, info, **kwargs):
 
 
 schema = build_schema(Path(__file__).with_name("schema.graphql").read_text())
+schema.get_type("PostPage").fields["linked"].resolve = linked
+schema.get_type("Profile").fields["isSelf"].resolve = is_self
 for root, bindings in ((schema.query_type, QUERIES), (schema.mutation_type, MUTATIONS)):
     if root.fields.keys() != bindings.keys():
         raise RuntimeError(f"Missing or extra {root.name} resolvers: {root.fields.keys() ^ bindings.keys()}")

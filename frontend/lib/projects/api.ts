@@ -85,6 +85,7 @@ export const labs = {
     graph("uploadProjectFile", { id, input: { ...f, data: f.data.slice(f.data.indexOf(",") + 1) } }),
   dropFile: (id: string, file: string) => command("dropProjectFile", { id, file }),
   build: (id: string, tests?: string[]) => graph("buildProject", { id, tests }),
+  progress: (id: string) => graph("buildProgress", { id }),
   readBuild: (id: string) => graph("projectBuild", { id }),
   readiness: (id: string) => graph("projectReadiness", { id }),
   publish: (id: string, doc: DocumentInput) => graph("publishProject", { id, doc }),

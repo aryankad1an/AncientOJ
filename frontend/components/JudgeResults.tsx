@@ -1,6 +1,6 @@
 "use client";
 
-import { caseFileHref, useCase, useSubmission, type HistoryState } from "@/lib/submissions";
+import { useCase, useSubmission, type HistoryState } from "@/lib/submissions";
 import { useState, type ReactNode } from "react";
 import { BarButton, BarLink, CodePane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
@@ -173,10 +173,10 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
       {data.data ? (
         <>
           <CaseDetail c={{ ...c, ...data.data }} />
-          {data.data.downloadable && (
+          {data.data.downloads && (
             <div className="case__files">
-              <BarLink href={caseFileHref(id, n, "input")} download>download input</BarLink>
-              <BarLink href={caseFileHref(id, n, "answer")} download>download answer</BarLink>
+              <BarLink href={data.data.downloads.input} download>download input</BarLink>
+              <BarLink href={data.data.downloads.answer} download>download answer</BarLink>
             </div>
           )}
           {data.data.changed ? (

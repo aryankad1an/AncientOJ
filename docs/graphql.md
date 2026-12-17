@@ -32,6 +32,25 @@ data. Images and full test files keep direct URLs for viewing and downloading.
 Existing REST routes remain available for compatibility. The API calls the
 private judge and Labs services on their existing internal routes.
 
+## Select fields for a screen
+
+The generator creates a default operation for each root field. To select a
+smaller response or supply arguments to a nested field, add an operation in
+[queries.graphql](../frontend/lib/graphql/queries.graphql). Give it a unique
+name and use that name as its root alias. The client reads `data[operationName]`.
+The generator validates fragments and derives variable types from the schema.
+
+- `viewer` returns just the signed-in handle. The public profile's `isSelf`
+  field tells the page when to redirect to the reader's own profile.
+- `blogPage` resolves `linked(codes: …)` in one batch. It skips duplicates,
+  deleted entries and entries already on the page, preserving link order.
+- `buildProgress` selects the build counters, step, state and message.
+  When the selection omits `tests`, Labs skips the test files. The site asks
+  for the complete `projectBuild` report when the build stops.
+- `submissionCase.downloads` contains the input and answer URLs or `null`
+  when the original test is unavailable. The file endpoint checks the test
+  again at download time.
+
 ## Change the schema
 
 1. Edit the schema and bind the root field in

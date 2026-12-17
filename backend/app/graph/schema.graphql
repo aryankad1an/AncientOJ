@@ -73,6 +73,7 @@ input SignInInput { handle: String!, password: String! }
 input PasswordInput { current: String!, new: String! }
 input ProfileInput { username: String!, firstName: String!, lastName: String!, bio: String! }
 type Profile {
+  isSelf: Boolean!
   username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
   avatar: String, bio: String!, archive: String
 }
@@ -90,7 +91,11 @@ input DraftInput { title: String = "", body: String = "" }
 type Draft { title: String!, body: String!, saved: String }
 type Tally { up: Int!, down: Int!, vote: Int! }
 type AuthorCount { handle: String!, count: Int! }
-type PostPage { items: [Post!]!, page: Int!, pages: Int!, total: Int!, authors: [AuthorCount!]! }
+type PostPage {
+  items: [Post!]!, page: Int!, pages: Int!, total: Int!, authors: [AuthorCount!]!
+  """Up to five entries opened by a link that are outside this page, in link order."""
+  linked(codes: [String!]!): [Post!]!
+}
 type Post {
   code: String!, title: String!, author: String!, date: String!, edited: String
   featured: Boolean!, pinned: Boolean!, body: String!, mentions: [String!]!, comments: Int!
@@ -133,7 +138,10 @@ type Case {
   id: ID!, verdict: String!, ms: Int!, memoryKb: Int!, sample: Boolean
   input: String, expected: String, output: String, message: String
 }
+type CaseDownloads { input: String!, answer: String! }
 type CaseData {
+  """Links to the original test files while the judged version still exists."""
+  downloads: CaseDownloads
   input: String, expected: String, output: String, message: String, downloadable: Boolean!, changed: Boolean!
 }
 type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String }

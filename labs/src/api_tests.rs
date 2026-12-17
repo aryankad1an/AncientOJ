@@ -265,3 +265,20 @@ async fn invalid_patches_do_not_change_the_document_or_credits() {
     assert_eq!(Ask::new(&app, BOB).go("GET", &path, None).await.0, StatusCode::NOT_FOUND);
     assert_eq!(ann.go("GET", &path, None).await.1["revision"], 1);
 }
+
+#[tokio::test]
+async fn progress_omits_test_payloads_and_checks_project_access() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "progress").await;
+    let path = format!("/projects/{id}/build");
+    let poll = format!("{path}?progress=true");
+    let ann = Ask::new(&app, ANN);
+    let (status, progress) = ann.go("GET", &poll, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(progress["state"], "idle");
+    assert!(progress.get("tests").is_none());
+    let (_, mut full) = ann.go("GET", &path, None).await;
+    assert_eq!(full.as_object_mut().unwrap().remove("tests"), Some(json!([])));
+    assert_eq!(progress, full);
+    assert_eq!(Ask::new(&app, CAT).go("GET", &poll, None).await.0, StatusCode::NOT_FOUND);
+}

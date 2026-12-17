@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, State};
+use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -423,12 +423,20 @@ fn shown(s: &str) -> String {
     s[..end].to_string()
 }
 
-async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
-    let doc = Doc::from_value(&row.doc);
+async fn build_json(app: &App, row: &ProjectRow, progress_only: bool) -> Answer<Value> {
     let run = store::run(&app.db, &row.id).await?.unwrap_or(store::RunRow {
         state: "idle".into(),
         ..store::RunRow::default()
     });
+    let mut response = json!({
+        "state": run.state, "step": run.step, "done": run.done, "of": run.of,
+        "message": run.message,
+    });
+    // Frequent progress polls need no test files, fingerprints or judge output.
+    if progress_only {
+        return Ok(response);
+    }
+    let doc = Doc::from_value(&row.doc);
     let rows = store::builds(&app.db, &row.id).await?;
     let built = built_map(&doc, &rows);
     let tests: Vec<Value> = rows
@@ -446,10 +454,8 @@ async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
             })
         })
         .collect();
-    Ok(json!({
-        "state": run.state, "step": run.step, "done": run.done, "of": run.of,
-        "message": run.message, "tests": tests,
-    }))
+    response["tests"] = Value::Array(tests);
+    Ok(response)
 }
 
 #[derive(Deserialize, Default)]
@@ -474,12 +480,20 @@ async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<Stri
         return Err(refuse(StatusCode::CONFLICT, "a build is already running"));
     }
     build::spawn(app.db.clone(), app.judge.clone(), id, doc, only);
-    Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row).await?)))
+    Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row, false).await?)))
 }
 
-async fn read_build(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+#[derive(Deserialize)]
+struct BuildOptions {
+    #[serde(default)]
+    progress: bool,
+}
+
+async fn read_build(
+    State(app): State<Shared>, who: Caller, Path(id): Path<String>, Query(options): Query<BuildOptions>,
+) -> Answer<Json<Value>> {
     let (row, _) = access(&app, &id, &who).await?;
-    Ok(Json(build_json(&app, &row).await?))
+    Ok(Json(build_json(&app, &row, options.progress).await?))
 }
 
 async fn issues(app: &App, row: &ProjectRow, rows: &[BuildRow]) -> Answer<Value> {

@@ -324,11 +324,13 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
     assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1-answer.txt"'
 
 
-def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake):
+def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake, gql):
     big = "1 2\n" * judging.SHOWN
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "3"),))})
     fake(FakeJudge([{"verdict": "AC", "output": "3"}], "AC"))
     sid = ann.post("/submissions", json=submission()).json()["id"]
+    links = gql(anon, "submissionCase", id=sid, n=1)["downloads"]
+    assert links == {part: f"/api/submissions/{sid}/cases/1/{part}" for part in ("input", "answer")}
     got = anon.get(f"/submissions/{sid}/cases/1/input")
     assert got.text == big
     assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1-input.txt"'
@@ -337,6 +339,7 @@ def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "4"),))})
     assert anon.get(f"/submissions/{sid}/cases/1").json() == {
         "output": "3", "downloadable": False, "changed": True}
+    assert gql(anon, "submissionCase", id=sid, n=1)["downloads"] is None
     changed = anon.get(f"/submissions/{sid}/cases/1/answer")
     assert (changed.status_code, changed.json()["detail"]) == (
         409, "this test has changed since the submission was judged")

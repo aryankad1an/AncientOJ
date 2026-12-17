@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { ThreadView, chatHref } from "@/components/Inbox";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
-import { read, readMe } from "@/lib/server";
+import { read, readViewer } from "@/lib/server";
 
 type Params = { params: Promise<{ handle: string }> };
 
@@ -15,7 +15,7 @@ export async function generateMetadata(props: Params) {
 /** A conversation with somebody, by their handle. Opening it reads it. */
 export default async function ThreadPage(props: Params) {
   const handle = await handleOf(props);
-  const me = await readMe();
+  const me = await readViewer();
   if (me === null) return <SignInFirst next={chatHref(handle)}>Sign in to see your messages.</SignInFirst>;
   // yourself has no conversation to show
   if (me && me.username.toLowerCase() === handle.toLowerCase()) redirect("/inbox/messages");

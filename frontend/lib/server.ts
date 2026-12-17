@@ -6,7 +6,7 @@ import type { Variables } from "./graphql/documents";
 
 const COOKIE = "aoj_session";
 
-/** Missing is null. Unreachable is undefined. */
+/** Null means signed out for inbox lists or missing for public resources. Undefined means unreachable. */
 export async function read<K extends keyof Variables>(
   name: K,
   variables: Variables[K],
@@ -18,9 +18,10 @@ export async function read<K extends keyof Variables>(
       cookie: session ? `${COOKIE}=${session.value}` : undefined,
     });
   } catch (e) {
-    return e instanceof ApiError && e.status === 404 ? null : undefined;
+    const absent = name === "alerts" || name === "chats" ? 401 : 404;
+    return e instanceof ApiError && e.status === absent ? null : undefined;
   }
 }
 
-export const readMe = () => read("me", {});
+export const readViewer = () => read("viewer", {});
 export const readWriting = (handle: string) => read("posts", { author: handle, per: 10 });

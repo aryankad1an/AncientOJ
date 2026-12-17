@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PersonView } from "@/components/ProfileView";
 import { Unreachable } from "@/components/Unreachable";
 import { briefPage } from "@/lib/brief";
-import { read, readMe, readWriting } from "@/lib/server";
+import { read, readWriting } from "@/lib/server";
 
 type Params = { params: Promise<{ handle: string }> };
 
@@ -16,15 +16,12 @@ export async function generateMetadata(props: Params) {
 /** Anyone's profile, by handle. Your own lives at `/profile`, where it can be edited. */
 export default async function PersonPage(props: Params & { searchParams: Promise<Query> }) {
   const handle = await handleOf(props);
-  const [me, profile] = await Promise.all([
-    readMe(),
-    read("profile", { handle }),
-  ]);
+  const profile = await read("profile", { handle });
   if (profile === null) notFound();
   if (!profile) return <Unreachable />;
   const query = await props.searchParams;
   const blog = query.tab === "blog";
-  if (profile.username === me?.username) {
+  if (profile.isSelf) {
     redirect(blog ? "/profile?tab=blog" : queryPage(query) > 1 ? `/profile?page=${queryPage(query)}` : "/profile");
   }
   if (!blog) return <PersonView profile={profile} page={queryPage(query)} />;

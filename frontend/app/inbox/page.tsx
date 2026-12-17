@@ -1,13 +1,12 @@
 import { AlertsView } from "@/components/Inbox";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
-import { read, readMe } from "@/lib/server";
+import { read } from "@/lib/server";
 
 export const metadata = { title: "Inbox — AncientOJ" };
 
 export default async function InboxPage() {
-  const me = await readMe();
-  if (me === null) return <SignInFirst next="/inbox">Sign in to see your inbox.</SignInFirst>;
-  const page = me && (await read("alerts", {}));
+  const page = await read("alerts", {});
+  if (page === null) return <SignInFirst next="/inbox">Sign in to see your inbox.</SignInFirst>;
   return page ? <AlertsView page={page} /> : <Unreachable />;
 }

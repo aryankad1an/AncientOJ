@@ -1,0 +1,21 @@
+# A session check needs only the signed-in handle.
+query viewer {
+  viewer: me { username }
+}
+
+# Running builds can contain megabytes of output. Read the full report on completion.
+query buildProgress($id: ID!) {
+  buildProgress: projectBuild(id: $id) { state step done of message }
+}
+
+fragment BlogEntry on Post {
+  code title author date edited featured pinned body mentions comments up down vote
+}
+
+query blogPage($author: String, $sort: PostSort, $page: Int!, $per: Int!, $codes: [String!]!) {
+  blogPage: posts(author: $author, sort: $sort, page: $page, per: $per) {
+    items { ...BlogEntry }
+    linked(codes: $codes) { ...BlogEntry }
+    page pages total authors { handle count }
+  }
+}

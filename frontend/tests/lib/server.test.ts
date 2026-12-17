@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { read, readMe, readWriting } from "@/lib/server";
+import { read, readViewer, readWriting } from "@/lib/server";
 
 const jar = vi.hoisted(() => ({ session: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
@@ -57,9 +57,9 @@ describe("read", () => {
 });
 
 it("reads whoever is signed in", async () => {
-  answer(() => Response.json({ data: { me: null } }));
-  expect(await readMe()).toBeNull();
-  expect(JSON.parse(String(asked[0][1].body))).toMatchObject({ operationName: "me" });
+  answer(() => Response.json({ data: { viewer: null } }));
+  expect(await readViewer()).toBeNull();
+  expect(JSON.parse(String(asked[0][1].body))).toMatchObject({ operationName: "viewer" });
 });
 
 it("reads somebody's latest entries", async () => {
@@ -69,4 +69,12 @@ it("reads somebody's latest entries", async () => {
     operationName: "posts",
     variables: { author: "a&per=99", per: 10 },
   });
+});
+
+it.each(["alerts", "chats"] as const)("uses the %s query itself to detect a signed-out reader", async (name) => {
+  answer(() => Response.json({ errors: [{ message: "sign in first", extensions: { status: 401 } }] }));
+  expect(await read(name, {})).toBeNull();
+  expect(asked).toHaveLength(1);
+  answer(() => new Response(null, { status: 503 }));
+  expect(await read(name, {})).toBeUndefined();
 });

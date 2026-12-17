@@ -386,3 +386,22 @@ def test_graphql_project_lifecycle(gql, ann, fake):
     assert json.loads(service.sent[-1].content) == {"tests": ["t1"]}
     assert gql(ann, "projectReadiness", id="p1")["ready"]
     assert gql(ann, "removeProject", id="p2")
+
+
+def test_graphql_build_projection_honours_aliases_fragments_and_directives(ann, fake, gql):
+    progress = {"state": "running", "step": "judge", "done": 2, "of": 3, "message": None}
+    service = fake(FakeLabs(lambda req: httpx.Response(
+        200, json=progress if req.url.query else {**progress, "tests": [{"id": "t1"}]},
+    )))
+    assert gql(ann, "buildProgress", id="p1") == progress
+    assert service.sent[-1].url.query == b"progress=true"
+    query = """
+        query Status($full: Boolean!) {
+            projectBuild(id: "p1") { state ...Details }
+        }
+        fragment Details on Build { cases: tests @include(if: $full) { id } }
+    """
+    for full in (True, False):
+        result = ann.post("/graphql", json={"query": query, "variables": {"full": full}}).json()
+        assert service.sent[-1].url.query == (b"" if full else b"progress=true")
+        assert result["data"]["projectBuild"].get("cases") == ([{"id": "t1"}] if full else None)

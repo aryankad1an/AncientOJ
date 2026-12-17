@@ -101,3 +101,26 @@ def test_transport_validation_and_body_limits(ann):
 
 def test_operator_placement(gql, ann, entry):
     gql(ann, "placePost", code=entry["code"], input={"home": True}, error=403)
+
+
+def test_viewer_and_profile_ownership(gql, anon, ann, bob):
+    assert gql(anon, "viewer") is None
+    assert gql(ann, "viewer") == {"username": "ann"}
+    assert gql(ann, "profile", handle="ANN")["isSelf"]
+    for guest in (anon, bob):
+        profile = gql(guest, "profile", handle="ann")
+        assert not profile["isSelf"] and "operator" not in profile
+
+
+def test_blog_links_are_batched_ordered_and_limited(gql, ann, bob):
+    codes = [gql(ann, "publishPost", input={"title": f"Entry {i}", "body": "Hello"})["code"]
+             for i in range(8)]
+    gql(ann, "deletePost", code=codes[2])
+    gql(bob, "votePost", code=codes[1], value=1)
+    result = gql(bob, "blogPage", page=1, per=1,
+                 codes=["b8", "b2", "b002", codes[0], "b3", "b999", "b4", "b5", "b6", "b7"])
+    assert [item["code"] for item in result["items"]] == [codes[7]]
+    assert [item["code"] for item in result["linked"]] == [codes[i] for i in (1, 0, 3, 4, 5)]
+    assert result["linked"][0]["vote"] == 1
+    assert gql(ann, "blogPage", page=1, per=10, codes=[])["linked"] == []
+    gql(ann, "blogPage", page=1, per=10, codes=["b1"] * 106, error=422)

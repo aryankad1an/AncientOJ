@@ -86,11 +86,14 @@ export type Variables = {
   buildProject: { id: string; tests?: Array<string> };
   publishProject: { id: string; doc: DocumentInput };
   unpublishProject: { id: string };
+  viewer: Record<string, never>;
+  buildProgress: { id: string };
+  blogPage: { author?: string; sort?: "newest" | "oldest" | "top"; page: number; per: number; codes: Array<string> };
 };
 
 export const documents = {
   me: "query me { me { username firstName lastName joined lastVisit avatar bio archive operator } }",
-  profile: "query profile($handle: String!) { profile(handle: $handle) { username firstName lastName joined lastVisit avatar bio archive } }",
+  profile: "query profile($handle: String!) { profile(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive } }",
   handleCheck: "query handleCheck($handle: String!) { handleCheck(handle: $handle) { handle available reason } }",
   users: "query users($q: String) { users(q: $q) { handle firstName lastName avatar } }",
   posts: "query posts($author: String, $featured: Boolean, $sort: PostSort, $page: Int, $per: Int) { posts(author: $author, featured: $featured, sort: $sort, page: $page, per: $per) { items { code title author date edited featured pinned body mentions comments up down vote } page pages total authors { handle count } } }",
@@ -109,7 +112,7 @@ export const documents = {
   submissionByRequest: "query submissionByRequest($requestId: ID!) { submissionByRequest(requestId: $requestId) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output message } message source } }",
   submissionReport: "query submissionReport($id: ID!) { submissionReport(id: $id) { failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output message } message } }",
   submissionSource: "query submissionSource($id: ID!) { submissionSource(id: $id) }",
-  submissionCase: "query submissionCase($id: ID!, $n: Int!) { submissionCase(id: $id, n: $n) { input expected output message downloadable changed } }",
+  submissionCase: "query submissionCase($id: ID!, $n: Int!) { submissionCase(id: $id, n: $n) { downloads { input answer } input expected output message downloadable changed } }",
   projects: "query projects { projects { id name kind created updated title owner role done of published { code approved withdrawn } } }",
   project: "query project($id: ID!) { project(id: $id) { id name kind created updated title owner role done of published { code approved withdrawn } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { id name type bytes w h added url } bounds { id name lo hi note } sums { id over limit } facts { id text } format { id kind names count cols of alphabet } validator { on lang code } solution { lang code } tests { id origin sample input answer expected note lang code } checker { mode builtin eps note lang code } } }",
   projectBuild: "query projectBuild($id: ID!) { projectBuild(id: $id) { state step done of message tests { id stale input inputBytes answer answerBytes output valid fault verdict message ms memoryKb } } }",
@@ -149,4 +152,7 @@ export const documents = {
   buildProject: "mutation buildProject($id: ID!, $tests: [ID!]) { buildProject(id: $id, tests: $tests) { state step done of message tests { id stale input inputBytes answer answerBytes output valid fault verdict message ms memoryKb } } }",
   publishProject: "mutation publishProject($id: ID!, $doc: DocumentInput!) { publishProject(id: $id, doc: $doc) { code title difficulty tags author coauthors org added solved acceptance approved withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output constraints samples { id input output note } notes } }",
   unpublishProject: "mutation unpublishProject($id: ID!) { unpublishProject(id: $id) }",
+  viewer: "query viewer{viewer:me{username}}",
+  buildProgress: "query buildProgress($id:ID!){buildProgress:projectBuild(id:$id){state step done of message}}",
+  blogPage: "fragment BlogEntry on Post{code title author date edited featured pinned body mentions comments up down vote}query blogPage($author:String$sort:PostSort$page:Int!$per:Int!$codes:[String!]!){blogPage:posts(author:$author sort:$sort page:$page per:$per){items{...BlogEntry}linked(codes:$codes){...BlogEntry}page pages total authors{handle count}}}",
 } satisfies Record<keyof Variables, string>;

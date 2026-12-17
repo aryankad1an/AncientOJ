@@ -40,6 +40,7 @@ export type CaseData = {
   message?: string | null;
   /** the whole test can be downloaded: the problem still has it as it was judged */
   downloadable: boolean;
+  downloads: { input: string; answer: string } | null;
   /** the problem's test has changed since, so only what the code printed is left */
   changed?: boolean;
 };

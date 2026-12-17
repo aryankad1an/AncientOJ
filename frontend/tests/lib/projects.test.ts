@@ -223,5 +223,27 @@ it("ignores an older build read and resumes polling after a transient error", as
   expect(hook.result.current.error).toBe("busy");
   await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
   expect(hook.result.current.build.state).toBe("done");
-  expect(sent.map(s => s.operation)).toEqual(["projectBuild", "buildProject", "projectBuild", "projectBuild"]);
+  expect(sent.map(s => s.operation)).toEqual([
+    "projectBuild", "buildProject", "buildProgress", "buildProgress", "projectBuild",
+  ]);
+});
+
+it("polls just the counters until the report is ready and stops after loading it", async () => {
+  let polls = 0;
+  const sent = server(({ operation }) => {
+    if (operation === "buildProject") return json({ state: "running", tests: [{ id: "old" }] });
+    if (operation === "buildProgress") {
+      polls++;
+      return json({ state: polls < 2 ? "running" : "done", done: polls, of: 2 });
+    }
+    return json({ state: "done", tests: [{ id: "new" }] });
+  });
+  await startBuild("p1");
+  const hook = renderHook(() => useBuild("p1"));
+  await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
+  expect(hook.result.current.build.done).toBe(1);
+  expect(hook.result.current.tests.old.id).toBe("old");
+  await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY * 3));
+  expect(hook.result.current.tests.new.id).toBe("new");
+  expect(sent.map(s => s.operation)).toEqual(["buildProject", "buildProgress", "buildProgress", "projectBuild"]);
 });

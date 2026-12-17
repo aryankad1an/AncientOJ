@@ -4,7 +4,7 @@ import re
 import time
 from typing import Literal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -170,6 +170,24 @@ def find_post(db: Session, code: str) -> Post:
     if post is None or post.deleted_at is not None:
         raise NotFound("no such entry")
     return post
+
+
+def linked_posts(db: Session, viewer: User | None, codes: list[str], on_page: list[str]) -> list[PostOut]:
+    """Fetch the off-page entries in one batch, treating b2 and AOJ-B002 as the same link."""
+    if not codes:
+        return []
+    present = {int(m[1]) for code in on_page if (m := CODE.fullmatch(code))}
+    order = {}
+    for index, code in enumerate(codes):
+        match = CODE.fullmatch(code)
+        if match and (pid := int(match[1])) not in present:
+            order.setdefault(pid, index)
+    if not order:
+        return []
+    # Apply the limit after excluding missing and deleted entries.
+    q, *_ = _select_posts(viewer)
+    rows = db.execute(q.where(Post.id.in_(order.keys())).order_by(case(order, value=Post.id)).limit(5))
+    return _posts_out(db, rows)
 
 
 def read_post(db: Session, viewer: User | None, code: str) -> PostOut:
