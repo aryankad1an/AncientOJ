@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ApiError, call, reason } from "./api";
+import { graph } from "./graphql/client";
+import { ApiError, reason } from "./api";
 import { JUDGE, type FullProblem } from "./content";
-import { runCustom, runSamples, submitSolution, type RunResult, type Submission } from "./judge";
+import { runCustom, runSamples, submitSolution, type RunResult } from "./judge";
 import { setMe } from "./session";
 import { useHistory } from "./submissions";
 
@@ -30,7 +31,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
     setBusy("submit");
     setError(undefined);
     try {
-      const saved = await call<Submission>("GET", "/submissions/requests/" + id);
+      const saved = await graph("submissionByRequest", { requestId: id });
       await history.publish(saved);
       setCompleted("submit");
       setUncertain(undefined);

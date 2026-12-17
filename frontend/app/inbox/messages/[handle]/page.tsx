@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 import { ThreadView, chatHref } from "@/components/Inbox";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
-import type { ChatPage } from "@/lib/api";
 import { read, readMe } from "@/lib/server";
 
 type Params = { params: Promise<{ handle: string }> };
@@ -20,7 +19,7 @@ export default async function ThreadPage(props: Params) {
   if (me === null) return <SignInFirst next={chatHref(handle)}>Sign in to see your messages.</SignInFirst>;
   // yourself has no conversation to show
   if (me && me.username.toLowerCase() === handle.toLowerCase()) redirect("/inbox/messages");
-  const page = me && (await read<ChatPage>(`/messages/${encodeURIComponent(handle)}`));
+  const page = me && (await read("openChat", { handle }));
   if (page === null) notFound();
   return page ? <ThreadView page={page} /> : <Unreachable />;
 }

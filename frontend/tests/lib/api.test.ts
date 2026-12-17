@@ -17,61 +17,59 @@ describe("what is asked for", () => {
   const form = { username: "a", firstName: "A", lastName: "", bio: "" };
   const signup = { handle: "h", firstName: "f", lastName: "l", password: "p" };
 
-  it.each<[string, () => Promise<unknown>, string, string, unknown]>([
-    ["me", () => api.me(), "GET", "/auth/me", undefined],
-    ["signIn", () => api.signIn({ handle: "a", password: "p" }), "POST", "/auth/login", { handle: "a", password: "p" }],
-    ["signUp", () => api.signUp(signup), "POST", "/auth/signup", signup],
-    ["signOut", () => api.signOut(), "POST", "/auth/logout", undefined],
-    ["handle", () => api.handle("ann"), "GET", "/auth/handles?handle=ann", undefined],
-    // a handle that does not fit the rule is still sent whole, not as more of the address
-    ["handle", () => api.handle("a&b=c/d"), "GET", "/auth/handles?handle=a%26b%3Dc%2Fd", undefined],
-    [
-      "changePassword",
-      () => api.changePassword({ current: "o", new: "n" }),
-      "PUT",
-      "/auth/password",
-      { current: "o", new: "n" },
-    ],
-    ["saveProfile", () => api.saveProfile(form), "PATCH", "/profile", form],
-    ["dropAvatar", () => api.dropAvatar(), "DELETE", "/profile/avatar", undefined],
-    ["publish", () => api.publish(words), "POST", "/posts", words],
-    ["savePost", () => api.savePost("AOJ-B1", words), "PATCH", "/posts/AOJ-B1", words],
-    ["deletePost", () => api.deletePost("AOJ-B1"), "DELETE", "/posts/AOJ-B1", undefined],
-    ["thread", () => api.thread("AOJ-B1"), "GET", "/posts/AOJ-B1/comments", undefined],
-    ["comment", () => api.comment("AOJ-B1", "hi"), "POST", "/posts/AOJ-B1/comments", { body: "hi" }],
-    ["reply", () => api.comment("AOJ-B1", "hi", "7"), "POST", "/posts/AOJ-B1/comments", { body: "hi", parent: "7" }],
-    ["saveComment", () => api.saveComment("7", "hi"), "PATCH", "/comments/7", { body: "hi" }],
-    ["deleteComment", () => api.deleteComment("7"), "DELETE", "/comments/7", undefined],
-    ["vote", () => api.vote(postPath("AOJ-B1"), -1), "PUT", "/posts/AOJ-B1/vote", { value: -1 }],
-    ["unvote", () => api.vote(commentPath("7"), 0), "PUT", "/comments/7/vote", { value: 0 }],
-  ])("%s", async (_, call, method, path, body) => {
-    const f = answer(200, {});
+  const code = "AOJ-B1";
+  const id = "7";
+  const credentials = { handle: "a", password: "p" };
+  const password = { current: "o", new: "n" };
+
+  it.each<[string, () => Promise<unknown>, unknown]>([
+    ["me", () => api.me(), {}],
+    ["signIn", () => api.signIn(credentials), { input: credentials }],
+    ["signUp", () => api.signUp(signup), { input: signup }],
+    ["signOut", () => api.signOut(), {}],
+    ["handleCheck", () => api.handle("ann"), { handle: "ann" }],
+    ["handleCheck", () => api.handle("a&b=c/d"), { handle: "a&b=c/d" }],
+    ["changePassword", () => api.changePassword(password), { input: password }],
+    ["saveProfile", () => api.saveProfile(form), { input: form }],
+    ["dropAvatar", () => api.dropAvatar(), {}],
+    ["setAvatar", () => api.setAvatar(new File(["x"], "a.png", { type: "image/png" })), { data: "eA==" }],
+    ["publishPost", () => api.publish(words), { input: words }],
+    ["editPost", () => api.savePost(code, words), { code, input: words }],
+    ["deletePost", () => api.deletePost(code), { code }],
+    ["comments", () => api.thread(code), { code }],
+    ["addComment", () => api.comment(code, "hi"), { code, body: "hi" }],
+    ["addComment", () => api.comment(code, "hi", id), { code, body: "hi", parent: id }],
+    ["editComment", () => api.saveComment(id, "hi"), { id, body: "hi" }],
+    ["deleteComment", () => api.deleteComment(id), { id }],
+    ["votePost", () => api.vote(postPath(code), -1), { code, value: -1 }],
+    ["voteComment", () => api.vote(commentPath(id), 0), { id, value: 0 }],
+  ])("%s", async (operationName, call, variables) => {
+    const f = answer(200, { data: { [operationName]: {} } });
     await call();
     const [url, init] = f.mock.calls[0];
-    expect([url, init?.method]).toEqual([`/api${path}`, method]);
-    expect(init?.body === undefined ? undefined : JSON.parse(init.body as string)).toEqual(body);
-    expect(init?.headers).toEqual(body && { "content-type": "application/json" });
-  });
-
-  it("sends a picture as it is", async () => {
-    const f = answer(200, {});
-    const file = new File(["x"], "a.png", { type: "image/png" });
-    await api.setAvatar(file);
-    const [url, init] = f.mock.calls[0];
-    expect([url, init?.method, init?.body]).toEqual(["/api/profile/avatar", "PUT", file]);
-    expect(init?.headers).toBeUndefined();
+    expect([url, init?.method]).toEqual(["/api/graphql", "POST"]);
+    const body = JSON.parse(String(init?.body));
+    expect(body).toMatchObject({ operationName, variables });
+    expect(body.query).toContain(" " + operationName);
+    expect(body.query).not.toContain("a&b=c/d");
+    expect(init?.headers).toEqual({ "content-type": "application/json" });
   });
 });
 
 describe("what comes back", () => {
   it("is the answer", async () => {
-    answer(200, { up: 1, down: 0, vote: 1 });
+    answer(200, { data: { votePost: { up: 1, down: 0, vote: 1 } } });
     expect(await api.vote("/posts/x", 1)).toEqual({ up: 1, down: 0, vote: 1 });
   });
 
-  it("is nothing for a 204", async () => {
-    answer(204);
+  it("is nothing for a successful command", async () => {
+    answer(200, { data: { deletePost: true } });
     expect(await api.deletePost("AOJ-B1")).toBeUndefined();
+  });
+
+  it("uses the GraphQL error even on HTTP 200", async () => {
+    answer(200, { data: null, errors: [{ message: "sign in", extensions: { status: 401 } }] });
+    expect(await failure(api.me())).toMatchObject({ status: 401, message: "sign in" });
   });
 
   it("is the API's own reason when it refuses", async () => {

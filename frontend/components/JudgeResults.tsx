@@ -181,7 +181,7 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
           )}
           {data.data.changed ? (
             <p className="mono dim">This test has changed since the submission was judged: only what the code printed is kept.</p>
-          ) : data.data.input === undefined && (
+          ) : data.data.input == null && (
             <p className="mono dim">Judged before tests were kept with submissions: only its verdict is known.</p>
           )}
         </>

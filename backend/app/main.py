@@ -1,4 +1,4 @@
-"""The API: accounts, the blog, and profiles."""
+"""AncientOJ GraphQL, file downloads and compatibility routes."""
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -7,15 +7,22 @@ from fastapi.responses import JSONResponse
 from app.api import auth, comments, inbox, labs, posts, problems, profiles, templates
 from app.core.config import settings
 from app.core.errors import Refusal
+from app.graph import endpoint
 
 app = FastAPI(title="AncientOJ API", version="0.1.0")
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 
 # the longest entry, with every character escaped, and room to spare
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = endpoint.MAX_BODY
 # a Labs project holds its tests, up to 8 MB, and a picture comes as base64
 MAX_LABS_BODY = 12 * 1024 * 1024
+
+
+def failure(request: Request, status: int, message: str) -> JSONResponse:
+    if request.url.path == "/graphql":
+        return JSONResponse(endpoint.error_body(status, message), status, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"detail": message}, status)
 
 
 @app.middleware("http")
@@ -23,32 +30,37 @@ async def acceptable(request: Request, call_next):
     """Refuses a write that says it came from another site, cookie or not, and any body too long."""
     origin = request.headers.get("origin")
     if request.method not in SAFE and origin and origin not in settings.origins:
-        return JSONResponse({"detail": "that request came from another site"}, 403)
+        return failure(request, 403, "that request came from another site")
     # one sent in pieces does not say how long it will be, and would be read to the end
     if "transfer-encoding" in request.headers:
-        return JSONResponse({"detail": "say how long that is"}, 411)
+        return failure(request, 411, "say how long that is")
     length = request.headers.get("content-length", "0")
-    most = MAX_LABS_BODY if request.url.path.startswith("/labs/") else MAX_BODY
+    graph = request.url.path == "/graphql"
+    if graph and request.method == "POST":
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            return failure(request, 415, "expected application/json")
+    most = MAX_LABS_BODY if request.url.path.startswith("/labs/") or graph else MAX_BODY
     if not length.isdecimal() or int(length) > most:
-        return JSONResponse({"detail": "that is too long"}, 413)
+        return failure(request, 413, "that is too long")
     return await call_next(request)
 
 
 @app.exception_handler(Refusal)
-def refused(_: Request, e: Refusal) -> JSONResponse:
-    return JSONResponse({"detail": e.detail}, e.status)
+def refused(request: Request, e: Refusal) -> JSONResponse:
+    return failure(request, e.status, e.detail)
 
 
 @app.exception_handler(RequestValidationError)
-def invalid(_: Request, e: RequestValidationError) -> JSONResponse:
+def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
     """The first thing wrong, as a sentence a form can show."""
     first = e.errors()[0]
     where = str(first["loc"][-1])
     what = first["msg"].removeprefix("Value error, ")
-    return JSONResponse({"detail": f"{where}: {what}"}, 422)
+    return failure(request, 422, f"{where}: {what}")
 
 
-for module in (auth, posts, comments, profiles, inbox, problems, templates, labs):
+for module in (auth, posts, comments, profiles, inbox, problems, templates, labs, endpoint):
     app.include_router(module.router)
 
 

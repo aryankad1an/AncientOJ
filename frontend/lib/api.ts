@@ -1,61 +1,27 @@
-/** Every call the browser makes to the API. */
+/** Browser operations. Query documents and variables are shared with server rendering. */
 "use client";
 
-import { SITE, type Comment, type FullProblem, type Post, type PostPage, type Profile, type Tally, type Vote } from "./content";
-import { homePath } from "./nav";
+import { SITE, type Vote } from "./content";
+import { ApiError, command, graph } from "./graphql/client";
+import type {
+  PasswordInput,
+  PlacementInput,
+  PostInput,
+  ProfileInput,
+  SignInInput,
+  SignUpInput,
+} from "./graphql/documents";
 
-export class ApiError extends Error {
-  /** `status` is 0 when nothing answered */
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 /** What to tell somebody about a failed call. */
-export const reason = (e: unknown) =>
-  e instanceof ApiError ? e.message : "something went wrong; try again";
+export const reason = (e: unknown) => (e instanceof ApiError ? e.message : "something went wrong; try again");
 
-export async function call<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  /** finish even if the page is closed: a last save on the way out */
-  keepalive = false,
-): Promise<T> {
-  const raw = body instanceof Blob;
-  let res: Response;
-  try {
-    res = await fetch(`/api${path}`, {
-      method,
-      ...(keepalive && { keepalive }),
-      ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
-      headers:
-        body === undefined || raw ? undefined : { "content-type": "application/json" },
-    });
-  } catch {
-    throw new ApiError(0, "could not reach the server; try again");
-  }
-  if (res.status === 204) return undefined as T;
-  // an error page from in front of the API is not JSON
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const said = (data as { detail?: unknown } | null)?.detail;
-    throw new ApiError(
-      res.status,
-      typeof said === "string" ? said : "could not reach the server; try again",
-    );
-  }
-  return data as T;
-}
-
-/** An entry or a comment, as the address its votes go to. */
+/** Stable keys for optimistic vote state. */
 export const postPath = (code: string) => `/posts/${code}`;
 export const commentPath = (id: string) => `/comments/${id}`;
 
-type Words = { title: string; body: string };
+type Words = PostInput;
 
 /** The entry being written, as the account keeps it; `saved` is null when there is none. */
 export type Draft = Words & { saved: string | null };
@@ -86,68 +52,50 @@ export type ChatPage = { peer: Who; items: Message[]; more: boolean };
 /** Whether a handle can be had; `reason` says why not. */
 export type HandleCheck = { handle: string; available: boolean; reason: string | null };
 
+function avatarData(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new ApiError(0, "could not read that image"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export const api = {
-  me: () => call<Profile | null>("GET", "/auth/me"),
-  signIn: (form: { handle: string; password: string }) =>
-    call<Profile>("POST", "/auth/login", form),
-  signUp: (form: {
-    handle: string;
-    firstName: string;
-    lastName: string;
-    password: string;
-  }) => call<Profile>("POST", "/auth/signup", form),
-  signOut: () => call<void>("POST", "/auth/logout"),
-  handle: (handle: string) =>
-    call<HandleCheck>("GET", `/auth/handles?handle=${encodeURIComponent(handle)}`),
-  /** signs out everywhere else; this browser stays signed in */
-  changePassword: (form: { current: string; new: string }) =>
-    call<void>("PUT", "/auth/password", form),
+  me: () => graph("me", {}),
+  signIn: (input: SignInInput) => graph("signIn", { input }),
+  signUp: (input: SignUpInput) => graph("signUp", { input }),
+  signOut: () => command("signOut", {}),
+  handle: (handle: string) => graph("handleCheck", { handle }),
+  changePassword: (input: PasswordInput) => command("changePassword", { input }),
+  saveProfile: (input: ProfileInput) => graph("saveProfile", { input }),
+  setAvatar: async (file: File) => graph("setAvatar", { data: await avatarData(file) }),
+  dropAvatar: () => graph("dropAvatar", {}),
 
-  saveProfile: (form: Pick<Profile, "username" | "firstName" | "lastName" | "bio">) =>
-    call<Profile>("PATCH", "/profile", form),
-  setAvatar: (file: File) => call<Profile>("PUT", "/profile/avatar", file),
-  dropAvatar: () => call<Profile>("DELETE", "/profile/avatar"),
+  post: (code: string) => graph("post", { code }),
+  publish: (input: Words) => graph("publishPost", { input }),
+  savePost: (code: string, input: Words) => graph("editPost", { code, input }),
+  deletePost: (code: string) => command("deletePost", { code }),
+  draft: () => graph("draft", {}),
+  saveDraft: (input: Words, keepalive = false) => graph("saveDraft", { input }, { keepalive }),
+  dropDraft: () => command("dropDraft", {}),
+  approveProblem: (code: string, approved: boolean) => graph("approveProblem", { code, approved }),
+  placePost: (code: string, input: PlacementInput) => graph("placePost", { code, input }),
+  homePage: (page: number) => graph("posts", { featured: true, page, per: SITE.home.perPage }),
 
-  post: (code: string) => call<Post>("GET", postPath(code)),
-  publish: (words: Words) => call<Post>("POST", "/posts", words),
-  savePost: (code: string, words: Words) => call<Post>("PATCH", postPath(code), words),
-  deletePost: (code: string) => call<void>("DELETE", postPath(code)),
-  draft: () => call<Draft>("GET", "/posts/draft"),
-  /** an empty one is dropped; `keepalive` for the save made as the page closes */
-  saveDraft: (words: Words, keepalive = false) =>
-    call<Draft>("PUT", "/posts/draft", words, keepalive),
-  dropDraft: () => call<void>("DELETE", "/posts/draft"),
-  /** an operator's: on the home page or not, pinned or not; pinning puts it there */
-  /** An operator's word on a problem published from Labs. */
-  approveProblem: (code: string, approved: boolean) =>
-    call<FullProblem>("PUT", `/problems/${encodeURIComponent(code)}/approval`, { approved }),
-  placePost: (code: string, place: { home: boolean; pinned: boolean }) =>
-    call<Post>("PUT", `${postPath(code)}/placement`, place),
-  homePage: (page: number) => call<PostPage>("GET", homePath(page, SITE.home.perPage)),
-
-  thread: (code: string) => call<Comment[]>("GET", `${postPath(code)}/comments`),
-  comment: (code: string, body: string, parent?: string) =>
-    call<Comment>("POST", `${postPath(code)}/comments`, { body, parent }),
-  saveComment: (id: string, body: string) => call<Comment>("PATCH", commentPath(id), { body }),
-  deleteComment: (id: string) => call<void>("DELETE", commentPath(id)),
-
-  /** who a half-typed mention could be */
-  users: (prefix: string) => call<Who[]>("GET", `/users?q=${encodeURIComponent(prefix)}`),
-
-  alerts: (before?: string) => call<AlertPage>("GET", `/inbox${before ? `?before=${before}` : ""}`),
-  unread: () => call<Unread>("GET", "/inbox/unread"),
-  /** everything up to this alert is read; anything newer is not */
-  readAlerts: (upTo: string) => call<void>("POST", "/inbox/read", { upTo }),
-  chats: () => call<Chat[]>("GET", "/messages"),
-  /** opening a conversation reads it */
-  chat: (handle: string, before?: string) =>
-    call<ChatPage>(
-      "GET",
-      `/messages/${encodeURIComponent(handle)}${before ? `?before=${before}` : ""}`,
-    ),
-  send: (handle: string, body: string) =>
-    call<Message>("POST", `/messages/${encodeURIComponent(handle)}`, { body }),
-
-  /** `path` is a `postPath` or a `commentPath` */
-  vote: (path: string, value: Vote) => call<Tally>("PUT", `${path}/vote`, { value }),
+  thread: (code: string) => graph("comments", { code }),
+  comment: (code: string, body: string, parent?: string) => graph("addComment", { code, body, parent }),
+  saveComment: (id: string, body: string) => graph("editComment", { id, body }),
+  deleteComment: (id: string) => command("deleteComment", { id }),
+  users: (q: string) => graph("users", { q }),
+  alerts: (before?: string) => graph("alerts", { before }),
+  unread: () => graph("unread", {}),
+  readAlerts: (upTo: string) => command("readAlerts", { upTo }),
+  chats: () => graph("chats", {}),
+  chat: (handle: string, before?: string) => graph("openChat", { handle, before }),
+  send: (handle: string, body: string) => graph("sendMessage", { handle, body }),
+  vote: (path: string, value: Vote) =>
+    path.startsWith("/posts/")
+      ? graph("votePost", { code: path.slice("/posts/".length), value })
+      : graph("voteComment", { id: path.slice("/comments/".length), value }),
 };

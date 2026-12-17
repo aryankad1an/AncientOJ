@@ -88,3 +88,27 @@ def bob(join):
 @pytest.fixture
 def entry(ann):
     return ann.post("/posts", json={"title": "Hello", "body": "First **entry**."}).json()
+
+
+@pytest.fixture(scope="session")
+def gql():
+    """Send the same named operations as the browser."""
+    from app.graph.resolvers import schema
+    from scripts.generate_graphql import operations
+
+    queries = {name: query for name, _, query in operations(schema)}
+
+    def call(client, name, /, *, error=None, **variables):
+        result = client.post("/graphql", json={
+            "query": queries[name], "operationName": name, "variables": variables,
+        })
+        assert result.status_code == 200, result.text
+        body = result.json()
+        if error:
+            first = body["errors"][0]
+            assert first["extensions"]["status"] == error, body
+            return first["message"]
+        assert "errors" not in body, body
+        return body["data"][name]
+
+    return call

@@ -1,19 +1,19 @@
 "use client";
 
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { call } from "./api";
-import type { CaseData, Submission, SubmissionReport, SubmissionSummary } from "./judge";
+import { graph, type Result } from "./graphql/client";
+import type { Submission, SubmissionReport } from "./judge";
 
-type Page = { items: SubmissionSummary[]; next: string | null };
-/** a numbered page of a profile's submissions */
-type Pages = { items: SubmissionSummary[]; page: number; pages: number; total: number };
+type Page = Result["mySubmissions"];
+
 type Part = { source: string; report: SubmissionReport };
 const detailKey = (id: string, part: keyof Part) => ["submission", id, part] as const;
 
 export function useSubmission<K extends keyof Part>(id: string, part: K) {
   return useQuery({
     queryKey: detailKey(id, part),
-    queryFn: () => call<Part[K]>("GET", `/submissions/${id}/${part}`),
+    queryFn: () =>
+      (part === "source" ? graph("submissionSource", { id }) : graph("submissionReport", { id })) as Promise<Part[K]>,
     staleTime: Infinity,
     retry: false,
   });
@@ -23,7 +23,7 @@ export function useSubmission<K extends keyof Part>(id: string, part: K) {
 export function useCase(id: string, n: number, enabled: boolean) {
   return useQuery({
     queryKey: ["submission", id, "case", n],
-    queryFn: () => call<CaseData>("GET", `/submissions/${id}/cases/${n}`),
+    queryFn: () => graph("submissionCase", { id, n }),
     enabled,
     staleTime: Infinity,
     retry: false,
@@ -41,7 +41,7 @@ export type HistoryState = ReturnType<typeof useHistory>;
 export function useProfileHistory(handle: string, page: number) {
   return useQuery({
     queryKey: ["submissions", handle, "page", page],
-    queryFn: () => call<Pages>("GET", `/profiles/${encodeURIComponent(handle)}/submissions?page=${page}`),
+    queryFn: () => graph("profileSubmissions", { handle, page }),
     placeholderData: keepPreviousData,
     staleTime: 0,
     retry: false,
@@ -52,13 +52,11 @@ export function useProfileHistory(handle: string, page: number) {
 export function useHistory(handle: string | undefined, problem: string) {
   const client = useQueryClient();
   const key = ["submissions", handle, problem] as const;
-  const path = "/problems/" + encodeURIComponent(problem);
   const query = useInfiniteQuery({
     queryKey: key,
     enabled: !!handle,
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => call<Page>("GET", path + "/submissions" +
-      (pageParam ? "?before=" + encodeURIComponent(pageParam) : "")),
+    queryFn: ({ pageParam }) => graph("mySubmissions", { code: problem, before: pageParam ?? undefined }),
     getNextPageParam: page => page.next,
     staleTime: 0,
     retry: false,

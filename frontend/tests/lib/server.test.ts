@@ -4,8 +4,7 @@ import { read, readMe, readWriting } from "@/lib/server";
 const jar = vi.hoisted(() => ({ session: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (name: string) =>
-      name === "aoj_session" && jar.session ? { name, value: jar.session } : undefined,
+    get: (name: string) => (name === "aoj_session" && jar.session ? { name, value: jar.session } : undefined),
   }),
 }));
 
@@ -24,43 +23,50 @@ beforeEach(() => {
 
 describe("read", () => {
   it("asks the API, never a cache, as nobody", async () => {
-    answer(() => Response.json({ a: 1 }));
-    expect(await read("/posts?per=2")).toEqual({ a: 1 });
-    expect(asked[0][0]).toBe("http://127.0.0.1:8000/posts?per=2");
-    expect(asked[0][1]).toEqual({ cache: "no-store", headers: {} });
+    answer(() => Response.json({ data: { posts: { a: 1 } } }));
+    expect(await read("posts", { per: 2 })).toEqual({ a: 1 });
+    expect(asked[0][0]).toBe("http://127.0.0.1:8000/graphql");
+    expect(asked[0][1]).toMatchObject({
+      cache: "no-store",
+      method: "POST",
+      headers: { "content-type": "application/json" },
+    });
   });
 
   it("asks as whoever wants the page, and passes on that cookie alone", async () => {
     jar.session = "token";
-    answer(() => Response.json({}));
-    await read("/auth/me");
-    expect(asked[0][1].headers).toEqual({ cookie: "aoj_session=token" });
+    answer(() => Response.json({ data: { me: null, posts: {} } }));
+    await read("me", {});
+    expect(asked[0][1].headers).toEqual({ "content-type": "application/json", cookie: "aoj_session=token" });
   });
 
   it("tells nothing there from nothing answering", async () => {
-    answer(() => Response.json({ detail: "no such entry" }, { status: 404 }));
-    expect(await read("/x")).toBeNull();
+    answer(() => Response.json({ errors: [{ message: "no such entry", extensions: { status: 404 } }] }));
+    expect(await read("post", { code: "x" })).toBeNull();
     for (const status of [400, 422, 500, 503]) {
       answer(() => new Response("", { status }));
-      expect(await read("/x")).toBeUndefined();
+      expect(await read("post", { code: "x" })).toBeUndefined();
     }
     answer(() => {
       throw new TypeError("fetch failed");
     });
-    expect(await read("/x")).toBeUndefined();
+    expect(await read("post", { code: "x" })).toBeUndefined();
     answer(() => new Response("<html>"));
-    expect(await read("/x")).toBeUndefined();
+    expect(await read("post", { code: "x" })).toBeUndefined();
   });
 });
 
 it("reads whoever is signed in", async () => {
-  answer(() => Response.json(null));
+  answer(() => Response.json({ data: { me: null } }));
   expect(await readMe()).toBeNull();
-  expect(asked[0][0]).toMatch(/\/auth\/me$/);
+  expect(JSON.parse(String(asked[0][1].body))).toMatchObject({ operationName: "me" });
 });
 
 it("reads somebody's latest entries", async () => {
-  answer(() => Response.json({}));
+  answer(() => Response.json({ data: { me: null, posts: {} } }));
   await readWriting("a&per=99");
-  expect(asked[0][0]).toMatch(/\/posts\?author=a%26per%3D99&per=10$/);
+  expect(JSON.parse(String(asked[0][1].body))).toMatchObject({
+    operationName: "posts",
+    variables: { author: "a&per=99", per: 10 },
+  });
 });

@@ -1,28 +1,26 @@
-/** Reading the API while a page is built, on behalf of whoever asked for the page. */
+/** GraphQL for server-rendered pages. Only forward the viewer's session cookie. */
 import { cookies } from "next/headers";
 import { API_ORIGIN } from "./origin";
-import type { PostPage, Profile } from "./content";
+import { ApiError, graph, type Result } from "./graphql/client";
+import type { Variables } from "./graphql/documents";
 
 const COOKIE = "aoj_session";
 
-/** What came back: the thing, `null` where there is no such thing, or `undefined` if nothing answered. */
-export async function read<T>(path: string): Promise<T | null | undefined> {
+/** Missing is null. Unreachable is undefined. */
+export async function read<K extends keyof Variables>(
+  name: K,
+  variables: Variables[K],
+): Promise<Result[K] | null | undefined> {
   const session = (await cookies()).get(COOKIE);
   try {
-    const res = await fetch(`${API_ORIGIN}${path}`, {
-      cache: "no-store",
-      headers: session ? { cookie: `${COOKIE}=${session.value}` } : {},
+    return await graph(name, variables, {
+      origin: API_ORIGIN,
+      cookie: session ? `${COOKIE}=${session.value}` : undefined,
     });
-    if (res.status === 404) return null;
-    return res.ok ? ((await res.json()) as T) : undefined;
-  } catch {
-    return undefined;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 404 ? null : undefined;
   }
 }
 
-/** Whoever is signed in, if anyone. */
-export const readMe = () => read<Profile>("/auth/me");
-
-/** Somebody's latest entries. */
-export const readWriting = (handle: string) =>
-  read<PostPage>(`/posts?author=${encodeURIComponent(handle)}&per=10`);
+export const readMe = () => read("me", {});
+export const readWriting = (handle: string) => read("posts", { author: handle, per: 10 });

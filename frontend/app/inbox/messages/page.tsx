@@ -1,7 +1,6 @@
 import { ChatsView } from "@/components/Inbox";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
-import type { Chat } from "@/lib/api";
 import { read, readMe } from "@/lib/server";
 
 export const metadata = { title: "Messages — AncientOJ" };
@@ -11,6 +10,6 @@ export default async function MessagesPage() {
   if (me === null) {
     return <SignInFirst next="/inbox/messages">Sign in to see your messages.</SignInFirst>;
   }
-  const chats = me && (await read<Chat[]>("/messages"));
+  const chats = me && (await read("chats", {}));
   return chats ? <ChatsView chats={chats} /> : <Unreachable />;
 }

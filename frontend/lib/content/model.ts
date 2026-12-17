@@ -122,7 +122,7 @@ export type Sample = {
   id: string;
   input: string;
   output: string;
-  note?: string;
+  note?: string | null;
 };
 
 /** How a submitted answer is compared with the expected one. */
@@ -136,7 +136,7 @@ export type Checker =
 
 /**
  * Everything the list row does not carry. Its own file because a real API serves
- * it separately: `GET /problems` and `GET /problems/{code}`.
+ * it separately with the `problems` and `problem` queries.
  */
 export type ProblemStatement = {
   code: string;
@@ -150,7 +150,7 @@ export type ProblemStatement = {
   /** one line each, rendered as mono — they are notation, not prose */
   constraints: string[];
   samples: Sample[];
-  notes?: Block[];
+  notes?: Block[] | null;
 };
 
 /** A problem with its statement attached, i.e. what the problem page needs. */

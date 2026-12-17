@@ -1,3 +1,4 @@
+import { graphFetch, type Request } from "../graph";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,16 +16,16 @@ import { cached, later, profile, reader } from "../things";
 function templateServer(kept: Template[] = []) {
   const server = { kept: [...kept] };
   let next = kept.length + 1;
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/submissions")) return Response.json({ items: [], next: null });
-    if (url === "/api/templates" && init?.method === "POST") {
-      const made = { id: String(next++), ...JSON.parse(String(init.body)) };
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name, variables }) => {
+    if (name === "mySubmissions") return Response.json({ items: [], next: null });
+    if (name === "addTemplate") {
+      const made = { id: String(next++), ...variables.input };
       server.kept.push(made);
       return Response.json(made, { status: 201 });
     }
-    if (url === "/api/templates") return Response.json(server.kept);
-    if (url.startsWith("/api/templates/") && init?.method === "DELETE") {
-      server.kept = server.kept.filter((t) => t.id !== url.split("/").pop());
+    if (name === "templates") return Response.json(server.kept);
+    if (name === "removeTemplate") {
+      server.kept = server.kept.filter((t) => t.id !== variables.id);
       return new Response(null, { status: 204 });
     }
     return Response.json(null);
@@ -159,28 +160,28 @@ describe("the workbench", () => {
   });
 
   it("offers somebody signed out the starter and a way to sign in, and asks the API nothing", async () => {
-    const fetch = vi.fn<(url: string) => Promise<Response>>(async () => Response.json(null));
-    vi.stubGlobal("fetch", fetch);
+    const fetch = vi.fn<(r: Request) => Promise<Response>>(async () => Response.json(null));
+    vi.stubGlobal("fetch", graphFetch(fetch));
     reader(null);
     show();
     await userEvent.click(screen.getByRole("button", { name: "templates" }));
     expect(screen.getByRole("button", { name: "Starter" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Template name")).toBeNull();
-    expect(fetch.mock.calls.map(([url]) => String(url))).not.toContain("/api/templates");
+    expect(fetch.mock.calls.map(([r]) => r.operationName)).not.toContain("templates");
   });
 
   it("keeps a public verdict separate from subsequent private runs and the edited draft", async () => {
     const saved = sub("1", { verdict: "AC", failedOn: null, cases: [] });
     let submitted = false;
     reader(profile());
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-      if (url === "/api/submissions") {
+    vi.stubGlobal("fetch", graphFetch(async ({ operationName: name, variables }) => {
+      if (name === "submit") {
         submitted = true;
         return Response.json(saved);
       }
-      if (url === "/api/run") {
-        const { cases } = JSON.parse(String(init.body));
+      if (name === "run") {
+        const { cases } = variables.input;
         const custom = cases[0].id === "custom";
         const verdict = custom ? "RE" : "AC";
         return Response.json({ id: "r", verdict, cases: [{ ...cases[0], verdict, ms: 1, memoryKb: 2, output: "4" }] });
@@ -223,9 +224,9 @@ describe("the workbench", () => {
 
   it("restores practice feedback when a failed submission is dismissed", async () => {
     reader(profile());
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url === "/api/run") return Response.json({ id: "J1", verdict: "AC", cases: [sub("1").cases[0]] });
-      if (url === "/api/submissions") return Response.json({ detail: "judge unavailable" }, { status: 503 });
+    vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+      if (name === "run") return Response.json({ id: "J1", verdict: "AC", cases: [sub("1").cases[0]] });
+      if (name === "submit") return Response.json({ detail: "judge unavailable" }, { status: 503 });
       return Response.json({ items: [], next: null });
     }));
     show();
@@ -288,15 +289,14 @@ describe("submissions", () => {
   const openHistory = async (items: Submission[]) => {
     reader(profile());
     opened = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.endsWith("/submissions")) return Response.json({ items, next: null });
-      const asked = url.match(/\/submissions\/(\w+)\/cases\/(\d+)$/);
-      if (asked) {
-        opened.push(url);
-        return Response.json(caseData[asked[2]]);
+    vi.stubGlobal("fetch", graphFetch(async ({ operationName: name, variables }) => {
+      if (name === "mySubmissions") return Response.json({ items, next: null });
+      if (name === "submissionCase") {
+        opened.push(variables.id + "/" + variables.n);
+        return Response.json(caseData[String(variables.n)]);
       }
-      const item = items.find(s => url.includes("/" + s.id + "/"));
-      return Response.json(url.endsWith("/source") ? item?.source : item);
+      const item = items.find(s => "id" in variables && variables.id === s.id);
+      return Response.json(name === "submissionSource" ? item?.source : item);
     }));
     const rendered = show();
     await userEvent.click(button("hide editor"));
@@ -338,7 +338,7 @@ describe("submissions", () => {
     expect(rows[0]).toHaveTextContent(/^Test 1.*WA.*5 ms.*900 KB/);
     await userEvent.click(button(/^Test 1,/));
     expect(await screen.findByText("15")).toBeVisible();
-    expect(opened).toEqual(["/api/submissions/1/cases/2"]);
+    expect(opened).toEqual(["1/2"]);
     expect(screen.queryByRole("link", { name: /download/ })).toBeNull();
   });
 
@@ -361,8 +361,8 @@ describe("submissions", () => {
 it("opens the requested view immediately and respects collapse and account changes mid-run", async () => {
   reader(profile());
   const pending = later<Response>();
-  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-    url === "/api/run" ? pending.promise : Response.json({ items: [], next: null })));
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    name === "run" ? pending.promise : Response.json({ items: [], next: null })));
   show();
   await userEvent.click(button(/Results/));
   await userEvent.click(button("submissions"));
@@ -381,12 +381,12 @@ it("recovers a lost submit response by checking the same request without resubmi
   const posted: string[] = [];
   let lookup = 0;
   reader(profile());
-  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
-    if (url === "/api/submissions") {
-      posted.push(JSON.parse(String(options.body)).requestId);
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name, variables }) => {
+    if (name === "submit") {
+      posted.push(variables.input.requestId ?? "");
       throw new TypeError("connection closed");
     }
-    if (url === "/api/submissions/requests/" + posted[0]) {
+    if (name === "submissionByRequest" && variables.requestId === posted[0]) {
       if (!lookup++) throw new TypeError("offline");
       return Response.json(saved);
     }
@@ -405,8 +405,8 @@ it("recovers a lost submit response by checking the same request without resubmi
 it("keeps results collapsed when a pending attempt finishes and restores the chosen height", async () => {
   reader(profile());
   const pending = later<Response>();
-  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
-    url === "/api/run" ? pending.promise : Response.json({ items: [], next: null })));
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    name === "run" ? pending.promise : Response.json({ items: [], next: null })));
   show();
   await userEvent.click(button("Run samples"));
   const separator = screen.getByRole("separator", { name: "Resize results" });
@@ -427,8 +427,8 @@ it("keeps results collapsed when a pending attempt finishes and restores the cho
 it("keeps a previous sample accessible after a custom run and switches back without rerunning", async () => {
   reader(profile());
   let requests = 0;
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url !== "/api/run") return Response.json({ items: [], next: null });
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+    if (name !== "run") return Response.json({ items: [], next: null });
     const sample = !requests++;
     return Response.json(sample
       ? { id: "1", verdict: "WA", cases: [{ ...sub("1").cases[0], verdict: "WA", output: "0" }] }
@@ -451,11 +451,11 @@ it("retries history, test report and source independently without losing results
   reader(profile());
   const row = sub("92");
   const calls: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    calls.push(url);
-    if (calls.filter(path => path === url).length === 1) return Response.json({}, { status: 503 });
-    if (url.endsWith("/source")) return Response.json(row.source);
-    return Response.json(url.endsWith("/report") ? row : { items: [row], next: null });
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+    calls.push(name);
+    if (calls.filter(path => path === name).length === 1) return Response.json({}, { status: 503 });
+    if (name === "submissionSource") return Response.json(row.source);
+    return Response.json(name === "submissionReport" ? row : { items: [row], next: null });
   }));
   show();
   await userEvent.click(button(/Results/));
@@ -469,8 +469,8 @@ it("retries history, test report and source independently without losing results
   expect(button(/^Sample 1,/)).toBeVisible();
   await userEvent.click(await retry());
   expect(await screen.findByText(row.source)).toBeVisible();
-  const list = "/api/problems/AOJ-P001/submissions";
-  const detail = "/api/submissions/92/report";
-  const source = "/api/submissions/92/source";
+  const list = "mySubmissions";
+  const detail = "submissionReport";
+  const source = "submissionSource";
   expect(calls).toEqual([list, list, detail, detail, source, source]);
 });

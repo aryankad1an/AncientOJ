@@ -2,7 +2,6 @@ import { queryPage, type Query } from "@/lib/nav";
 import { notFound, redirect } from "next/navigation";
 import { PersonView } from "@/components/ProfileView";
 import { Unreachable } from "@/components/Unreachable";
-import type { Profile } from "@/lib/content";
 import { briefPage } from "@/lib/brief";
 import { read, readMe, readWriting } from "@/lib/server";
 
@@ -19,7 +18,7 @@ export default async function PersonPage(props: Params & { searchParams: Promise
   const handle = await handleOf(props);
   const [me, profile] = await Promise.all([
     readMe(),
-    read<Profile>(`/profiles/${encodeURIComponent(handle)}`),
+    read("profile", { handle }),
   ]);
   if (profile === null) notFound();
   if (!profile) return <Unreachable />;

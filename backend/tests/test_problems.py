@@ -557,3 +557,22 @@ def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monk
     assert all(r.status_code == 200 for r in responses)
     assert len({r.json()["id"] for r in responses}) == 1
     assert db.scalar(select(func.count()).select_from(Submission)) == 1
+
+
+def test_graphql_judging(seed, ann, bob, gql, fake):
+    fake(FakeJudge([{"verdict": "AC"}, {"verdict": "AC"}], "AC"))
+    assert len(gql(ann, "problems")) == 3
+    assert gql(ann, "problem", code="p001")["samples"][0]["input"] == "1 2"
+    body = run_body(("1", "", ""), ("2", "", ""))
+    assert gql(ann, "run", input=body)["verdict"] == "AC"
+    del body["cases"]
+    key = str(uuid4())
+    row = gql(ann, "submit", input={**body, "requestId": key})
+    sid = row["id"]
+    assert row == gql(ann, "submissionByRequest", requestId=key) == gql(ann, "submission", id=sid)
+    gql(bob, "submissionByRequest", requestId=key, error=404)
+    assert gql(ann, "submissionSource", id=sid) == SRC
+    assert gql(ann, "submissionCase", id=sid, n=1)["input"] == "1 2"
+    assert gql(ann, "submissionReport", id=sid)["cases"] == row["cases"]
+    assert gql(ann, "mySubmissions", code="p001")["items"][0]["id"] == sid
+    assert gql(bob, "profileSubmissions", handle="ann")["total"] == 1

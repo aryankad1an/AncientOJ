@@ -1,9 +1,8 @@
 /** Labs over the API: every call the project pages make, and what each answers. */
 "use client";
 
-import { call } from "../api";
-import type { Problem } from "../content";
-import type { ProjectFile } from "../files";
+import { graph, command } from "../graphql/client";
+import type { DocumentInput } from "../graphql/documents";
 import type { Project, ProjectKind } from "./model";
 
 /**
@@ -75,28 +74,19 @@ export type Upload = { name: string; type: string; w: number; h: number; data: s
 /** A patch is the project's own keys, any of them. */
 export type Patch = Partial<Omit<Project, "id" | "created" | "updated" | "files">>;
 
-const at = (id: string) => `/labs/projects/${encodeURIComponent(id)}`;
-
 export const labs = {
-  list: () => call<Summary[]>("GET", "/labs/projects"),
-  create: (name: string, kind: ProjectKind) => call<Stored>("POST", "/labs/projects", { name, kind }),
-  read: (id: string) => call<Stored>("GET", at(id)),
-  patch: (id: string, patch: Patch, keepalive = false) =>
-    call<{ revision: number; updated: string }>("PATCH", at(id), patch, keepalive),
-  duplicate: (id: string) => call<Stored>("POST", `${at(id)}/duplicate`),
-  remove: (id: string) => call<void>("DELETE", at(id)),
-
-  /** the data URL's base64 is what is sent */
+  list: () => graph("projects", {}),
+  create: (name: string, kind: ProjectKind) => graph("createProject", { name, kind }),
+  read: (id: string) => graph("project", { id }),
+  patch: (id: string, patch: Patch, keepalive = false) => graph("patchProject", { id, patch }, { keepalive }),
+  duplicate: (id: string) => graph("duplicateProject", { id }),
+  remove: (id: string) => command("removeProject", { id }),
   upload: (id: string, f: Upload) =>
-    call<ProjectFile>("POST", `${at(id)}/files`, { ...f, data: f.data.slice(f.data.indexOf(",") + 1) }),
-  dropFile: (id: string, file: string) =>
-    call<void>("DELETE", `${at(id)}/files/${encodeURIComponent(file)}`),
-
-  build: (id: string, tests?: string[]) => call<Build>("POST", `${at(id)}/build`, tests ? { tests } : {}),
-  readBuild: (id: string) => call<Build>("GET", `${at(id)}/build`),
-  readiness: (id: string) => call<Readiness>("GET", `${at(id)}/readiness`),
-
-  /** the statement as the problem page renders it, which only the browser can parse */
-  publish: (id: string, doc: unknown) => call<Problem>("POST", `${at(id)}/publish`, { doc }),
-  unpublish: (id: string) => call<void>("DELETE", `${at(id)}/publish`),
+    graph("uploadProjectFile", { id, input: { ...f, data: f.data.slice(f.data.indexOf(",") + 1) } }),
+  dropFile: (id: string, file: string) => command("dropProjectFile", { id, file }),
+  build: (id: string, tests?: string[]) => graph("buildProject", { id, tests }),
+  readBuild: (id: string) => graph("projectBuild", { id }),
+  readiness: (id: string) => graph("projectReadiness", { id }),
+  publish: (id: string, doc: DocumentInput) => graph("publishProject", { id, doc }),
+  unpublish: (id: string) => command("unpublishProject", { id }),
 };

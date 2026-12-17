@@ -313,3 +313,76 @@ def test_concurrent_first_publishes_keep_one_code(ann, db, monkeypatch):
     assert all(r.status_code == 200 for r in results)
     assert {r.json()["code"] for r in results} == {"AOJ-P001"}
     assert db.scalar(select(func.count()).select_from(ProblemTest)) == 2
+
+
+def test_graphql_labs(gql, fake, ann, anon):
+    service = fake(FakeLabs(lambda req: httpx.Response(200, json={"revision": 4, "updated": "now"})))
+    gql(anon, "projects", error=401)
+    gql(ann, "project", id="p1/package", error=422)
+    gql(ann, "dropProjectFile", id="p1", file="../published", error=422)
+    assert not service.sent
+    patch = {"name": "renamed", "tests": []}
+    assert gql(ann, "patchProject", id="p1", patch=patch)["revision"] == 4
+    [sent] = service.sent
+    assert sent.method == "PATCH" and sent.url.path == "/projects/p1"
+    assert json.loads(sent.content) == patch
+    assert sent.headers["x-labs-user"] and "x-labs-internal" not in sent.headers
+    service.reply = lambda req: httpx.Response(409, json={"detail": "conflict"})
+    assert gql(ann, "buildProject", id="p1", error=409) == "conflict"
+
+
+def test_graphql_publishing_and_approval(gql, fake, ann, bob, db):
+    service = fake(FakeProject(*ids(db, "ann")))
+    published = gql(ann, "publishProject", id="p1", doc=page("tree.png"))
+    code = published["code"]
+    assert published["statement"][1]["src"] == f"/api/problems/{code}/files/tree.png"
+    assert service.calls[-1] == ("PUT", "/projects/p1/published")
+    gql(ann, "approveProblem", code=code, approved=True, error=403)
+    db.execute(update(User).where(User.handle == "bob").values(operator=True))
+    db.commit()
+    assert gql(bob, "approveProblem", code=code, approved=True)["approved"]
+    assert gql(ann, "unpublishProject", id="p1")
+    assert gql(ann, "problem", code=code)["withdrawn"]
+
+
+def test_graphql_project_lifecycle(gql, ann, fake):
+    summary = {
+        "id": "p1", "name": "Sum", "kind": "problem", "owner": "ann", "role": "owner",
+        "title": "Sum", "done": 1, "of": 5, "created": "now", "updated": "now", "published": None,
+    }
+    program = {"lang": "python3", "code": ""}
+    project = {
+        **summary, "revision": 1, "files": [], "tests": [], "format": [], "bounds": [], "sums": [], "facts": [],
+        "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
+        "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
+        "validator": {**program, "on": False}, "solution": program,
+        "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "note": ""},
+    }
+    upload = {"name": "tree.png", "type": "image/png", "w": 1, "h": 1}
+    picture = {**upload, "id": "f1", "bytes": 12, "added": "now", "url": "/api/labs/projects/p1/files/f1"}
+    build = {"state": "idle", "step": "", "done": 0, "of": 0, "tests": [], "message": None}
+    responses = {
+        ("POST", "/projects"): project, ("GET", "/projects"): [summary],
+        ("GET", "/projects/p1"): project, ("POST", "/projects/p1/duplicate"): {**project, "id": "p2"},
+        ("POST", "/projects/p1/files"): picture, ("DELETE", "/projects/p1/files/f1"): None,
+        ("GET", "/projects/p1/build"): build, ("POST", "/projects/p1/build"): {**build, "state": "running"},
+        ("GET", "/projects/p1/readiness"): {"ready": True, "issues": []},
+        ("DELETE", "/projects/p2"): None,
+    }
+
+    def reply(req):
+        data = responses[(req.method, req.url.path)]
+        return httpx.Response(200, json=data) if data is not None else httpx.Response(204)
+
+    service = fake(FakeLabs(reply))
+    assert gql(ann, "createProject", name="Sum") == project
+    assert gql(ann, "projects") == [summary]
+    assert gql(ann, "project", id="p1") == project
+    assert gql(ann, "duplicateProject", id="p1")["id"] == "p2"
+    assert gql(ann, "uploadProjectFile", id="p1", input={**upload, "data": "iVBORw0KGgpmYWtl"}) == picture
+    assert gql(ann, "dropProjectFile", id="p1", file="f1")
+    assert gql(ann, "projectBuild", id="p1") == build
+    assert gql(ann, "buildProject", id="p1", tests=["t1"])["state"] == "running"
+    assert json.loads(service.sent[-1].content) == {"tests": ["t1"]}
+    assert gql(ann, "projectReadiness", id="p1")["ready"]
+    assert gql(ann, "removeProject", id="p2")

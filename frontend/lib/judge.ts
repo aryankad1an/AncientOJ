@@ -1,11 +1,5 @@
-/**
- * The judge client: the seam, so nothing else knows how a verdict is produced.
- * The API judges on the judge (docs/judge) and answers when it is done.
- *
- *     POST /api/run          RunRequest            -> RunResult
- *     POST /api/submissions  RunRequest sans cases -> Submission
- */
-import { call } from "./api";
+/** Runs and submissions use separate inputs so hidden tests stay on the judge. */
+import { graph } from "./graphql/client";
 import { type Sample, type VerdictCode } from "./content";
 
 /** Case id reserved for a run against the reader's own input. */
@@ -30,20 +24,20 @@ export type CaseResult = {
   ms: number;
   memoryKb: number;
   /** what the program printed; absent when it never ran, and on a hidden test */
-  output?: string;
-  expected?: string;
-  input?: string;
-  message?: string;
+  output?: string | null;
+  expected?: string | null;
+  input?: string | null;
+  message?: string | null;
   /** in a submission's report: a printed sample rather than one of the tests */
-  sample?: boolean;
+  sample?: boolean | null;
 };
 
 /** One case of a submission, read when its row is opened: each part clipped to its start. */
 export type CaseData = {
-  input?: string;
-  expected?: string;
-  output?: string;
-  message?: string;
+  input?: string | null;
+  expected?: string | null;
+  output?: string | null;
+  message?: string | null;
   /** the whole test can be downloaded: the problem still has it as it was judged */
   downloadable: boolean;
   /** the problem's test has changed since, so only what the code printed is left */
@@ -58,7 +52,7 @@ export type RunResult = {
   id: string;
   verdict: VerdictCode;
   cases: CaseResult[];
-  message?: string;
+  message?: string | null;
 };
 
 export type SubmissionSummary = {
@@ -88,14 +82,15 @@ export function runSamples(req: Omit<RunRequest, "cases">, samples: Sample[]) {
   // The API uses its published samples. Sending their text back can exceed
   // the request limit on large examples.
   const cases = samples.map((s) => ({ id: s.id, input: "", expected: "" }));
-  return call<RunResult>("POST", "/run", { ...req, cases });
+  return graph("run", { input: { ...req, cases } });
 }
 
 /** One run against input the reader typed themselves; nothing to compare to. */
 export function runCustom(req: Omit<RunRequest, "cases">, input: string) {
-  return call<RunResult>("POST", "/run", { ...req, cases: [{ id: CUSTOM, input, expected: "" }] });
+  return graph("run", { input: { ...req, cases: [{ id: CUSTOM, input, expected: "" }] } });
 }
 
 export function submitSolution(req: RunRequest, requestId: string) {
-  return call<Submission>("POST", "/submissions", { ...req, requestId });
+  const { problem, language, source } = req;
+  return graph("submit", { input: { problem, language, source, requestId } });
 }

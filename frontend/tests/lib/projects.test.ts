@@ -1,3 +1,4 @@
+import { graphFetch } from "../graph";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { test as newTest } from "@/lib/labs";
 import { blankProject } from "@/lib/projects/model";
@@ -32,15 +33,16 @@ const stored = (): Stored => ({
   revision: 1,
 });
 
-type Sent = { method: string; url: string; body: unknown };
+type Sent = { operation: string; id?: string; body: unknown };
 
 /** The API, answering each call from `reply`; every call is kept in `sent`. */
 function server(reply: (s: Sent) => Promise<Response> | Response) {
   const sent: Sent[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
-      const s = { method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    graphFetch(({ operationName, variables }) => {
+      const s = { operation: operationName, id: "id" in variables ? variables.id : undefined,
+        body: "patch" in variables ? variables.patch : undefined };
       sent.push(s);
       return reply(s);
     }),
@@ -74,7 +76,7 @@ describe("saving a project", () => {
     expect(sent).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ method: "PATCH", url: "/api/labs/projects/p1" });
+    expect(sent[0]).toMatchObject({ operation: "patchProject", id: "p1" });
     expect(sent[0].body).toMatchObject({ name: "a", meta: { title: "T" } });
   });
 
@@ -177,7 +179,7 @@ it("does not duplicate the old server version when a save fails", async () => {
   const sent = server(() => json({ detail: "not saved" }, 422));
   patchProject("p1", { name: "edited" });
   await expect(duplicateProject("p1")).rejects.toThrow("not saved");
-  expect(sent.map(s => s.method)).toEqual(["PATCH"]);
+  expect(sent.map(s => s.operation)).toEqual(["patchProject"]);
 });
 
 it("saves the pending edit when leaving before the debounce", async () => {
@@ -207,7 +209,7 @@ it("ignores an older build read and resumes polling after a transient error", as
   const build = (state: string) => json({ state, tests: [], done: 0, of: 1 });
   let reads = 0;
   const sent = server(s => {
-    if (s.method === "POST") return build("running");
+    if (s.operation === "buildProject") return build("running");
     if (++reads === 1) return pending.promise;
     return reads === 2 ? json({ detail: "busy" }, 503) : build("done");
   });
@@ -221,5 +223,5 @@ it("ignores an older build read and resumes polling after a transient error", as
   expect(hook.result.current.error).toBe("busy");
   await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
   expect(hook.result.current.build.state).toBe("done");
-  expect(sent.map(s => s.method)).toEqual(["GET", "POST", "GET", "GET"]);
+  expect(sent.map(s => s.operation)).toEqual(["projectBuild", "buildProject", "projectBuild", "projectBuild"]);
 });

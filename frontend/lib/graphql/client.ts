@@ -1,0 +1,125 @@
+/** A single transport for server rendering and the browser. Only the server supplies a cookie. */
+import { documents, type Variables } from "./documents";
+import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Who } from "../api";
+import type { Comment, FullProblem, Post, PostPage, Problem, Profile, Tally } from "../content";
+import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
+import type { Build, Readiness, Stored, Summary } from "../projects/api";
+import type { ProjectFile } from "../files";
+import type { Template } from "../templates";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Bind the schema to the narrower domain types consumed by the UI. */
+export type Result = {
+  me: Profile | null;
+  profile: Profile;
+  handleCheck: HandleCheck;
+  users: Who[];
+  posts: PostPage;
+  post: Post;
+  draft: Draft;
+  comments: Comment[];
+  alerts: AlertPage;
+  unread: Unread;
+  chats: Chat[];
+  problems: Problem[];
+  problem: FullProblem;
+  templates: Template[];
+  profileSubmissions: { items: SubmissionSummary[]; page: number; pages: number; total: number };
+  mySubmissions: { items: SubmissionSummary[]; next: string | null };
+  submission: Submission;
+  submissionByRequest: Submission;
+  submissionReport: SubmissionReport;
+  submissionSource: string;
+  submissionCase: CaseData;
+  projects: Summary[];
+  project: Stored;
+  projectBuild: Build;
+  projectReadiness: Readiness;
+  signUp: Profile;
+  signIn: Profile;
+  signOut: boolean;
+  changePassword: boolean;
+  saveProfile: Profile;
+  setAvatar: Profile;
+  dropAvatar: Profile;
+  publishPost: Post;
+  editPost: Post;
+  deletePost: boolean;
+  placePost: Post;
+  votePost: Tally;
+  saveDraft: Draft;
+  dropDraft: boolean;
+  addComment: Comment;
+  editComment: Comment;
+  deleteComment: boolean;
+  voteComment: Tally;
+  readAlerts: boolean;
+  openChat: ChatPage;
+  sendMessage: Message;
+  approveProblem: FullProblem;
+  addTemplate: Template;
+  removeTemplate: boolean;
+  run: RunResult;
+  submit: Submission;
+  createProject: Stored;
+  patchProject: { revision: number; updated: string };
+  duplicateProject: Stored;
+  removeProject: boolean;
+  uploadProjectFile: ProjectFile;
+  dropProjectFile: boolean;
+  buildProject: Build;
+  publishProject: FullProblem;
+  unpublishProject: boolean;
+};
+
+const offline = "could not reach the server; try again";
+type Options = { keepalive?: boolean; origin?: string; cookie?: string };
+
+export async function graph<K extends keyof Variables>(
+  operationName: K,
+  variables: Variables[K],
+  options: Options = {},
+): Promise<Result[K]> {
+  let res: Response;
+  try {
+    res = await fetch(`${options.origin ?? "/api"}/graphql`, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "content-type": "application/json",
+        ...(options.cookie ? { cookie: options.cookie } : {}),
+      },
+      ...(options.keepalive && { keepalive: true }),
+      body: JSON.stringify({ query: documents[operationName], operationName, variables }),
+    });
+  } catch {
+    throw new ApiError(0, offline);
+  }
+  const payload = await res.json().catch(() => null);
+  const error = payload?.errors?.[0];
+  if (error || !res.ok) {
+    const status = error?.extensions?.status;
+    const detail = error?.message ?? payload?.detail;
+    throw new ApiError(
+      typeof status === "number" ? status : res.ok ? 500 : res.status,
+      typeof detail === "string" ? detail : offline,
+    );
+  }
+  if (!payload?.data || !Object.hasOwn(payload.data, operationName)) throw new ApiError(502, offline);
+  return payload.data[operationName];
+}
+
+/** Preserve the void command contract for forms and React Query callbacks. */
+export async function command<
+  K extends { [P in keyof Result]: Result[P] extends boolean ? P : never }[keyof Result],
+>(name: K, variables: Variables[K]): Promise<void> {
+  await graph(name, variables);
+}

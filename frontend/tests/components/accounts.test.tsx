@@ -1,3 +1,4 @@
+import { graphFetch, type Request } from "../graph";
 import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -374,20 +375,20 @@ describe("a profile", () => {
     reader(null);
     let reads = 0;
     const row = { id: "2", problem: "AOJ-P002", at: "2026-01-01T13:24:11Z", title: "Sum", language: "cpp20", verdict: "CE" };
-    const fetched = vi.fn(async (url: string) => {
-      if (url === "/api/profiles/ann/submissions?page=1")
+    const fetched = vi.fn(async ({ operationName: name, variables }: Request) => {
+      if (name === "profileSubmissions" && variables.handle === "ann" && variables.page === 1)
         return Response.json({ items: [row], page: 1, pages: 2, total: 21 });
-      if (url === "/api/profiles/ann/submissions?page=2")
+      if (name === "profileSubmissions" && variables.handle === "ann" && variables.page === 2)
         return Response.json({ items: [{ ...row, id: "1", title: "Earlier" }], page: 2, pages: 2, total: 21 });
-      if (url === "/api/submissions/2/report")
+      if (name === "submissionReport" && variables.id === "2")
         return Response.json({ cases: [], message: "unknown x" });
-      if (url === "/api/submissions/2/source") {
+      if (name === "submissionSource" && variables.id === "2") {
         reads++;
         return Response.json("x < y");
       }
-      throw new Error(url);
+      throw new Error(name);
     });
-    vi.stubGlobal("fetch", fetched);
+    vi.stubGlobal("fetch", graphFetch(fetched));
     const { rerender } = render(<PersonView profile={p} />, { wrapper: cached() });
     expect(screen.getByRole("link", { name: "blog entries" })).toHaveAttribute("href", "/profile/ann?tab=blog");
     await userEvent.click(await screen.findByText("Sum"));
@@ -406,8 +407,8 @@ describe("a profile", () => {
     rerender(<PersonView profile={p} page={2} />);
     expect(await screen.findByText("Earlier")).toBeInTheDocument();
     expect(screen.queryByText("Sum")).toBeNull();
-    const lists = fetched.mock.calls.map(([url]) => url).filter(url => url.includes("/profiles/"));
-    expect(lists).toEqual(["/api/profiles/ann/submissions?page=1", "/api/profiles/ann/submissions?page=2"]);
+    const lists = fetched.mock.calls.filter(([r]) => r.operationName === "profileSubmissions");
+    expect(lists.map(([r]) => r.variables)).toEqual([{ handle: "ann", page: 1 }, { handle: "ann", page: 2 }]);
   });
 
   it("of your own opens to be edited, and closes again", async () => {

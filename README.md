@@ -108,7 +108,9 @@ The blog, profiles, the inbox, the problemset and Labs all work: the API keeps
 their data and the site shows it. Edu and organisations are still under
 construction.
 
-The browser talks only to the site. Next forwards `/api/*` to the API. The API
+The browser sends [GraphQL](docs/graphql.md) operations to `/api/graphql`.
+Next forwards `/api/*` to the API. Server-rendered pages use the same operations
+at `/graphql`. Images and test downloads have direct URLs. The API
 calls the judge at `JUDGE_URL`, and Labs at `LABS_URL`, vouching for the member
 with `LABS_KEY`. Nobody can reach the judge or Labs from outside.
 

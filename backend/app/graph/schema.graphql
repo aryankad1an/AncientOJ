@@ -1,0 +1,200 @@
+"""Rich text blocks, spans and checker metadata, in the problem renderer's format."""
+scalar JSON
+
+type Query {
+  me: Account
+  profile(handle: String!): Profile!
+  handleCheck(handle: String!): HandleCheck!
+  users(q: String = ""): [Person!]!
+  posts(author: String, featured: Boolean, sort: PostSort = newest, page: Int = 1, per: Int = 20): PostPage!
+  post(code: String!): Post!
+  draft: Draft!
+  comments(code: String!): [Comment!]!
+  alerts(before: ID): AlertPage!
+  unread: Unread!
+  chats(before: ID): [Chat!]!
+  problems: [ProblemSummary!]!
+  problem(code: String!): Problem!
+  templates: [Template!]!
+  profileSubmissions(handle: String!, page: Int = 1): SubmissionPages!
+  mySubmissions(code: String!, before: ID): SubmissionPage!
+  submission(id: ID!): Submission!
+  submissionByRequest(requestId: ID!): Submission!
+  submissionReport(id: ID!): Report!
+  submissionSource(id: ID!): String!
+  submissionCase(id: ID!, n: Int!): CaseData!
+  projects: [ProjectSummary!]!
+  project(id: ID!): Project!
+  projectBuild(id: ID!): Build!
+  projectReadiness(id: ID!): Readiness!
+}
+
+type Mutation {
+  signUp(input: SignUpInput!): Account!
+  signIn(input: SignInInput!): Account!
+  signOut: Boolean!
+  changePassword(input: PasswordInput!): Boolean!
+  saveProfile(input: ProfileInput!): Account!
+  setAvatar(data: String!): Account!
+  dropAvatar: Account!
+  publishPost(input: PostInput!): Post!
+  editPost(code: String!, input: PostInput!): Post!
+  deletePost(code: String!): Boolean!
+  placePost(code: String!, input: PlacementInput!): Post!
+  votePost(code: String!, value: Int!): Tally!
+  saveDraft(input: DraftInput!): Draft!
+  dropDraft: Boolean!
+  addComment(code: String!, body: String!, parent: ID): Comment!
+  editComment(id: ID!, body: String!): Comment!
+  deleteComment(id: ID!): Boolean!
+  voteComment(id: ID!, value: Int!): Tally!
+  readAlerts(upTo: ID!): Boolean!
+  """Opening the newest page also marks the conversation read."""
+  openChat(handle: String!, before: ID): ChatPage!
+  sendMessage(handle: String!, body: String!): Message!
+  approveProblem(code: String!, approved: Boolean!): Problem!
+  addTemplate(input: TemplateInput!): Template!
+  removeTemplate(id: ID!): Boolean!
+  run(input: RunInput!): Run!
+  submit(input: SubmitInput!): Submission!
+  createProject(name: String!, kind: String = "problem"): Project!
+  patchProject(id: ID!, patch: ProjectPatch!): Revision!
+  duplicateProject(id: ID!): Project!
+  removeProject(id: ID!): Boolean!
+  uploadProjectFile(id: ID!, input: FileInput!): ProjectFile!
+  dropProjectFile(id: ID!, file: ID!): Boolean!
+  buildProject(id: ID!, tests: [ID!]): Build!
+  publishProject(id: ID!, doc: DocumentInput!): Problem!
+  unpublishProject(id: ID!): Boolean!
+}
+
+input SignUpInput { handle: String!, firstName: String!, lastName: String = "", password: String! }
+input SignInInput { handle: String!, password: String! }
+input PasswordInput { current: String!, new: String! }
+input ProfileInput { username: String!, firstName: String!, lastName: String!, bio: String! }
+type Profile {
+  username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
+  avatar: String, bio: String!, archive: String
+}
+type Account {
+  username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
+  avatar: String, bio: String!, archive: String, operator: Boolean!
+}
+type HandleCheck { handle: String!, available: Boolean!, reason: String }
+type Person { handle: String!, firstName: String!, lastName: String!, avatar: String }
+
+enum PostSort { newest oldest top }
+input PostInput { title: String!, body: String! }
+input PlacementInput { home: Boolean!, pinned: Boolean = false }
+input DraftInput { title: String = "", body: String = "" }
+type Draft { title: String!, body: String!, saved: String }
+type Tally { up: Int!, down: Int!, vote: Int! }
+type AuthorCount { handle: String!, count: Int! }
+type PostPage { items: [Post!]!, page: Int!, pages: Int!, total: Int!, authors: [AuthorCount!]! }
+type Post {
+  code: String!, title: String!, author: String!, date: String!, edited: String
+  featured: Boolean!, pinned: Boolean!, body: String!, mentions: [String!]!, comments: Int!
+  up: Int!, down: Int!, vote: Int!
+}
+type Comment {
+  id: ID!, parent: ID, author: String, date: String!, edited: String, deleted: Boolean!
+  body: String!, mentions: [String!]!, replies: [Comment!]!, up: Int!, down: Int!, vote: Int!
+}
+type Alert {
+  id: ID!, kind: String!, actor: Person!, post: String!, title: String!, comment: ID
+  excerpt: String!, date: String!, read: Boolean!
+}
+type AlertPage { items: [Alert!]!, more: Boolean! }
+type Unread { alerts: Int!, messages: Int! }
+type Message { id: ID!, mine: Boolean!, body: String!, date: String! }
+type Chat { peer: Person!, last: Message!, unread: Int! }
+type ChatPage { peer: Person!, items: [Message!]!, more: Boolean! }
+
+type ProblemSummary {
+  code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
+  coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
+  approved: Boolean!, withdrawn: Boolean!
+}
+type Problem {
+  code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
+  coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
+  approved: Boolean!, withdrawn: Boolean!, judgeable: Boolean!, limits: Limits!
+  checker: JSON!, origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!
+  constraints: [String!]!, samples: [Sample!]!, notes: [JSON!]
+}
+type Sample { id: ID!, input: String!, output: String!, note: String }
+type Limits { timeMs: Int!, memoryMb: Int! }
+input TemplateInput { name: String!, language: String!, source: String! }
+type Template { id: ID!, name: String!, language: String!, source: String!, made: String! }
+input CaseInput { id: ID!, input: String!, expected: String! }
+input RunInput { problem: String!, language: String!, source: String!, cases: [CaseInput!]! }
+input SubmitInput { problem: String!, language: String!, source: String!, requestId: ID }
+type Case {
+  id: ID!, verdict: String!, ms: Int!, memoryKb: Int!, sample: Boolean
+  input: String, expected: String, output: String, message: String
+}
+type CaseData {
+  input: String, expected: String, output: String, message: String, downloadable: Boolean!, changed: Boolean!
+}
+type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String }
+type SubmissionSummary {
+  title: String!, at: String!, id: ID!, problem: String!, language: String!, verdict: String!
+}
+type SubmissionPage { items: [SubmissionSummary!]!, next: ID }
+type SubmissionPages { items: [SubmissionSummary!]!, page: Int!, pages: Int!, total: Int! }
+type Report { failedOn: Int, ms: Int!, memoryKb: Int!, cases: [Case!]!, message: String }
+type Submission {
+  title: String!, at: String!, id: ID!, problem: String!, language: String!, verdict: String!
+  failedOn: Int, ms: Int!, memoryKb: Int!, cases: [Case!]!, message: String, source: String!
+}
+
+type Publication { code: String!, approved: Boolean!, withdrawn: Boolean! }
+type ProjectSummary {
+  id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
+  owner: String!, role: String!, done: Int!, of: Int!, published: Publication
+}
+type Project {
+  id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
+  owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!
+  meta: Meta!, doc: Prose!, files: [ProjectFile!]!, bounds: [Bound!]!, sums: [SumRule!]!
+  facts: [Fact!]!, format: [FormatField!]!, validator: Validator!, solution: Program!
+  tests: [ProjectTest!]!, checker: Checker!
+}
+type Revision { revision: Int!, updated: String! }
+type ProjectFile { id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
+input FileInput { name: String!, type: String!, w: Int!, h: Int!, data: String! }
+input ProjectPatch {
+  name: String, meta: MetaInput, doc: ProseInput, bounds: [BoundInput!], sums: [SumRuleInput!]
+  facts: [FactInput!], format: [FormatFieldInput!], validator: ValidatorInput, solution: ProgramInput
+  tests: [ProjectTestInput!], checker: CheckerInput
+}
+input DocumentInput {
+  origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, constraints: [String!]!, notes: [JSON!]!
+}
+type Issue { section: String!, where: String!, text: String! }
+type Readiness { ready: Boolean!, issues: [Issue!]! }
+type Build { state: String!, step: String!, done: Int!, of: Int!, message: String, tests: [TestBuild!]! }
+type TestBuild {
+  id: ID!, stale: Boolean!, input: String!, inputBytes: Int!, answer: String, answerBytes: Int!
+  output: String, valid: Boolean, fault: String, verdict: String, message: String, ms: Int!, memoryKb: Int!
+}
+type Meta { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
+input MetaInput { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
+type Prose { statement: String!, input: String!, output: String!, notes: String! }
+input ProseInput { statement: String!, input: String!, output: String!, notes: String! }
+type Bound { id: ID!, name: String!, lo: String!, hi: String!, note: String! }
+input BoundInput { id: ID!, name: String!, lo: String!, hi: String!, note: String! }
+type SumRule { id: ID!, over: String!, limit: String! }
+input SumRuleInput { id: ID!, over: String!, limit: String! }
+type Fact { id: ID!, text: String! }
+input FactInput { id: ID!, text: String! }
+type FormatField { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
+input FormatFieldInput { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
+type Validator { on: Boolean!, lang: String!, code: String! }
+input ValidatorInput { on: Boolean!, lang: String!, code: String! }
+type Program { lang: String!, code: String! }
+input ProgramInput { lang: String!, code: String! }
+type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
+input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
+type Checker { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String! }
+input CheckerInput { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String! }

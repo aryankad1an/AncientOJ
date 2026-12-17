@@ -2,7 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { call, reason } from "./api";
+import { reason } from "./api";
+import { graph, command } from "./graphql/client";
 
 /** As many as an account keeps, across every language; the API holds the same line. */
 export const MOST_TEMPLATES = 10;
@@ -10,9 +11,9 @@ export const MOST_TEMPLATES = 10;
 export type Template = { id: string; language: string; name: string; source: string };
 
 export const templatesApi = {
-  list: () => call<Template[]>("GET", "/templates"),
-  add: (t: Omit<Template, "id">) => call<Template>("POST", "/templates", t),
-  remove: (id: string) => call<void>("DELETE", `/templates/${id}`),
+  list: () => graph("templates", {}),
+  add: (t: Omit<Template, "id">) => graph("addTemplate", { input: t }),
+  remove: (id: string) => command("removeTemplate", { id }),
 };
 
 /**
