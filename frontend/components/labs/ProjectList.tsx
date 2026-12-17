@@ -1,38 +1,79 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { NewProject } from "./NewProject";
+import { Start } from "./Start";
 import {
   BarButton,
   ConfirmButton,
   Feed,
   FeedEmpty,
   FeedRow,
+  Field,
+  FilterBar,
   Loading,
-  SectionBar,
+  SearchField,
+  Segmented,
+  SelectField,
+  StepMeter,
   TextLink,
   When,
   toast,
 } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
 import { duplicateProject, removeProject, useProjects, type Summary } from "@/lib/projects";
-import { PROJECT_TYPES } from "@/lib/labs";
-import { fmt } from "@/lib/content";
 import { reason as why } from "@/lib/api";
 
-/** The shelf: the member's own projects and those they write with others. */
+const STATES = ["all", "drafts", "published", "withdrawn"] as const;
+const status = (p: Summary) => (!p.published ? "drafts" : p.published.withdrawn ? "withdrawn" : "published");
+
+/** The shelf keeps its filters when the author opens a project and comes back. */
 export function ProjectList() {
   const { items: projects, state, reason, reload } = useProjects();
-  const { set } = useUrlState();
+  const { get, set, setAll } = useUrlState();
+  const params = useSearchParams();
+  const router = useRouter();
   const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const query = get("q");
+  const needle = query.trim().toLowerCase();
+  const filter = STATES.find((s) => s === get("status")) ?? "all";
+  const sort = get("sort") === "name" ? "name" : "recent";
+  const reset = () => set({ q: null, status: null, sort: null });
+  const matches = projects
+    .filter(
+      (p) =>
+        (filter === "all" || status(p) === filter) &&
+        [p.name, p.title, "@" + p.owner, p.published?.code].some((v) => v?.toLowerCase().includes(needle)),
+    )
+    .sort((a, b) =>
+      sort === "name"
+        ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+        : Date.parse(b.updated) - Date.parse(a.updated),
+    );
 
-  const open = (id: string) => set({ project: id, tab: null });
-  /* the list says why an action failed in a toast: it has no row of its own to say it in */
-  const attempt = (act: () => Promise<unknown>) =>
-    act().catch((e) => toast(why(e)));
+  const href = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("view");
+    next.delete("tab");
+    next.set("project", id);
+    return `/labs?${next}`;
+  };
+  const attempt = async (act: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await act();
+    } catch (e) {
+      toast(why(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  if (state === "loading" && projects.length === 0) return <Loading label="Loading your projects" />;
-  if (state === "failed" && projects.length === 0)
+  if (state === "loading" && !projects.length) return <Loading label="Loading your projects" />;
+  if (state === "failed" && !projects.length)
     return (
       <FeedEmpty
         action={
@@ -41,57 +82,97 @@ export function ProjectList() {
           </BarButton>
         }
       >
-        {`Your projects could not be loaded: ${reason}`}
+        {`Your projects could not be loaded. ${reason}`}
       </FeedEmpty>
     );
 
   return (
     <>
-      {projects.length === 0 ? (
-        <div className="done">
-          <span className="mono dim">Nothing on the shelf</span>
-          <h1 className="pgtitle">Start a project</h1>
-          <p className="pcard__bio">
-            One problem end to end: statement, constraints, samples, tests, checker.
-          </p>
-          <div className="done__acts">
-            <BarButton on onClick={() => setCreating(true)}>
-              new project
-            </BarButton>
-          </div>
-        </div>
+      {!projects.length ? (
+        <Start onCreate={() => setCreating(true)} />
       ) : (
-        <>
-          <SectionBar
-            label="Projects"
-            meta={`${projects.length}`}
-            actions={
-              <BarButton on onClick={() => setCreating(true)}>
-                new project
-              </BarButton>
+        <main className="shelf">
+          <header className="shelf__head">
+            <div>
+              <span className="mono acc">Labs</span>
+              <h1 className="pgtitle">Projects</h1>
+            </div>
+            <BarButton on onClick={() => setCreating(true)}>
+              <span aria-hidden>＋ </span>new project
+            </BarButton>
+          </header>
+          <FilterBar
+            end={
+              <Field label="Sort">
+                <SelectField
+                  options={["recent", "name"]}
+                  value={sort}
+                  allowNone={false}
+                  labels={{ recent: "last saved", name: "name A–Z" }}
+                  onChange={(v) => set({ sort: v === "recent" ? null : v })}
+                />
+              </Field>
             }
-          />
+            onReset={query || filter !== "all" || sort !== "recent" ? reset : undefined}
+          >
+            <Segmented
+              options={STATES.filter(
+                (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
+              )}
+              value={filter}
+              onChange={(s) => set({ status: s === "all" ? null : s })}
+              label={(s) =>
+                `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
+              }
+            />
+            <SearchField
+              value={query}
+              onChange={(v) => setAll("q", v ? [v] : [], true)}
+              label="Search by project, title, owner or code"
+              placeholder="Name, title, @owner or code"
+            />
+          </FilterBar>
+          <span className="sr-only" role="status">
+            {matches.length} projects found
+          </span>
+          {state === "failed" && (
+            <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
+              {`Showing the last project list. ${reason}`}
+            </FeedEmpty>
+          )}
           <Feed>
-            {projects.map((p, i) => (
+            {matches.map((p, i) => (
               <ProjectRow
                 key={p.id}
                 project={p}
                 n={i + 1}
-                onOpen={() => open(p.id)}
-                onDuplicate={() => attempt(async () => open((await duplicateProject(p.id)).id))}
-                onRemove={() => attempt(() => removeProject(p.id))}
+                href={href(p.id)}
+                busy={busy}
+                onDuplicate={() =>
+                  void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
+                }
+                onRemove={() =>
+                  void attempt(async () => {
+                    await removeProject(p.id);
+                    toast(`Removed ${p.name}`);
+                  })
+                }
               />
             ))}
           </Feed>
-        </>
+          {!matches.length && (
+            <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
+              No projects match these filters.
+            </FeedEmpty>
+          )}
+        </main>
       )}
-
       {creating && (
         <NewProject
           onClose={() => setCreating(false)}
           onCreated={(project) => {
             setCreating(false);
-            open(project.id);
+            router.push(href(project.id));
           }}
         />
       )}
@@ -99,74 +180,74 @@ export function ProjectList() {
   );
 }
 
-const typeLabel = (kind: string) =>
-  PROJECT_TYPES.find((t) => t.id === kind)?.label ?? kind;
-
 export function ProjectRow({
   project,
   n,
-  onOpen,
+  href,
+  busy,
   onDuplicate,
   onRemove,
 }: {
   project: Summary;
   n: number;
-  onOpen: () => void;
+  href: string;
+  busy?: boolean;
   onDuplicate: () => void;
   onRemove: () => void;
 }) {
-  const { done, of, published } = project;
-  const own = project.role === "owner";
-
+  const { done, of, published, name, title, role } = project;
+  const live = published && !published.withdrawn;
   return (
     <FeedRow
-      className="row--wide"
+      className="prj"
       lead={String(n).padStart(2, "0")}
       title={
         <>
-          <button type="button" className="row__link prj__open" onClick={onOpen}>
-            {project.name}
-          </button>
-          <span className="mono prj__kind">{typeLabel(project.kind)}</span>
+          <Link className="row__link prj__open" href={href}>
+            {name}
+          </Link>
+          <span className="mono prj__kind" data-live={live || undefined}>
+            {live ? "published" : published ? "withdrawn" : "draft"}
+          </span>
         </>
       }
-      body={project.title.trim() || "no title typed yet"}
+      body={title.trim() && title.trim() !== name ? title : undefined}
       sub={
         <>
-          {published ? (
+          {published && (
             <>
               <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
               {published.withdrawn
                 ? " · out of the problemset"
                 : published.approved
-                  ? " · published"
-                  : " · published, not reviewed yet"}
+                  ? " · approved"
+                  : " · awaiting review"}{" "}
+              ·{" "}
             </>
-          ) : (
-            `${done} of ${of} sections done`
           )}
-          {!own && ` · with @${project.owner}`} · started {fmt(project.created)} · saved{" "}
-          <When iso={project.updated} />
+          {role !== "owner" && `with @${project.owner} · `}saved <When iso={project.updated} />
         </>
       }
       right={
-        <span className="row__end prj__acts">
-          <BarButton onClick={onDuplicate} title={`copy ${project.name} into a new project`}>
-            duplicate
-          </BarButton>
-          {own && (
-            <ConfirmButton
-              onConfirm={onRemove}
-              question="Remove this project?"
-              detail={project.name}
-              disabled={published !== null && !published.withdrawn}
-              title={
-                published && !published.withdrawn
-                  ? "unpublish the problem before removing its project"
-                  : undefined
-              }
-            />
-          )}
+        <span className="prj__end">
+          <span className="prj__meter">
+            <StepMeter value={done} total={of} label="Sections completed" />
+            {done} of {of} sections
+          </span>
+          <span className="prj__acts">
+            <BarButton disabled={busy} onClick={onDuplicate} title={`copy ${name} into a new project`}>
+              duplicate
+            </BarButton>
+            {role === "owner" && (
+              <ConfirmButton
+                onConfirm={onRemove}
+                question="Remove this project?"
+                detail={name}
+                disabled={busy || !!live}
+                title={live ? "unpublish the problem before removing its project" : undefined}
+              />
+            )}
+          </span>
         </span>
       }
     />

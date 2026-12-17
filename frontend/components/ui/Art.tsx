@@ -2,6 +2,26 @@ import type { ReactNode } from "react";
 
 /** Diagrams for posts. Vector only, drawn from theme tokens. Add one by adding a key. */
 const ART: Record<string, ReactNode> = {
+  histogram: (
+    <svg viewBox="0 0 348 180" className="art__svg">
+      <g stroke="var(--line)" strokeDasharray="2 3">
+        {[32, 60, 88, 116].map((y) => <path key={y} d={`M14 ${y}h320`} />)}
+      </g>
+      {[2, 1, 5, 6, 4, 3, 2, 1].map((h, i) => (
+        <g key={i} transform={`translate(${18 + 40 * i} 144)`}>
+          <rect y={-h * 21} width="32" height={h * 21} fill="currentColor" opacity=".18" />
+          <text x="16" y="19" className="art__label">{h}</text>
+        </g>
+      ))}
+      <path d="M14 144h320" stroke="currentColor" />
+      <g stroke="var(--accent)" fill="var(--accent)">
+        <rect x="98" y="60" width="112" height="84" fillOpacity=".16" strokeWidth="1.5" />
+        <path d="M210 60l24 -24h12" fill="none" />
+        <circle cx="210" cy="60" r="2.5" />
+      </g>
+      <text className="art__label" style={{ fill: "var(--accent)" }} x="287" y="39">3 × 4 = 12</text>
+    </svg>
+  ),
   tree: (
     <svg viewBox="0 0 240 130" className="art__svg">
       <g stroke="currentColor" strokeWidth="1.5">

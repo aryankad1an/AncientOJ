@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Block, MarkdownEditor, SectionBar } from "../../ui";
+import { Block, MarkdownEditor, SectionBar, TextButton } from "../../ui";
 import { patchProject, resolver, type DocField, type Project } from "@/lib/projects";
 import { words } from "@/lib/markdown";
 
@@ -13,11 +13,15 @@ const PIECES: { field: DocField; label: string; hint?: string; placeholder: stri
     placeholder: "A histogram is a row of rectangles on one baseline. Find the largest rectangle inside it.",
     long: true,
   },
-  { field: "input", label: "Input format", placeholder: "The first line contains $n$ ($1 \\le n \\le 10^5$)." },
+  {
+    field: "input",
+    label: "Input format",
+    placeholder: "The first line contains $n$ ($1 \\le n \\le 10^5$).",
+  },
   {
     field: "output",
     label: "Output format",
-    hint: "say so here when several answers are accepted",
+    hint: "Describe any alternative answers here.",
     placeholder: "Print one integer — the largest area.",
   },
   {
@@ -28,14 +32,19 @@ const PIECES: { field: DocField; label: string; hint?: string; placeholder: stri
   },
 ];
 
+export function focusPiece(field: DocField) {
+  const section = document.getElementById(`doc-${field}`);
+  section?.scrollIntoView({ block: "start" });
+  section?.querySelector<HTMLElement>(".mde__doc")?.focus({ preventScroll: true });
+}
+
 /** The problem in words. Constraints are declared on their own tab, not here. */
 export function StatementTab({ project }: { project: Project }) {
   const doc = project.doc;
   const files = project.files;
   // kept while the pictures are, so a keystroke does not draw every block again
   const resolve = useMemo(() => resolver({ files }), [files]);
-  const set = (patch: Partial<Project["doc"]>) =>
-    patchProject(project.id, { doc: { ...doc, ...patch } });
+  const set = (patch: Partial<Project["doc"]>) => patchProject(project.id, { doc: { ...doc, ...patch } });
 
   const total = words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`);
 
@@ -43,10 +52,18 @@ export function StatementTab({ project }: { project: Project }) {
     <>
       <SectionBar label="Statement" meta={`${total} ${total === 1 ? "word" : "words"}`} />
 
+      <nav className="lab-jumps" aria-label="Statement fields">
+        {PIECES.map(({ field, label }) => (
+          <TextButton key={field} onClick={() => focusPiece(field)}>
+            {label}
+            {doc[field].trim() ? " ✓" : ""}
+          </TextButton>
+        ))}
+      </nav>
       <Block>
         <div className="mdws">
           {PIECES.map((p) => (
-            <section key={p.field} className="mdw" aria-label={p.label}>
+            <section id={`doc-${p.field}`} key={p.field} className="mdw" aria-label={p.label}>
               <header className="mdw__head">
                 <span className="mono">{p.label}</span>
                 {p.hint && <span className="mono dim plain mdw__hint">{p.hint}</span>}

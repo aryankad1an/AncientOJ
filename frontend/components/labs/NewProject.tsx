@@ -25,27 +25,28 @@ export function NewProject({
     setBusy(true);
     setError(null);
     try {
-      onCreated(await createProject(name, kind));
+      onCreated(await createProject(name.trim(), kind));
     } catch (e) {
       setError(reason(e));
       setBusy(false);
     }
   };
-  const only = PROJECT_TYPES.length === 1 ? PROJECT_TYPES[0] : null;
 
   return (
     <Dialog
       title="New project"
-      note="the problem's own title is set inside it"
+      note="Choose a working name. You’ll set the public title in Overview."
       onClose={onClose}
       foot={
         <>
-          <span className={`mono plain dlg__stop ${error ? "acc" : "dim"}`}>
-            {error ?? (busy ? "creating…" : ready ? "⏎ creates it" : "give it a name first")}
-          </span>
+          {error && (
+            <span role="alert" className="mono plain acc dlg__stop">
+              {error}
+            </span>
+          )}
           <BarButton onClick={onClose}>cancel</BarButton>
           <BarButton on onClick={() => void create()} disabled={!ready} title="⏎">
-            create project
+            {busy ? "creating…" : "create project"}
           </BarButton>
         </>
       }
@@ -58,28 +59,16 @@ export function NewProject({
         }}
         /* handled here rather than by implicit submit, which needs a button nobody can see */
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey) return;
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
           e.preventDefault();
           if (ready) void create();
         }}
       >
-        <FormRow label="Project name" hint="rename it any time">
-          <TextField
-            value={name}
-            onChange={setName}
-            placeholder="Largest rectangle"
-            maxLength={60}
-            autoFocus
-          />
+        <FormRow label="Project name" hint="You can rename it later.">
+          <TextField value={name} onChange={setName} placeholder="Largest rectangle" maxLength={80} />
         </FormRow>
 
-        {only ? (
-          <section className="made" aria-label="What will be made">
-            <span className="mono dim">what will be made</span>
-            <p className="mono made__what">{only.label}</p>
-            <p className="mono dim plain made__of">{only.hint}</p>
-          </section>
-        ) : (
+        {PROJECT_TYPES.length > 1 && (
           <fieldset className="pick">
             <legend className="mono dim">What it is</legend>
             {PROJECT_TYPES.map((t) => (

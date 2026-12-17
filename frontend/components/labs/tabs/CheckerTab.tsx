@@ -47,7 +47,7 @@ export function CheckerTab({ project }: { project: Project }) {
             disabled={running || project.tests.length === 0}
             title="builds every test and judges the reference solution with this checker"
           >
-            {running ? "running…" : "try on the tests"}
+            {running ? "running…" : "run all tests"}
           </BarButton>
         }
       />
@@ -56,14 +56,11 @@ export function CheckerTab({ project }: { project: Project }) {
           <FormRow
             label="Which checker"
             as="group"
-            hint={
-              c.mode === "builtin"
-                ? "shipped with the judge"
-                : "a function of your own"
-            }
+            hint={c.mode === "builtin" ? "shipped with the judge" : "a function of your own"}
           >
             <Segmented
               options={MODES}
+              label={(m) => (m === "builtin" ? "built-in" : "custom")}
               value={c.mode}
               onChange={(v) => set({ mode: v })}
             />
@@ -105,10 +102,7 @@ export function CheckerTab({ project }: { project: Project }) {
               )}
             </>
           ) : (
-            <FormRow
-              label="What counts as valid"
-              hint="prints in the statement, under the output format"
-            >
+            <FormRow label="What counts as valid" hint="prints in the statement, under the output format">
               <TextArea
                 rows={3}
                 value={c.note}
@@ -130,6 +124,9 @@ export function CheckerTab({ project }: { project: Project }) {
               slot={`${project.id}:checker`}
               lang={c.lang}
               code={c.code}
+              onRun={() => {
+                if (project.tests.length && !running) void startBuild(project.id);
+              }}
               onChange={set}
             />
           </Block>

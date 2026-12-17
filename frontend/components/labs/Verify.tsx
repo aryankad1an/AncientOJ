@@ -26,13 +26,17 @@ export function Verify<T extends Issue>({
           {issues.map((i, n) => (
             <li key={`${i.where}-${n}`} className="mono plain vfy__line">
               {onPick ? (
-                <button type="button" className="row__link acc vfy__where" onClick={() => onPick(i)}>
-                  {i.where}
+                <button type="button" className="vfy__jump" onClick={() => onPick(i)}>
+                  <span className="acc vfy__where">{i.where}</span>
+                  <span>{i.text}</span>
+                  <span aria-hidden>→</span>
                 </button>
               ) : (
-                <span className="acc vfy__where">{i.where}</span>
+                <>
+                  <span className="acc vfy__where">{i.where}</span>
+                  {i.text}
+                </>
               )}
-              {i.text}
             </li>
           ))}
         </ul>

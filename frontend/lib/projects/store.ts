@@ -65,6 +65,11 @@ export async function loadShelf() {
   if (shelf.state === "failed") shelf = { ...shelf, state: "loading" };
   emit();
   try {
+    // Leaving a project flushes edits. The server computes section counts
+    // on list reads, so wait for those saves before refreshing the shelf.
+    const flights = Array.from(open.values()).flatMap((o) => o.flight ? [o.flight] : []);
+    if (flights.length) await Promise.all(flights);
+    if (start !== generation) return;
     const items = await labs.list();
     if (start !== generation) return;
     shelf = { items, state: "ready", reason: "" };
@@ -165,6 +170,7 @@ export function useProject(id: string | null) {
     window.addEventListener("pagehide", save);
     return () => {
       window.removeEventListener("pagehide", save);
+      shelfAsked = false;
       if (open.get(id)?.pending) void send(id).catch(() => {});
     };
   }, [id]);

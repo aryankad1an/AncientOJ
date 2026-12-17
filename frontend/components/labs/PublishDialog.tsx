@@ -25,27 +25,38 @@ export function PublishDialog({
   project,
   onClose,
   onPick,
+  reviewOnly = false,
 }: {
   project: Stored;
+  reviewOnly?: boolean;
   onClose: () => void;
   /** opens the section an issue names */
-  onPick: (section: string) => void;
+  onPick: (section: string, test?: string) => void;
 }) {
   const { tests, running } = useBuild(project.id);
   const [ready, setReady] = useState<Readiness | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
     flush(project.id)
       .then(() => labs.readiness(project.id))
-      .then((r) => live && setReady(r))
-      .catch((e) => live && setError(reason(e)));
+      .then((r) => {
+        if (!live) return;
+        setReady(r);
+        setError(null);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setReady(null);
+        setError(reason(e));
+      });
     return () => {
       live = false;
     };
-  }, [project.id, running]);
+  }, [project.id, running, retry]);
 
   const go = async () => {
     setBusy(true);
@@ -65,21 +76,41 @@ export function PublishDialog({
 
   return (
     <Dialog
-      title={code ? `Publish ${code} again` : "Publish"}
-      note="it shows in the problemset at once, marked unreviewed until an operator approves it"
+      title={reviewOnly ? "Project checks" : code ? `Publish ${code} again` : "Publish"}
+      note={
+        reviewOnly
+          ? "Select an issue to open the section that needs work."
+          : "Publishing makes this problem public immediately. It will appear as unreviewed until approved."
+      }
       onClose={onClose}
       foot={
         <>
           {error && <span className="mono acc plain dlg__stop">{error}</span>}
-          <BarButton onClick={onClose}>cancel</BarButton>
-          <BarButton on onClick={() => void go()} disabled={!ready?.ready || busy || running}>
-            {busy ? "publishing…" : "publish"}
-          </BarButton>
+          {error && !ready && (
+            <BarButton
+              onClick={() => {
+                setError(null);
+                setRetry(retry + 1);
+              }}
+            >
+              retry checks
+            </BarButton>
+          )}
+          <BarButton onClick={onClose}>{reviewOnly ? "close" : "cancel"}</BarButton>
+          {!reviewOnly && (
+            <BarButton on onClick={() => void go()} disabled={!ready?.ready || busy || running}>
+              {busy ? "publishing…" : "publish"}
+            </BarButton>
+          )}
         </>
       }
     >
       {!ready ? (
-        error ? null : <Loading label="Checking the project" />
+        error ? null : (
+          <Loading label="Checking the project" />
+        )
+      ) : ready.ready && reviewOnly ? (
+        <p role="status">All checks passed. The project is ready to publish.</p>
       ) : ready.ready ? (
         <DefList
           rows={[
@@ -94,9 +125,10 @@ export function PublishDialog({
         <Verify<Issue>
           issues={ready.issues}
           label="What stands in the way"
-          head="Before this can be published"
+          head={`${ready.issues.length} ${ready.issues.length === 1 ? "issue" : "issues"} before publishing`}
           onPick={(i) => {
-            onPick(i.section);
+            const match = i.section === "tests" && /^test (\d+)$/.exec(i.where);
+            onPick(i.section, match ? project.tests[Number(match[1]) - 1]?.id : undefined);
             onClose();
           }}
         />

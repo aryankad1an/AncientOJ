@@ -146,10 +146,8 @@ export function verifySums(sums: SumRule[], bounds: Bound[]): Issue[] {
 
 /** A stated fact has to say something; an empty one prints as a blank line. */
 export function verifyFacts(facts: Fact[]): Issue[] {
-  return facts
-    .filter((f) => f.text.trim() === "")
-    .map((_, i) => ({
-      where: `fact ${i + 1}`,
-      text: "write it out, or remove the row",
-    }));
+  return facts.flatMap((f, i) => f.text.trim() ? [] : [{
+    where: `fact ${i + 1}`,
+    text: "write it out, or remove the row",
+  }]);
 }

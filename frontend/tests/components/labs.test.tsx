@@ -27,7 +27,7 @@ const summary = (published: Summary["published"]): Summary => ({
 });
 
 const row = (published: Summary["published"]) =>
-  render(<ProjectRow project={summary(published)} n={1} onOpen={() => {}} onDuplicate={() => {}} onRemove={() => {}} />);
+  render(<ProjectRow project={summary(published)} n={1} href="/labs?project=p1" onDuplicate={() => {}} onRemove={() => {}} />);
 
 it("a withdrawn project names its code, says it is out of the problemset, and may be removed", () => {
   row({ code: "AOJ-P003", approved: true, withdrawn: true });
@@ -38,7 +38,7 @@ it("a withdrawn project names its code, says it is out of the problemset, and ma
 
 it("a project in the problemset is unpublished before it is removed", () => {
   row({ code: "AOJ-P003", approved: false, withdrawn: false });
-  expect(screen.getByText(/published, not reviewed yet/)).toBeInTheDocument();
+  expect(screen.getByText(/awaiting review/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "remove" })).toBeDisabled();
 });
 

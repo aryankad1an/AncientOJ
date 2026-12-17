@@ -1,44 +1,73 @@
-import {
-  Block,
-  CodePane,
-  DefList,
-  Constraints,
-  LabelledSection,
-  RichLine,
-  RichText,
-} from "./ui";
+import { Block, CodePane, DefList, Constraints, LabelledSection, RichLine, RichText, TextButton } from "./ui";
 import { ProblemHead } from "./ProblemHead";
 import { ms, type FullProblem } from "@/lib/content";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
-export function ProblemStatement({ problem }: { problem: FullProblem }) {
+export function ProblemStatement({
+  problem,
+  onEdit,
+}: {
+  problem: FullProblem;
+  onEdit?: (section: string, field?: "input" | "output" | "notes" | "statement") => void;
+}) {
+  const edit = (section: string, field?: "input" | "output" | "notes" | "statement") =>
+    onEdit && (
+      <TextButton onClick={() => onEdit(section, field)}>
+        edit <span className="sr-only">{field ?? section}</span>
+      </TextButton>
+    );
   return (
     <article className="pst">
       <Block>
         <ProblemHead problem={problem} />
       </Block>
 
-      <LabelledSection label="Statement">
+      <LabelledSection label="Statement" meta={edit("statement", "statement")}>
         <RichText blocks={problem.statement} />
       </LabelledSection>
 
-      <LabelledSection label="Input">
+      <LabelledSection label="Input" meta={edit("statement", "input")}>
         <RichText blocks={problem.input} />
       </LabelledSection>
 
-      <LabelledSection label="Output">
+      <LabelledSection label="Output" meta={edit("statement", "output")}>
         <RichText blocks={problem.output} />
       </LabelledSection>
 
-      <LabelledSection label="Constraints" meta={problem.constraints.length}>
+      <LabelledSection
+        label="Constraints"
+        meta={
+          onEdit ? (
+            <>
+              {problem.constraints.length} {edit("constraints")}
+            </>
+          ) : (
+            problem.constraints.length
+          )
+        }
+      >
         <Constraints lines={problem.constraints} />
-        <DefList termWidth={150} rows={[
-          ["Time limit", ms(problem.limits.timeMs)],
-          ["Memory limit", `${problem.limits.memoryMb} MB`],
-        ]} />
+        <DefList
+          termWidth={150}
+          rows={[
+            ["Time limit", ms(problem.limits.timeMs)],
+            ["Memory limit", `${problem.limits.memoryMb} MB`],
+          ]}
+        />
       </LabelledSection>
 
-      <LabelledSection label="Samples" meta={problem.samples.length}>
+      <LabelledSection
+        label="Samples"
+        meta={
+          onEdit ? (
+            <>
+              {problem.samples.length} {edit("tests")}
+            </>
+          ) : (
+            problem.samples.length
+          )
+        }
+      >
         <div className="samples">
           {problem.samples.map((s) => (
             <div key={s.id} className="sample">
@@ -53,13 +82,13 @@ export function ProblemStatement({ problem }: { problem: FullProblem }) {
       </LabelledSection>
 
       {problem.notes && (
-        <LabelledSection label="Notes">
+        <LabelledSection label="Notes" meta={edit("statement", "notes")}>
           <RichText blocks={problem.notes} />
         </LabelledSection>
       )}
 
       {/* an archive that does not say where a problem came from is not an archive */}
-      <LabelledSection label="Source">
+      <LabelledSection label="Source" meta={edit("overview")}>
         <p className="psrc">
           <RichLine spans={problem.origin} />
         </p>

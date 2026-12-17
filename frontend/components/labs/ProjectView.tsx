@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BarButton, ConfirmButton, PageBar, Segmented, TextField, TextLink, toast } from "../ui";
+import { BackLink, BarButton, ConfirmButton, PageBar, Segmented, TextButton, TextLink, toast } from "../ui";
+import { ProjectNav } from "./ProjectNav";
+import { RenameProject } from "./RenameProject";
 import { PublishDialog } from "./PublishDialog";
 import { Overview } from "./tabs/Overview";
-import { StatementTab } from "./tabs/StatementTab";
+import { focusPiece, StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
 import { ConstraintsTab } from "./tabs/ConstraintsTab";
 import { FormatTab } from "./tabs/FormatTab";
@@ -15,12 +17,12 @@ import { CheckerTab } from "./tabs/CheckerTab";
 import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
-  patchProject,
+  flush,
   toProblem,
   unpublish,
   useBuild,
   useSaveState,
-  type SaveState,
+  type DocField,
   type Stored,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
@@ -36,7 +38,6 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   /* input validation is off for now: its section comes back with its tab in data/labs.json */
   format: FormatTab,
   solution: SolutionTab,
-  tests: TestsTab,
   checker: CheckerTab,
 };
 
@@ -44,9 +45,9 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
 export function ProjectView({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
   const save = useSaveState(project.id);
-  const { tests: builds } = useBuild(project.id, project.revision);
+  const { tests: builds, running } = useBuild(project.id, project.revision);
   const [renaming, setRenaming] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  const [dialog, setDialog] = useState<"checks" | "publish" | null>(null);
   const own = project.role === "owner";
   const published = project.published;
   const [rail, setRail] = useState(true);
@@ -55,9 +56,29 @@ export function ProjectView({ project }: { project: Stored }) {
   const tab = TABS.some((t) => t.id === wanted) ? wanted : TABS[0].id;
   const view = get("view") === "preview" ? "preview" : "build";
   const Panel = PANELS[tab] ?? Overview;
+  const index = TABS.findIndex((t) => t.id === tab);
+  const prev = TABS[index - 1];
+  const next = TABS[index + 1];
+  const panel = useRef<HTMLDivElement>(null);
+  const [piece, setPiece] = useState<DocField>();
+  const [target, setTarget] = useState<{ id: string } | null>(null);
+  const pick = (section: string, test?: string, field?: DocField) => {
+    setPiece(field);
+    setTarget(test ? { id: test } : null);
+    set({ tab: section === TABS[0].id ? null : section, view: null });
+  };
+  useEffect(() => {
+    if (tab === "statement" && piece && view === "build") {
+      focusPiece(piece);
+      return;
+    }
+    if (tab === "tests" && target && view === "build") return;
+    window.scrollTo(0, 0);
+    panel.current?.focus({ preventScroll: true });
+  }, [tab, view, target, piece]);
 
   return (
-    <>
+    <main className="lab-project">
       <PageBar
         back={{ onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
@@ -65,39 +86,60 @@ export function ProjectView({ project }: { project: Stored }) {
             <Segmented
               options={VIEWS}
               value={view}
-              onChange={(v) => set({ view: v === "build" ? null : v })}
+              label={(v) => (v === "build" ? "edit" : "preview")}
+              onChange={(v) => {
+                if (view === v) return;
+                setPiece(undefined);
+                setTarget(null);
+                set({ view: v === "build" ? null : v });
+              }}
             />
-            <BarButton onClick={() => setRenaming((r) => !r)} expanded={renaming}>
-              rename
-            </BarButton>
             {own && (
-              <BarButton on onClick={() => setPublishing(true)}>
+              <BarButton on onClick={() => setDialog("publish")}>
                 {published ? "publish again" : "publish"}
               </BarButton>
             )}
           </>
         }
       >
-        <span className="mono bar__name" title={project.name}>
+        <h1 className="bar__name" title={project.name}>
           {project.name}
+        </h1>
+        <TextButton onClick={() => setRenaming(true)}>rename</TextButton>
+        <span
+          className="mono dim plain lab-save"
+          role="status"
+          data-error={typeof save === "object" || undefined}
+        >
+          {save === "saved" ? (
+            "Saved"
+          ) : save === "saving" ? (
+            "Saving…"
+          ) : (
+            <TextButton onClick={() => void flush(project.id).catch(() => {})}>retry save</TextButton>
+          )}
         </span>
-        <SaveNote save={save} />
       </PageBar>
+
+      {typeof save === "object" && (
+        <div className="strip" role="alert">
+          <span className="mono acc plain">Changes couldn’t be saved. {save.failed}</span>
+        </div>
+      )}
 
       {published?.withdrawn && (
         <div className="strip">
-          <span className="mono dim">
-            <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink> is out of the
-            problemset. Its page and submissions stay, and publishing again brings it back under its code.
+          <span className="mono plain dim">
+            <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink> is withdrawn.
+            Publishing again restores it under the same code.
           </span>
         </div>
       )}
       {published && !published.withdrawn && (
         <div className="strip">
-          <span className="mono dim">
+          <span className="mono plain dim">
             Published as <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
-            {published.approved ? ", approved." : ", waiting for an operator to review it."} Edits here
-            reach the problem when it is published again.
+            {published.approved ? " · approved" : " · awaiting review"}. Publish again to make edits public.
           </span>
           {own && (
             <ConfirmButton
@@ -117,86 +159,53 @@ export function ProjectView({ project }: { project: Stored }) {
         </div>
       )}
 
-      {publishing && (
+      {dialog && (
         <PublishDialog
           project={project}
-          onClose={() => setPublishing(false)}
-          onPick={(section) => set({ tab: section === TABS[0].id ? null : section, view: null })}
+          reviewOnly={dialog === "checks"}
+          onClose={() => setDialog(null)}
+          onPick={pick}
         />
       )}
 
-      {renaming && (
-        <div className="strip">
-          <label className="mono dim strip__field">
-            project name
-            <TextField
-              variant="mono"
-              value={project.name}
-              autoFocus
-              onChange={(name) => patchProject(project.id, { name })}
-              onEnter={() => setRenaming(false)}
-            />
-          </label>
-          <BarButton onClick={() => setRenaming(false)}>done</BarButton>
-        </div>
-      )}
+      {renaming && <RenameProject project={project} onClose={() => setRenaming(false)} />}
 
       {view === "preview" ? (
-        <>
-          {/* the segmented control above is the way back, so this only reports */}
-          <ProblemStatement problem={toProblem(project, PREVIEW_CODE, project.owner, builds)} />
-        </>
+        <div ref={panel} tabIndex={-1} className="lab-preview" role="region" aria-label="Problem preview">
+          <ProblemStatement
+            problem={toProblem(project, published?.code ?? PREVIEW_CODE, project.owner, builds)}
+            onEdit={(section, field) => pick(section, undefined, field)}
+          />
+        </div>
       ) : (
         <div className="wsp" data-rail={rail ? "open" : "shut"}>
-          <nav className="rail" aria-label="Project sections">
-            <button
-              type="button"
-              className="rail__head mono"
-              aria-expanded={rail}
-              aria-label={rail ? "Hide the section list" : "Show the section list"}
-              title={rail ? "Hide the section list" : "Show the section list"}
-              onClick={() => setRail((r) => !r)}
-            >
-              <span className="rail__chev" aria-hidden>
-                {rail ? "\u2039" : "\u203a"}
-              </span>
-              <span className="rail__cap">sections</span>
-            </button>
-
-            {TABS.map((t, i) => (
-              <button
-                key={t.id}
-                type="button"
-                className="rail__t mono"
-                data-on={tab === t.id}
-                aria-current={tab === t.id ? "page" : undefined}
-                /* retracted the label is gone, so the numeral needs a name */
-                title={rail ? undefined : t.label}
-                onClick={() => set({ tab: t.id === TABS[0].id ? null : t.id })}
-              >
-                <span className="rail__n">{String(i + 1).padStart(2, "0")}</span>
-                <span className="rail__l">{t.label}</span>
-                {!rail && <span className="sr-only">{t.label}</span>}
-              </button>
-            ))}
-          </nav>
-
-          <div className="tabs__panel">
-            <Panel project={project} />
+          <ProjectNav
+            project={project}
+            tab={tab}
+            expanded={rail}
+            onToggle={() => setRail(!rail)}
+            onReview={() => setDialog("checks")}
+            onPick={pick}
+            save={save}
+            running={running}
+          />
+          <div className="tabs__panel" ref={panel} tabIndex={-1} role="region" aria-label={TABS[index].label}>
+            {tab === "tests" ? <TestsTab project={project} target={target} /> : <Panel project={project} />}
+            <nav className="lab-foot" aria-label="Adjacent sections">
+              {prev && <BackLink onClick={() => pick(prev.id)}>{prev.label}</BackLink>}
+              {next ? (
+                <BackLink dir="on" onClick={() => pick(next.id)}>
+                  {next.label}
+                </BackLink>
+              ) : (
+                <BackLink dir="on" onClick={() => set({ view: "preview" })}>
+                  preview problem
+                </BackLink>
+              )}
+            </nav>
           </div>
         </div>
       )}
-    </>
-  );
-}
-
-/** Whether what was typed is kept yet. */
-function SaveNote({ save }: { save: SaveState }) {
-  if (save === "saved") return <span className="mono dim plain">saved</span>;
-  if (save === "saving") return <span className="mono dim plain">saving…</span>;
-  return (
-    <span className="mono acc plain" title={save.failed}>
-      not saved: {save.failed}
-    </span>
+    </main>
   );
 }

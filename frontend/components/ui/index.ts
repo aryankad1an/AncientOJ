@@ -59,3 +59,4 @@ export { FormRow, FormGrid, FormFoot, TextField, TextArea, NumberField, Password
 export { Toaster, toast, toastAfterReload, dismiss, TOAST_MS } from "./Toast";
 export { ErrorBox } from "./ErrorBox";
 export type { Problem } from "./ErrorBox";
+export { StepMeter } from "./StepMeter";

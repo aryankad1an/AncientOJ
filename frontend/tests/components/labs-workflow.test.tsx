@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ProjectList } from "@/components/labs/ProjectList";
+import { ProjectView } from "@/components/labs/ProjectView";
+import { TestsTab } from "@/components/labs/tabs/TestsTab";
+import { labs, resetBuilds, resetProjects, useProject, type Stored } from "@/lib/projects";
+import { blankProject } from "@/lib/projects/model";
+import { test as newTest } from "@/lib/labs";
+import { visit } from "../navigation";
+
+function draft(): Stored {
+  return {
+    ...blankProject("Histogram"),
+    id: "h",
+    title: "Largest rectangle",
+    owner: "ann",
+    role: "owner",
+    done: 2,
+    of: 7,
+    published: null,
+    revision: 1,
+    tests: [newTest({ id: "a", sample: true, input: "3" }), newTest({ id: "b", input: "1" })],
+  };
+}
+
+beforeEach(() => {
+  visit("/labs");
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "idle",
+    done: 0,
+    of: 0,
+    step: "",
+    message: null,
+    tests: [],
+  });
+  vi.spyOn(labs, "readiness").mockResolvedValue({
+    ready: false,
+    issues: [{ section: "tests", where: "test 2", text: "not built yet" }],
+  });
+});
+afterEach(() => {
+  resetProjects();
+  resetBuilds();
+});
+
+it("keeps the filtered shelf in project links and recovers from empty results", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(labs, "list").mockResolvedValue([
+    draft(),
+    {
+      ...draft(),
+      name: "Shortest paths",
+      id: "g",
+      owner: "zoe",
+      role: "coauthor",
+      published: { code: "AOJ-P123", approved: true, withdrawn: false },
+    },
+  ]);
+  render(<ProjectList />);
+  const find = await screen.findByRole("searchbox");
+  await user.type(find, "@zoe");
+  expect(screen.getByRole("link", { name: "Shortest paths" })).toHaveAttribute(
+    "href",
+    "/labs?q=%40zoe&project=g",
+  );
+  expect(screen.queryByRole("button", { name: "remove" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /drafts/ }));
+  await user.click(screen.getByRole("button", { name: "clear filters" }));
+  expect(find).toHaveValue("");
+  expect(screen.getByRole("link", { name: "Histogram" })).toBeVisible();
+  await user.type(find, "p123");
+  expect(screen.queryByRole("link", { name: "Histogram" })).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(find).toHaveValue("");
+});
+
+it("allows a co-author to inspect issues and opens the exact test without offering publication", async () => {
+  const user = userEvent.setup();
+  render(<ProjectView project={{ ...draft(), role: "coauthor" }} />);
+  expect(screen.queryByRole("button", { name: "publish" })).toBeNull();
+  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
+  await user.click(screen.getByRole("button", { name: /review checks/ }));
+  await user.click(await screen.findByRole("button", { name: /test 2.*not built yet/ }));
+  expect(screen.getByRole("button", { name: "Collapse test 2" })).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps the original numbers and open rows when filtering a test plan", async () => {
+  const user = userEvent.setup();
+  render(<TestsTab project={draft()} />);
+  await user.click(screen.getByRole("button", { name: "Expand test 2" }));
+  await user.click(screen.getByRole("button", { name: /samples · 1/ }));
+  expect(screen.queryByRole("button", { name: "Collapse test 2" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /all · 2/ }));
+  expect(screen.getByRole("button", { name: "Collapse test 2" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "collapse all" }));
+  expect(screen.getByRole("button", { name: "Expand test 2" })).toBeVisible();
+});
+
+function LiveProject() {
+  const { project } = useProject("h");
+  return project && <ProjectView project={project} />;
+}
+
+it("discards a cancelled rename, rejects whitespace and retries the exact failed edit", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(labs, "read").mockResolvedValue(draft());
+  const save = vi
+    .spyOn(labs, "patch")
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ revision: 2, updated: draft().updated });
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: "rename" }));
+  await user.clear(screen.getByRole("textbox", { name: /Project name/ }));
+  expect(within(screen.getByRole("dialog")).getByRole("button", { name: "rename" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  expect(save).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "rename" }));
+  const name = within(screen.getByRole("dialog")).getByRole("textbox");
+  await user.clear(name);
+  await user.type(name, "  Trees {Enter}");
+  await user.click(await screen.findByRole("button", { name: "retry save" }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls.map((c) => c[1])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
+  expect(screen.getByRole("heading", { level: 1, name: "Trees" })).toBeVisible();
+});
+
+it("marks the actual empty fact even when another fact precedes it", async () => {
+  visit("/labs?project=h&tab=constraints");
+  render(
+    <ProjectView
+      project={{
+        ...draft(),
+        facts: [
+          { id: "a", text: "The graph is connected." },
+          { id: "b", text: "" },
+        ],
+      }}
+    />,
+  );
+  const issues = screen.getByRole("region", { name: "Fact issues" });
+  expect(within(issues).getByText("fact 2")).toBeVisible();
+});
+
+it("takes a preview edit straight to the requested Markdown editor", async () => {
+  visit("/labs?project=h&view=preview");
+  render(<ProjectView project={draft()} />);
+  await userEvent.click(screen.getByRole("button", { name: "edit output" }));
+  expect(await screen.findByRole("textbox", { name: "Output format" })).toHaveFocus();
+});

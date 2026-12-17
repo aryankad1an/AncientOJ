@@ -1,15 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { BarButton, ConfirmButton, SectionBar, useFilePicker } from "../../ui";
-import {
-  attachFile,
-  detachFile,
-  fileRoom,
-  fileUsed,
-  missingFiles,
-  type Project,
-} from "@/lib/projects";
+import { BarButton, ConfirmButton, SectionBar, TextButton, useFilePicker } from "../../ui";
+import { attachFile, detachFile, fileRoom, fileUsed, missingFiles, type Project } from "@/lib/projects";
+import { useUrlState } from "@/lib/urlstate";
 import { FILES, kb, readImage, type ProjectFile } from "@/lib/files";
 
 /** The pictures a project carries. A statement places one by name. */
@@ -17,7 +11,9 @@ import { FILES, kb, readImage, type ProjectFile } from "@/lib/files";
 const figureRef = (name: string) => `![](${name})`;
 
 export function FilesTab({ project }: { project: Project }) {
+  const { set } = useUrlState();
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [hot, setHot] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -26,12 +22,21 @@ export function FilesTab({ project }: { project: Project }) {
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
-    if (!list || list.length === 0) return;
+    if (!list || list.length === 0 || uploading) return;
+    setUploading(true);
+    try {
+      await upload(Array.from(list));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const upload = async (list: File[]) => {
     setError(null);
     /* the project in hand does not have the pictures this drop adds yet */
     let room = fileRoom(project).left;
     const names = project.files.map((f) => f.name);
-    for (const picked of Array.from(list)) {
+    for (const picked of list) {
       const read = await readImage(picked, names, room);
       if ("error" in read) {
         setError(read.error);
@@ -82,22 +87,28 @@ export function FilesTab({ project }: { project: Project }) {
       {missing.length > 0 && (
         <div className="strip">
           <span className="mono acc">
-            The statement places {missing.join(", ")}, which {missing.length === 1 ? "is" : "are"} not
-            here yet.
+            The statement places {missing.join(", ")}, which {missing.length === 1 ? "is" : "are"} not here
+            yet.
           </span>
         </div>
       )}
 
       <SectionBar
         label="Files"
-        meta={`${kb(used)} of ${kb(of)}`}
+        meta={`${used ? kb(used) : "0 kB"} of ${kb(of)}`}
         actions={
-          <BarButton on onClick={picker.open}>
-            add a picture
+          <BarButton on onClick={picker.open} disabled={uploading}>
+            {uploading ? "uploading…" : "add a picture"}
           </BarButton>
         }
       />
 
+      {copied && project.files.some((f) => f.name === copied) && (
+        <div className="strip" role="status">
+          <span className="mono plain">Copied the Markdown for {copied}. Paste it into the statement.</span>
+          <TextButton onClick={() => set({ tab: "statement" })}>open statement →</TextButton>
+        </div>
+      )}
       <div
         className="fls"
         data-hot={hot || undefined}
@@ -115,8 +126,9 @@ export function FilesTab({ project }: { project: Project }) {
 
         {project.files.length === 0 ? (
           <p className="mono dim plain fls__empty">
-            No pictures yet. Drop one here — {FILES.accept.join(", ")} up to {kb(FILES.maxBytes)}
-            each. The statement places one by the name it is filed under.
+            Drop images here or choose a picture to upload. Then copy its Markdown into the statement.
+            <br />
+            {FILES.accept.join(", ")} · up to {kb(FILES.maxBytes)} each
           </p>
         ) : (
           <ul className="fls__list">
@@ -144,16 +156,17 @@ export function FilesTab({ project }: { project: Project }) {
 
                   <span className="fls__acts">
                     <code className="mono plain fls__ref">{figureRef(f.name)}</code>
-                    <BarButton
-                      onClick={() => void copy(f.name)}
-                      title="copy the Markdown that places it"
-                    >
+                    <BarButton onClick={() => void copy(f.name)} title="copy the Markdown that places it">
                       {copied === f.name ? "copied" : "copy"}
                     </BarButton>
                     <ConfirmButton
                       onConfirm={() => void remove(f)}
                       question="Remove this picture?"
-                      detail={f.name}
+                      detail={
+                        placed
+                          ? `${f.name} is used in the statement. Removing it will leave a missing image.`
+                          : f.name
+                      }
                     />
                   </span>
                 </li>

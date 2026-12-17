@@ -1,6 +1,16 @@
 "use client";
 
-import { AddRow, ConfirmButton, Constraints, FormRow, Grip, SectionBar, SelectField, TextField, useReorder } from "../../ui";
+import {
+  AddRow,
+  ConfirmButton,
+  Constraints,
+  FormRow,
+  Grip,
+  SectionBar,
+  SelectField,
+  TextField,
+  useReorder,
+} from "../../ui";
 import { Group } from "../Group";
 import { Verify } from "../Verify";
 import { patchProject, type Project } from "@/lib/projects";
@@ -22,11 +32,10 @@ import {
 export function ConstraintsTab({ project }: { project: Project }) {
   const { bounds, sums, facts } = project;
   const names = Array.from(boundMap(bounds).keys());
-  const issues = [
-    ...verifyBounds(bounds),
-    ...verifySums(sums, bounds),
-    ...verifyFacts(facts),
-  ];
+  const ranges = verifyBounds(bounds);
+  const sumIssues = verifySums(sums, bounds);
+  const factIssues = verifyFacts(facts);
+  const count = ranges.length + sumIssues.length + factIssues.length;
   const lines = constraintLines(bounds, sums, facts);
 
   const patch = (p: Partial<Project>) => patchProject(project.id, p);
@@ -56,14 +65,20 @@ export function ConstraintsTab({ project }: { project: Project }) {
     <>
       <SectionBar
         label="Constraints"
-        meta={`${lines.length} ${lines.length === 1 ? "line" : "lines"} in the statement`}
+        meta={
+          count ? (
+            <span className="acc">{count} to fix</span>
+          ) : (
+            `${lines.length} ${lines.length === 1 ? "line" : "lines"} · verified`
+          )
+        }
       />
 
       <div className="cols" data-cols="rail">
         <div className="cols__c">
           <Group
             label="Ranges"
-            note="one per quantity"
+            note="Give each quantity a name and inclusive lower and upper bounds."
             count={bounds.length}
           >
             <div className="dfn__rows">
@@ -129,12 +144,13 @@ export function ConstraintsTab({ project }: { project: Project }) {
               ))}
             </div>
 
-            <AddRow onClick={() => setBounds([...bounds, bound()])}>declare another quantity</AddRow>
+            <AddRow onClick={() => setBounds([...bounds, bound()])}>add a range</AddRow>
+            {ranges.length > 0 && <Verify label="Range issues" issues={ranges} />}
           </Group>
 
           <Group
             label="Stated facts"
-            note="anything a range cannot say"
+            note="Optional. Describe other guarantees, such as a connected graph or a permutation."
             count={facts.length}
           >
             {facts.length > 0 && (
@@ -167,17 +183,13 @@ export function ConstraintsTab({ project }: { project: Project }) {
               </div>
             )}
 
-            <AddRow onClick={() => setFacts([...facts, fact()])}>state a fact</AddRow>
-
-            {facts.length === 0 && (
-              <p className="mono dim plain dfn__empty">
-                None stated. A permutation, a palindrome, a tree.
-              </p>
-            )}
+            <AddRow onClick={() => setFacts([...facts, fact()])}>add a fact</AddRow>
+            {factIssues.length > 0 && <Verify label="Fact issues" issues={factIssues} />}
           </Group>
 
           <Group
             label="Sums over all test cases"
+            note="Optional. Limit the total of a quantity across test cases."
             count={sums.length}
           >
             {sums.length > 0 && (
@@ -226,26 +238,18 @@ export function ConstraintsTab({ project }: { project: Project }) {
               add a sum over all test cases
             </AddRow>
 
-            {sums.length === 0 && (
-              <p className="mono dim plain dfn__empty">
-                None declared.
-              </p>
-            )}
+            {sumIssues.length > 0 && <Verify label="Sum issues" issues={sumIssues} />}
           </Group>
-
-          <Verify label="constraint verifier" issues={issues} />
         </div>
 
         {/* the constraints as the problem page will set them, beside what writes them */}
         <aside className="cols__c" aria-label="As the statement prints them">
           <div className="cwk__stick">
-            <span className="mono dim">as the statement prints them</span>
+            <span className="mono dim">Statement preview</span>
             {lines.length > 0 ? (
               <Constraints lines={lines} />
             ) : (
-              <p className="mono dim plain">
-                Nothing to print yet.
-              </p>
+              <p className="mono dim plain">Nothing to print yet.</p>
             )}
           </div>
         </aside>
