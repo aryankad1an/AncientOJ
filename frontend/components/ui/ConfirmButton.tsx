@@ -22,6 +22,7 @@ export function ConfirmButton({
   confirm = "remove",
   disabled,
   quiet = false,
+  align = "end",
 }: {
   onConfirm: () => void;
   /** what the button says */
@@ -36,11 +37,13 @@ export function ConfirmButton({
   disabled?: boolean;
   /** a word in a line of text rather than a boxed button */
   quiet?: boolean;
+  /** which edge of the button the question hangs from */
+  align?: "start" | "end";
 }) {
   return (
     <Popover
       arrow
-      align="end"
+      align={align}
       width={300}
       trigger={({ open, toggle }) =>
         quiet ? (

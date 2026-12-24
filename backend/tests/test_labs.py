@@ -356,7 +356,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
         "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
         "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
         "validator": {**program, "on": False}, "solution": program,
-        "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "note": ""},
+        "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "note": "", "reads": "output"},
     }
     upload = {"name": "tree.png", "type": "image/png", "w": 1, "h": 1}
     picture = {**upload, "id": "f1", "bytes": 12, "added": "now", "url": "/api/labs/projects/p1/files/f1"}

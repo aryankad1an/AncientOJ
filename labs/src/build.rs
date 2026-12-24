@@ -25,7 +25,7 @@ const HELPER_MB: i64 = 1024;
 pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     // the notes are prose for the statement: they change no file and no verdict
     let c = &doc.checker;
-    let what = json!({
+    let mut what = json!({
         "validationVersion": 2,
         "test": {
             "origin": t.origin, "input": t.input, "answer": t.answer,
@@ -36,6 +36,10 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
         "timeMs": doc.meta.time_ms,
         "memoryMb": doc.meta.memory_mb,
     });
+    // added only where it is set, so builds made before it existed stay good
+    if !c.reads.is_empty() {
+        what["checker"]["reads"] = json!(c.reads);
+    }
     let digest = Sha256::digest(what.to_string().as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -47,12 +51,11 @@ pub fn judged_by(doc: &Doc) -> Value {
         return json!({
             "kind": "custom",
             "language": c.lang,
-            "source": wrap("checker", &c.lang, &c.code, &doc.format),
+            "source": programs::wrap_checker(&c.reads, &c.lang, &c.code),
         });
     }
     // a checker no longer shipped compares token by token, as the default does
     match c.builtin.as_str() {
-        "yesno" => json!({"kind": "yesno"}),
         "rcmp" => json!({"kind": "float", "eps": c.tolerance().unwrap_or(1e-6)}),
         _ => json!({"kind": "tokens"}),
     }
@@ -67,7 +70,6 @@ pub fn shown_checker(doc: &Doc) -> Value {
         return json!({"kind": "special", "note": note});
     }
     match c.builtin.as_str() {
-        "yesno" => json!({"kind": "yesno"}),
         "rcmp" => json!({"kind": "float", "eps": c.eps.trim()}),
         _ => json!({"kind": "tokens"}),
     }
@@ -183,22 +185,19 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
         if !t.scripted() {
             continue;
         }
+        if t.code.trim().is_empty() {
+            invalid(&mut rows[i], "the test has no script".into());
+            continue;
+        }
         let key = (t.lang.clone(), t.code.clone());
         match groups.iter_mut().find(|(k, _)| *k == key) {
             Some((_, at)) => at.push(i),
             None => groups.push((key, vec![i])),
         }
     }
-    let mut done = tests.iter().filter(|t| !t.scripted()).count();
+    let mut done = tests.iter().filter(|t| !t.scripted() || t.code.trim().is_empty()).count();
     store::step(db, project, "generate", done as i32).await?;
     for ((lang, code), at) in groups {
-        if is_starter("generator", &code) {
-            for &i in &at {
-                invalid(&mut rows[i], "the test script is still the starter".into());
-            }
-            done += at.len();
-            continue;
-        }
         let runs = at
             .iter()
             .map(|&i| RunInput {
@@ -344,7 +343,7 @@ mod tests {
         let mut d = Doc::blank();
         let kind = |d: &Doc| judged_by(d)["kind"].as_str().unwrap().to_string();
         // one no longer shipped compares as the default does
-        for (id, want) in [("wcmp", "tokens"), ("ncmp", "tokens"), ("yesno", "yesno"), ("rcmp", "float")] {
+        for (id, want) in [("wcmp", "tokens"), ("yesno", "tokens"), ("rcmp", "float")] {
             d.checker.builtin = id.into();
             assert_eq!(kind(&d), want, "{id}");
             assert_eq!(shown_checker(&d)["kind"], want);
@@ -354,6 +353,20 @@ mod tests {
         assert_eq!(shown_checker(&d)["eps"], "1e-4");
         d.checker.mode = "custom".into();
         assert_eq!(kind(&d), "custom");
-        assert!(judged_by(&d)["source"].as_str().unwrap().contains("aoj_file(\"output.txt\")"));
+    }
+
+    #[test]
+    fn a_checker_is_handed_what_it_says_it_reads() {
+        let mut d = Doc::blank();
+        d.checker.mode = "custom".into();
+        let source = |d: &Doc| judged_by(d)["source"].as_str().unwrap().to_string();
+        assert!(source(&d).contains("return check(inp) ?"));
+        let output = fingerprint(&d, &d.tests[0]);
+        d.checker.reads = "answer".into();
+        assert!(source(&d).contains("return check(inp, ans) ?"));
+        assert_ne!(fingerprint(&d, &d.tests[0]), output);
+        // one written before there was a choice is still handed the files as lines
+        d.checker.reads.clear();
+        assert!(source(&d).contains("aoj_file(\"output.txt\")"));
     }
 }

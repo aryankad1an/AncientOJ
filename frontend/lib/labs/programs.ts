@@ -6,6 +6,13 @@ import { FRAMES, TOOLKITS, type Frame, type Recipe } from "./vocab";
 /** Which of the three programs a code field is editing. */
 export type ProgramKind = "checker" | "validator" | "generator" | "solution";
 
+/**
+ * A checker reads the submission's output from its standard input. Beside it,
+ * it is handed the test's input (`output`), or the input and the expected
+ * output (`answer`). Empty, it was written when all three came as lines.
+ */
+export type Reads = "output" | "answer" | "";
+
 const EMPTY_FRAME: Frame = { head: "", body: "", tail: "" };
 
 /** The shipped frame, before the declared format has had its say. */
@@ -17,6 +24,16 @@ const joinFrame = (f: Frame) => [f.head, f.body, f.tail].filter((s) => s !== "")
 /** The whole function as it starts out: signature, a worked body, and the brace that closes it. */
 export const starterOf = (kind: ProgramKind, lang: string, frame?: Frame) =>
   joinFrame(frame ?? frameOf(kind, lang));
+
+const CHECKER_FRAMES: Record<Reads, string> = { output: "checker", answer: "checkerAnswer", "": "checkerLines" };
+
+/** The checker's frame, by what it reads. */
+export const checkerFrame = (reads: Reads, lang: string): Frame =>
+  FRAMES[CHECKER_FRAMES[reads]]?.[lang] ?? EMPTY_FRAME;
+
+/** A written checker handed something else: its signature follows, the rest is the setter's. */
+export const rereads = (code: string, lang: string, from: Reads, to: Reads) =>
+  code.replace(checkerFrame(from, lang).head, () => checkerFrame(to, lang).head);
 
 /** Has this program been written yet, or is it still one of the starters? */
 export function isStarter(kind: ProgramKind, code: string): boolean {

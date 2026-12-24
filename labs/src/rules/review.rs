@@ -117,7 +117,7 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
                     && !invalid
                     && doc.tests.iter().all(|t| {
                         if t.scripted() {
-                            !is_starter("generator", &t.code)
+                            !t.code.trim().is_empty()
                         } else {
                             !t.input.trim().is_empty()
                         }

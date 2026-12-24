@@ -70,7 +70,6 @@ export function toChecker(p: Project): Checker {
   if (p.checker.mode === "custom")
     return { kind: "special", note: p.checker.note.trim() || "a custom checker decides this" };
   const b = builtinById(p.checker.builtin);
-  if (b.id === "yesno") return { kind: "yesno" };
   if (b.compare === "float") return { kind: "float", eps: p.checker.eps.trim() };
   return { kind: "tokens" };
 }

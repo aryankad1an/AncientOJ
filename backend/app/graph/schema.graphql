@@ -204,5 +204,5 @@ type Program { lang: String!, code: String! }
 input ProgramInput { lang: String!, code: String! }
 type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
 input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
-type Checker { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String! }
-input CheckerInput { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String! }
+type Checker { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String!, reads: String! }
+input CheckerInput { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String!, reads: String }

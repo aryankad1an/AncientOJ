@@ -11,6 +11,7 @@ import {
   type Bound,
   type Fact,
   type Field,
+  type Reads,
   type SumRule,
   type Test,
 } from "../labs";
@@ -73,6 +74,8 @@ export type Project = {
     note: string;
     lang: string;
     code: string;
+    /** what the program is handed beside the output it reads; see `Reads` */
+    reads: Reads;
   };
 };
 
@@ -108,6 +111,7 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
       note: "",
       lang: "cpp20",
       code: starterOf("checker", "cpp20"),
+      reads: "output",
     },
   };
 }

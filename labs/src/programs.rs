@@ -8,8 +8,9 @@
 //!   not.
 //! - A typed validator reads `K`, then each call's parameters (see `stream`),
 //!   and exits 1 at the first call that says no.
-//! - A checker reads `input.txt`, `answer.txt` and `output.txt` from its
-//!   working directory as lines; exit 0 accepts, 1 rejects.
+//! - A checker has the submission's output on stdin, and is handed
+//!   `input.txt`, or `input.txt` and `answer.txt`, as streams; exit 0 accepts,
+//!   1 rejects. One written before that is handed all three files as lines.
 //!
 //! Anything else, including an exception the setter's code throws, is an exit
 //! that is neither 0 nor 1, which the caller reports as the program failing.
@@ -163,6 +164,17 @@ pub fn wrap(kind: &str, lang: &str, code: &str, format: &[Field]) -> String {
     }
 }
 
+/// The program around a setter's checker, by what it says it reads: see
+/// `Checker::reads`.
+pub fn wrap_checker(reads: &str, lang: &str, code: &str) -> String {
+    let kind = match reads {
+        "output" => "checker output",
+        "answer" => "checker answer",
+        _ => "checker",
+    };
+    wrap(kind, lang, code, &[])
+}
+
 type Typed<'a> = Option<(&'a [Param], &'a str)>;
 
 /* -------------------------------------------------------------------- C++ */
@@ -237,6 +249,8 @@ fn cpp(kind: &str, code: &str, typed: Typed) -> String {
     let main = match kind {
         "generator" => "int main() {\n    unsigned long long seed;\n    if (!(cin >> seed)) return 2;\n    Rng rnd(seed);\n    generate(rnd);\n    fflush(stdout);\n    return 0;\n}\n".to_string(),
         "checker" => "int main() {\n    auto in = aoj_file(\"input.txt\"), ans = aoj_file(\"answer.txt\"), out = aoj_file(\"output.txt\");\n    return check(in, ans, out) ? 0 : 1;\n}\n".to_string(),
+        "checker output" => "int main() {\n    ifstream inp(\"input.txt\");\n    return check(inp) ? 0 : 1;\n}\n".to_string(),
+        "checker answer" => "int main() {\n    ifstream inp(\"input.txt\"), ans(\"answer.txt\");\n    return check(inp, ans) ? 0 : 1;\n}\n".to_string(),
         _ => match typed {
             None => "int main() {\n    return valid(aoj_split(cin, false)) ? 0 : 1;\n}\n".to_string(),
             Some((ps, name)) => {
@@ -290,7 +304,13 @@ def _aoj_file(path):
         return _aoj_split(f.read(), True)
 
 
+def _aoj_open(path):
+    return open(path, encoding="utf-8", errors="replace")
+
+
 def _aoj_verdict(call):
+    # what a submission prints may be any bytes, and must not stop the checker
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     try:
         ok = call()
     except BaseException:
@@ -304,6 +324,8 @@ fn python(kind: &str, code: &str, typed: Typed) -> String {
     let main = match kind {
         "generator" => "\n\n_aoj_seed = int(sys.stdin.read().split()[0])\ngenerate(Rng(_aoj_seed))\nsys.stdout.flush()\n".to_string(),
         "checker" => "\n\n_aoj_verdict(lambda: check(_aoj_file(\"input.txt\"), _aoj_file(\"answer.txt\"), _aoj_file(\"output.txt\")))\n".to_string(),
+        "checker output" => "\n\n_aoj_verdict(lambda: check(_aoj_open(\"input.txt\")))\n".to_string(),
+        "checker answer" => "\n\n_aoj_verdict(lambda: check(_aoj_open(\"input.txt\"), _aoj_open(\"answer.txt\")))\n".to_string(),
         _ => match typed {
             None => "\n\n_aoj_verdict(lambda: valid(_aoj_split(sys.stdin.read(), False)))\n".to_string(),
             Some((ps, name)) => {
@@ -384,6 +406,9 @@ public class Main {
     static List<String> aojFile(String path) throws IOException {
         return aojSplit(new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8), true);
     }
+    static Scanner aojOpen(String path) throws IOException {
+        return new Scanner(new BufferedInputStream(new FileInputStream(path)), "UTF-8");
+    }
     static String aojStdin() throws IOException {
         return new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
     }
@@ -410,6 +435,8 @@ fn java(kind: &str, code: &str, typed: Typed) -> String {
     let main = match kind {
         "generator" => "    public static void main(String[] args) throws Exception {\n        long seed = Long.parseUnsignedLong(aojStdin().trim().split(\"\\\\s+\")[0]);\n        new Main().generate(new Rng(seed));\n        System.out.flush();\n    }\n".to_string(),
         "checker" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojFile(\"input.txt\"), aojFile(\"answer.txt\"), aojFile(\"output.txt\")));\n    }\n".to_string(),
+        "checker output" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojOpen(\"input.txt\")));\n    }\n".to_string(),
+        "checker answer" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojOpen(\"input.txt\"), aojOpen(\"answer.txt\")));\n    }\n".to_string(),
         _ => match typed {
             None => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().valid(aojSplit(aojStdin(), false)));\n    }\n".to_string(),
             Some((ps, name)) => {
@@ -494,8 +521,11 @@ fn aoj_split(text: &str, trim: bool) -> Vec<String> {
     }
     v
 }
+fn aoj_text(path: &str) -> String {
+    String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()).into_owned()
+}
 fn aoj_file(path: &str) -> Vec<String> {
-    aoj_split(&String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()), true)
+    aoj_split(&aoj_text(path), true)
 }
 fn aoj_stdin() -> String {
     let mut s = String::new();
@@ -519,6 +549,8 @@ fn rust(kind: &str, code: &str, typed: Typed) -> String {
     let main = match kind {
         "generator" => "fn main() {\n    let seed: u64 = aoj_stdin().split_whitespace().next().expect(\"a seed\").parse().expect(\"a seed\");\n    let mut rnd = Rng { s: seed };\n    generate(&mut rnd);\n    std::io::Write::flush(&mut std::io::stdout()).ok();\n}\n".to_string(),
         "checker" => "fn main() {\n    let ok = check(&aoj_file(\"input.txt\"), &aoj_file(\"answer.txt\"), &aoj_file(\"output.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
+        "checker output" => "fn main() {\n    let ok = check(&aoj_text(\"input.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
+        "checker answer" => "fn main() {\n    let ok = check(&aoj_text(\"input.txt\"), &aoj_text(\"answer.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
         _ => match typed {
             None => "fn main() {\n    let ok = valid(&aoj_split(&aoj_stdin(), false));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
             Some((ps, name)) => {

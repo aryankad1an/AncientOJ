@@ -83,8 +83,10 @@ fn judged(checker: serde_json::Value, outputs: &str) -> Solution {
 }
 
 /// Accepts an even number that the answer is a multiple of, crashes on "x".
+/// The output is on its stdin as well as in the file beside it.
 const EVEN: &str = "import sys\n\
 inp, ans, out = (open(f).read().split() for f in ('input.txt', 'answer.txt', 'output.txt'))\n\
+if sys.stdin.read().split() != out: sys.exit(7)\n\
 if out == ['x']: sys.exit(5)\n\
 sys.exit(0 if int(out[0]) % 2 == 0 and int(ans[0]) % int(out[0]) == 0 else 1)\n";
 

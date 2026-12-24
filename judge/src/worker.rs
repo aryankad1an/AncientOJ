@@ -182,8 +182,9 @@ pub enum Compared {
     Failed(String),
 }
 
-/// The setter's checker on one test: it reads `input.txt`, `answer.txt` and
-/// `output.txt` beside it, and exits 0 to accept or 1 to reject.
+/// The setter's checker on one test: the submission's output is its stdin,
+/// `input.txt`, `answer.txt` and `output.txt` are beside it, and it exits 0 to
+/// accept or 1 to reject.
 fn run_checker(env: &Env, cdir: &Path, argv: &[String], test: &TestCase, output: &[u8]) -> io::Result<Compared> {
     let uid = env.uid + CHECKER_UID;
     let files = [
@@ -197,7 +198,7 @@ fn run_checker(env: &Env, cdir: &Path, argv: &[String], test: &TestCase, output:
         lchown(&path, Some(0), Some(uid))?;
         fs::set_permissions(&path, fs::Permissions::from_mode(0o640))?;
     }
-    let out = sandbox::run(env.cgroups, argv, cdir, None, uid, &CHECKER_LIMITS);
+    let out = sandbox::run(env.cgroups, argv, cdir, Some(output), uid, &CHECKER_LIMITS);
     for (name, _) in files {
         let _ = fs::remove_file(cdir.join(name));
     }

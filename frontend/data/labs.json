@@ -93,14 +93,7 @@
       "label": "tokens",
       "compare": "tokens",
       "desc": "words and numbers, any whitespace",
-      "hint": "Splits both outputs on whitespace and compares them token by token, so line breaks and trailing spaces never decide a verdict. Right for almost every problem."
-    },
-    {
-      "id": "yesno",
-      "label": "yes or no",
-      "compare": "tokens",
-      "desc": "YES or NO, any case",
-      "hint": "One word per answer, compared without case, so YES, Yes and yes are the same. For answers that are a decision."
+      "hint": "Splits both outputs on whitespace and compares them token by token, so line breaks and trailing spaces never decide a verdict. Case does: Yes is not YES. Right for almost every problem."
     },
     {
       "id": "rcmp",
@@ -294,7 +287,7 @@
     "checker": [
       {
         "what": "what you get",
-        "how": "input, answer and output — each the file's lines"
+        "how": "the submission's output on stdin, and the test's input as a stream; the answer too, if you ask for it"
       },
       {
         "what": "what you return",
@@ -306,7 +299,7 @@
       },
       {
         "what": "what you do not write",
-        "how": "no main and no reading from stdin — the judge calls your function"
+        "how": "no main and no opening files — the judge calls your function"
       }
     ],
     "validator": [
@@ -367,23 +360,23 @@
   "frames": {
     "checker": {
       "cpp20": {
-        "head": "bool check(vector<string> input, vector<string> answer, vector<string> output) {",
-        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (size_t i = 0; i < output.size(); i++)\n        if (output[i] != answer[i]) return false;\n    return true;",
+        "head": "bool check(istream& inp) {",
+        "body": "    // cin is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    long long n, a, b;\n    inp >> n;\n    if (!(cin >> a >> b)) return false;\n    string extra;\n    if (cin >> extra) return false;\n    return a > 0 && b > 0 && a + b == n;",
         "tail": "}"
       },
       "python3": {
-        "head": "def check(input, answer, output):",
-        "body": "    # several answers can be right, so judge `output` rather than compare it\n    if len(output) != len(answer):\n        return False\n    return all(o == a for o, a in zip(output, answer))",
+        "head": "def check(inp):",
+        "body": "    # sys.stdin is the submission's output, inp is the test's input.\n    # Here any two positive integers that sum to n are right.\n    n = int(inp.readline())\n    out = sys.stdin.read().split()\n    if len(out) != 2 or not all(x.isdecimal() for x in out):\n        return False\n    a, b = map(int, out)\n    return a > 0 and b > 0 and a + b == n",
         "tail": ""
       },
       "java17": {
-        "head": "boolean check(List<String> input, List<String> answer, List<String> output) {",
-        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (int i = 0; i < output.size(); i++)\n        if (!output.get(i).equals(answer.get(i))) return false;\n    return true;",
+        "head": "boolean check(Scanner inp) {",
+        "body": "    // System.in is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    Scanner out = new Scanner(System.in);\n    long n = inp.nextLong();\n    if (!out.hasNextLong()) return false;\n    long a = out.nextLong();\n    if (!out.hasNextLong()) return false;\n    long b = out.nextLong();\n    return !out.hasNext() && a > 0 && b > 0 && a + b == n;",
         "tail": "}"
       },
       "rust": {
-        "head": "fn check(input: &[String], answer: &[String], output: &[String]) -> bool {",
-        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if output.len() != answer.len() {\n        return false;\n    }\n    output.iter().zip(answer).all(|(o, a)| o == a)",
+        "head": "fn check(inp: &str) -> bool {",
+        "body": "    // stdin is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    let out = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let n: i64 = inp.split_whitespace().next().unwrap().parse().unwrap();\n    let nums: Option<Vec<i64>> = out.split_whitespace().map(|x| x.parse().ok()).collect();\n    matches!(nums.as_deref(), Some(&[a, b]) if a > 0 && b > 0 && a + b == n)",
         "tail": "}"
       }
     },
@@ -412,22 +405,22 @@
     "generator": {
       "cpp20": {
         "head": "void generate(Rng& rnd) {",
-        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    printf(\"%d\\n\", n);\n    for (int i = 0; i < n; i++) printf(\"%d \", rnd.next(1, 1000000000));\n    printf(\"\\n\");",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) cout << rnd.next(1, 1000000000) << \" \\n\"[i == n - 1];",
         "tail": "}"
       },
       "python3": {
         "head": "def generate(rnd):",
-        "body": "    # print one whole test file; the same seed always prints the same one\n    n = rnd.randint(1, 200000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
+        "body": "    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n    n = rnd.randint(1, 1000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
         "tail": ""
       },
       "java17": {
         "head": "void generate(Rng rnd) {",
-        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(rnd.next(1, 1000000000)).append(' ');\n    System.out.println(sb);",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(1, 1000000000));\n    System.out.println(sb);",
         "tail": "}"
       },
       "rust": {
         "head": "fn generate(rnd: &mut Rng) {",
-        "body": "    // print one whole test file; the same seed always prints the same one\n    let n = rnd.next(1, 200_000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n    let n = rnd.next(1, 1000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
         "tail": "}"
       }
     },
@@ -494,6 +487,72 @@
       "rust": {
         "head": "fn solve(input: &[String]) {",
         "body": "    // print the answer for this input; the judge keeps what you print\n    let n: i64 = input[0].trim().parse().unwrap();\n    println!(\"{}\", n * (n + 1) / 2);",
+        "tail": "}"
+      }
+    },
+    "generatorPlain": {
+      "cpp20": {
+        "head": "void generate(Rng& rnd) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    printf(\"%d\\n\", n);\n    for (int i = 0; i < n; i++) printf(\"%d \", rnd.next(1, 1000000000));\n    printf(\"\\n\");",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def generate(rnd):",
+        "body": "    # print one whole test file; the same seed always prints the same one\n    n = rnd.randint(1, 200000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
+        "tail": ""
+      },
+      "java17": {
+        "head": "void generate(Rng rnd) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    int n = rnd.next(1, 200000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(rnd.next(1, 1000000000)).append(' ');\n    System.out.println(sb);",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn generate(rnd: &mut Rng) {",
+        "body": "    // print one whole test file; the same seed always prints the same one\n    let n = rnd.next(1, 200_000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
+        "tail": "}"
+      }
+    },
+    "checkerLines": {
+      "cpp20": {
+        "head": "bool check(vector<string> input, vector<string> answer, vector<string> output) {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (size_t i = 0; i < output.size(); i++)\n        if (output[i] != answer[i]) return false;\n    return true;",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def check(input, answer, output):",
+        "body": "    # several answers can be right, so judge `output` rather than compare it\n    if len(output) != len(answer):\n        return False\n    return all(o == a for o, a in zip(output, answer))",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean check(List<String> input, List<String> answer, List<String> output) {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if (output.size() != answer.size()) return false;\n    for (int i = 0; i < output.size(); i++)\n        if (!output.get(i).equals(answer.get(i))) return false;\n    return true;",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn check(input: &[String], answer: &[String], output: &[String]) -> bool {",
+        "body": "    // several answers can be right, so judge `output` rather than compare it\n    if output.len() != answer.len() {\n        return false;\n    }\n    output.iter().zip(answer).all(|(o, a)| o == a)",
+        "tail": "}"
+      }
+    },
+    "checkerAnswer": {
+      "cpp20": {
+        "head": "bool check(istream& inp, istream& ans) {",
+        "body": "    // cin is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    long long best, total;\n    ans >> best;\n    if (!(cin >> total) || total != best) return false;\n    string extra;\n    return !(cin >> extra);",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def check(inp, ans):",
+        "body": "    # sys.stdin is the submission's output, inp is the test's input, ans is the expected output.\n    # Here a total is right when it equals the answer's.\n    best = int(ans.readline())\n    out = sys.stdin.read().split()\n    return len(out) == 1 and out[0].isdecimal() and int(out[0]) == best",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean check(Scanner inp, Scanner ans) {",
+        "body": "    // System.in is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    Scanner out = new Scanner(System.in);\n    long best = ans.nextLong();\n    return out.hasNextLong() && out.nextLong() == best && !out.hasNext();",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn check(inp: &str, ans: &str) -> bool {",
+        "body": "    // stdin is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    let out = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let best: i64 = ans.split_whitespace().next().unwrap().parse().unwrap();\n    let nums: Option<Vec<i64>> = out.split_whitespace().map(|x| x.parse().ok()).collect();\n    nums.as_deref() == Some(&[best])",
         "tail": "}"
       }
     }

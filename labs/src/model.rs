@@ -129,6 +129,10 @@ pub struct Checker {
     pub note: String,
     pub lang: String,
     pub code: String,
+    /// what the program is handed beside the output on its stdin: `output`, the
+    /// input; `answer`, the input and the answer. Empty, it was written when a
+    /// checker was handed all three files as lines.
+    pub reads: String,
 }
 
 /// Everything about a project the setter types, kept as one JSON document.
@@ -216,6 +220,7 @@ impl Doc {
                 eps: "1e-6".into(),
                 lang: "cpp20".into(),
                 code: vocab::starter("checker", "cpp20"),
+                reads: "output".into(),
                 ..Checker::default()
             },
             ..Doc::default()
