@@ -1,6 +1,7 @@
 import { Block, CodePane, DefList, Constraints, LabelledSection, RichLine, RichText, TextButton } from "./ui";
 import { ProblemHead } from "./ProblemHead";
 import { ms, type FullProblem } from "@/lib/content";
+import { spans } from "@/lib/markdown";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({
@@ -68,14 +69,19 @@ export function ProblemStatement({
           )
         }
       >
+        {/* numbered as the runner numbers them; a sample's own id is internal */}
         <div className="samples">
-          {problem.samples.map((s) => (
+          {problem.samples.map((s, i) => (
             <div key={s.id} className="sample">
               <div className="sample__io">
-                <CodePane label={`input ${s.id}`} text={s.input} numbered />
-                <CodePane label={`output ${s.id}`} text={s.output} numbered />
+                <CodePane label={`input ${i + 1}`} text={s.input} numbered />
+                <CodePane label={`output ${i + 1}`} text={s.output} numbered />
               </div>
-              {s.note && <p className="sample__note dim">{s.note}</p>}
+              {s.note && (
+                <p className="sample__note dim">
+                  <RichLine spans={spans(s.note)} />
+                </p>
+              )}
             </div>
           ))}
         </div>

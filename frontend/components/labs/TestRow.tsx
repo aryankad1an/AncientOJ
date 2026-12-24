@@ -1,5 +1,6 @@
 "use client";
 
+import { firstLine } from "@/lib/firstline";
 import { BarButton, ConfirmButton, Disclosure, Segmented, TextArea, ToggleChip, VerdictMark } from "../ui";
 import { CodeField } from "./CodeField";
 import { isStarter, originLabel, starterOf, testSize, type Origin, type Test } from "@/lib/labs";
@@ -46,6 +47,7 @@ export function TestRow({
   const fromSolution = test.answer === "solution";
   const printed = scripted && build && build.inputBytes > 0 ? build.input : "";
   const ran = printed !== "";
+  const said = build && !build.stale ? (build.fault || build.message || "").trim() : "";
 
   return (
     <div id={`test-${test.id}`} className="case" data-open={open || undefined}>
@@ -78,6 +80,7 @@ export function TestRow({
 
       <Disclosure open={open}>
         <div className="case__detail">
+          {said.includes("\n") && <pre className="mono acc strip__pre" aria-label="Build report">{said}</pre>}
           <div className="tst__pair" data-script={scripted || undefined}>
             <div className="tst__col">
               <div className="tst__way">
@@ -256,15 +259,15 @@ function Status({ test, build, building }: { test: Test; build: TestBuild | unde
       </span>
     );
   if (build.stale) return <span className="dim plain">Edited · rebuild</span>;
-  if (build.valid === false) return <span className="acc plain">{build.fault || "Invalid input"}</span>;
+  if (build.valid === false) return <span className="acc plain">{firstLine(build.fault) || "Invalid input"}</span>;
   if (build.verdict)
     return (
       <>
         <VerdictMark code={build.verdict as VerdictCode} />
-        {build.verdict !== "AC" && build.message && <span className="acc plain"> {build.message}</span>}
+        {build.verdict !== "AC" && build.message && <span className="acc plain"> {firstLine(build.message)}</span>}
         {build.verdict === "AC" && <span className="dim plain"> {build.ms} ms</span>}
       </>
     );
-  if (build.message) return <span className="acc plain">{build.message}</span>;
+  if (build.message) return <span className="acc plain">{firstLine(build.message)}</span>;
   return <span className="dim plain">{build.valid ? "valid input, no verdict" : "not validated"}</span>;
 }

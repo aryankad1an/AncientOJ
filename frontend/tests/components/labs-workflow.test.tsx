@@ -199,3 +199,20 @@ it("folds the section list and leaves it folded for the next visit", async () =>
   await userEvent.click(screen.getByRole("button", { name: "Show the section list" }));
   expect(screen.getByRole("button", { name: "Hide the section list" })).toBeVisible();
 });
+
+it("keeps a compiler's report to one line in the row and gives the rest in the open test", async () => {
+  const report = "the test script does not compile: main.cpp:3:5: error\n    3 | int main(\n      |     ^~~~";
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null,
+    tests: [{
+      id: "b", stale: false, input: "", inputBytes: 0, answer: null, answerBytes: 0, output: null,
+      valid: false, fault: report, verdict: null, message: null, ms: 0, memoryKb: 0,
+    }],
+  });
+  render(<TestsTab project={draft()} />);
+  const row = await screen.findByRole("button", { name: "Expand test 2" });
+  await waitFor(() => expect(row).toHaveTextContent("main.cpp:3:5: error"));
+  expect(row).not.toHaveTextContent("int main(");
+  await userEvent.click(row);
+  expect(screen.getByLabelText("Build report").textContent).toBe(report);
+});

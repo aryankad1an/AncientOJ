@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunView } from "@/components/JudgeResults";
+import { ProblemStatement } from "@/components/ProblemStatement";
 import { ProblemView } from "@/components/ProblemView";
 import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
@@ -65,6 +66,15 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   reader(null);
+});
+
+it("numbers samples by their place, not by the id a Labs test carries, and sets the maths in a note", () => {
+  const { container } = render(<ProblemStatement problem={problem({ samples: [
+    { id: "g6bbtay", input: "1", output: "1", note: "It is $n^2$." }, { id: "x2", input: "2", output: "4" },
+  ] })} />);
+  expect(screen.getByText("input 1")).toBeVisible();
+  expect(screen.getByText("output 2")).toBeVisible();
+  expect(container).not.toHaveTextContent(/g6bbtay|\$/);
 });
 
 it("keeps the surviving problem reachable from stale filter links", () => {

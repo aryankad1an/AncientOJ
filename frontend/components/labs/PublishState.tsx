@@ -29,9 +29,9 @@ export function PublishState({ project, behind }: {
       width={340}
       trigger={({ open, toggle }) => (
         <BarButton expanded={open} onClick={toggle}>
-          <span className="pst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
+          <span className="pubst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
             {code.replace("AOJ-", "")}{" "}
-            <span className="pst__word">· {standing(published)}</span>
+            <span className="pubst__word">· {standing(published)}</span>
           </span>
         </BarButton>
       )}
@@ -70,7 +70,7 @@ function Panel({ published, behind, own, onClose, onUnpublish }: {
       />
     );
   return (
-    <div className="pstp">
+    <div className="pubst__panel">
       <p className="mono">{code} · {standing(published)}</p>
       <p>
         {withdrawn

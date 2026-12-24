@@ -1,3 +1,4 @@
+import { firstLine } from "@/lib/firstline";
 import type { Issue } from "@/lib/labs";
 
 /**
@@ -28,7 +29,7 @@ export function Verify<T extends Issue>({
               {onPick ? (
                 <button type="button" className="vfy__jump" onClick={() => onPick(i)}>
                   <span className="acc vfy__where">{i.where}</span>
-                  <span>{i.text}</span>
+                  <span>{firstLine(i.text)}</span>
                   <span aria-hidden>→</span>
                 </button>
               ) : (

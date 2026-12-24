@@ -4,6 +4,9 @@ import { notation } from "@/lib/math";
 /** A relation is what makes a line notation; without one it is a sentence. */
 const RELATION = /[≤≥<>=≠∈]|\\(le|ge|leq|geq|ne|neq|in)\b/;
 
+/** Prose the notation carries: `\text{the sum of }`. */
+const WORDS = /\\text\{([^{}]*)\}/;
+
 /**
  * The declared ranges, as the statement prints them. Shared by the published
  * problem and the builder. Notation is typeset; the words after an em dash, and
@@ -20,7 +23,10 @@ export function Constraints({ lines }: { lines: string[] }) {
         return (
           <li key={i}>
             {RELATION.test(head) || head.includes("\\") ? (
-              <Math src={notation(head)} />
+              /* words inside the notation are set as words, so a long line wraps */
+              head.split(WORDS).map((part, k) =>
+                k % 2 ? <span key={k}>{part}</span> : part.trim() && <Math key={k} src={notation(part)} />,
+              )
             ) : (
               <span className="cons__said">{head}</span>
             )}
