@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ProblemStatement } from "./ProblemStatement";
 import { Workbench } from "./Workbench";
+import { judgeStatus } from "./JudgeResults";
 import { ResultsSheet } from "./ResultsSheet";
-import { useJudgeRunner, type Action } from "@/lib/runner";
+import { useJudgeRunner, type Action, type RunKind } from "@/lib/runner";
 import { useSolutionDraft } from "@/lib/solution";
 import { useMe, refreshSession, useSend } from "@/lib/session";
 import { api } from "@/lib/api";
@@ -45,15 +46,20 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
   const solution = useSolutionDraft(problem.code);
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState(48);
-  const [view, setView] = useState<Action>("run");
+  // runs show under the code, and give way to the submissions while those are open
+  const [panel, setPanel] = useState<RunKind | null>(null);
   const [revealId, setRevealId] = useState(0);
   const opener = useRef<HTMLElement | null>(null);
 
   const show = (action: Action) => {
+    if (action !== "submit") {
+      setPanel(action);
+      setOpen(false);
+      return;
+    }
     opener.current = document.activeElement as HTMLElement | null;
-    setView(action);
     setOpen(true);
-    if (action === "submit") setRevealId(n => n + 1);
+    setRevealId(n => n + 1);
   };
   const judge = useJudgeRunner(problem, handle, show);
   const latest = judge.history.items[0];
@@ -106,9 +112,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
                 <BarButton title="Show my submissions" onClick={() => {
                   show("submit");
                   requestAnimationFrame(() => {
-                    const row = document.querySelector<HTMLElement>(".sheet .row--submission");
-                    row?.focus({ preventScroll: true });
-                    row?.scrollIntoView({ block: "nearest" });
+                    document.querySelector<HTMLElement>(".sheet .subs")?.focus({ preventScroll: true });
                   });
                 }}>
                   <VerdictMark code={latest.verdict} full />
@@ -130,13 +134,19 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
         open={solving}
         main={<ProblemStatement problem={problem} />}
         side={
-          <Workbench problem={problem} judge={judge} solution={solution} onFileLoaded={reveal} />
+          <Workbench problem={problem} judge={judge} solution={solution} signedIn={!!handle}
+            panel={open ? null : panel}
+            onPanel={next => {
+              setPanel(next);
+              if (next) setOpen(false);
+            }}
+            onFileLoaded={reveal} />
         }
       />
+      <span className="sr-only" role="status" aria-atomic="true">{judgeStatus(judge)}</span>
       <ResultsSheet open={open} height={height} onHeight={setHeight} onClose={close}
-        onOpen={() => { opener.current = null; setOpen(true); }} view={view} setView={setView} judge={judge}
-        signedIn={!!handle} reveal={revealId} problem={problem} editing={solving}
-        onSend={action => judge.send(action, solution.source, solution.language.id)} />
+        onOpen={() => { opener.current = null; setOpen(true); }} judge={judge}
+        signedIn={!!handle} reveal={revealId} problem={problem} />
     </main>
   );
 }

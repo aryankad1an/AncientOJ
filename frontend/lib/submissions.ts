@@ -30,8 +30,6 @@ export function useCase(id: string, n: number, enabled: boolean) {
   });
 }
 
-export type HistoryState = ReturnType<typeof useHistory>;
-
 /** The `page`th page of somebody's submissions, from 1, the latest first: each page its own request,
  * the one before staying on screen until the next is there. */
 export function useProfileHistory(handle: string, page: number) {

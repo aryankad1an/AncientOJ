@@ -1,5 +1,15 @@
 # Submission workspace — high-level design
 
+> **This is the plan the workspace was built from, kept as it was written.** Where
+> it and the code differ, the code is right. Since it was written:
+>
+> - **Results** holds submissions only. The current one fills the sheet, and a
+>   scroll settles on the past ones below it.
+> - Runs show in a panel under the code: **run samples** opens it on the samples,
+>   **custom input** on an input of the solver's own beside its output. Only the
+>   latest run of each is kept.
+> - The notice that code and verdicts are public is gone from the page.
+
 The [PRD](PRD.md) makes full submissions public and durable. A practice run
 belongs to one member's visit to a problem. Only a committed submission can
 change the verdict shown beside the closed editor.

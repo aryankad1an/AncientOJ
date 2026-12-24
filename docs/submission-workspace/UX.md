@@ -1,5 +1,15 @@
 # Submission workspace — UX
 
+> **This is the plan the workspace was built from, kept as it was written.** Where
+> it and the code differ, the code is right. Since it was written:
+>
+> - **Results** holds submissions only. The current one fills the sheet, and a
+>   scroll settles on the past ones below it.
+> - Runs show in a panel under the code: **run samples** opens it on the samples,
+>   **custom input** on an input of the solver's own beside its output. Only the
+>   latest run of each is kept.
+> - The notice that code and verdicts are public is gone from the page.
+
 The statement and editor share the upper workspace. **Results** stays at the
 bottom of the problem page in both reading and editing modes. A solver can
 read a saved solution beside their draft, close the editor, and continue

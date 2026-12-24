@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
+import { JudgeAction, PLAY, RunPanel } from "./RunPanel";
 import { Templates } from "./Templates";
 import {
   BarButton,
@@ -9,11 +10,8 @@ import {
   DropZones,
   Field,
   FilterBar,
-  FormRow,
-  Keys,
   SelectField,
-  TextArea,
-  TextButton,
+  ToggleChip,
   useFileSource,
 } from "./ui";
 import {
@@ -24,23 +22,25 @@ import {
   type FullProblem,
 } from "@/lib/content";
 import { JUDGED } from "@/lib/judge";
-import type { Runner } from "@/lib/runner";
+import type { Action, RunKind, Runner } from "@/lib/runner";
 import type { useSolutionDraft } from "@/lib/solution";
 
 /** Only what the judge runs is offered. */
 const OFFERED = LANGUAGES.filter((l) => JUDGED.includes(l.id));
 
-const NOTICE = "Submitted code and verdicts are public, even when a solution fails.";
-
-export function Workbench({ problem, solution, judge, onFileLoaded }: {
+export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, onFileLoaded }: {
   problem: FullProblem;
   solution: ReturnType<typeof useSolutionDraft>;
   judge: Runner;
+  signedIn: boolean;
+  /** what is open under the code */
+  panel: RunKind | null;
+  onPanel: (panel: RunKind | null) => void;
   onFileLoaded: () => void;
 }) {
   const notice = useId();
   const { language, source } = solution;
-  const { blocked, noSamples, judgeable, send, mode, uncertain } = judge;
+  const { blocked, noSamples, judgeable, send, uncertain } = judge;
   const why = judgeable
     ? undefined
     : problem.withdrawn
@@ -66,6 +66,10 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
     judge.clearError();
   };
 
+  const act = (action: Action) => void send(action, source, language.id);
+  // the run key repeats what is open under the code
+  const runs = panel ?? "samples";
+
   return (
     <div className="wb">
       {/* the top is the source: what it is written in and where it came from */}
@@ -77,24 +81,28 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
             </BarButton>
             <Templates language={language} source={source} dirty={solution.dirty} onApply={applyTemplate} />
             <JudgeAction
-              label={mode === "samples" ? "Run samples" : "Run custom input"}
-              icon={<path d="M2 1v10l9-5z" fill="currentColor" />}
+              label="run samples"
+              icon={PLAY}
               keys={["mod", "Enter"]}
-              onClick={() => send("run", source, language.id)}
+              onClick={() => act("samples")}
               disabled={blocked || noSamples}
               // a key that cannot work is not offered; a busy one still is
-              offerKeys={judgeable && !noSamples}
+              offerKeys={judgeable && !noSamples && runs === "samples"}
               title={why ?? (noSamples ? "No samples available" : undefined)}
             />
+            <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
+              title="run your code on input of your own">
+              {panel === "custom" ? "hide input" : "custom input"}
+            </ToggleChip>
             <JudgeAction
               label="submit"
               primary
               icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
               keys={["mod", "Shift", "Enter"]}
-              onClick={() => send("submit", source, language.id)}
+              onClick={() => act("submit")}
               disabled={blocked || !!uncertain}
               offerKeys={judgeable}
-              title={why ?? NOTICE}
+              title={why}
             />
           </>
         }
@@ -111,7 +119,7 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
         {solution.filename && <span className="mono dim wb__file bar__name">{solution.filename}</span>}
       </FilterBar>
 
-      <p className="wb__notice" id={notice}>{why ?? NOTICE}</p>
+      {why && <p className="wb__notice" id={notice}>{why}</p>}
       {file.input}
 
       {file.error && <p className="res__err" role="alert">{file.error}</p>}
@@ -121,12 +129,14 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
             value={source}
             onChange={solution.setSource}
             language={language}
-            onRun={() => send("run", source, language.id)}
-            onSubmit={() => send("submit", source, language.id)}
-            describedBy={notice}
+            onRun={() => act(runs)}
+            onSubmit={() => act("submit")}
+            describedBy={why && notice}
             ariaLabel={`Solution to ${problem.title}`}
           />
         </div>
+        {panel && <RunPanel key={panel} kind={panel} judge={judge} problem={problem} signedIn={signedIn}
+          onSend={act} onClose={() => onPanel(null)} />}
       </div>
 
       <DropZones on={file.dragging}>
@@ -138,68 +148,12 @@ export function Workbench({ problem, solution, judge, onFileLoaded }: {
         {!blocked && !uncertain && (
           <DropZone
             label="load and submit"
-            hint={NOTICE}
+            hint="judged on every test"
             tone="go"
             onFile={(f) => void file.take(f, "submit")}
           />
         )}
       </DropZones>
-    </div>
-  );
-}
-
-/** Run or submit, with the keys that do the same shown when the pointer rests on it. */
-function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, title, primary = false }: {
-  label: string;
-  icon: ReactNode;
-  keys: string[];
-  onClick: () => void;
-  disabled: boolean;
-  offerKeys: boolean;
-  title?: string;
-  primary?: boolean;
-}) {
-  return (
-    <div className="wb__action">
-      <BarButton on={primary} onClick={onClick} disabled={disabled} title={title}>
-        <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
-        {label}
-      </BarButton>
-      {offerKeys && <span className="wb__shortcut" aria-hidden><Keys keys={keys} /></span>}
-    </div>
-  );
-}
-
-/** The reader's own stdin, under the code. ⌘↵ runs it and ⇧⌘↵ submits, as in the editor. */
-export function CustomInput({ value, onChange, sample, onSend }: {
-  value: string;
-  onChange: (v: string) => void;
-  /** the first sample's input, offered while the field is empty */
-  sample?: string;
-  onSend: (what: "run" | "submit") => void;
-}) {
-  return (
-    <div className="wb__custom" onKeyDown={(e) => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        onSend(e.shiftKey ? "submit" : "run");
-      }
-    }}>
-      <FormRow label="custom input">
-        <TextArea
-          variant="mono"
-          rows={3}
-          value={value}
-          placeholder="Enter stdin here, or leave blank for empty input"
-          onChange={onChange}
-        />
-      </FormRow>
-      <div className="wb__hint res__meta">
-        <span>Custom runs show output only.</span>
-        {!value && sample !== undefined && (
-          <TextButton onClick={() => onChange(sample)}>use sample 1</TextButton>
-        )}
-      </div>
     </div>
   );
 }

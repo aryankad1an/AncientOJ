@@ -1,10 +1,10 @@
 "use client";
 
-import { useCase, useSubmission, type HistoryState } from "@/lib/submissions";
-import { useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, VerdictMark, When } from "./ui";
+import { useCase, useSubmission } from "@/lib/submissions";
+import { useRef, useState, type ReactNode } from "react";
+import { BarButton, BarLink, CodePane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
-import type { Practice } from "@/lib/runner";
+import type { Action, Practice, Runner } from "@/lib/runner";
 import { type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
 
 
@@ -87,21 +87,62 @@ function CaseDetail({ c, compared = true }: { c: CaseResult; compared?: boolean 
   );
 }
 
-export function runSummary(run: Practice) {
-  if (run.custom) return "Custom input · " + (run.verdict === "EX" ? "Output ready" : verdictLabel(run.verdict));
-  if (run.verdict !== "AC" && run.verdict !== "WA") return "Samples · " + verdictLabel(run.verdict);
+function runSummary(run: Practice) {
+  if (run.stdin !== undefined) return run.verdict === "EX" ? "Output ready" : verdictLabel(run.verdict);
+  if (run.verdict !== "AC" && run.verdict !== "WA") return verdictLabel(run.verdict);
   const count = run.cases.length;
   return `${passed(run.cases)} of ${count} sample${count === 1 ? "" : "s"} passed`;
 }
 
-function RunView({ run, open, toggle }: { run: Practice; open: boolean; toggle: () => void }) {
-  const { cases, custom } = run;
+/** Where the member's submissions stand: the one going in, or else the latest. */
+export function submitStatus({ busy, uncertain, error, history }: Runner) {
+  if (busy === "submit") return uncertain ? "Checking whether your submission was saved…" : "Judging all tests…";
+  if (error?.action === "submit") return "Submission failed";
+  const latest = history.items[0];
+  return latest ? verdictLabel(latest.verdict) : "";
+}
+
+/** What just happened, as a screen reader is told it; an error speaks for itself. */
+export function judgeStatus(judge: Runner) {
+  const { busy, completed, error, runs } = judge;
+  if (error) return "";
+  if (busy && busy !== "submit") return busy === "custom" ? "Running your input…" : "Running samples…";
+  if (busy || completed === "submit") return submitStatus(judge);
+  const run = completed && runs[completed];
+  return run ? runSummary(run) : "";
+}
+
+/** A run or a submission on its way, or why it did not go through. */
+export function JudgeNotice({ judge, action }: { judge: Runner; action: Action }) {
+  const { busy, error, uncertain } = judge;
+  return (
+    <>
+      {busy === action && <><div className="res__bar" /><p className="res__idle">{judgeStatus(judge)}</p></>}
+      {error?.action === action && (
+        <p role="alert" className="res__err">
+          {error.message}
+          {uncertain && action === "submit" ? <button onClick={judge.check}>Check history</button> :
+            error.message.startsWith("Reload") ? <button onClick={() => location.reload()}>Reload</button> :
+              <button onClick={judge.clearError}>Dismiss</button>}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function RunView({ run, stdin }: {
+  run: Practice;
+  /** what the input field holds now; what a run was given is shown once they differ */
+  stdin?: string;
+}) {
+  const { cases } = run;
+  const custom = run.stdin !== undefined;
   const peak = cases.reduce((p, c) => ({
     ms: Math.max(p.ms, c.ms), memoryKb: Math.max(p.memoryKb, c.memoryKb),
   }), { ms: 0, memoryKb: 0 });
   return (
     <section className="res__sec">
-      <button className="res__head" type="button" aria-expanded={open} onClick={toggle}>
+      <div className="res__head">
         <span className="res__summary">
           <strong className="practice-result" data-pass={custom && run.verdict === "EX" ? undefined : run.verdict === "AC"}>{runSummary(run)}</strong>
           <span className="res__meta">
@@ -109,29 +150,18 @@ function RunView({ run, open, toggle }: { run: Practice; open: boolean; toggle: 
           </span>
         </span>
         {cases.length > 0 && <Peaks result={peak} />}
-        <Chevron />
-      </button>
-      <Details open={open}>
-        {run.message && <pre className="res__msg">{run.message}</pre>}
-        {cases.length > 0 && !custom && <Columns practice />}
-        {cases.map((c, i) => custom ? (
-          <div className="case__detail case__custom" key={c.id}><CaseDetail c={c} compared={false} /></div>
-        ) : (
-          <CaseRow key={c.id} c={c} name={`Sample ${i + 1}`} practice><CaseDetail c={c} /></CaseRow>
-        ))}
-      </Details>
+      </div>
+      {run.message && <pre className="res__msg">{run.message}</pre>}
+      {cases.length > 0 && !custom && <Columns practice />}
+      {cases.map((c, i) => custom ? (
+        <div className="case__detail case__custom" key={c.id}>
+          <CaseDetail c={stdin === run.stdin ? { ...c, input: null } : c} compared={false} />
+        </div>
+      ) : (
+        <CaseRow key={c.id} c={c} name={`Sample ${i + 1}`} practice><CaseDetail c={c} /></CaseRow>
+      ))}
     </section>
   );
-}
-
-export function JudgeResults({ runs }: { runs: Practice[] }) {
-  const [selected, select] = useState<{ latest: Practice; run: Practice | null }>();
-  if (!runs.length) return null;
-  const active = selected?.latest === runs[0] ? selected.run : runs[0];
-  return runs.map((run, i) => (
-    <RunView key={runs.length - i} run={run} open={active === run}
-      toggle={() => select({ latest: runs[0], run: active === run ? null : run })} />
-  ));
 }
 
 function Source({ id }: { id: string }) {
@@ -271,40 +301,76 @@ export type HistoryList = {
   retry: () => void;
 };
 
-/** The current member's submissions to a problem, each opening onto its report, older ones below. */
-export function ProblemHistory({ history, reveal, visible }: {
-  history: HistoryState;
-  reveal: number;
-  visible: boolean;
-}) {
-  const { query, items } = history;
+/**
+ * The current member's submissions to a problem. The one just made, or the latest,
+ * has the whole sheet to itself; the ones before it are a scroll below.
+ */
+export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible: boolean }) {
+  const { query, items } = judge.history;
+  const past = useRef<HTMLElement>(null);
+  // its report is asked for once the sheet is first opened
+  const [seen, setSeen] = useState(visible);
+  if (visible && !seen) setSeen(true);
+
+  const sending = judge.busy === "submit" || judge.error?.action === "submit";
+  const current = sending ? undefined : items[0];
+  const before = current ? items.slice(1) : items;
+  const failed = query.isError && !query.isFetchNextPageError;
   return (
-    <History reveal={reveal} visible={visible}
-      list={{ items, pending: query.isPending, failed: query.isError && !query.isFetchNextPageError,
-        retry: () => void query.refetch() }}
-      footer={
-        <FeedMore more={query.hasNextPage} busy={query.isFetchingNextPage}
-          error={query.isFetchNextPageError ? "Couldn’t load older submissions." : null}
-          onMore={() => void query.fetchNextPage()}>
-          {query.isFetchNextPageError ? "Try again" : "Older submissions"}
-        </FeedMore>
-      } />
+    <>
+      <section className="subs__now" aria-label="Current submission">
+        <JudgeNotice judge={judge} action="submit" />
+        {judge.uncertain && !sending &&
+          <div className="run-options"><BarButton onClick={judge.check}>Check history</BarButton></div>}
+        {current && seen && (
+          <div key={current.id} className="sub">
+            <div className="row--submission">
+              <VerdictMark code={current.verdict} full />
+              <span className="attempt-lang">{languageById(current.language).label}</span>
+              <When iso={current.at} precise />
+            </div>
+            <SavedDetail row={current} profile={false} />
+          </div>
+        )}
+        {!sending && (query.isPending ? <Loading label="Loading submissions…" /> : failed ? (
+          <FeedEmpty action={<BarButton onClick={() => void query.refetch()}>Try again</BarButton>}>
+            Couldn’t load submissions.
+          </FeedEmpty>
+        ) : !current && <FeedEmpty>You haven’t submitted a solution yet.</FeedEmpty>)}
+        {before.length > 0 && (
+          <div className="subs__more">
+            <TextButton onClick={() => {
+              const box = past.current?.parentElement;
+              if (box) box.scrollTop = past.current!.offsetTop;
+            }}>past submissions ↓</TextButton>
+          </div>
+        )}
+      </section>
+      {before.length > 0 && (
+        <section className="subs__past" aria-label="Past submissions" ref={past}>
+          <History list={{ items: before, pending: false, failed: false, retry: () => {} }}
+            footer={
+              <FeedMore more={query.hasNextPage} busy={query.isFetchingNextPage}
+                error={query.isFetchNextPageError ? "Couldn’t load older submissions." : null}
+                onMore={() => void query.fetchNextPage()}>
+                {query.isFetchNextPageError ? "Try again" : "Older submissions"}
+              </FeedMore>
+            } />
+        </section>
+      )}
+    </>
   );
 }
 
 /** Submissions, each opening onto its report: the report is asked for when it is first opened. */
-export function History({ list, footer, profile, reveal = 0, visible = true }: {
+export function History({ list, footer, profile }: {
   list: HistoryList;
   /** the way to more of them */
   footer?: ReactNode;
   profile?: "own" | "other";
-  reveal?: number;
-  visible?: boolean;
 }) {
   const { items, failed } = list;
-  const latest = items[0]?.id;
-  const [selection, select] = useState<{ reveal: number; id: string | null }>();
-  const expanded = selection?.reveal === reveal ? selection.id : profile ? null : latest;
+  const [expanded, expand] = useState<string | null>(null);
   if (list.pending) return <Loading label="Loading submissions…" />;
   if (!items.length && !failed) return (
     <FeedEmpty action={profile && <BarLink href="/problemset">View problemset</BarLink>}>
@@ -323,14 +389,14 @@ export function History({ list, footer, profile, reveal = 0, visible = true }: {
             <section key={s.id} className="attempt">
               <button type="button" className="row--submission" aria-expanded={open}
                 aria-label={`${s.title}, ${verdictLabel(s.verdict)}, ${languageById(s.language).label}, ${new Date(s.at).toLocaleString()}`}
-                onClick={() => select({ reveal, id: open ? null : s.id })}>
+                onClick={() => expand(open ? null : s.id)}>
                 <VerdictMark code={s.verdict} full />
                 {profile && <strong className="attempt-title">{s.title}</strong>}
                 <span className="attempt-lang">{languageById(s.language).label}</span>
                 <When iso={s.at} precise />
                 <Chevron />
               </button>
-              <Details open={open && visible}><SavedDetail row={s} profile={!!profile} /></Details>
+              <Details open={open}><SavedDetail row={s} profile={!!profile} /></Details>
             </section>
           );
         })}

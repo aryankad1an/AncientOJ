@@ -2,7 +2,7 @@ import { graphFetch, type Request } from "../graph";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeResults } from "@/components/JudgeResults";
+import { RunView } from "@/components/JudgeResults";
 import { ProblemView } from "@/components/ProblemView";
 import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
@@ -191,35 +191,36 @@ describe("the workbench", () => {
     show();
     await userEvent.click(button("submit"));
     await screen.findByRole("button", { name: "View code" });
-    await userEvent.click(button("runs"));
-    await userEvent.click(button("custom input"));
-    await userEvent.type(screen.getByLabelText("custom input"), "42");
-    await userEvent.click(button("Run custom input"));
-    expect(screen.getByRole("status")).toHaveTextContent("Runtime error");
     const results = screen.getByRole("region", { name: "Results" });
-    expect(within(results).getByText("42", { selector: ".cpane__ln" })).toBeVisible();
-    expect(within(results).getByText("4")).toBeVisible();
+    await userEvent.click(button("custom input"));
+    expect(results).not.toBeVisible();
+    const field = () => screen.getByLabelText("input");
+    await userEvent.type(field(), "42");
+    await userEvent.click(button("Run input"));
+    expect(screen.getByRole("status")).toHaveTextContent("Runtime error");
+    const output = within(screen.getByRole("region", { name: "Run" }));
+    expect(output.getByText("4")).toBeVisible();
+    // the input a run was given is repeated only once the field has moved on
+    expect(output.queryByText("42", { selector: ".cpane__ln" })).toBeNull();
+    await userEvent.type(field(), "0");
+    expect(output.getByText("42", { selector: ".cpane__ln" })).toBeVisible();
+    await userEvent.click(button("run samples"));
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed");
+    await userEvent.click(button("custom input"));
+    expect(field()).toHaveValue("420");
+    expect(screen.getByRole("region", { name: "Run" })).toHaveTextContent("Runtime error");
+    // the footer holds the submission alone, whatever has been run since
+    expect(button(/^Results/)).toHaveTextContent("Accepted");
     const editor = screen.getByLabelText("Solution to Sum");
     fireEvent.change(editor, { target: { value: "edited" } });
-    await userEvent.click(editor);
-    await userEvent.keyboard("{Escape}");
-    expect(results).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    expect(results).not.toBeVisible();
-    await userEvent.click(button(/Results/));
-    expect(screen.getByLabelText("custom input")).toHaveValue("42");
-    await userEvent.click(button("samples"));
-    await userEvent.click(button("Run samples"));
-    expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed");
-    expect(button(/Custom input · Runtime error/)).toBeVisible();
     await userEvent.click(button("hide editor"));
     await userEvent.click(button(/Show my submissions/));
-    expect(button("submissions")).toHaveAttribute("aria-pressed", "true");
+    expect(results).toBeVisible();
+    expect(within(results).queryByText("Runtime error")).toBeNull();
     expect(screen.queryByText(saved.source)).toBeNull();
     await userEvent.click(button("View code"));
     expect(screen.getByText(saved.source)).toBeVisible();
     expect(editor).toHaveValue("edited");
-    expect(button("open editor")).toBeVisible();
   });
 
   it("restores practice feedback when a failed submission is dismissed", async () => {
@@ -230,7 +231,7 @@ describe("the workbench", () => {
       return Response.json({ items: [], next: null });
     }));
     show();
-    await userEvent.click(button("Run samples"));
+    await userEvent.click(button("run samples"));
     await userEvent.click(button("submit"));
     expect(screen.getByRole("alert")).toHaveTextContent("judge unavailable");
     await userEvent.click(button("Dismiss"));
@@ -245,7 +246,7 @@ describe("the workbench", () => {
       { ...costs, id: "b", verdict: "WA", input: "4", expected: "16", output: "8" },
     ] };
     const { container } = render(
-      <JudgeResults runs={[{ ...run, custom: false, language: "cpp20", at: "2026-01-01T00:00:00Z" }]} />,
+      <RunView run={{ ...run, language: "cpp20", at: "2026-01-01T00:00:00Z" }} />,
     );
     const buttons = screen.getAllByRole("button", { name: /^sample \d/i });
     expect(buttons.map(b => b.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
@@ -260,7 +261,7 @@ describe("the workbench", () => {
     vi.stubGlobal("fetch", fetch);
     const { container } = show(problem({ checker: { kind: "special", note: "any order" }, judgeable: false }));
     expect(container.querySelector(".wb__shortcut")).toBeNull();
-    expect(screen.getByRole("button", { name: "Run samples" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "run samples" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();
     expect(screen.getByText("this problem's checker is not on the judge yet")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
@@ -306,11 +307,13 @@ describe("submissions", () => {
     return rendered;
   };
 
-  it("opens the latest report and keeps code opt-in when switching attempts", async () => {
-    const { container } = await openHistory([sub("2"), sub("1")]);
+  it("keeps the latest report apart from past attempts, which open one at a time with code opt-in", async () => {
+    const { container } = await openHistory([sub("3"), sub("2"), sub("1")]);
     expect(container.querySelectorAll(".case__line")).toHaveLength(2);
-    const attempts = [...container.querySelectorAll(".row--submission")];
-    expect(attempts[0]).toHaveAttribute("aria-expanded", "true");
+    const current = within(screen.getByRole("region", { name: "Current submission" }));
+    const past = within(screen.getByRole("region", { name: "Past submissions" }));
+    const attempts = past.getAllByRole("button", { name: /^Sum,/ });
+    expect(attempts.map(a => a.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
     const sample = button(/^Sample 1,/);
     expect(sample).toHaveAttribute("aria-expanded", "false");
     expect(opened).toEqual([]);
@@ -319,15 +322,15 @@ describe("submissions", () => {
     expect([...container.querySelectorAll(".sheet .cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
     expect(screen.getByRole("link", { name: "download answer" })).toHaveAttribute("href", "/files/answer");
     await userEvent.click(button("View code"));
-    expect(await screen.findByText("solution 2")).toBeVisible();
-    expect(container.querySelectorAll(".sheet .cpane__lines")).toHaveLength(3);
+    expect(await current.findByText("solution 3")).toBeVisible();
+    await userEvent.click(attempts[0]);
+    await userEvent.click(await past.findByRole("button", { name: "View code" }));
+    expect(await past.findByText("solution 2")).toBeVisible();
     await userEvent.click(attempts[1]);
     expect(attempts[0]).toHaveAttribute("aria-expanded", "false");
-    expect(attempts[1]).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(await screen.findByRole("button", { name: "View code", expanded: false }));
     // the closed attempt folds away, keeping what it showed for when it opens again
-    expect(screen.getByText("solution 2").closest(".disc")).not.toHaveAttribute("data-open");
-    expect(await screen.findByText("solution 1")).toBeVisible();
+    expect(past.getByText("solution 2").closest(".disc")).not.toHaveAttribute("data-open");
+    expect(current.getByText("solution 3")).toBeVisible();
   });
 
   it("counts samples and tests apart and opens a hidden test with a request of its own", async () => {
@@ -359,22 +362,41 @@ describe("submissions", () => {
   });
 });
 
-it("opens the requested view immediately and respects collapse and account changes mid-run", async () => {
+it("puts a run in place of the submissions, and drops its answer when the account changes", async () => {
   reader(profile());
   const pending = later<Response>();
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
     name === "run" ? pending.promise : Response.json({ items: [], next: null })));
   show();
-  await userEvent.click(button(/Results/));
-  await userEvent.click(button("submissions"));
-  await userEvent.click(button("Run samples"));
-  expect(button("runs")).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(button(/^Results/));
+  await userEvent.click(button("run samples"));
+  expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Run" })).toHaveTextContent("Running samples…");
   expect(button("submit")).toBeDisabled();
-  await userEvent.click(button("Collapse results"));
   reader(profile({ username: "bob" }));
   pending.answer(Response.json({ id: "r", verdict: "CE", message: "private", cases: [] }));
-  await userEvent.click(button(/Results/));
+  await userEvent.click(button("run samples"));
   expect(screen.queryByText("private")).toBeNull();
+});
+
+it("gives a submission being judged the sheet, with the ones before it below", async () => {
+  reader(profile());
+  const pending = later<Response>();
+  let items = [sub("1", { verdict: "RE" })];
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    name === "submit" ? pending.promise : Response.json(name === "submissionReport" ? sub("1") : { items, next: null })));
+  show();
+  await waitFor(() => expect(button(/^Results/)).toHaveTextContent("Runtime error"));
+  await userEvent.click(button("submit"));
+  const current = () => screen.getByRole("region", { name: "Current submission" });
+  expect(current()).toHaveTextContent("Judging all tests…");
+  expect(current()).not.toHaveTextContent("Runtime error");
+  const past = screen.getByRole("region", { name: "Past submissions" });
+  expect(past).toHaveTextContent("Runtime error");
+  items = [sub("2", { verdict: "AC" }), ...items];
+  pending.answer(Response.json(items[0]));
+  await waitFor(() => expect(current()).toHaveTextContent("Accepted"));
+  expect(within(past).getAllByRole("button", { name: /^Sum,/ })).toHaveLength(1);
 });
 
 it("recovers a lost submit response by checking the same request without resubmitting", async () => {
@@ -403,13 +425,15 @@ it("recovers a lost submit response by checking the same request without resubmi
   expect(posted).toHaveLength(1);
 });
 
-it("keeps results collapsed when a pending attempt finishes and restores the chosen height", async () => {
+it("keeps results collapsed when a pending submission finishes and restores the chosen height", async () => {
   reader(profile());
   const pending = later<Response>();
+  const saved = sub("1", { verdict: "CE", cases: [], failedOn: null, message: "missing main" });
+  let done = false;
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
-    name === "run" ? pending.promise : Response.json({ items: [], next: null })));
+    name === "submit" ? pending.promise : Response.json({ items: done ? [saved] : [], next: null })));
   show();
-  await userEvent.click(button("Run samples"));
+  await userEvent.click(button("submit"));
   const separator = screen.getByRole("separator", { name: "Resize results" });
   fireEvent.keyDown(separator, { key: "ArrowUp" });
   const height = screen.getByRole("main").style.getPropertyValue("--results-height");
@@ -417,35 +441,37 @@ it("keeps results collapsed when a pending attempt finishes and restores the cho
   expect(screen.getByRole("main").style.getPropertyValue("--results-height")).not.toEqual(height);
   await userEvent.click(button("Restore results"));
   await userEvent.click(button("Collapse results"));
-  pending.answer(Response.json({ id: "r", verdict: "CE", message: "missing main", cases: [] }));
-  await waitFor(() => expect(button(/Results/)).toHaveTextContent("Compilation error"));
+  done = true;
+  pending.answer(Response.json(saved));
+  await waitFor(() => expect(button(/^Results/)).toHaveTextContent("Compilation error"));
   expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
-  await userEvent.click(button(/Results/));
+  await userEvent.click(button(/^Results/));
   expect(screen.getByRole("main").style.getPropertyValue("--results-height")).toBe(height);
   expect(screen.getByText("missing main")).toBeVisible();
 });
 
-it("keeps a previous sample accessible after a custom run and switches back without rerunning", async () => {
+it("runs the custom input from the keyboard, in its field and in the editor while it is open", async () => {
   reader(profile());
-  let requests = 0;
-  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+  const ran: string[] = [];
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name, variables }) => {
     if (name !== "run") return Response.json({ items: [], next: null });
-    const sample = !requests++;
-    return Response.json(sample
-      ? { id: "1", verdict: "WA", cases: [{ ...sub("1").cases[0], verdict: "WA", output: "0" }] }
-      : { id: "2", verdict: "EX", cases: [{ id: "custom", input: "1 2", output: "0", verdict: "EX", ms: 3, memoryKb: 16 }] });
+    const [c] = variables.input.cases;
+    ran.push(c.id + ":" + c.input);
+    return Response.json({ id: "2", verdict: "EX", cases: [{ ...c, output: "0", verdict: "EX", ms: 3, memoryKb: 16 }] });
   }));
   show();
-  await userEvent.click(button("Run samples"));
   await userEvent.click(button("custom input"));
   await userEvent.click(button("use sample 1"));
-  const input = screen.getByLabelText("custom input");
-  expect(input).toHaveValue("1 2");
+  const input = screen.getByLabelText("input");
   fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
-  await screen.findByText("Custom input · Output ready");
-  await userEvent.click(button(/0 of 1 sample passed/));
-  expect(button(/Sample 1.*Output differs/i)).toBeVisible();
-  expect(requests).toBe(2);
+  await screen.findByText("Output ready", { selector: "strong" });
+  const editor = screen.getByLabelText("Solution to Sum");
+  fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(ran).toEqual(["custom:1 2", "custom:1 2"]));
+  await waitFor(() => expect(button("run samples")).toBeEnabled());
+  await userEvent.click(button("Collapse run"));
+  fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(ran).toEqual(["custom:1 2", "custom:1 2", "1:"]));
 });
 
 it("retries history, test report and source independently without losing results", async () => {
@@ -460,7 +486,6 @@ it("retries history, test report and source independently without losing results
   }));
   show();
   await userEvent.click(button(/Results/));
-  await userEvent.click(button("submissions"));
   const retry = () => screen.findByRole("button", { name: "Try again" });
   await userEvent.click(await retry());
   await screen.findByText("Couldn’t load this submission.");

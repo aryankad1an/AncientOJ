@@ -8,14 +8,15 @@ import { runCustom, runSamples, submitSolution, type RunResult } from "./judge";
 import { setMe } from "./session";
 import { useHistory } from "./submissions";
 
-export type Action = "run" | "submit";
+export type RunKind = "samples" | "custom";
+export type Action = RunKind | "submit";
 export type Runner = ReturnType<typeof useJudgeRunner>;
-export type Practice = RunResult & { at: string; custom: boolean; language: string };
+/** A private run, kept for this visit only. `stdin` is the reader's own input, on a custom one. */
+export type Practice = RunResult & { at: string; language: string; stdin?: string };
 
 export function useJudgeRunner(problem: FullProblem, handle: string | undefined, show: (action: Action) => void) {
   const history = useHistory(handle, problem.code);
-  const [runs, setRuns] = useState<Practice[]>([]);
-  const [mode, setMode] = useState<"samples" | "custom">("samples");
+  const [runs, setRuns] = useState<Partial<Record<RunKind, Practice>>>({});
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState<Action | null>(null);
   const [completed, setCompleted] = useState<Action>();
@@ -23,7 +24,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const [uncertain, setUncertain] = useState<string>();
   const inFlight = useRef(false);
   const judgeable = problem.judgeable !== false && !problem.withdrawn;
-  const noSamples = mode === "samples" && !problem.samples.length;
+  const noSamples = !problem.samples.length;
   const blocked = !!busy || !judgeable;
 
   const confirm = async (id: string) => {
@@ -49,7 +50,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   };
 
   const send = async (action: Action, source: string, language: string) => {
-    if (inFlight.current || blocked || (action === "run" ? noSamples : uncertain)) return;
+    if (inFlight.current || blocked || (action === "samples" && noSamples) || (action === "submit" && uncertain)) return;
     show(action);
     setError(undefined);
     if (!handle) return;
@@ -69,9 +70,10 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
         await history.publish(saved);
       } else {
         const at = new Date().toISOString();
-        const result = mode === "custom"
+        const result = action === "custom"
           ? await runCustom(request, custom) : await runSamples(request, problem.samples);
-        setRuns(previous => [{ ...result, at, language, custom: mode === "custom" }, ...previous]);
+        const stdin = action === "custom" ? custom : undefined;
+        setRuns(previous => ({ ...previous, [action]: { ...result, at, language, stdin } }));
       }
       setCompleted(action);
     } catch (e) {
@@ -85,7 +87,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   };
 
   return {
-    history, runs, mode, setMode, custom, setCustom, send, judgeable, blocked, noSamples,
+    history, runs, custom, setCustom, send, judgeable, blocked, noSamples,
     busy, completed, error, clearError: () => setError(undefined), uncertain,
     check: () => uncertain && confirm(uncertain),
   };
