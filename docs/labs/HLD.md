@@ -10,8 +10,19 @@
 > - Every text of the statement is Markdown with maths between `$` signs, in
 >   the blog's editor. The LaTeX mode, its parser and `\includegraphics`
 >   pictures are gone.
-> - Three checkers ship: `wcmp` (tokens), `yesno`, and `rcmp` (reals, within
->   the tolerance the project sets). `ncmp`, `fcmp` and `rcmpN` are gone.
+> - Two checkers ship: `wcmp` (tokens) and `rcmp` (reals, within the tolerance
+>   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
+>   still knows `yesno`, for problems published with it.
+> - A custom checker reads streams. The submission's output is its standard
+>   input, and the test's input is passed to `check`; with `reads: "answer"`
+>   the expected output is passed too. One saved with `reads` empty still gets
+>   the three files as lines.
+> - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
+>   section still needs, with a link to it, and publishes once nothing does.
+> - A project is renamed by clicking its name in the bar.
+> - A build keeps each test's last result on screen until the new one is in,
+>   and marks only the tests it was asked for.
+> - The statement's editors take pictures: chosen, pasted or dropped.
 > - Input validation is off for now. Its tab and the build's validate step are
 >   gone; its code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
@@ -60,8 +71,8 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
     declared, the values the format declares. Labs has already parsed the
     file, so it sends those values in a fixed plain form that the harness
     reads.
-  - a checker reads the input, the answer and the output from three files and
-    exits 0 to accept.
+  - a checker reads the submission's output on its standard input, and the
+    test's input and answer from files beside it. It exits 0 to accept.
 - **Builds.** A build is a background task per project:
   1. generate every scripted test;
   2. validate every test (ranges and format in-process, then the custom

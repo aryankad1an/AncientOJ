@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import type { Tool } from "@/lib/mdedit";
+import type { ToolDef } from "@/lib/mdedit";
 
 /**
  * The editor's tool marks: one 16px grid, one 1.5 stroke, round ends, drawn in
  * `currentColor`, so they sit with the mono type around them and take its ink.
  */
-const PATHS: Record<Tool, ReactNode> = {
+const PATHS: Record<ToolDef["tool"], ReactNode> = {
   bold: <path d="M5 3.5h3.75a2.25 2.25 0 0 1 0 4.5H5zM5 8h4.25a2.25 2.25 0 0 1 0 4.5H5z" />,
   italic: <path d="M7.5 3.5h4.5M4 12.5h4.5M10 3.5l-4 9" />,
   code: <path d="M5.5 5 2.5 8l3 3M10.5 5l3 3-3 3" />,
@@ -29,12 +29,18 @@ const PATHS: Record<Tool, ReactNode> = {
   maths: <path d="M12 4V3.5H4l4.25 4.5L4 12.5h8V12" />,
   // the same sigma, standing between the rules that set a block apart
   mathblock: <path d="M2.5 2.5h11M2.5 13.5h11M10.5 5.5v-.25h-5l2.75 2.75-2.75 2.75h5v-.25" />,
+  picture: (
+    <>
+      <path d="M2.5 3.5h11v9h-11zM2.5 10.75l3-3 2.75 2.75 1.75-1.75 3.5 3.25" />
+      <circle cx="10.5" cy="6.25" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
   mention: (
     <path d="M10.25 8a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0zm0 0v.9a1.6 1.6 0 0 0 3.2 0V8a5.45 5.45 0 1 0-2.2 4.37" />
   ),
 };
 
-export function ToolIcon({ tool }: { tool: Tool }) {
+export function ToolIcon({ tool }: { tool: ToolDef["tool"] }) {
   return (
     <svg
       className="mde__ico"

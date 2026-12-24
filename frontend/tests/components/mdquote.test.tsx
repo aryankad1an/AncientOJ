@@ -1,10 +1,10 @@
-import { createEvent, fireEvent, render, waitFor } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { MarkdownEditor } from "@/components/ui/MarkdownEditor";
+import { MarkdownEditor, type Pictures } from "@/components/ui/MarkdownEditor";
 
 /** The real editor, open at the end of `start`, and the source it hands back. */
-function open(start: string) {
+function open(start: string, pictures?: Pictures) {
   let kept = start;
   function Host() {
     const [v, setV] = useState(start);
@@ -18,6 +18,7 @@ function open(start: string) {
         label="Entry body"
         variant="entry"
         autoFocus
+        pictures={pictures}
       />
     );
   }
@@ -98,6 +99,32 @@ describe("a page pasted in", () => {
     expect(getSelection()!.anchorNode?.textContent).toBe("three");
     expect(getSelection()!.anchorOffset).toBe(5);
     expect(ed.source()).toBe("one\n\n## Two\n\nthree");
+  });
+});
+
+describe("a picture", () => {
+  const png = new File(["x"], "Tree 1.png", { type: "image/png" });
+
+  it("goes where the caret is, on a line of its own, once the host has kept it", async () => {
+    const ed = open("before after", { accept: ".png", add: async () => ({ refs: ["![](tree-1.png)"] }) });
+    const live = () => document.querySelector<HTMLElement>(".mde__doc [contenteditable=true]")!;
+    getSelection()!.collapse(live().querySelector(".lv")!.firstChild, 6);
+    fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [png] } });
+    await waitFor(() => expect(ed.source()).toBe("before\n\n![](tree-1.png)\n\nafter"));
+    expect(live()).toHaveTextContent(/^after$/);
+  });
+
+  it("is taken from a paste, and one that is refused leaves the text alone and says why", async () => {
+    const ed = open("text", { accept: ".png", add: async () => ({ refs: [], error: "too large" }) });
+    const live = document.querySelector<HTMLElement>(".mde__doc [contenteditable=true]")!;
+    fireEvent(live, createEvent.paste(live, { clipboardData: { getData: () => "", files: [png] } }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("too large");
+    expect(ed.source()).toBe("text");
+  });
+
+  it("is not offered where there is nowhere to keep one", () => {
+    open("text");
+    expect(screen.queryByRole("button", { name: "Picture" })).toBeNull();
   });
 });
 

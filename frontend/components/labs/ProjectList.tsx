@@ -24,7 +24,7 @@ import {
   toast,
 } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
-import { duplicateProject, removeProject, useProjects, type Summary } from "@/lib/projects";
+import { duplicateProject, removeProject, useProjects, type Stored, type Summary } from "@/lib/projects";
 import { reason as why } from "@/lib/api";
 
 const STATES = ["all", "drafts", "published", "withdrawn"] as const;
@@ -36,7 +36,6 @@ export function ProjectList() {
   const { get, set, setAll } = useUrlState();
   const params = useSearchParams();
   const router = useRouter();
-  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const query = get("q");
   const needle = query.trim().toLowerCase();
@@ -62,6 +61,7 @@ export function ProjectList() {
     next.set("project", id);
     return `/labs?${next}`;
   };
+  const opened = (project: Stored) => router.push(href(project.id));
   const attempt = async (act: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -90,7 +90,7 @@ export function ProjectList() {
   return (
     <>
       {!projects.length ? (
-        <Start onCreate={() => setCreating(true)} />
+        <Start action={<NewProject align="start" onCreated={opened} />} />
       ) : (
         <main className="shelf">
           <header className="shelf__head">
@@ -98,9 +98,9 @@ export function ProjectList() {
               <span className="mono acc">Labs</span>
               <h1 className="pgtitle">Projects</h1>
             </div>
-            <BarButton on onClick={() => setCreating(true)}>
+            <NewProject onCreated={opened}>
               <span aria-hidden>＋ </span>new project
-            </BarButton>
+            </NewProject>
           </header>
           <FilterBar
             end={
@@ -167,15 +167,6 @@ export function ProjectList() {
             </FeedEmpty>
           )}
         </main>
-      )}
-      {creating && (
-        <NewProject
-          onClose={() => setCreating(false)}
-          onCreated={(project) => {
-            setCreating(false);
-            router.push(href(project.id));
-          }}
-        />
       )}
     </>
   );

@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, PageBar, Segmented, TextButton } from "../ui";
-import { ProjectNav } from "./ProjectNav";
-import { RenameProject } from "./RenameProject";
-import { PublishDialog } from "./PublishDialog";
+import { BackLink, BarButton, EditableText, PageBar, Segmented, TextButton } from "../ui";
+import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState } from "./PublishState";
 import { Overview } from "./tabs/Overview";
 import { focusPiece, StatementTab } from "./tabs/StatementTab";
@@ -15,12 +13,15 @@ import { FormatTab } from "./tabs/FormatTab";
 import { SolutionTab } from "./tabs/SolutionTab";
 import { TestsTab } from "./tabs/TestsTab";
 import { CheckerTab } from "./tabs/CheckerTab";
+import { ChecksTab } from "./tabs/ChecksTab";
 import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
   flush,
+  patchProject,
   toProblem,
   useBuild,
+  useReadiness,
   useSaveState,
   type DocField,
   type Stored,
@@ -49,8 +50,7 @@ export function ProjectView({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
   const save = useSaveState(project.id);
   const { tests: builds, running } = useBuild(project.id, project.revision);
-  const [renaming, setRenaming] = useState(false);
-  const [dialog, setDialog] = useState<"checks" | "publish" | null>(null);
+  const checks = useReadiness(project, save, running);
   const own = project.role === "owner";
   const published = project.published;
   const live = !!published && !published.withdrawn;
@@ -65,12 +65,13 @@ export function ProjectView({ project }: { project: Stored }) {
   };
 
   const wanted = get("tab");
-  const tab = TABS.some((t) => t.id === wanted) ? wanted : TABS[0].id;
+  const checking = wanted === CHECKS;
+  const tab = checking || TABS.some((t) => t.id === wanted) ? wanted : TABS[0].id;
   const view = get("view") === "preview" ? "preview" : "build";
   const Panel = PANELS[tab] ?? Overview;
   const index = TABS.findIndex((t) => t.id === tab);
-  const prev = TABS[index - 1];
-  const next = TABS[index + 1];
+  const prev = checking ? undefined : TABS[index - 1];
+  const next = checking ? undefined : TABS[index + 1];
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<DocField>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
@@ -107,12 +108,12 @@ export function ProjectView({ project }: { project: Stored }) {
               }}
             />
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
-            {own && (
+            {own && !(checking && view === "build") && (
               <BarButton
                 on={!live || behind}
                 disabled={live && !behind}
                 title={live && !behind ? "nothing has changed since it was published" : undefined}
-                onClick={() => setDialog("publish")}
+                onClick={() => pick(CHECKS)}
               >
                 {live ? "publish edits" : published ? "publish again" : "publish"}
               </BarButton>
@@ -120,10 +121,14 @@ export function ProjectView({ project }: { project: Stored }) {
           </>
         }
       >
-        <h1 className="bar__name" title={project.name}>
-          {project.name}
+        <h1 className="bar__name">
+          <EditableText
+            label="Project name"
+            value={project.name}
+            maxLength={80}
+            onChange={(name) => patchProject(project.id, { name })}
+          />
         </h1>
-        <TextButton onClick={() => setRenaming(true)}>rename</TextButton>
         <span
           className="mono dim plain lab-save"
           role="status"
@@ -145,17 +150,6 @@ export function ProjectView({ project }: { project: Stored }) {
         </div>
       )}
 
-      {dialog && (
-        <PublishDialog
-          project={project}
-          reviewOnly={dialog === "checks"}
-          onClose={() => setDialog(null)}
-          onPick={pick}
-        />
-      )}
-
-      {renaming && <RenameProject project={project} onClose={() => setRenaming(false)} />}
-
       {view === "preview" ? (
         <div ref={panel} tabIndex={-1} className="lab-preview" role="region" aria-label="Problem preview">
           <ProblemStatement
@@ -166,17 +160,22 @@ export function ProjectView({ project }: { project: Stored }) {
       ) : (
         <div className="wsp" data-rail={rail ? "open" : "shut"} data-moved={moved || undefined}>
           <ProjectNav
-            project={project}
+            checks={checks}
             tab={tab}
             expanded={rail}
             onToggle={fold}
-            onReview={() => setDialog("checks")}
             onPick={pick}
             save={save}
             running={running}
           />
-          <div className="tabs__panel" ref={panel} tabIndex={-1} role="region" aria-label={TABS[index].label}>
-            {tab === "tests" ? <TestsTab project={project} target={target} /> : <Panel project={project} />}
+          <div className="tabs__panel" ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
+            {checking ? (
+              <ChecksTab project={project} checks={checks} behind={behind} onPick={pick} />
+            ) : tab === "tests" ? (
+              <TestsTab project={project} target={target} />
+            ) : (
+              <Panel project={project} />
+            )}
             <nav className="lab-foot" aria-label="Adjacent sections">
               {prev && <BackLink onClick={() => pick(prev.id)}>{prev.label}</BackLink>}
               {next ? (

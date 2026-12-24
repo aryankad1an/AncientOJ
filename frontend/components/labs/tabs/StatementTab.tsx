@@ -2,7 +2,15 @@
 
 import { useMemo } from "react";
 import { Block, MarkdownEditor, SectionBar, TextButton } from "../../ui";
-import { patchProject, resolver, type DocField, type Project } from "@/lib/projects";
+import {
+  attachPictures,
+  figureRef,
+  patchProject,
+  resolver,
+  type DocField,
+  type Project,
+} from "@/lib/projects";
+import { FILES } from "@/lib/files";
 import { words } from "@/lib/markdown";
 
 /** The four pieces, each written as a blog entry is: Markdown, with maths between `$` signs. */
@@ -46,6 +54,14 @@ export function StatementTab({ project }: { project: Project }) {
   const resolve = useMemo(() => resolver({ files }), [files]);
   const set = (patch: Partial<Project["doc"]>) => patchProject(project.id, { doc: { ...doc, ...patch } });
 
+  const pictures = {
+    accept: FILES.accept.join(","),
+    add: async (picked: File[]) => {
+      const { names, error } = await attachPictures(project, picked);
+      return { refs: names.map(figureRef), error };
+    },
+  };
+
   const total = words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`);
 
   return (
@@ -75,6 +91,7 @@ export function StatementTab({ project }: { project: Project }) {
                 onChange={(v) => set({ [p.field]: v })}
                 placeholder={p.placeholder}
                 resolve={resolve}
+                pictures={pictures}
               />
             </section>
           ))}

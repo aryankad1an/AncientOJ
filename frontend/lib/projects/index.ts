@@ -4,11 +4,11 @@ export { ORIGINAL } from "./model";
 export type { Build, Issue, Readiness, Stored, Summary, TestBuild, Upload } from "./api";
 export { labs } from "./api";
 export {
-  attachFile,
   createProject,
   detachFile,
   duplicateProject,
   flush,
+  openTests,
   patchProject,
   removeProject,
   resetProjects,
@@ -19,4 +19,6 @@ export {
 } from "./store";
 export { byTest, readBuild, resetBuilds, startBuild, useBuild } from "./build";
 export { publish, publishedDoc, unpublish } from "./publish";
+export { attachPictures, figureRef } from "./pictures";
+export { useReadiness, type Checks } from "./readiness";
 export * from "./rules";

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
-import { labs, resetBuilds, resetProjects, useProject, type Stored } from "@/lib/projects";
+import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
 import { test as newTest } from "@/lib/labs";
 import { visit } from "../navigation";
@@ -81,15 +81,18 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   expect(screen.queryByRole("button", { name: "publish" })).toBeNull();
   expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
+  expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
   await user.click(await screen.findByRole("button", { name: /test 2.*not built yet/ }));
   expect(screen.getByRole("button", { name: "Collapse test 2" })).toHaveFocus();
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("keeps the original numbers and open rows when filtering a test plan", async () => {
   const user = userEvent.setup();
-  render(<TestsTab project={draft()} />);
+  const first = render(<TestsTab project={draft()} />);
   await user.click(screen.getByRole("button", { name: "Expand test 2" }));
+  // left for another section and come back to
+  first.unmount();
+  render(<TestsTab project={draft()} />);
   await user.click(screen.getByRole("button", { name: /samples · 1/ }));
   expect(screen.queryByRole("button", { name: "Collapse test 2" })).toBeNull();
   await user.click(screen.getByRole("button", { name: /all · 2/ }));
@@ -111,15 +114,16 @@ it("discards a cancelled rename, rejects whitespace and retries the exact failed
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "rename" }));
-  await user.clear(screen.getByRole("textbox", { name: /Project name/ }));
-  expect(within(screen.getByRole("dialog")).getByRole("button", { name: "rename" })).toBeDisabled();
-  await user.keyboard("{Escape}");
+  const name = await screen.findByRole("button", { name: "Histogram" });
+  expect(name).toHaveAccessibleDescription("click to rename");
+  await user.click(name);
+  await user.keyboard("Tries{Escape}");
+  await user.click(screen.getByRole("button", { name: "Histogram" }));
+  await user.keyboard("   {Enter}");
+  expect(screen.getByRole("button", { name: "Histogram" })).toHaveFocus();
   expect(save).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "rename" }));
-  const name = within(screen.getByRole("dialog")).getByRole("textbox");
-  await user.clear(name);
-  await user.type(name, "  Trees {Enter}");
+  await user.keyboard("{Enter}");
+  await user.keyboard("  Trees {Enter}");
   await user.click(await screen.findByRole("button", { name: "retry save" }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(save.mock.calls.map((c) => c[1])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
@@ -157,6 +161,7 @@ it("offers to publish only once a published project is edited, and warns that it
     published: { code: "AOJ-P003", approved: true, withdrawn: false, edited: false },
   });
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  vi.spyOn(labs, "readiness").mockResolvedValue({ ready: true, issues: [] });
   render(<LiveProject />);
   const publish = await screen.findByRole("button", { name: "publish edits" });
   expect(publish).toBeDisabled();
@@ -168,7 +173,9 @@ it("offers to publish only once a published project is edited, and warns that it
   await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(publish).toBeEnabled();
   await user.click(publish);
-  expect(screen.getByRole("dialog")).toHaveTextContent("goes back to awaiting review");
+  const checks = screen.getByRole("region", { name: "Checks" });
+  await waitFor(() => expect(within(checks).getByText(/goes back to awaiting review/)).toBeVisible());
+  expect(within(checks).getByRole("button", { name: "publish edits now" })).toBeEnabled();
 });
 
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
@@ -215,4 +222,34 @@ it("keeps a compiler's report to one line in the row and gives the rest in the o
   expect(row).not.toHaveTextContent("int main(");
   await userEvent.click(row);
   expect(screen.getByLabelText("Build report").textContent).toBe(report);
+});
+
+const madeOf = (id: string, answer: string): TestBuild => ({
+  id, stale: false, input: "", inputBytes: 0, answer, answerBytes: answer.length, output: answer,
+  valid: true, fault: null, verdict: "AC", message: null, ms: 1, memoryKb: 1,
+});
+
+it("keeps a test's last output in place while it is built again, and says on that test why it stopped", async () => {
+  const user = userEvent.setup();
+  const tests = [madeOf("a", "41"), madeOf("b", "7")];
+  vi.spyOn(labs, "readBuild")
+    .mockResolvedValueOnce({ state: "done", done: 2, of: 2, step: "", message: null, tests })
+    .mockResolvedValue({ state: "failed", done: 0, of: 1, step: "", message: "the judge went away", tests });
+  // the service empties a test's row as its build begins
+  const running = { state: "running" as const, done: 0, of: 1, step: "generate", message: null };
+  vi.spyOn(labs, "build").mockResolvedValue({ ...running, tests: [] });
+  vi.spyOn(labs, "progress").mockResolvedValueOnce(running).mockResolvedValue({ ...running, state: "failed" });
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 1, updated: draft().updated });
+  const { container } = render(<TestsTab project={draft()} />);
+  expect(await screen.findByText("41")).toBeVisible();
+
+  await user.click(screen.getAllByRole("button", { name: "build this test" })[0]);
+  const busy = () => [...container.querySelectorAll(".case")].map((c) => !!c.querySelector("[aria-busy]"));
+  expect(busy()).toEqual([true, false]);
+  await waitFor(() => expect(labs.progress).toHaveBeenCalled());
+  expect(screen.getByText("41")).toBeVisible();
+
+  await waitFor(() => expect(busy()).toEqual([false, false]), { timeout: 3000 });
+  expect(screen.getByRole("button", { name: "Collapse test 1" })).toHaveTextContent("the judge went away");
+  expect(screen.getByRole("button", { name: "Expand test 2" })).not.toHaveTextContent("the judge went away");
 });

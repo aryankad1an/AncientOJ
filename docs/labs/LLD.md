@@ -10,8 +10,19 @@
 > - Every text of the statement is Markdown with maths between `$` signs, in
 >   the blog's editor. The LaTeX mode, its parser and `\includegraphics`
 >   pictures are gone.
-> - Three checkers ship: `wcmp` (tokens), `yesno`, and `rcmp` (reals, within
->   the tolerance the project sets). `ncmp`, `fcmp` and `rcmpN` are gone.
+> - Two checkers ship: `wcmp` (tokens) and `rcmp` (reals, within the tolerance
+>   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
+>   still knows `yesno`, for problems published with it.
+> - A custom checker reads streams. The submission's output is its standard
+>   input, and the test's input is passed to `check`; with `reads: "answer"`
+>   the expected output is passed too. One saved with `reads` empty still gets
+>   the three files as lines.
+> - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
+>   section still needs, with a link to it, and publishes once nothing does.
+> - A project is renamed by clicking its name in the bar.
+> - A build keeps each test's last result on screen until the new one is in,
+>   and marks only the tests it was asked for.
+> - The statement's editors take pictures: chosen, pasted or dropped.
 > - Input validation is off for now. Its tab and the build's validate step are
 >   gone; its code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
@@ -134,8 +145,10 @@ stale, valid, verdict AC; plus at least one sample.
   an int is one token; ints are a length, then the values; a grid is rows,
   cols, then the values; text is one token. Calls `valid` once, or
   `validCase` `K` times. Exit 1 at the first false.
-- checker: reads `input.txt`, `answer.txt`, `output.txt` from its working
-  directory as lines; exit 0 if `check`, 1 if not.
+- checker: stdin is the submission's output, and `input.txt`, `answer.txt` and
+  `output.txt` are in its working directory. `check` is passed the input as a
+  stream, and the answer as a second one when `reads` is `answer`; with `reads`
+  empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
 `params(format)` is `validatorParams` from `lib/labs/programs.ts`.
 `stream(parsed, format) -> String` writes the typed validator's stdin.
 `seed(test_id) -> u64` is FNV-1a of the id.
@@ -143,14 +156,15 @@ stale, valid, verdict AC; plus at least one sample.
 ### Fingerprint
 `sha256` over the canonical JSON of: the test (minus `note`, `sample`),
 `format`, `bounds`, `sums`, `validator`, `solution`, `checker`,
-`meta.timeMs`, `meta.memoryMb`. Stale when it differs from the build row.
+`meta.timeMs`, `meta.memoryMb`. `checker.reads` counts only when set, so
+builds from before it stay good. Stale when it differs from the build row.
 
 ### Build (`build.rs`)
 `start(project, tests?)` inserts or resets `runs`, then spawns:
 1. **generate**: script tests grouped by `(lang, code)`, one `execute` per
    group with every test's seed; written tests take their input as typed.
    A compile error marks the group's tests "the test script does not
-   compile" with the message. A run that does not exit 0 marks its test with
+   compile" with the message. The starter script runs like any other. A run that does not exit 0 marks its test with
    how it ended.
 2. **validate**: `validate()` in process; then, if `validator.on`, one
    `execute` of the wrapped validator over the valid tests.
@@ -272,8 +286,8 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 - `lib/projects/publish.ts`: `publish(project, builds, me)` flushes, renders
   `toProblem`, and posts `{doc}`.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
-  shows the save state and the publish control; `PublishDialog` (new, from
-  `Dialog`, `Verify`, `DefList`); `TestsTab`, `TestRow`, `SolutionTab`,
+  shows the save state and the publish control; `ChecksTab` lists what is
+  left to do and publishes; `TestsTab`, `TestRow`, `SolutionTab`,
   `CheckerTab` read `useBuild`.
 - `ProblemTable`: `show` in the URL (`all`, or absent for approved);
   `ProblemRow` and `ProblemHead` mark unreviewed; `ProblemView` gives

@@ -1,59 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { StepMeter, TextButton } from "../ui";
 import { TABS } from "@/lib/labs";
-import { labs, type Readiness, type SaveState, type Stored } from "@/lib/projects";
+import type { Checks, SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
 
-/** Ask the publisher about a settled revision. Keep the last marks in place while typing. */
+/** The page of checks: opened beside the sections, and not one of them. */
+export const CHECKS = "checks";
+
+/** The sections, each marked by the last check, which stays up while typing. */
 export function ProjectNav({
-  project,
+  checks,
   tab,
   expanded,
   onToggle,
   onPick,
-  onReview,
   save,
   running,
 }: {
-  project: Stored;
+  checks: Checks;
   tab: string;
   expanded: boolean;
   onToggle: () => void;
-  onReview: () => void;
   onPick: (id: string) => void;
   save: SaveState;
   running: boolean;
 }) {
   const rail = useRef<HTMLElement>(null);
-  const [report, setReport] = useState<Readiness | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const { id, revision, files } = project;
+  const { report, failed, retry } = checks;
   useEffect(() => revealChosen(rail.current, '[aria-current="page"]'), [tab]);
-  useEffect(() => {
-    if (save !== "saved" || running) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      labs.readiness(id).then(
-        (data) => {
-          if (!active) return;
-          setReport(data);
-          setFailed(false);
-        },
-        () => {
-          if (!active) return;
-          setReport(null);
-          setFailed(true);
-        },
-      );
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [id, revision, files, running, save, retry]);
 
   const pending = new Set(report?.issues.map((issue) => issue.section));
   const done = TABS.filter((t) => !pending.has(t.id)).length;
@@ -104,19 +80,12 @@ export function ProjectNav({
       })}
       <div className="rail__progress mono">
         {failed ? (
-          <TextButton
-            onClick={() => {
-              setFailed(false);
-              setRetry(retry + 1);
-            }}
-          >
-            retry checks
-          </TextButton>
+          <TextButton onClick={retry}>retry checks</TextButton>
         ) : (
           <>
             <span>{caption}</span>
             {report && <StepMeter label="Sections ready to publish" total={TABS.length} value={done} />}
-            <TextButton onClick={onReview}>review checks →</TextButton>
+            <TextButton onClick={() => onPick(CHECKS)}>review checks →</TextButton>
           </>
         )}
       </div>

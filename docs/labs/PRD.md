@@ -10,8 +10,19 @@
 > - Every text of the statement is Markdown with maths between `$` signs, in
 >   the blog's editor. The LaTeX mode, its parser and `\includegraphics`
 >   pictures are gone.
-> - Three checkers ship: `wcmp` (tokens), `yesno`, and `rcmp` (reals, within
->   the tolerance the project sets). `ncmp`, `fcmp` and `rcmpN` are gone.
+> - Two checkers ship: `wcmp` (tokens) and `rcmp` (reals, within the tolerance
+>   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
+>   still knows `yesno`, for problems published with it.
+> - A custom checker reads streams. The submission's output is its standard
+>   input, and the test's input is passed to `check`; with `reads: "answer"`
+>   the expected output is passed too. One saved with `reads` empty still gets
+>   the three files as lines.
+> - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
+>   section still needs, with a link to it, and publishes once nothing does.
+> - A project is renamed by clicking its name in the bar.
+> - A build keeps each test's last result on screen until the new one is in,
+>   and marks only the tests it was asked for.
+> - The statement's editors take pictures: chosen, pasted or dropped.
 > - Input validation is off for now. Its tab and the build's validate step are
 >   gone; its code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
@@ -78,7 +89,8 @@ Files. Each keeps what it does today, and adds:
   pass it on every test.
 - S8. The programs are written as the functions the starters show (a
   generator gets a seeded `rnd`, a validator gets the values the format
-  declares, a checker gets the input, the answer and the output as lines). The
+  declares, a checker gets the output on standard input and the test's input,
+  and the answer if it asks, as streams). The
   setter never writes the reading or printing around them.
 
 ### Running

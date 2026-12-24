@@ -204,11 +204,11 @@ and offers **retry save** if a request fails.
 | Section | What it holds |
 | --- | --- |
 | Overview | title, source (AncientOJ unless set elsewhere first), limits, and the co-authors credited |
-| Statement | statement, input and output format, notes: each in the blog's Markdown editor, maths between `$` signs |
+| Statement | statement, input and output format, notes: each in the blog's Markdown editor, maths between `$` signs, pictures chosen, pasted or dropped |
 | Constraints | a range per quantity, plus sums over all test cases |
 | Solution | the reference solution, which answers every test |
 | Tests | samples, tests typed in and tests a script prints, each built on the judge |
-| Checker | tokens, yes or no, or reals within a tolerance; or a custom one in any of the four languages |
+| Checker | tokens, or reals within a tolerance; or a custom one in any of the four languages, reading the output and the input, or the answer too |
 | Files | the pictures the statement places, named by the reference that places them |
 
 The browser checks what it can while you type, in `frontend/lib/labs/`. It looks
@@ -264,10 +264,10 @@ home page appears twice.
 The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
 them. They include:
 
-- Layout: `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Dialog`, `Popover`.
+- Layout: `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Popover`, `Busy`.
 - Lists: `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`.
 - Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`, `TagPicker`, `useTagFilter`), `Menu`.
-- Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, and `MemberPicker` for crediting members.
+- Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, `EditableText`, and `MemberPicker` for crediting members.
 - Writing: `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`.
 - People: `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`.
 - Feedback: `Going`, `Loading`, `ErrorBox`, `toast`, `TextButton`, `ConfirmButton`.

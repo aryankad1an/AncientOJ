@@ -228,50 +228,12 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
-/*
- * A script and the place what it prints ends up. The arrow is drawn rather
- * than typed, so the two halves read as one flow instead of two fields that
- * happen to sit near each other.
- */
-.pipe { display: grid; gap: 14px; }
-
-/* the point of the flow is seeing both ends at once, so the script gives back
-   the height a full-page editor takes */
-.pipe .fnc__edit { height: clamp(200px, 32dvh, 340px); }
-
-/* the arrow, what it means, and the control that makes it happen — one row, so
-   the flow reads script, run, file rather than three stacked fields */
-.pipe__to {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  position: relative;
-  margin: 0;
-  padding-left: 26px;
-  min-height: var(--ctl);
-  color: var(--ink-50);
-}
-
-.pipe__to::before {
-  content: "↓";
-  position: absolute;
-  left: 6px;
-  color: var(--accent);
-}
-
-.pipe__to > .seg { margin-left: auto; }
-
-/* nothing has run yet: a dashed box says the file is not there rather than empty */
-.pipe__out {
-  padding: 14px 16px;
-  border: 1px dashed var(--line-2);
-  background: var(--paper-2);
-}
-
 /* the file a run printed is a file, so it is drawn as one */
 pre.pipe__out {
   margin: 0;
-  border-style: solid;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  background: var(--paper-2);
   max-height: 260px;
   overflow: auto;
   font-size: 12.5px;
@@ -280,7 +242,33 @@ pre.pipe__out {
   tab-size: 4;
 }
 
-.tst__note { margin-left: 8px; color: var(--ink-30); }
+/* ---------- BUSY ---------- */
+
+/*
+ * What is being worked out again keeps its place and its old contents, and a
+ * signal runs round its edge. The ring waits a moment, so work that comes back
+ * at once does not flash one. It takes no room, so nothing moves for it.
+ */
+@property --busy-at { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.busy { position: relative; min-width: 0; }
+.busy::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  padding: 1.5px;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(from var(--busy-at), var(--accent), transparent 28%, transparent 72%, var(--accent)) var(--line-2);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity var(--t-2) var(--ease);
+}
+.busy[data-on]::after { opacity: 1; transition-delay: 120ms; animation: busy-run 1400ms linear infinite; }
+.busy pre.pipe__out { transition: opacity var(--t-2) var(--ease); }
+.busy[data-on] pre.pipe__out { opacity: 0.45; transition-delay: 120ms; }
+@keyframes busy-run { to { --busy-at: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .busy[data-on]::after { animation: none; background: var(--accent); }
+}
 
 /* ---------- LOADING ---------- */
 
@@ -686,6 +674,58 @@ pre.pipe__out {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* the hint under a name hangs out of the bar, so the name cuts itself short instead */
+.bar__name:has(.edt, .edt__in) { overflow: visible; }
+
+/* a name changed where it stands: the field is the name's own type, on a rule */
+.edt { position: relative; display: block; min-width: 0; }
+.edt__name, .edt__in { font: inherit; letter-spacing: inherit; color: inherit; }
+.edt__name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border-bottom: 1px dashed transparent;
+  transition: border-color var(--t-1) var(--ease);
+}
+.edt__in {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent);
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  field-sizing: content;
+}
+.edt__tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 6;
+  padding: 6px 9px;
+  background: var(--ink);
+  color: var(--paper);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity var(--t-1) var(--ease), transform var(--t-2) var(--ease-snap), visibility 0s linear var(--t-1);
+}
+.edt__name:focus-visible + .edt__tip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (hover: hover) {
+  .edt__name:hover { border-bottom-color: var(--ink-30); cursor: text; }
+  .edt__name:hover + .edt__tip { opacity: 1; visibility: visible; transform: none; transition-delay: 120ms; }
+}
+/* a finger never hovers, so the rule under the name is what says it can be changed */
+@media (hover: none) {
+  .edt__name { border-bottom-color: var(--ink-30); }
+  .edt__tip { display: none; }
 }
 
 .bar__field {
@@ -3560,6 +3600,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   gap: 6px 14px;
 }
 
+.mde__adding:empty { display: none; }
+.mde__adding { color: var(--ink-50); animation: pulse 1200ms var(--ease) infinite; }
+.mde__refused { margin: 0; }
+.mde__doc[data-hot] { border-color: var(--accent); }
+
 .mde__tools { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
 
 .mde__grp { display: flex; gap: 2px; }
@@ -4485,59 +4530,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .shelf .bar > .seg > button { justify-content: center; }
 }
 
-/* ---------- DIALOG ---------- */
-
-.dlg__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: color-mix(in srgb, var(--ink) 34%, transparent);
-}
-
-.dlg {
-  position: fixed;
-  z-index: 61;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(520px, calc(100vw - 2 * var(--gut)));
-  max-height: calc(100dvh - 2 * var(--gut));
-  overflow-y: auto;
-  border: 1px solid var(--line-2);
-  background: var(--paper);
-  box-shadow: 0 24px 60px -30px var(--shadow);
-  animation: dlg-rise 200ms var(--ease) both;
-}
-
-/*
- * The shared `rise` ends on `transform: none`, which wipes the centring on a
- * panel centred by a transform. A centred panel carries it through its own.
- */
-@keyframes dlg-rise {
-  from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
-  to { opacity: 1; transform: translate(-50%, -50%); }
-}
-
-
-.dlg__head {
-  display: grid;
-  gap: 5px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line-2);
-}
-
-.dlg__note { color: var(--ink-50); }
-
-.dlg__body { padding: 18px; }
-
-.dlg__foot {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  padding: 12px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--paper-2);
-}
+/* ---------- CONFIRMATION ---------- */
 
 /*
  * A confirmation, asked where it was pressed. It is small and it points back at
@@ -4568,7 +4561,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .frm__row[data-bad] .frm__hint { color: var(--accent); }
 .lab-project .bar {
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) auto 1fr auto;
+  grid-template-columns: auto minmax(0, max-content) 1fr auto;
   gap: 8px 16px;
   min-height: var(--pbar);
 }
@@ -4576,12 +4569,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .bar__end { flex-wrap: nowrap; }
 .lab-project .bar__end .seg { flex-wrap: nowrap; }
 .lab-save { min-width: 8ch; }
-.lab-save[data-error] .txtbtn, .dlg .dlg__stop.acc { color: var(--accent); }
+.lab-save[data-error] .txtbtn { color: var(--accent); }
 .lab-project .fnc__head { gap: 8px; }
 .lab-project .frm__in::placeholder { color: var(--ink-50); }
 .lab-project .frm__num .frm__in { min-width: 0; max-width: 100%; }
 .lab-project .sbar__meta { overflow-wrap: anywhere; }
-.lab-project .dlg .dlg__stop { flex: 1 0 100%; }
 @media (max-width: 640px) {
   .lab-project .fnc__hint { flex-basis: 100%; }
   .lab-project .fnc__head { gap: 6px; }
@@ -4624,7 +4616,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-foot > :last-child, .tst__tools > .txtbtn { margin-left: auto; }
 .lab-foot .backlink, .lab-jumps .txtbtn { padding-block: 8px; }
 .lab-foot .backlink:hover { color: var(--accent); }
-.tst .case { scroll-margin-top: calc(var(--mast) + var(--pbar) + 16px); }
+.tst .case { scroll-margin-block: calc(var(--mast) + var(--pbar) + 16px) 16px; }
 /* the row of jumps is pinned over the pieces it jumps to */
 .lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + 76px); }
 .lab-project .mdws { max-width: 960px; }
@@ -4634,7 +4626,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-preview .lsec__label .txtbtn { margin-left: 6px; }
 .lab-preview :is(.lsec__label, .phead__limits) .txtbtn { color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
-.lab-project .dlg__foot, .shelf ~ .dlg .dlg__foot, .lab-start ~ .dlg .dlg__foot { flex-wrap: wrap; align-items: center; }
 @media (max-width: 760px) {
   .lab-project { --pbar: 95px; }
   .lab-project .bar { grid-template-columns: auto minmax(0,1fr) auto; gap: 6px 10px; padding-block: 8px; }
@@ -5023,9 +5014,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   flex-wrap: wrap;
 }
 
+/* a hint gives way to the controls, which stay on one line */
 .fnc__hint { color: var(--ink-50); flex: 1 1 24ch; min-width: 0; }
 
-.fnc__lang { margin-left: auto; }
+.fnc__acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-left: auto; }
+
+/* a script stands over the file it prints and the answer to it */
+.tst__pair > .fnc { grid-column: 1 / -1; }
+.tst__pair > .fnc .fnc__edit { height: clamp(220px, 34dvh, 360px); }
 
 .fnc__file {
   min-width: 0;
@@ -5198,20 +5194,50 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .vfy__line { line-height: 1.55; color: var(--ink-70); }
 
 .vfy__where { margin-right: 9px; }
-.vfy__jump {
+
+/* ---------- CHECKS ---------- */
+
+/* the sections again, each with what it still needs beside its name */
+.chk { margin: 0; padding: 0; list-style: none; }
+.block + .chk { border-top: 1px solid var(--line); }
+.chk__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 12px;
-  width: 100%;
-  text-align: left;
-  padding: 10px 4px;
-  border-top: 1px solid var(--line);
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0 18px;
+  padding: 0 var(--gut);
+  border-bottom: 1px solid var(--line);
 }
-.vfy__jump > :last-child { grid-column: 2; grid-row: 1 / 3; color: var(--accent); }
-.vfy__jump:hover { background: var(--paper); }
-.lab-project .dlg:has(.vfy) .dlg__foot { position: sticky; bottom: 0; }
-.lab-project .vfy__jump { scroll-margin-bottom: 76px; }
+.chk__name { display: flex; gap: 14px; padding-block: 14px; }
+.chk__n { width: 17px; color: var(--ink-30); font-variant-numeric: tabular-nums; }
+.chk__row:not([data-bad]) .chk__name { color: var(--ink-50); }
+.chk__ok { padding-block: 14px; color: var(--ink-50); }
+.chk__ok > span { color: var(--accepted); }
+.chk__issues { display: grid; }
+.chk__go {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chk__go + .chk__go { border-top: 1px solid var(--line); }
+.chk__where { margin-right: 10px; color: var(--ink-50); }
+.chk__fix { margin-left: auto; flex: none; color: var(--accent); }
+@media (hover: hover) {
+  .chk__go .chk__fix { transition: transform var(--t-2) var(--ease); }
+  .chk__go:hover { color: var(--accent); }
+  .chk__go:hover .chk__fix { transform: translateX(4px); }
+}
+.chk__out { display: grid; gap: 18px; max-width: 68ch; color: var(--ink-70); }
+@media (max-width: 760px) {
+  .chk__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .chk__row[data-bad] { grid-template-columns: minmax(0, 1fr); }
+  .chk__row[data-bad] .chk__name { padding-bottom: 0; }
+  .chk__go { min-height: 44px; }
+}
 
 /* ---------- TEST PLAN ---------- */
 
@@ -5264,11 +5290,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst .case__detail { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
 .tst__pair { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .tst__col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+/* the two columns' labels share a line, whether or not a switch stands beside each */
+.tst__col > .tst__way { min-height: var(--ctl); }
+.case__busy { color: var(--ink-70); animation: pulse 1200ms var(--ease) infinite; }
 .tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 16px; }
 .tst__tools .seg > button { padding-inline: 8px; }
 @media (min-width: 780px) {
-  .tst__pair:not([data-script]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tst__pair:not([data-script]) .tst__pending { min-height: 118px; }
+  .tst__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tst__pair .tst__pending { min-height: 118px; }
 }
 @media (pointer: coarse) {
   :is(.lab-project, .shelf, .lab-start) :is(.seg > button, .seg > a, .txtbtn, .backlink, .bsearch__in) { min-height: 44px; }
@@ -5674,9 +5703,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* ---------- NEW PROJECT ---------- */
 
 .nprj { display: grid; gap: 22px; }
-
-/* what is stopping the dialog, at the left of its own foot */
-.dlg__stop { margin-right: auto; color: var(--ink-50); }
 
 /* A choice with a sentence attached. Never enough of these to hide behind a click. */
 .pick { display: grid; gap: 8px; margin: 0; padding: 0; border: none; }
@@ -6226,11 +6252,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .menu__list > .menu__opt:nth-child(n + 8) { animation-delay: calc(var(--step) * 3.5); }
 
 /* a scrim is a change of state, not an object: it only fades */
-.dlg__scrim,
 .pop__scrim { animation: veil-in var(--t-2) var(--ease) both; }
-
-/* a dialog is a bigger thing arriving than a menu, and takes the longer beat */
-.dlg { animation-duration: var(--t-3); }
 
 /* a confirmation asked at the button belongs to it, so it grows from that edge */
 .cfm { animation: ink-rise var(--t-2) var(--ease) both; }

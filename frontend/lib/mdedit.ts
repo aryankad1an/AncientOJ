@@ -31,10 +31,13 @@ export type Tool =
   | "mention";
 
 /** A tool as the toolbar shows it: its name, its letter with ⌘ or ctrl, and the Markdown it writes. */
-export type ToolDef = { tool: Tool; label: string; key?: string; writes: string };
+export type ToolDef = { tool: Tool | "picture"; label: string; key?: string; writes: string };
+
+/** Offered where the host keeps pictures beside the text. It asks for a file rather than editing the source. */
+export const PICTURE: ToolDef = { tool: "picture", label: "Picture", writes: "![](figure.png)" };
 
 /** Three groups, in the order a writer reaches for them: marks, blocks, inserts. */
-export const TOOL_GROUPS: ToolDef[][] = [
+export const TOOL_GROUPS: (ToolDef & { tool: Tool })[][] = [
   [
     { tool: "bold", label: "Bold", key: "B", writes: "**words**" },
     { tool: "italic", label: "Italic", key: "I", writes: "*words*" },

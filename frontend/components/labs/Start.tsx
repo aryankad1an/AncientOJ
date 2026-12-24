@@ -1,8 +1,9 @@
-import { Art, BarButton } from "../ui";
+import type { ReactNode } from "react";
+import { Art } from "../ui";
 import { SignInFirst } from "../SignInFirst";
 
 /** The same introduction before sign-in and on an empty shelf. */
-export function Start({ onCreate, next = "/labs" }: { onCreate?: () => void; next?: string }) {
+export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: string }) {
   return (
     <main className="lab-start">
       <div className="lab-start__intro">
@@ -12,12 +13,8 @@ export function Start({ onCreate, next = "/labs" }: { onCreate?: () => void; nex
           Write a programming challenge, check your solution against test cases and publish it to the
           problemset.
         </p>
-        {onCreate ? (
-          <div className="done__acts">
-            <BarButton on onClick={onCreate}>
-              new project
-            </BarButton>
-          </div>
+        {action ? (
+          <div className="done__acts">{action}</div>
         ) : (
           <SignInFirst next={next}>Sign in to create a project or open a shared draft.</SignInFirst>
         )}

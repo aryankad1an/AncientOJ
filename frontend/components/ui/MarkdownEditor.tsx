@@ -6,12 +6,14 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
+  type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
 import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
+import { useFilePicker } from "./FilePicker";
 import { useMentions } from "./MentionMenu";
 import { parseMarkdown } from "@/lib/markdown";
 import type { Resolve } from "@/lib/content";
@@ -34,6 +36,14 @@ const PRESSED: Partial<Record<Kind, Tool>> = {
 
 /** A block the caret can simply carry on in; after anything else a new line starts. */
 const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
+
+/** Where the host keeps the pictures its text places. */
+export type Pictures = {
+  /** the file dialog's filter */
+  accept: string;
+  /** keeps them, and answers the Markdown that places each one kept, and why it stopped */
+  add: (files: File[]) => Promise<{ refs: string[]; error?: string }>;
+};
 
 /** Where the selection should be once a newly opened block is drawn. */
 type Want = { at: number; end?: number };
@@ -109,6 +119,7 @@ export function MarkdownEditor({
   autoFocus = false,
   onKeyDown,
   resolve,
+  pictures,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -122,6 +133,8 @@ export function MarkdownEditor({
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
   /** finds a picture named in the text, where pictures are kept beside it; keep it stable */
   resolve?: Resolve;
+  /** lets a picture be chosen, dropped or pasted into the text */
+  pictures?: Pictures;
 }) {
   // asked to take focus on arrival, it arrives already open at the end
   const [start] = useState(() => (autoFocus ? endOf(segment(value)) : ([segment(value), null] as const)));
@@ -130,6 +143,9 @@ export function MarkdownEditor({
   const [active, setActive] = useState<number | null>(start[1]);
   /** bumped when the open block must be drawn again from its source by the effect — opening it, undo, redo */
   const [paints, setPaints] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [refused, setRefused] = useState("");
+  const [hot, setHot] = useState(false);
   const live = useRef<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const want = useRef<Want | null>(start[1] === null ? null : { at: start[0][start[1]].length });
@@ -225,6 +241,45 @@ export function MarkdownEditor({
     go(next, i, edit.select[0], active, edit.select[1]);
   };
 
+  /**
+   * Pictures, each a block of its own: where the caret is in a paragraph, after
+   * any other block, or at the end of a text nobody is in. The caret goes on
+   * under them.
+   */
+  const place = (refs: string[]) => {
+    remember();
+    if (active === null) {
+      const next = [...blocks.filter((b) => b.trim() !== ""), ...refs, ""];
+      return go(next, next.length - 1, 0, null);
+    }
+    const src = blocks[active];
+    const spot = live.current && kindOf(src) === "p" ? selectionOf(live.current)?.start : undefined;
+    const at = spot ?? src.length;
+    const before = src.slice(0, at).trimEnd();
+    const head = [...blocks.slice(0, active), ...(before ? [before] : []), ...refs];
+    go([...head, src.slice(at).trimStart(), ...blocks.slice(active + 1)], head.length, 0, null);
+  };
+
+  const take = async (files: File[]) => {
+    if (!pictures || adding || files.length === 0) return;
+    setAdding(true);
+    setRefused("");
+    const { refs, error } = await pictures.add(files);
+    setAdding(false);
+    if (error) setRefused(error);
+    // the text may have moved on while they went up
+    if (refs.length) latest.current.place(refs);
+  };
+
+  const picker = useFilePicker({
+    accept: pictures?.accept ?? "",
+    multiple: true,
+    onFiles: (files) => void take(files),
+  });
+
+  /** A file held over the text, which the browser would otherwise open in its place. */
+  const carries = (e: DragEvent) => !!pictures && Array.from(e.dataTransfer.types).includes("Files");
+
   /** Enter, and Shift+Enter: a new block, the next item, or a line inside this one. */
   const enter = (shift: boolean) => {
     const el = live.current;
@@ -251,10 +306,11 @@ export function MarkdownEditor({
     redo: () => void;
     enter: (shift: boolean) => void;
     remember: () => void;
-  }>({ blocks, active, commit, undo, redo, enter: () => {}, remember: () => {} });
+    place: (refs: string[]) => void;
+  }>({ blocks, active, commit, undo, redo, enter: () => {}, remember: () => {}, place: () => {} });
 
   useLayoutEffect(() => {
-    latest.current = { blocks, active, commit, undo, redo, enter, remember };
+    latest.current = { blocks, active, commit, undo, redo, enter, remember, place };
   });
 
   // A block just opened, or brought back by undo, is drawn from its source and
@@ -367,6 +423,8 @@ export function MarkdownEditor({
     const el = live.current;
     if (active === null || !el) return;
     const text = e.clipboardData.getData("text/plain").replace(/\r\n/g, "\n");
+    // a screenshot, or a picture copied off a page; text copied with one is still text
+    if (pictures && !text && e.clipboardData.files.length) return void take(Array.from(e.clipboardData.files));
     const src = blocks[active];
     const sel = selectionOf(el) ?? { start: src.length, end: src.length };
     const next = src.slice(0, sel.start) + text + src.slice(sel.end);
@@ -493,12 +551,33 @@ export function MarkdownEditor({
 
   return (
     <div className="mde" data-variant={variant} ref={root} onBlur={blurred}>
-      <EditorToolbar label={label} pressed={pressed} onTool={runTool} />
+      <EditorToolbar
+        label={label}
+        pressed={pressed}
+        onTool={runTool}
+        onPicture={pictures && picker.open}
+        adding={adding}
+      />
+      {pictures && picker.input}
 
       <div
         className="mde__doc"
         role="group"
         aria-label={label}
+        data-hot={hot || undefined}
+        onDragOver={(e) => {
+          if (!carries(e)) return;
+          e.preventDefault();
+          setHot(true);
+        }}
+        onDragLeave={() => setHot(false)}
+        onDropCapture={(e) => {
+          setHot(false);
+          if (!carries(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          void take(Array.from(e.dataTransfer.files));
+        }}
         tabIndex={active === null ? 0 : -1}
         onFocus={(e) => {
           if (e.target === e.currentTarget) openEnd();
@@ -552,6 +631,11 @@ export function MarkdownEditor({
           ),
         )}
       </div>
+      {refused && (
+        <p role="alert" className="mono plain acc mde__refused">
+          {refused}
+        </p>
+      )}
       {mentions.menu}
     </div>
   );

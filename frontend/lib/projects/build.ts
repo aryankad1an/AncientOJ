@@ -9,7 +9,8 @@ import { flush } from "./store";
 /** How often a running build is asked about. */
 export const POLL_EVERY = 600;
 
-type Held = { build: Build | null; error: string };
+/** `only` names the tests the last build was asked for; null is all of them. */
+type Held = { build: Build | null; error: string; only: string[] | null };
 
 const IDLE: Build = { state: "idle", step: "", done: 0, of: 0, message: null, tests: [] };
 const held = new Map<string, Held>();
@@ -17,7 +18,7 @@ const requests = new Map<string, symbol>();
 const refresh = new Set<string>();
 const polls = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
-const NONE: Held = { build: null, error: "" };
+const NONE: Held = { build: null, error: "", only: null };
 
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (fn: () => void) => {
@@ -25,10 +26,14 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 
-function hold(id: string, next: Held) {
-  held.set(id, next);
+function hold(id: string, next: Partial<Held>) {
+  held.set(id, { ...(held.get(id) ?? NONE), ...next });
   emit();
 }
+
+/** While a build runs, each test keeps what the last one made of it, so nothing on the page is emptied and filled again. */
+const keeping = (build: Build, last: Build | null | undefined): Build =>
+  build.state === "running" && last ? { ...build, tests: last.tests } : build;
 
 /** Keeps asking while the build runs, and stops once it ends. */
 function follow(id: string, build: Build) {
@@ -52,8 +57,7 @@ export async function readBuild(id: string) {
     if (last?.state === "running") {
       const progress = await labs.progress(id);
       if (requests.get(id) !== request) return;
-      // Keep the last test details visible until the new report is complete.
-      build = progress.state === "running" ? { ...progress, tests: last.tests } : await labs.readBuild(id);
+      build = progress.state === "running" ? keeping({ ...progress, tests: [] }, last) : await labs.readBuild(id);
     } else {
       build = await labs.readBuild(id);
     }
@@ -81,11 +85,15 @@ export async function startBuild(id: string, tests?: string[]) {
   requests.set(id, request);
   refresh.delete(id);
   const previous = held.get(id)?.build ?? null;
-  hold(id, { build: { ...IDLE, state: "running", of: tests?.length ?? 0 }, error: "" });
+  hold(id, {
+    build: keeping({ ...IDLE, state: "running", of: tests?.length ?? 0 }, previous),
+    error: "",
+    only: tests ?? null,
+  });
   try {
     await flush(id);
     if (requests.get(id) !== request) return;
-    const build = await labs.build(id, tests);
+    const build = keeping(await labs.build(id, tests), previous);
     if (requests.get(id) !== request) return;
     hold(id, { build, error: "" });
     follow(id, build);
@@ -127,7 +135,7 @@ export function useBuild(id: string, revision?: number) {
     } else if (!held.has(id)) void readBuild(id);
   }, [id, revision]);
   const build = h.build ?? IDLE;
-  return { build, tests: byTest(build), error: h.error, running: build.state === "running" };
+  return { build, tests: byTest(build), error: h.error, only: h.only, running: build.state === "running" };
 }
 
 /** The build's tests, by id; stable for the same build. */

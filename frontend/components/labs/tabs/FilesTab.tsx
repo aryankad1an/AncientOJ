@@ -2,12 +2,17 @@
 
 import { useState } from "react";
 import { BarButton, ConfirmButton, SectionBar, TextButton, useFilePicker } from "../../ui";
-import { attachFile, detachFile, fileRoom, fileUsed, missingFiles, type Project } from "@/lib/projects";
+import {
+  attachPictures,
+  detachFile,
+  figureRef,
+  fileRoom,
+  fileUsed,
+  missingFiles,
+  type Project,
+} from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-import { FILES, kb, readImage, type ProjectFile } from "@/lib/files";
-
-/** How the statement places a picture. */
-const figureRef = (name: string) => `![](${name})`;
+import { FILES, kb, type ProjectFile } from "@/lib/files";
 
 /** The pictures a project carries. A statement places one by name. */
 export function FilesTab({ project }: { project: Project }) {
@@ -24,32 +29,10 @@ export function FilesTab({ project }: { project: Project }) {
     setHot(false);
     if (!list || list.length === 0 || uploading) return;
     setUploading(true);
-    try {
-      await upload(Array.from(list));
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const upload = async (list: File[]) => {
     setError(null);
-    /* the project in hand does not have the pictures this drop adds yet */
-    let room = fileRoom(project).left;
-    const names = project.files.map((f) => f.name);
-    for (const picked of list) {
-      const read = await readImage(picked, names, room);
-      if ("error" in read) {
-        setError(read.error);
-        return;
-      }
-      const failed = await attachFile(project.id, read.file);
-      if (failed) {
-        setError(failed);
-        return;
-      }
-      names.push(read.file.name);
-      room -= picked.size;
-    }
+    const { error: stopped } = await attachPictures(project, Array.from(list));
+    if (stopped) setError(stopped);
+    setUploading(false);
   };
 
   const picker = useFilePicker({

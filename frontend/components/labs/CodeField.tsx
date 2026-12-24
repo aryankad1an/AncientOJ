@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { BarButton, CodeEditor, ConfirmButton, SelectField, useFileSource } from "../ui";
+import { useEffect, type ReactNode } from "react";
+import { CodeEditor, ConfirmButton, SelectField, TextButton, useFileSource } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
 import { readStored, writeStored } from "@/lib/drafts";
@@ -17,7 +17,7 @@ type CodePatch = { lang?: string; code?: string };
 /** A program kept with the project: one editor, and the language it is written in. */
 export function CodeField({
   label,
-  caption,
+  lead,
   hint,
   kind,
   slot,
@@ -25,11 +25,12 @@ export function CodeField({
   code,
   frame,
   onRun,
+  actions,
   onChange,
 }: {
   label: string;
-  /** the field's own name, where no band above it says one */
-  caption?: string;
+  /** what stands at the head of the field's one row of controls */
+  lead?: ReactNode;
   hint?: string;
   kind: ProgramKind;
   /** what this program is, for the per-language drafts it keeps */
@@ -40,6 +41,8 @@ export function CodeField({
   frame?: Frame;
   /** Cmd/Ctrl+Enter, where running it means something */
   onRun?: () => void;
+  /** what is done with the program, at the end of the row */
+  actions?: ReactNode;
   /** one patch, so the language and the code it belongs to never disagree */
   onChange: (patch: CodePatch) => void;
 }) {
@@ -74,21 +77,20 @@ export function CodeField({
   return (
     <section className="fnc" aria-label={label}>
       <header className="fnc__head">
-        {caption && <span className="mono dim">{caption}</span>}
+        {lead}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
-        <BarButton onClick={() => file.pick()} title="read a source file off disk">
-          upload file
-        </BarButton>
-        <ConfirmButton
-          disabled={untouched}
-          onConfirm={() => write({ code: starter })}
-          question="Start again?"
-          detail="What is written here goes back to the starting point."
-          confirm="reset"
-        >
-          reset
-        </ConfirmButton>
-        <span className="fnc__lang">
+        <span className="fnc__acts">
+          <TextButton onClick={() => file.pick()}>upload file</TextButton>
+          <ConfirmButton
+            quiet
+            disabled={code === starter}
+            onConfirm={() => write({ code: starter })}
+            question="Start again?"
+            detail="What is written here goes back to the starting point."
+            confirm="reset"
+          >
+            reset
+          </ConfirmButton>
           <SelectField
             value={lang}
             options={LANG_IDS}
@@ -96,6 +98,7 @@ export function CodeField({
             allowNone={false}
             onChange={switchTo}
           />
+          {actions}
         </span>
       </header>
 

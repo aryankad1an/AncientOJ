@@ -1,7 +1,7 @@
 "use client";
 
 import { TextButton } from "../ui";
-import { useBuild } from "@/lib/projects";
+import { useBuild, type Build } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
 /** What each step of a build is doing, as the strip says it. */
@@ -11,13 +11,20 @@ const STEPS: Record<string, string> = {
   judge: "judging the reference solution",
 };
 
+/** What a running build is doing, for the bar of the section that started it. */
+export const buildStep = (build: Build) =>
+  `${STEPS[build.step] ?? "building"} · ${build.done} of ${build.of}`;
+
 /**
- * Where the project's build stands, under the bar of the section that started it: what
- * it is doing, why it stopped, or, with `tally`, how the solution did.
+ * Where the project's build stands, under the bar of the section that started
+ * it: why it stopped, or, with `tally`, what it is doing and how the solution
+ * did. In the list of tests, a build of one test says so on that test.
  */
 export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }) {
-  const { build, error, running } = useBuild(id);
+  const { build, error, running, only } = useBuild(id);
   const { set } = useUrlState();
+
+  if (!tally && (running || only)) return null;
 
   if (error)
     return (
@@ -29,7 +36,7 @@ export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }
     return (
       <div className="strip">
         <span className="mono dim">
-          {STEPS[build.step] ?? "building"} · {build.done} of {build.of}
+          {buildStep(build)}
         </span>
       </div>
     );
@@ -46,7 +53,9 @@ export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }
       <div className="strip">
         <span className="mono bld" data-ok={judged.length ? ok === judged.length : undefined}>
           {judged.length === 0
-            ? "the last build judged no tests"
+            ? build.tests.some((t) => t.stale)
+              ? "edited since the last build"
+              : "the last build judged no tests"
             : `accepted on ${ok} of ${judged.length} ${judged.length === 1 ? "test" : "tests"}`}
         </span>
         <TextButton onClick={() => set({ tab: "tests" })}>see the tests →</TextButton>
