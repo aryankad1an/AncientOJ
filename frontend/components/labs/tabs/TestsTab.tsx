@@ -72,18 +72,13 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
       <SectionBar
         label="Tests"
         actions={
-          <>
-            <BarButton onClick={add} disabled={!room}>
-              add test
-            </BarButton>
-            <BarButton
-              on
-              onClick={() => void startBuild(project.id)}
-              disabled={running || tests.length === 0}
-            >
-              {running ? `building ${build.done} of ${build.of}` : "build all"}
-            </BarButton>
-          </>
+          <BarButton
+            on
+            onClick={() => void startBuild(project.id)}
+            disabled={running || tests.length === 0}
+          >
+            {running ? `building ${build.done} of ${build.of}` : "build all"}
+          </BarButton>
         }
         meta={`${tests.length} of ${LABS.maxTests} · ${samples} ${samples === 1 ? "sample" : "samples"}${
           build.state !== "done" || tests.length === 0

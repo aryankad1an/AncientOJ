@@ -2551,6 +2551,10 @@ pre.pipe__out {
 .mpick__find { position: relative; display: flex; gap: 8px; }
 .mpick__find .frm__in { flex: 1; min-width: 0; }
 .mpick__menu { top: calc(100% + 4px); left: 0; }
+/* a column is a layer of its own, so what hangs out of one is lifted with it,
+   over the rest of the page and under its bars */
+.cols__c:has(.mpick__menu, .pop__panel),
+.cols__c > .grp:has(.mpick__menu, .pop__panel) { position: relative; z-index: 8; }
 
 .ed__foot {
   display: flex;
@@ -4556,7 +4560,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* ---------- PROJECT ---------- */
 
-.lab-project { flex: 1; overflow-wrap: anywhere; }
+.lab-project { flex: 1; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .lab-project .dim, .lab-project .frm__hint, .lab-project .grp__note { color: var(--ink-70); }
 .lab-project .frm__row[data-bad] .frm__hint { color: var(--accent); }
 .lab-project .bar {
@@ -4581,8 +4585,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .fnc__head .seg > button { padding-inline: 6px; }
 }
 @media (pointer: coarse) and (max-width: 760px) {
-  .lab-project .bar { padding-block: 4px; gap: 2px 8px; }
-  .lab-project .mdw, .lab-project .case { scroll-margin-top: calc(var(--mast) + 112px); }
+  /* the name and the way back on one line, the state and the controls on the next */
+  .lab-project > .subbar .bar { display: flex; padding-block: 6px 8px; gap: 2px 8px; }
+  .lab-project .bar__name { flex: 1 1 calc(100% - 170px); width: 0; }
+  .lab-project .bar__end { gap: 6px; }
+  .lab-project .bar__end .seg > button { padding-inline: 8px; }
+  .lab-save { min-width: 0; }
+  .lab-project .case { scroll-margin-top: calc(var(--mast) + 112px); }
 }
 .lab-project .sbar { border-top: 0; min-height: 68px; gap: 10px; padding-block: 14px; }
 .lab-project .sbar > :first-child {
@@ -4597,13 +4606,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .frm__hint, .lab-project .grp__note, .lab-project .plain { font-size: 12px; letter-spacing: 0; }
 .lab-project .grp__head { padding-bottom: 8px; }
 .lab-project .grp__h { font: 700 12px var(--font-mono), monospace; }
-.lab-summary {
-  display: grid;
-  gap: 10px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  background: var(--paper-2);
-}
 .lab-foot, .lab-jumps, .tst__tools {
   display: flex;
   gap: 8px 18px;
@@ -4613,10 +4615,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   border-bottom: 1px solid var(--line);
 }
 .lab-foot { border-top: 1px solid var(--line); border-bottom: 0; }
+.lab-jumps { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 5; background: var(--paper); }
 .lab-foot > :last-child, .tst__tools > .txtbtn { margin-left: auto; }
 .lab-foot .backlink, .lab-jumps .txtbtn { padding-block: 8px; }
 .lab-foot .backlink:hover { color: var(--accent); }
-.lab-project .mdw, .tst .case { scroll-margin-top: calc(var(--mast) + var(--pbar) + 16px); }
+.tst .case { scroll-margin-top: calc(var(--mast) + var(--pbar) + 16px); }
+/* the row of jumps is pinned over the pieces it jumps to */
+.lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + 76px); }
 .lab-project .mdws { max-width: 960px; }
 .lab-preview .lsec__label .txtbtn { margin-left: 6px; color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
@@ -4640,6 +4645,19 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .subbar { position: static; }
 }
 
+/* how the project's problem stands: a mark in its colour, then the code */
+.pst { display: inline-flex; align-items: center; white-space: pre; }
+.pst::before { content: ""; width: 7px; height: 7px; margin-right: 8px; border: 1px solid currentColor; border-radius: 50%; }
+.pst[data-state="ok"]::before { background: var(--accepted); border-color: var(--accepted); }
+.pst[data-state="behind"]::before { background: var(--accent); border-color: var(--accent); }
+.pstp { display: grid; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--ink-70); }
+.pstp > .mono { color: var(--ink); }
+.pstp > .acc { color: var(--accent); }
+.bld { color: var(--ink-70); }
+.bld[data-ok="true"] { color: var(--accepted); }
+.bld[data-ok="false"] { color: var(--accent); }
+@media (max-width: 760px) { .pst__word { display: none; } }
+
 /* The collapsible checklist becomes a horizontally scrolling strip on mobile. */
 .wsp { display: grid; grid-template-columns: minmax(0, 1fr); }
 
@@ -4662,13 +4680,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (max-width: 899px) {
   .rail__progress > span { display: none; }
 }
-@media (min-width: 900px) {
-  .wsp[data-rail="shut"] .rail__progress { display: none; }
-}
 .rail__mark { color: var(--ink-50); margin-left: auto; font-size: 14px; line-height: 1; }
 .rail__mark[data-ready] { color: var(--accepted); }
 .rail__t[aria-current] .rail__n { color: var(--accent); }
-.rail__head + .rail__t { padding-left: 0; }
 @media (max-width: 899px) {
   .rail__n { display: none; }
   .rail__t { min-height: 44px; }
@@ -4701,54 +4715,87 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .rail__t:focus-visible { outline-offset: -3px; }
 
 @media (min-width: 900px) {
-  .wsp { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  /*
+   * The columns take their new widths at once, so what is in the panel is laid
+   * out once and not on every frame; the rail then draws to its width while the
+   * panel slides beside its edge. Both run the same time on the same curve.
+   * Nothing in the rail moves: a row's number keeps its place and the rail's
+   * edge covers the rest. Each row is clipped at that edge itself, so the rail
+   * has nothing to scroll to sideways when the open section is revealed.
+   */
+  .wsp {
+    --rail-open: clamp(210px, 18vw, 260px);
+    --rail-shut: 53px;
+    --rail-by: calc(var(--rail-open) - var(--rail-shut));
+    flex: 1;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    overflow-x: clip;
+  }
+  .wsp[data-rail="open"] { --rail: var(--rail-open); }
+  .wsp[data-rail="shut"] { --rail: var(--rail-shut); }
 
   .rail {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
     align-content: start;
     gap: 1px;
     width: var(--rail);
     padding: 0;
-    /* x hidden so a label clips rather than wraps while the rail moves; the
-       list is as tall as its rows and only scrolls on a window shorter than
+    /* the list is as tall as its rows and only scrolls on a window shorter than
        they are, so nothing under it jumps when the panel beside it changes */
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     border: 0;
-    border-right: 1px solid var(--line-2);
     position: sticky;
     top: calc(var(--mast) + var(--pbar));
     max-height: calc(100dvh - var(--mast) - var(--pbar));
-    transition: width 260ms var(--ease);
+    transition: width var(--fold) var(--ease);
   }
 
-  .wsp[data-rail="open"] { --rail: clamp(210px, 18vw, 260px); }
-  .wsp[data-rail="open"] .rail__progress {
+  /* the rule between them is the panel's, so it runs the height of the page */
+  .tabs__panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid var(--line-2);
+  }
+  .tabs__panel > .lab-foot { margin-top: auto; }
+  .wsp[data-moved][data-rail="shut"] .tabs__panel { animation: rail-shut var(--fold) var(--ease); }
+  .wsp[data-moved][data-rail="open"] .tabs__panel { animation: rail-open var(--fold) var(--ease); }
+
+  .rail__progress {
     display: grid;
+    grid-template-columns: calc(var(--rail-open) - 36px);
     gap: 10px;
+    overflow: clip;
     padding: 20px 18px;
     color: var(--ink-70);
     border-top: 1px solid var(--line);
   }
-  .wsp[data-rail="shut"] .rail__mark { display: none; }
-  .rail__head + .rail__t { padding-left: 18px; }
-  .wsp[data-rail="shut"] { --rail: 53px; }
+  .rail__cap, .rail__l, .rail__mark, .rail__progress {
+    transition: opacity var(--fold) var(--ease), visibility 0s linear;
+  }
+  .wsp[data-rail="shut"] :is(.rail__cap, .rail__l, .rail__mark, .rail__progress) {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s, var(--fold);
+  }
 
   /* one button, the width of the rail: a bigger target than an icon, and it
      says what it does rather than leaving a chevron to imply it */
   .rail__head {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 14px;
     padding: 11px 18px;
     min-height: 68px;
-    justify-content: space-between;
     color: var(--ink-70);
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
     transition: color 160ms var(--ease), background 160ms var(--ease);
   }
 
@@ -4756,14 +4803,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     .rail__head:hover { color: var(--ink); background: var(--paper-2); }
   }
 
-  /* the accent is spent on the work, not on the furniture around it */
-  .rail__chev { color: var(--ink-70); font-size: 18px; }
-
-  .rail__cap { overflow: hidden; text-overflow: ellipsis; }
-
-  .wsp[data-rail="shut"] .rail__head { justify-content: center; padding: 11px 0; }
-
-  .wsp[data-rail="shut"] .rail__cap { display: none; }
+  /* the mark and the numbers under it share one column, folded or not */
+  .rail__chev, .rail__n { flex: none; width: 17px; text-align: center; }
+  .rail__chev { height: 17px; transition: transform var(--fold) var(--ease); }
+  .wsp[data-rail="open"] .rail__chev { transform: rotate(180deg); }
 
   .rail__t {
     padding: 12px 18px;
@@ -4772,22 +4815,23 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     font-size: 11.5px;
     color: var(--ink-70);
     border-bottom: 0;
-    box-shadow: inset 2px 0 0 transparent;
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
   }
 
+  /* what the row's paddings, gaps, number and mark leave of the open rail */
+  .rail__l { flex: none; width: calc(var(--rail-open) - 98px); text-align: left; }
+  .rail__mark { flex: none; width: 17px; margin: 0; text-align: right; }
 
-  .rail__t[data-on="true"] {
-    background: var(--paper-2);
-  }
+  .rail__t[data-on="true"] { background: var(--paper-2); }
 
-  .wsp[data-rail="shut"] .rail__l { display: none; }
-
-  .wsp[data-rail="shut"] .rail__t { justify-content: center; padding: 10px 0; }
+  /* folded, the number says what the mark beside its name did */
+  .wsp[data-rail="shut"] .rail__t:not([aria-current]):has([data-ready]) .rail__n { color: var(--accepted); }
 }
 
-.tabs__panel { display: block; min-width: 0; }
+@keyframes rail-shut { from { transform: translateX(var(--rail-by)); } }
+@keyframes rail-open { from { transform: translateX(calc(-1 * var(--rail-by))); } }
+
 
 /* ---------- MARKDOWN FIELD ---------- */
 
@@ -4867,10 +4911,17 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .fls__empty {
-  max-width: 68ch;
-  padding: 24px 0 4px;
-  line-height: 1.7;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 260px;
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px dashed var(--line-2);
+  text-align: center;
 }
+.fls[data-hot] .fls__empty { border-color: var(--accent); }
 
 .fls__row {
   display: grid;
@@ -5051,6 +5102,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* a sum: one quantity, one limit */
 .dfn__row--sum { grid-template-columns: auto minmax(12ch, 1fr) minmax(10ch, 1fr) auto; }
 
+/* the way to add a row hangs off the rows it adds to, or stands alone boxed */
+.grp > .dfn__rows + .addrow { margin-top: -12px; }
+.grp > .grp__head + .addrow { border-top: 1px solid var(--line-2); }
+
 /* a stated fact: one sentence, and the way to take it back */
 .dfn__row--fact { grid-template-columns: auto minmax(0, 1fr) auto; }
 
@@ -5187,9 +5242,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .tst__field { display: grid; gap: 6px; min-width: 0; }
 
-.tst__acts { display: flex; padding-top: 6px; justify-content: flex-end; }
+.tst__acts > .pop { margin-left: auto; }
+.tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; gap: 8px 12px; }
+/* the arrow keeps to the row's end, whatever the row wraps to */
+.tst .case__line { position: relative; padding-right: calc(var(--gut) + 28px); }
+.tst .case__line > .result-chevron { position: absolute; top: 16px; right: var(--gut); }
 .tst .case[data-open] .case__line { background: var(--paper-2); }
+.tst pre.pipe__out { min-height: 118px; }
 .tst .case__detail { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
 .tst__pair { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .tst__col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
@@ -6199,7 +6259,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     .fls__row:has(.pop__panel),
     .syn__row:has(.pop__panel),
     .cwk__main > .grp:has(.pop__panel),
-    .cols__c > .grp:has(.pop__panel) { animation: none; }
+    .cols__c > .grp:has(.pop__panel, .mpick__menu) { animation: none; }
   }
 }
 

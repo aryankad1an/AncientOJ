@@ -71,9 +71,9 @@ export function TestRow({
         <span className="mono case__nums" id={`result-${test.id}`}>
           <Status test={test} build={build} building={building} />
         </span>
-        <span aria-hidden className="mono">
-          {open ? "−" : "+"}
-        </span>
+        <svg className="result-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
+        </svg>
       </button>
 
       <Disclosure open={open}>
@@ -175,17 +175,14 @@ export function TestRow({
               {fromSolution ? (
                 build?.answer != null && !build.stale ? (
                   <div className="tst__field">
-                    <span className="mono dim">
-                      what the reference solution prints
-                      {build.answerBytes > build.answer.length && (
-                        <span className="plain tst__note">
-                          the first {kb(build.answer.length)} of {kb(build.answerBytes)}
-                        </span>
-                      )}
-                    </span>
-                    <pre className="mono pipe__out" data-ran>
+                    <pre className="mono pipe__out" data-ran aria-label="What the reference solution prints">
                       <code>{build.answer}</code>
                     </pre>
+                    {build.answerBytes > build.answer.length && (
+                      <span className="mono dim plain">
+                        The first {kb(build.answer.length)} of {kb(build.answerBytes)}.
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <p className="mono dim plain tst__pending">
@@ -208,7 +205,7 @@ export function TestRow({
               )}
             </div>
           </div>
-          <div className="tst__way">
+          <div className="tst__way tst__acts">
             <ToggleChip
               on={test.sample}
               onChange={(v) => onChange({ sample: v })}
@@ -221,6 +218,13 @@ export function TestRow({
                 build this test
               </BarButton>
             )}
+            <ConfirmButton
+              onConfirm={onRemove}
+              question="Remove this test?"
+              detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
+            >
+              remove test
+            </ConfirmButton>
           </div>
           {test.sample && (
             <label className="tst__field">
@@ -233,16 +237,6 @@ export function TestRow({
               />
             </label>
           )}
-
-          <div className="tst__acts">
-            <ConfirmButton
-              onConfirm={onRemove}
-              question="Remove this test?"
-              detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
-            >
-              remove test
-            </ConfirmButton>
-          </div>
         </div>
       </Disclosure>
     </div>

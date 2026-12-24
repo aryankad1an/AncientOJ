@@ -72,15 +72,20 @@ export function PublishDialog({
   };
 
   const code = project.published?.code;
+  const live = !!code && !project.published?.withdrawn;
   const samples = project.tests.filter((t) => t.sample).length;
 
   return (
     <Dialog
-      title={reviewOnly ? "Project checks" : code ? `Publish ${code} again` : "Publish"}
+      title={reviewOnly ? "Project checks" : live ? `Publish edits to ${code}` : code ? `Publish ${code} again` : "Publish"}
       note={
         reviewOnly
           ? "Select an issue to open the section that needs work."
-          : "Publishing makes this problem public immediately. It will appear as unreviewed until approved."
+          : !live
+            ? "The problem is public at once, marked unreviewed until an operator approves it."
+            : project.published?.approved
+              ? "Your edits replace the public version at once, and the problem goes back to awaiting review."
+              : "Your edits replace the public version at once."
       }
       onClose={onClose}
       foot={

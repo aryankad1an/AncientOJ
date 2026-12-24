@@ -93,21 +93,21 @@
       "label": "tokens",
       "compare": "tokens",
       "desc": "words and numbers, any whitespace",
-      "hint": "splits both outputs on whitespace and compares them token by token, so line breaks and trailing spaces never decide a verdict. Right for almost every problem."
+      "hint": "Splits both outputs on whitespace and compares them token by token, so line breaks and trailing spaces never decide a verdict. Right for almost every problem."
     },
     {
       "id": "yesno",
       "label": "yes or no",
       "compare": "tokens",
       "desc": "YES or NO, any case",
-      "hint": "one word per answer, compared without case, so YES, Yes and yes are the same. For answers that are a decision."
+      "hint": "One word per answer, compared without case, so YES, Yes and yes are the same. For answers that are a decision."
     },
     {
       "id": "rcmp",
       "label": "reals",
       "compare": "float",
       "desc": "reals, within a tolerance",
-      "hint": "a number is accepted within the tolerance below, absolutely or relatively; anything else must match as a token. For answers a solution computes rather than counts."
+      "hint": "A number is accepted within the tolerance below, absolutely or relatively; anything else must match as a token. For answers a solution computes rather than counts."
     }
   ],
   "fields": [

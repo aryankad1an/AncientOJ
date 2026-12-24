@@ -176,7 +176,9 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
             let (done, of) = progress_of(&doc, &names, &built_map(&doc, &mine));
             let published = r.published_code.as_ref().map(|code| {
                 let s = standing.get(code).copied().unwrap_or_default();
-                json!({"code": code, "approved": s.approved, "withdrawn": s.withdrawn})
+                // saved since it was published, so the public page is behind
+                let edited = r.published_at.is_some_and(|at| r.updated_at > at);
+                json!({"code": code, "approved": s.approved, "withdrawn": s.withdrawn, "edited": edited})
             });
             json!({
                 "id": r.id, "name": r.name, "kind": r.kind,

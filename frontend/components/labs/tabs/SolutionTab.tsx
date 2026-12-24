@@ -36,6 +36,7 @@ export function SolutionTab({ project }: { project: Project }) {
         }
         meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
       />
+      <BuildNote id={project.id} tally />
       <Block>
         <CodeField
           label="Reference solution"
@@ -54,7 +55,6 @@ export function SolutionTab({ project }: { project: Project }) {
           onChange={set}
         />
       </Block>
-      <BuildNote id={project.id} tally />
     </>
   );
 }

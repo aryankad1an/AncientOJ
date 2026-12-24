@@ -30,15 +30,16 @@ const row = (published: Summary["published"]) =>
   render(<ProjectRow project={summary(published)} n={1} href="/labs?project=p1" onDuplicate={() => {}} onRemove={() => {}} />);
 
 it("a withdrawn project names its code, says it is out of the problemset, and may be removed", () => {
-  row({ code: "AOJ-P003", approved: true, withdrawn: true });
+  row({ code: "AOJ-P003", approved: true, withdrawn: true, edited: true });
   expect(screen.getByRole("link", { name: "AOJ-P003" })).toHaveAttribute("href", "/problemset/AOJ-P003");
-  expect(screen.getByText(/out of the problemset/)).toBeInTheDocument();
+  // a problem nobody is shown has no public page to be behind
+  expect(screen.getByText(/out of the problemset/)).not.toHaveTextContent("not public yet");
   expect(screen.getByRole("button", { name: "remove" })).toBeEnabled();
 });
 
 it("a project in the problemset is unpublished before it is removed", () => {
-  row({ code: "AOJ-P003", approved: false, withdrawn: false });
-  expect(screen.getByText(/awaiting review/)).toBeInTheDocument();
+  row({ code: "AOJ-P003", approved: false, withdrawn: false, edited: true });
+  expect(screen.getByText(/awaiting review/)).toHaveTextContent("edits not public yet");
   expect(screen.getByRole("button", { name: "remove" })).toBeDisabled();
 });
 

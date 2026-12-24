@@ -185,6 +185,10 @@ export function useSaveState(id: string): SaveState {
   );
 }
 
+/** What is saved after publishing is not public until it is published in its turn. */
+const behind = (p: Stored): Stored =>
+  p.published ? { ...p, published: { ...p.published, edited: true } } : p;
+
 /** Sends what is pending, after whatever save is under way. */
 function send(id: string, keepalive = false): Promise<void> {
   const start = generation;
@@ -202,7 +206,7 @@ function send(id: string, keepalive = false): Promise<void> {
       checkSession(start);
       const now = open.get(id);
       if (!now) return;
-      const project = now.project && { ...now.project, revision, updated };
+      const project = now.project && behind({ ...now.project, revision, updated });
       put(id, { project, save: now.pending ? "saving" : "saved" });
       if (project) toShelf(project);
     } catch (e) {
@@ -280,7 +284,7 @@ export async function attachFile(id: string, file: Upload): Promise<string | nul
     const kept = await labs.upload(id, file);
     checkSession(start);
     const p = entry(id).project;
-    if (p) put(id, { project: { ...p, files: [...p.files, kept] } });
+    if (p) put(id, { project: behind({ ...p, files: [...p.files, kept] }) });
     return null;
   } catch (e) {
     return reason(e);
@@ -293,7 +297,7 @@ export async function detachFile(id: string, fileId: string): Promise<string | n
     await labs.dropFile(id, fileId);
     checkSession(start);
     const p = entry(id).project;
-    if (p) put(id, { project: { ...p, files: p.files.filter((f) => f.id !== fileId) } });
+    if (p) put(id, { project: behind({ ...p, files: p.files.filter((f) => f.id !== fileId) }) });
     return null;
   } catch (e) {
     return reason(e);

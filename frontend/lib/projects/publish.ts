@@ -31,6 +31,7 @@ export async function publish(p: Project, builds: Builds, author: string): Promi
     code: problem.code,
     approved: Boolean((problem as { approved?: boolean }).approved),
     withdrawn: false,
+    edited: false,
   });
   return problem.code;
 }

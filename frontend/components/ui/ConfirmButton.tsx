@@ -55,7 +55,7 @@ export function ConfirmButton({
       }
     >
       {(close) => (
-        <Ask
+        <Confirm
           question={question ?? `${children}?`}
           detail={detail}
           confirm={confirm}
@@ -70,7 +70,8 @@ export function ConfirmButton({
   );
 }
 
-function Ask({
+/** The question and its two answers, for a panel that is open already. */
+export function Confirm({
   question,
   detail,
   confirm,

@@ -49,10 +49,11 @@ pub struct ProjectRow {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub published_code: Option<String>,
+    pub published_at: Option<DateTime<Utc>>,
 }
 
 const PROJECT_COLS: &str =
-    "p.id, p.owner_id, p.name, p.kind, p.doc, p.revision, p.created_at, p.updated_at, p.published_code";
+    "p.id, p.owner_id, p.name, p.kind, p.doc, p.revision, p.created_at, p.updated_at, p.published_code, p.published_at";
 
 pub async fn role(db: &Db, project: &str, user: i64) -> Result<Option<(ProjectRow, Role)>, sqlx::Error> {
     let row: Option<ProjectRow> = sqlx::query_as(&format!("SELECT {PROJECT_COLS} FROM labs.projects p WHERE p.id = $1"))

@@ -8,9 +8,10 @@ import type { Project, ProjectKind } from "./model";
 /**
  * The problem a project published, under its code: whether an operator has
  * approved it, and whether it has been taken out of the problemset. A
- * withdrawn problem keeps its code, which publishing again brings back.
+ * withdrawn problem keeps its code, which publishing again brings back. `edited`
+ * says the project was saved since, so the public page is behind it.
  */
-export type Published = { code: string; approved: boolean; withdrawn: boolean } | null;
+export type Published = { code: string; approved: boolean; withdrawn: boolean; edited: boolean } | null;
 
 /** A project as the shelf lists it. */
 export type Summary = {

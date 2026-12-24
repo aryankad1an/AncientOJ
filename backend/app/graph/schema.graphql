@@ -156,7 +156,7 @@ type Submission {
   failedOn: Int, ms: Int!, memoryKb: Int!, cases: [Case!]!, message: String, source: String!
 }
 
-type Publication { code: String!, approved: Boolean!, withdrawn: Boolean! }
+type Publication { code: String!, approved: Boolean!, withdrawn: Boolean!, edited: Boolean! }
 type ProjectSummary {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication

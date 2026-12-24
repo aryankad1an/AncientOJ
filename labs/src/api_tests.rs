@@ -165,7 +165,12 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     assert_eq!(inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NO_CONTENT);
     let (_, p) = ann.go("GET", &path, None).await;
     // test.sh files AOJ-P901 as approved and in the problemset
-    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false}));
+    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false, "edited": false}));
+    // an edit is not public until it is published in its turn
+    ann.go("PATCH", &path, Some(json!({"name": "renamed"}))).await;
+    assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(true));
+    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await;
+    assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(false));
 
     let (status, said) = ann.go("DELETE", &path, None).await;
     assert_eq!((status, said["detail"].as_str()), (StatusCode::CONFLICT, Some("unpublish the problem before deleting its project")));
@@ -183,7 +188,7 @@ async fn a_withdrawn_project_keeps_its_code_and_may_be_deleted() {
     // test.sh files AOJ-P902 as withdrawn by the API
     inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P902"}))).await;
     let (_, p) = ann.go("GET", &path, None).await;
-    assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true}));
+    assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true, "edited": false}));
     let (_, shelf) = ann.go("GET", "/projects", None).await;
     let listed = shelf.as_array().unwrap().iter().find(|s| s["id"] == json!(id)).unwrap();
     assert_eq!(listed["published"]["withdrawn"], json!(true));

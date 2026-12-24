@@ -75,10 +75,10 @@ export function ProjectNav({
         title={expanded ? "Collapse sidebar" : "Expand sidebar"}
         onClick={onToggle}
       >
+        <svg className="rail__chev" viewBox="0 0 12 12" aria-hidden>
+          <path d="M4.5 3 L7.5 6 L4.5 9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
         <span className="rail__cap">Sections</span>
-        <span className="rail__chev" aria-hidden>
-          {expanded ? "‹" : "›"}
-        </span>
       </button>
       {TABS.map((t, i) => {
         const issue = report?.issues.find((x) => x.section === t.id);

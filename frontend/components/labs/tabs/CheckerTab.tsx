@@ -7,7 +7,6 @@ import {
   FormRow,
   SectionBar,
   Segmented,
-  SelectField,
   TextArea,
   TextField,
 } from "../../ui";
@@ -17,13 +16,9 @@ import { BUILTINS, builtinById, checkerLabel, toleranceOk } from "@/lib/labs";
 import { languageById } from "@/lib/content";
 import { patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
 
-const MODES = ["builtin", "custom"] as const;
-const BUILTIN_IDS = BUILTINS.map((b) => b.id);
-const BUILTIN_LABELS = Object.fromEntries(BUILTINS.map((b) => [b.id, b.label]));
-/** A shipped checker's name says nothing, so the menu carries what it does. */
-const BUILTIN_DESCS = Object.fromEntries(
-  BUILTINS.map((b) => [b.id, (b as { desc?: string }).desc ?? b.hint ?? ""]),
-);
+/** The last of the choices: a program the setter writes. */
+const OWN = "custom";
+const CHOICES = [...BUILTINS.map((b) => b.id), OWN];
 
 /** How an answer is compared with the expected one. */
 export function CheckerTab({ project }: { project: Project }) {
@@ -51,44 +46,32 @@ export function CheckerTab({ project }: { project: Project }) {
           </BarButton>
         }
       />
+      <BuildNote id={project.id} tally />
       <Block>
         <FormGrid>
           <FormRow
-            label="Which checker"
+            label="Compare answers as"
             as="group"
-            hint={c.mode === "builtin" ? "shipped with the judge" : "a function of your own"}
+            hint={c.mode === "builtin" ? builtin.hint : "Your program reads the answer and decides. For problems with several right answers."}
           >
             <Segmented
-              options={MODES}
-              label={(m) => (m === "builtin" ? "built-in" : "custom")}
-              value={c.mode}
-              onChange={(v) => set({ mode: v })}
+              options={CHOICES}
+              label={(v) => (v === OWN ? "your own checker" : builtinById(v).label)}
+              value={c.mode === "custom" ? OWN : c.builtin}
+              onChange={(v) => set(v === OWN ? { mode: "custom" } : { mode: "builtin", builtin: v })}
             />
           </FormRow>
 
           {c.mode === "builtin" ? (
             <>
-              <FormRow label="Shipped checker" as="group" hint={builtin.hint}>
-                <SelectField
-                  value={c.builtin}
-                  options={BUILTIN_IDS}
-                  labels={BUILTIN_LABELS}
-                  descs={BUILTIN_DESCS}
-                  allowNone={false}
-                  searchable={false}
-                  width={340}
-                  onChange={(v) => set({ builtin: v })}
-                />
-              </FormRow>
-
               {builtin.compare === "float" && (
                 <FormRow
                   label="Tolerance"
                   bad={!toleranceOk(c.eps)}
                   hint={
                     toleranceOk(c.eps)
-                      ? "absolute or relative; the statement prints it"
-                      : "a number above 0 and below 1, such as 1e-6"
+                      ? "Absolute or relative. The statement prints it."
+                      : "Enter a number above 0 and below 1, such as 1e-6."
                   }
                 >
                   <TextField
@@ -102,7 +85,7 @@ export function CheckerTab({ project }: { project: Project }) {
               )}
             </>
           ) : (
-            <FormRow label="What counts as valid" hint="prints in the statement, under the output format">
+            <FormRow label="What counts as valid" hint="Printed in the statement, under the output format.">
               <TextArea
                 rows={3}
                 value={c.note}
@@ -132,7 +115,6 @@ export function CheckerTab({ project }: { project: Project }) {
           </Block>
         </>
       )}
-      <BuildNote id={project.id} tally />
     </>
   );
 }

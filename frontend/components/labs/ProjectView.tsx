@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, ConfirmButton, PageBar, Segmented, TextButton, TextLink, toast } from "../ui";
+import { BackLink, BarButton, PageBar, Segmented, TextButton } from "../ui";
 import { ProjectNav } from "./ProjectNav";
 import { RenameProject } from "./RenameProject";
 import { PublishDialog } from "./PublishDialog";
+import { PublishState } from "./PublishState";
 import { Overview } from "./tabs/Overview";
 import { focusPiece, StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
@@ -19,14 +20,16 @@ import {
   PREVIEW_CODE,
   flush,
   toProblem,
-  unpublish,
   useBuild,
   useSaveState,
   type DocField,
   type Stored,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-import { reason } from "@/lib/api";
+import { readStored, writeStored } from "@/lib/drafts";
+
+/** Whether the section list was left folded, kept between visits. */
+const RAIL_KEY = "aoj:labs:rail";
 
 const VIEWS = ["build", "preview"] as const;
 
@@ -50,7 +53,16 @@ export function ProjectView({ project }: { project: Stored }) {
   const [dialog, setDialog] = useState<"checks" | "publish" | null>(null);
   const own = project.role === "owner";
   const published = project.published;
-  const [rail, setRail] = useState(true);
+  const live = !!published && !published.withdrawn;
+  const behind = live && (published.edited || save !== "saved");
+  const [rail, setRail] = useState(() => readStored(RAIL_KEY) !== "shut");
+  // the panel slides with the rail once it is folded by hand, not as the page opens
+  const [moved, setMoved] = useState(false);
+  const fold = () => {
+    setMoved(true);
+    setRail(!rail);
+    writeStored(RAIL_KEY, rail ? "shut" : "open");
+  };
 
   const wanted = get("tab");
   const tab = TABS.some((t) => t.id === wanted) ? wanted : TABS[0].id;
@@ -94,9 +106,15 @@ export function ProjectView({ project }: { project: Stored }) {
                 set({ view: v === "build" ? null : v });
               }}
             />
+            {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && (
-              <BarButton on onClick={() => setDialog("publish")}>
-                {published ? "publish again" : "publish"}
+              <BarButton
+                on={!live || behind}
+                disabled={live && !behind}
+                title={live && !behind ? "nothing has changed since it was published" : undefined}
+                onClick={() => setDialog("publish")}
+              >
+                {live ? "publish edits" : published ? "publish again" : "publish"}
               </BarButton>
             )}
           </>
@@ -127,38 +145,6 @@ export function ProjectView({ project }: { project: Stored }) {
         </div>
       )}
 
-      {published?.withdrawn && (
-        <div className="strip">
-          <span className="mono plain dim">
-            <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink> is withdrawn.
-            Publishing again restores it under the same code.
-          </span>
-        </div>
-      )}
-      {published && !published.withdrawn && (
-        <div className="strip">
-          <span className="mono plain dim">
-            Published as <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
-            {published.approved ? " · approved" : " · awaiting review"}. Publish again to make edits public.
-          </span>
-          {own && (
-            <ConfirmButton
-              onConfirm={() =>
-                void unpublish(project.id, published).then(
-                  () => toast(`${published.code} is out of the problemset`),
-                  (e) => toast(reason(e)),
-                )
-              }
-              question="Take the problem out of the problemset?"
-              detail={`${published.code} keeps its page and submissions; publishing again brings it back`}
-              confirm="unpublish"
-            >
-              unpublish
-            </ConfirmButton>
-          )}
-        </div>
-      )}
-
       {dialog && (
         <PublishDialog
           project={project}
@@ -178,12 +164,12 @@ export function ProjectView({ project }: { project: Stored }) {
           />
         </div>
       ) : (
-        <div className="wsp" data-rail={rail ? "open" : "shut"}>
+        <div className="wsp" data-rail={rail ? "open" : "shut"} data-moved={moved || undefined}>
           <ProjectNav
             project={project}
             tab={tab}
             expanded={rail}
-            onToggle={() => setRail(!rail)}
+            onToggle={fold}
             onReview={() => setDialog("checks")}
             onPick={pick}
             save={save}

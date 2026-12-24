@@ -34,7 +34,7 @@ export { Going } from "./Going";
 export { MemberPicker } from "./MemberPicker";
 export { TextButton } from "./TextButton";
 export { BarButton, BarLink, Segmented } from "./BarButton";
-export { ConfirmButton } from "./ConfirmButton";
+export { Confirm, ConfirmButton } from "./ConfirmButton";
 export { Menu, toOptions } from "./Menu";
 export type { MenuOption, MenuProps } from "./Menu";
 export { Comments } from "./Comments";

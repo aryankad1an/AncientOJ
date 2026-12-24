@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { NewProject } from "./NewProject";
+import { standing } from "./PublishState";
 import { Start } from "./Start";
 import {
   BarButton,
@@ -217,11 +218,8 @@ export function ProjectRow({
           {published && (
             <>
               <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
-              {published.withdrawn
-                ? " · out of the problemset"
-                : published.approved
-                  ? " · approved"
-                  : " · awaiting review"}{" "}
+              {` · ${published.withdrawn ? "out of the problemset" : standing(published)}`}
+              {live && published.edited && " · edits not public yet"}{" "}
               ·{" "}
             </>
           )}

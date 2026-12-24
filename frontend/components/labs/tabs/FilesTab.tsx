@@ -6,10 +6,10 @@ import { attachFile, detachFile, fileRoom, fileUsed, missingFiles, type Project 
 import { useUrlState } from "@/lib/urlstate";
 import { FILES, kb, readImage, type ProjectFile } from "@/lib/files";
 
-/** The pictures a project carries. A statement places one by name. */
 /** How the statement places a picture. */
 const figureRef = (name: string) => `![](${name})`;
 
+/** The pictures a project carries. A statement places one by name. */
 export function FilesTab({ project }: { project: Project }) {
   const { set } = useUrlState();
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export function FilesTab({ project }: { project: Project }) {
       <SectionBar
         label="Files"
         meta={`${used ? kb(used) : "0 kB"} of ${kb(of)}`}
-        actions={
+        actions={project.files.length > 0 &&
           <BarButton on onClick={picker.open} disabled={uploading}>
             {uploading ? "uploading…" : "add a picture"}
           </BarButton>
@@ -125,11 +125,15 @@ export function FilesTab({ project }: { project: Project }) {
         {picker.input}
 
         {project.files.length === 0 ? (
-          <p className="mono dim plain fls__empty">
-            Drop images here or choose a picture to upload. Then copy its Markdown into the statement.
-            <br />
-            {FILES.accept.join(", ")} · up to {kb(FILES.maxBytes)} each
-          </p>
+          <div className="fls__empty">
+            <p>Drop pictures here, then place them in the statement by name.</p>
+            <BarButton onClick={picker.open} disabled={uploading}>
+              {uploading ? "uploading…" : "choose files"}
+            </BarButton>
+            <p className="mono dim plain">
+              {FILES.accept.join(", ")} · up to {kb(FILES.maxBytes)} each
+            </p>
+          </div>
         ) : (
           <ul className="fls__list">
             {project.files.map((f) => {

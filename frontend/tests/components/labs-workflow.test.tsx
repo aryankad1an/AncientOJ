@@ -54,7 +54,7 @@ it("keeps the filtered shelf in project links and recovers from empty results", 
       id: "g",
       owner: "zoe",
       role: "coauthor",
-      published: { code: "AOJ-P123", approved: true, withdrawn: false },
+      published: { code: "AOJ-P123", approved: true, withdrawn: false, edited: false },
     },
   ]);
   render(<ProjectList />);
@@ -148,4 +148,54 @@ it("takes a preview edit straight to the requested Markdown editor", async () =>
   render(<ProjectView project={draft()} />);
   await userEvent.click(screen.getByRole("button", { name: "edit output" }));
   expect(await screen.findByRole("textbox", { name: "Output format" })).toHaveFocus();
+});
+
+it("offers to publish only once a published project is edited, and warns that it is reviewed again", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(labs, "read").mockResolvedValue({
+    ...draft(),
+    published: { code: "AOJ-P003", approved: true, withdrawn: false, edited: false },
+  });
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  render(<LiveProject />);
+  const publish = await screen.findByRole("button", { name: "publish edits" });
+  expect(publish).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "P003 · approved" }));
+  expect(screen.getByText("The public page is up to date.")).toBeVisible();
+  await user.keyboard("{Escape}");
+
+  await user.type(screen.getByRole("textbox", { name: /Public title/ }), "s");
+  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
+  expect(publish).toBeEnabled();
+  await user.click(publish);
+  expect(screen.getByRole("dialog")).toHaveTextContent("goes back to awaiting review");
+});
+
+it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
+  const user = userEvent.setup();
+  const out = vi.spyOn(labs, "unpublish").mockResolvedValue(undefined as never);
+  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: false };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
+  const owner = render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: "P003 · awaiting review" }));
+  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  expect(out).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "publish again" })).toBeEnabled();
+  owner.unmount();
+
+  render(<ProjectView project={{ ...draft(), role: "coauthor", published }} />);
+  await user.click(screen.getByRole("button", { name: "P003 · awaiting review" }));
+  expect(screen.getByRole("link", { name: "view problem page" })).toHaveAttribute("href", "/problemset/AOJ-P003");
+  expect(screen.queryByRole("button", { name: "unpublish" })).toBeNull();
+});
+
+it("folds the section list and leaves it folded for the next visit", async () => {
+  const first = render(<ProjectView project={draft()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Hide the section list" }));
+  first.unmount();
+  render(<ProjectView project={draft()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Show the section list" }));
+  expect(screen.getByRole("button", { name: "Hide the section list" })).toBeVisible();
 });

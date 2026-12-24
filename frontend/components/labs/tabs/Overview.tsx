@@ -18,7 +18,7 @@ export function Overview({ project }: { project: Stored }) {
 
   return (
     <>
-      <SectionBar label="Overview" meta="Problem details" />
+      <SectionBar label="Overview" />
 
       <div className="cols" data-cols="2">
         <div className="cols__c">
@@ -108,13 +108,6 @@ export function Overview({ project }: { project: Stored }) {
               </FormRow>
             </FormGrid>
           </Group>
-          <aside className="lab-summary">
-            <span className="mono dim">Problem preview</span>
-            <h2 className="h2">{meta.title.trim() || project.name}</h2>
-            <span className="mono plain">
-              {meta.timeMs} ms · {meta.memoryMb} MB · {meta.origin.trim() || ORIGINAL}
-            </span>
-          </aside>
         </div>
       </div>
     </>
