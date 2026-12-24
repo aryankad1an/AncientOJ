@@ -1,6 +1,6 @@
-import { Block, CodePane, DefList, Constraints, LabelledSection, RichLine, RichText, TextButton } from "./ui";
+import { Block, CodePane, Constraints, LabelledSection, RichLine, RichText, TextButton } from "./ui";
 import { ProblemHead } from "./ProblemHead";
-import { ms, type FullProblem } from "@/lib/content";
+import type { FullProblem } from "@/lib/content";
 import { spans } from "@/lib/markdown";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
@@ -20,7 +20,16 @@ export function ProblemStatement({
   return (
     <article className="pst">
       <Block>
-        <ProblemHead problem={problem} />
+        <ProblemHead
+          problem={problem}
+          edit={
+            onEdit && (
+              <TextButton onClick={() => onEdit("overview")}>
+                edit <span className="sr-only">limits</span>
+              </TextButton>
+            )
+          }
+        />
       </Block>
 
       <LabelledSection label="Statement" meta={edit("statement", "statement")}>
@@ -48,13 +57,6 @@ export function ProblemStatement({
         }
       >
         <Constraints lines={problem.constraints} />
-        <DefList
-          termWidth={150}
-          rows={[
-            ["Time limit", ms(problem.limits.timeMs)],
-            ["Memory limit", `${problem.limits.memoryMb} MB`],
-          ]}
-        />
       </LabelledSection>
 
       <LabelledSection

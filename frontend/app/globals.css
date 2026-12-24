@@ -1848,15 +1848,6 @@ pre.pipe__out {
 :is(.pv, .lab-preview) .cpane { border: none; }
 :is(.pv, .lab-preview) .phead { max-width: none; }
 :is(.pv, .lab-preview) .phead__title { margin-top: 4px; overflow-wrap: anywhere; }
-:is(.pv, .lab-preview) .deflist {
-  margin-top: 16px;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  grid-auto-flow: column;
-  grid-template-rows: auto auto;
-  row-gap: 4px;
-}
-:is(.pv, .lab-preview) .deflist > * { padding: 0; border: none; animation: none; }
-:is(.pv, .lab-preview) .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
 :is(.pv, .lab-preview) .sample { min-width: 0; }
 @container statement (max-width: 460px) {
   :is(.pv, .lab-preview) .sample__io { grid-template-columns: minmax(0, 1fr); }
@@ -1996,7 +1987,16 @@ pre.pipe__out {
   margin-bottom: 8px;
 }
 
-.phead__limits { margin-top: 22px; }
+/* the limits sit side by side at their own widths, each value under its name */
+.phead__limits { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 24px; margin-top: 16px; }
+.phead__limits .deflist {
+  grid-template-columns: repeat(2, max-content) !important;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  gap: 4px 32px;
+}
+.phead__limits .deflist > * { padding: 0; border: none; animation: none; }
+.phead__limits .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
 
 .cons {
   display: grid;
@@ -4562,7 +4562,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* ---------- PROJECT ---------- */
 
-.lab-project { flex: 1; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+/* one height for the section list's head and the section's own, so their rules meet */
+.lab-project { --lab-head: 68px; flex: 1; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .lab-project .dim, .lab-project .frm__hint, .lab-project .grp__note { color: var(--ink-70); }
 .lab-project .frm__row[data-bad] .frm__hint { color: var(--accent); }
 .lab-project .bar {
@@ -4595,7 +4596,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-save { min-width: 0; }
   .lab-project .case { scroll-margin-top: calc(var(--mast) + 112px); }
 }
-.lab-project .sbar { border-top: 0; min-height: 68px; gap: 10px; padding-block: 14px; }
+.lab-project .sbar { border-top: 0; min-height: var(--lab-head); gap: 10px; padding-block: 10px; }
 .lab-project .sbar > :first-child {
   font: 400 clamp(25px, 2.4vw, 34px)/1.2 var(--font-brand), Georgia, serif;
   letter-spacing: -.03em;
@@ -4630,7 +4631,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* the page a solver gets, at the width they read it in */
 .lab-preview { container: statement / inline-size; }
 .lab-preview .lsec__body { max-width: 860px; }
-.lab-preview .lsec__label .txtbtn { margin-left: 6px; color: var(--accent); }
+.lab-preview .lsec__label .txtbtn { margin-left: 6px; }
+.lab-preview :is(.lsec__label, .phead__limits) .txtbtn { color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
 .lab-project .dlg__foot, .shelf ~ .dlg .dlg__foot, .lab-start ~ .dlg .dlg__foot { flex-wrap: wrap; align-items: center; }
 @media (max-width: 760px) {
@@ -4642,7 +4644,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .strip > .plain { flex: 1 1 160px; }
   .lab-project .bar__end .seg > button { padding-inline: 7px; }
   .lab-project .sbar__meta { margin-left: auto; }
-  .lab-project .sbar { min-height: 56px; }
+  .lab-project { --lab-head: 56px; }
 }
 @media (max-width: 380px) {
   .lab-project .bar__end .seg > button { font-size: 10px; padding-inline: 5px; }
@@ -4800,7 +4802,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     align-items: center;
     gap: 14px;
     padding: 11px 18px;
-    min-height: 68px;
+    min-height: var(--lab-head);
     color: var(--ink-70);
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
