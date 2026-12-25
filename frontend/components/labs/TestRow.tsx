@@ -10,6 +10,7 @@ import {
   Segmented,
   TextArea,
   TextButton,
+  ToggleChip,
   VerdictMark,
   useModKey,
 } from "../ui";
@@ -21,7 +22,6 @@ import { testState, type TestBuild } from "@/lib/projects";
 
 const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
-const PLACES = ["hidden", "sample"] as const;
 
 /**
  * One test: a line that says what goes in, what should come out and how it
@@ -237,13 +237,13 @@ export function TestRow({
           </Busy>
 
           <div className="tst__way tst__acts">
-            <span className="mono dim">In the statement</span>
-            <Segmented
-              options={PLACES}
-              value={test.sample ? "sample" : "hidden"}
-              label={(v) => (v === "sample" ? "shown as a sample" : "hidden")}
-              onChange={(v) => onChange({ sample: v === "sample" })}
-            />
+            <ToggleChip
+              on={test.sample}
+              onChange={(sample) => onChange({ sample })}
+              title="a sample is printed in the statement as a worked example"
+            >
+              sample
+            </ToggleChip>
             <span className="tst__end">
               <TextButton onClick={() => onCopy?.()} disabled={!onCopy}>
                 duplicate

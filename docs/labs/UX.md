@@ -84,7 +84,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | A run | `Busy` draws a moving line round the test. Its last result stays until the new one is in, and nothing changes size |
 | After an edit | the old output stays, dimmed, with "from the last run" in its corner |
 | A failure | under the two files: what happened, the report in mono, and for a wrong answer to a typed output, what the solution printed |
-| In the statement | `Segmented`: hidden, or shown as a sample, which adds the explanation |
+| Sample | a `ToggleChip` "sample". On, the test is printed in the statement, and its explanation can be written |
 | Adding | two `AddRow`s, "type a test" and "generate one with a script". The new test opens with the caret in it. "duplicate" puts a copy underneath; a copied script has its own seed |
 
 ### Checker
