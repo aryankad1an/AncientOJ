@@ -121,6 +121,18 @@ async fn entry(app: &App, id: &str, who: &Caller) -> Answer<(Head, Role)> {
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))
 }
 
+/// The project for a call that only reads it: its writers', or an operator's,
+/// who is told apart by having no role in it.
+async fn looking(app: &App, id: &str, who: &Caller) -> Answer<(ProjectRow, Option<Role>)> {
+    if let Some((row, role)) = store::role(&app.db, id, who.user).await? {
+        return Ok((row, Some(role)));
+    }
+    let row = store::overseen(&app.db, id, who.user)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))?;
+    Ok((row, None))
+}
+
 fn owner<T>((row, role): (T, Role), what: &str) -> Answer<T> {
     match role {
         Role::Owner => Ok(row),
@@ -253,8 +265,12 @@ async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProj
 }
 
 async fn read(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
-    let (row, _) = access(&app, &id, &who).await?;
-    Ok(Json(project_json(&app, &who, &row).await?))
+    let (row, role) = looking(&app, &id, &who).await?;
+    let mut out = project_json(&app, &who, &row).await?;
+    if role.is_none() {
+        out["role"] = json!("viewer");
+    }
+    Ok(Json(out))
 }
 
 fn has_nul(v: &Value) -> bool {
@@ -395,7 +411,7 @@ async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>
 }
 
 async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Response> {
-    entry(&app, &id, &who).await?;
+    looking(&app, &id, &who).await?;
     let (kind, data) = store::file_data(&app.db, &id, &file)
         .await?
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, "no file with that id"))?;
@@ -431,7 +447,7 @@ fn shown(s: &str) -> String {
 async fn build_file(
     State(app): State<Shared>, who: Caller, Path((id, test, part)): Path<(String, String, String)>,
 ) -> Answer<Response> {
-    let (row, _) = access(&app, &id, &who).await?;
+    let (row, _) = looking(&app, &id, &who).await?;
     let n = Doc::from_value(&row.doc).tests.iter().position(|t| t.id == test);
     let text = store::build_file(&app.db, &id, &test, &part).await?;
     let (Some(n), Some(text)) = (n, text) else {
@@ -522,10 +538,12 @@ async fn read_build(
 ) -> Answer<Json<Value>> {
     // Frequent progress polls need no document, test files or judge output.
     if options.progress {
-        entry(&app, &id, &who).await?;
+        if store::head(&app.db, &id, who.user).await?.is_none() {
+            looking(&app, &id, &who).await?;
+        }
         return Ok(Json(progress_json(&app, &id).await?));
     }
-    let (row, _) = access(&app, &id, &who).await?;
+    let (row, _) = looking(&app, &id, &who).await?;
     Ok(Json(build_json(&app, &row).await?))
 }
 
@@ -548,7 +566,7 @@ async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Val
 }
 
 async fn read_readiness(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
-    let (row, _) = access(&app, &id, &who).await?;
+    let (row, _) = looking(&app, &id, &who).await?;
     let builds = store::build_heads(&app.db, std::slice::from_ref(&id), 0).await?;
     let issues = issues(&app, &row, &builds).await?;
     let ready = issues.as_array().is_some_and(Vec::is_empty);

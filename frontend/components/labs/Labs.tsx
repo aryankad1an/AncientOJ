@@ -1,6 +1,7 @@
 "use client";
 
 import { ProjectList } from "./ProjectList";
+import { ProjectReading } from "./ProjectReading";
 import { ProjectView } from "./ProjectView";
 import { Start } from "./Start";
 import { useSearchParams } from "next/navigation";
@@ -29,7 +30,7 @@ function OpenProject({ id }: { id: string }) {
   const { project, state, reason, reload } = useProject(id);
   const back = <BarButton onClick={() => set({ project: null, tab: null, view: null })}>back to projects</BarButton>;
 
-  if (project) return <ProjectView project={project} />;
+  if (project) return project.role === "viewer" ? <ProjectReading project={project} /> : <ProjectView project={project} />;
   if (state === "loading") return <Loading label="Opening the project" />;
   if (reason === "No project with that id.") return <FeedEmpty action={back}>{reason}</FeedEmpty>;
   return (

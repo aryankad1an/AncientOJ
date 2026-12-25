@@ -121,6 +121,13 @@ def approve(db: Session, me: User, code: str, approved: bool) -> FullProblemOut:
     return full(db, p.code)
 
 
+def project_of(db: Session, me: User, code: str) -> str | None:
+    """The Labs project a problem was published from, for an operator to look over; none for a seeded one."""
+    if not me.operator:
+        raise Forbidden("only an operator can look over a problem’s project")
+    return find(db, code).project_id
+
+
 def file(db: Session, code: str, name: str) -> ProblemFile:
     """A picture of the problem's statement. A withdrawn problem keeps its page, so its pictures too."""
     f = db.scalar(

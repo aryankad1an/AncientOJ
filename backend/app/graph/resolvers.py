@@ -18,6 +18,7 @@ from app.core.errors import Refusal, Unavailable, Unprocessable
 from app.models import schemas as s
 from app.models.tables import User
 from app.services import blog, labs, publishing
+from app.services import problems as archive
 
 
 @dataclass
@@ -147,6 +148,7 @@ QUERIES = {
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
     "problems": lambda c: problems.listing(c.db),
     "problem": lambda c, code: problems.read(code, c.db),
+    "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
     "templates": lambda c: templates.listing(c.db, c.member),
     "profileSubmissions": history,
     "mySubmissions": lambda c, code, before=None: problems.mine(code, c.db, c.member, c.response, cursor(before)),

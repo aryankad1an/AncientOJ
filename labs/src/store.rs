@@ -85,6 +85,20 @@ pub async fn role(db: &Db, project: &str, user: i64) -> Result<Option<(ProjectRo
     }))
 }
 
+/// A project that became a problem, whole, for an operator to look at. A draft
+/// is its writers' alone, and a published one is still only theirs to change.
+pub async fn overseen(db: &Db, project: &str, user: i64) -> Result<Option<ProjectRow>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "SELECT {PROJECT_COLS} FROM labs.projects p
+         WHERE p.id = $1 AND p.published_code IS NOT NULL
+           AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = $2 AND u.operator)"
+    ))
+    .bind(project)
+    .bind(user)
+    .fetch_optional(db)
+    .await
+}
+
 /// What says who may do what with a project, without its document, which can be megabytes.
 #[derive(Clone, Debug, FromRow)]
 pub struct Head {

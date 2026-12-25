@@ -94,17 +94,17 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /health` | anyone | `{status: "ok"}` |
 | `GET /projects` | member | `Summary[]`, owned or coauthored, by `updated_at` desc |
 | `POST /projects {name, kind}` | member | `Project`, a `blankProject` |
-| `GET /projects/{id}` | owner, coauthor | `Project` |
+| `GET /projects/{id}` | owner, coauthor, operator | `Project` |
 | `PATCH /projects/{id} {name?, meta?, doc?, bounds?, sums?, facts?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | merges the keys given; `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
 | `POST /projects/{id}/duplicate` | owner, coauthor | `Project`, owned by the caller, no coauthors, files copied, not published |
 | `DELETE /projects/{id}` | owner | 204 |
 | `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` (no data). `data` is base64. A taken name gets `-2`, `-3` … |
-| `GET /projects/{id}/files/{file}` | owner, coauthor | the bytes, with their type |
+| `GET /projects/{id}/files/{file}` | owner, coauthor, operator | the bytes, with their type |
 | `DELETE /projects/{id}/files/{file}` | owner, coauthor | 204 |
 | `POST /projects/{id}/build {tests?: string[]}` | owner, coauthor | 202 `Build`. 409 "a build is already running" |
-| `GET /projects/{id}/build` | owner, coauthor | `Build`, each file as its start and its length; `?progress=true` leaves out the tests |
-| `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor | the whole file, as a download. 404 when the last build left none |
-| `GET /projects/{id}/readiness` | owner, coauthor | `{ready, issues: Issue[]}` |
+| `GET /projects/{id}/build` | owner, coauthor, operator | `Build`, each file as its start and its length; `?progress=true` leaves out the tests |
+| `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor, operator | the whole file, as a download. 404 when the last build left none |
+| `GET /projects/{id}/readiness` | owner, coauthor, operator | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
 | `PUT /projects/{id}/published {code, at}` | internal | 204. `at` is the package's, so what was saved after it counts as not public |
 
@@ -257,6 +257,13 @@ Transport failure is "the judge is not running; try again shortly".
 - labs unreachable → 503 "the labs service is not running; try again
   shortly";
 - the status, body and `content-type` come back as they are.
+
+### An operator looking over a problem
+An operator may read any project that became a problem, and change nothing:
+the reads marked `operator` answer with `role: "viewer"`, and every other call
+is a 404, as it is for a stranger. A project never published is its writers'
+alone. `problemProject(code)` gives an operator the project behind a problem,
+which the problem page links to; `ProjectReading` shows it.
 
 ### Publishing (`app/services/publishing.py`)
 `publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:

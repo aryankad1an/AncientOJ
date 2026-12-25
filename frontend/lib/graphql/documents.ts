@@ -39,6 +39,7 @@ export type Variables = {
   chats: { before?: string };
   problems: Record<string, never>;
   problem: { code: string };
+  problemProject: { code: string };
   templates: Record<string, never>;
   profileSubmissions: { handle: string; page?: number };
   mySubmissions: { code: string; before?: string };
@@ -105,6 +106,7 @@ export const documents = {
   chats: "query chats($before: ID) { chats(before: $before) { peer { handle firstName lastName avatar } last { id mine body date } unread } }",
   problems: "query problems { problems { code title difficulty tags author coauthors org added solved acceptance approved withdrawn } }",
   problem: "query problem($code: String!) { problem(code: $code) { code title difficulty tags author coauthors org added solved acceptance approved withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output constraints samples { id input output note } notes } }",
+  problemProject: "query problemProject($code: String!) { problemProject(code: $code) }",
   templates: "query templates { templates { id name language source made } }",
   profileSubmissions: "query profileSubmissions($handle: String!, $page: Int) { profileSubmissions(handle: $handle, page: $page) { items { title at id problem language verdict } page pages total } }",
   mySubmissions: "query mySubmissions($code: String!, $before: ID) { mySubmissions(code: $code, before: $before) { items { title at id problem language verdict } next } }",

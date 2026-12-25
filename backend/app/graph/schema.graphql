@@ -15,6 +15,8 @@ type Query {
   chats(before: ID): [Chat!]!
   problems: [ProblemSummary!]!
   problem(code: String!): Problem!
+  """The Labs project behind a problem, for an operator, who may read it but not change it."""
+  problemProject(code: String!): ID
   templates: [Template!]!
   profileSubmissions(handle: String!, page: Int = 1): SubmissionPages!
   mySubmissions(code: String!, before: ID): SubmissionPage!

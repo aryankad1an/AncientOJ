@@ -61,6 +61,7 @@ export type Result = {
   votePost: Tally;
   saveDraft: Draft;
   dropDraft: boolean;
+  problemProject: string | null;
   addComment: Comment;
   editComment: Comment;
   deleteComment: boolean;

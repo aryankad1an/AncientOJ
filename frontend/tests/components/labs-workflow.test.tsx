@@ -10,7 +10,9 @@ import { starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
+import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
+import { profile, reader } from "../things";
 
 function draft(): Stored {
   return {
@@ -258,6 +260,44 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   await user.click(screen.getByRole("button", { name: "P003 · awaiting review" }));
   expect(screen.getByRole("link", { name: "view problem page" })).toHaveAttribute("href", "/problemset/AOJ-P003");
   expect(screen.queryByRole("button", { name: "unpublish" })).toBeNull();
+});
+
+it("shows an operator all of somebody's project, with nothing that changes it", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const tests = [
+    newTest({ id: "a", sample: true, input: "3", note: "Three is three." }),
+    newTest({ id: "b", origin: "script", code: "print(rnd.next(9))", lang: "python3", seed: "7" }),
+  ];
+  vi.spyOn(labs, "read").mockResolvedValue({
+    ...draft(), role: "viewer", tests, solution: { lang: "python3", code: "print(input())" },
+    published: { code: "AOJ-P003", approved: false, withdrawn: false, edited: true },
+  });
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null,
+    tests: [madeOf("a", "3"), { ...madeOf("b", "5"), input: "5", inputBytes: 1 }],
+  });
+  const save = vi.spyOn(labs, "patch");
+  visit("/labs?project=h");
+  reader(profile({ username: "opal", operator: true }));
+  render(<Labs />);
+  expect(await screen.findByText("read only")).toBeVisible();
+  expect(screen.getByText(/has edits that are not public/)).toBeVisible();
+  const only = () => {
+    expect(screen.queryAllByRole("textbox")).toEqual([]);
+    expect(screen.queryByRole("button", { name: /publish|run|remove|delete|duplicate|add|edit/i })).toBeNull();
+  };
+  only();
+  await user.click(screen.getByRole("button", { name: "tests · 2" }));
+  const second = within(screen.getByRole("region", { name: "Test 2" }));
+  await waitFor(() => expect(second.getByRole("group", { name: "expected output" })).toHaveTextContent("5"));
+  expect(second.getByRole("group", { name: /script · .* · seed 7/ })).toHaveTextContent("print(rnd.next(9))");
+  expect(within(screen.getByRole("region", { name: "Test 1" })).getByText("Three is three.")).toBeVisible();
+  only();
+  await user.click(screen.getByRole("button", { name: "solution" }));
+  expect(screen.getByRole("group", { name: "solution" })).toHaveTextContent("print(input())");
+  only();
+  expect(save).not.toHaveBeenCalled();
 });
 
 it("folds the section list and leaves it folded for the next visit", async () => {

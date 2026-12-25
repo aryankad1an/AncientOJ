@@ -20,10 +20,11 @@ docker build -q --target test --build-context data=../frontend/data -t ancientoj
 until docker exec "$db" pg_isready -U postgres -d ancientoj -q; do sleep 0.5; done
 # what Labs reads of the API's tables, as the API keeps them
 docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U postgres -d ancientoj <<'SQL' >/dev/null
-CREATE TABLE users (id bigint PRIMARY KEY, handle varchar(24) NOT NULL);
+CREATE TABLE users (id bigint PRIMARY KEY, handle varchar(24) NOT NULL,
+                    operator boolean NOT NULL DEFAULT false);
 CREATE TABLE problems (code varchar(16) PRIMARY KEY, approved boolean NOT NULL DEFAULT true,
                        withdrawn boolean NOT NULL DEFAULT false);
-INSERT INTO users VALUES (101, 'ann'), (102, 'bob'), (103, 'cat');
+INSERT INTO users VALUES (101, 'ann', false), (102, 'bob', false), (103, 'cat', false), (104, 'opal', true);
 INSERT INTO problems VALUES ('AOJ-P901', true, false), ('AOJ-P902', false, true);
 CREATE SCHEMA labs;
 SQL

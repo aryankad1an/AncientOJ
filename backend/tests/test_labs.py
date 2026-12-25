@@ -350,9 +350,12 @@ def test_graphql_publishing_and_approval(gql, fake, ann, bob, db):
     assert published["statement"][1]["src"] == f"/api/problems/{code}/files/tree.png"
     assert service.calls[-1] == ("PUT", "/projects/p1/published")
     gql(ann, "approveProblem", code=code, approved=True, error=403)
+    # nobody else is told which project it came from, its own setter included
+    gql(ann, "problemProject", code=code, error=403)
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
     assert gql(bob, "approveProblem", code=code, approved=True)["approved"]
+    assert gql(bob, "problemProject", code=code) == "p1"
     assert gql(ann, "unpublishProject", id="p1")
     assert gql(ann, "problem", code=code)["withdrawn"]
 

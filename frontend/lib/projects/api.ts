@@ -23,7 +23,8 @@ export type Summary = {
   title: string;
   /** the owner's handle */
   owner: string;
-  role: "owner" | "coauthor";
+  /** a viewer is an operator, who reads a published project and changes nothing */
+  role: "owner" | "coauthor" | "viewer";
   /** sections done, of how many */
   done: number;
   of: number;

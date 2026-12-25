@@ -25,6 +25,8 @@ const KEY: &str = "test-key";
 const ANN: i64 = 101;
 const BOB: i64 = 102;
 const CAT: i64 = 103;
+/// An operator, who writes nothing here.
+const OPAL: i64 = 104;
 
 async fn service() -> Option<Router> {
     // most of these build nothing, so nothing should reach it
@@ -319,6 +321,48 @@ async fn a_patch_keeps_what_it_does_not_name_and_counts_a_revision() {
 
     let (status, _) = ann.go("PATCH", &path, Some(json!({"tests": "not a list"}))).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn an_operator_reads_a_published_project_and_changes_nothing_of_it() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "looked over").await;
+    let path = format!("/projects/{id}");
+    let (ann, opal, cat) = (Ask::new(&app, ANN), Ask::new(&app, OPAL), Ask::new(&app, CAT));
+    let picture = json!({"name": "a.png", "type": "image/png", "data": "AAAA"});
+    let file = ann.go("POST", &format!("{path}/files"), Some(picture.clone())).await.1["id"].as_str().unwrap().to_string();
+    let reads = ["".to_string(), "/build".into(), "/build?progress=true".into(), "/readiness".into(), format!("/files/{file}")];
+
+    // a draft is its writers' alone
+    for read in &reads {
+        assert_eq!(opal.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::NOT_FOUND, "{read}");
+    }
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+    let edition = json!({"code": "AOJ-P901", "at": "2100-01-01T00:00:00Z"});
+    inside.go("PUT", &format!("{path}/published"), Some(edition.clone())).await;
+    for read in &reads {
+        assert_eq!(opal.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::OK, "{read}");
+        assert_eq!(cat.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::NOT_FOUND, "{read}");
+    }
+    let seen = opal.go("GET", &path, None).await.1;
+    assert_eq!((&seen["role"], &seen["owner"]), (&json!("viewer"), &json!("ann")));
+    assert_eq!(opal.go("GET", "/projects", None).await.1, json!([]));
+
+    for (method, at, body) in [
+        ("PATCH", String::new(), Some(json!({"name": "mine"}))),
+        ("DELETE", String::new(), None),
+        ("POST", "/duplicate".into(), None),
+        ("POST", "/build".into(), Some(json!({}))),
+        ("POST", "/files".into(), Some(picture)),
+        ("DELETE", format!("/files/{file}"), None),
+    ] {
+        assert_eq!(opal.raw(method, &format!("{path}{at}"), body).await.0, StatusCode::NOT_FOUND, "{method} {at}");
+    }
+    let trusted = Ask { internal: true, ..Ask::new(&app, OPAL) };
+    assert_eq!(trusted.raw("GET", &format!("{path}/package"), None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(trusted.raw("PUT", &format!("{path}/published"), Some(edition)).await.0, StatusCode::NOT_FOUND);
+    let after = ann.go("GET", &path, None).await.1;
+    assert_eq!((&after["name"], &after["revision"]), (&seen["name"], &seen["revision"]));
 }
 
 #[tokio::test]

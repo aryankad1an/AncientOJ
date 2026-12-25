@@ -8,9 +8,11 @@ import { ResultsSheet } from "./ResultsSheet";
 import { useJudgeRunner, type Action, type RunKind } from "@/lib/runner";
 import { useSolutionDraft } from "@/lib/solution";
 import { useMe, refreshSession, useSend } from "@/lib/session";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
-import { BarButton, PageBar, SplitPane, ToggleChip, VerdictMark, toast } from "./ui";
+import { BarButton, BarLink, PageBar, SplitPane, ToggleChip, VerdictMark, toast } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
@@ -120,6 +122,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
                 </BarButton>
               </div>
             )}
+            <ProjectLink code={problem.code} />
             {!problem.withdrawn && <Approval problem={problem} />}
             <ToggleChip on={solving} onChange={setSolving}>
               {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
@@ -149,6 +152,17 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
         signedIn={!!handle} reveal={revealId} problem={problem} />
     </main>
   );
+}
+
+/** An operator's way to the Labs project a problem came from. Nobody else is told there is one. */
+function ProjectLink({ code }: { code: string }) {
+  const operator = !!useMe()?.operator;
+  const { data } = useQuery({
+    queryKey: ["problem-project", code],
+    queryFn: () => graph("problemProject", { code }),
+    enabled: operator,
+  });
+  return operator && data ? <BarLink href={`/labs?project=${data}`}>project</BarLink> : null;
 }
 
 /** An operator's word on a problem: whether the problemset vouches for it. Nobody else sees it. */
