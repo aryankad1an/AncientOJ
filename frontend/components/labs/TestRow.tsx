@@ -8,6 +8,7 @@ import {
   ConfirmButton,
   DataPane,
   Disclosure,
+  IconButton,
   Segmented,
   TextArea,
   TextButton,
@@ -24,10 +25,12 @@ import { testState, tooLongForSample, type TestBuild } from "@/lib/projects";
 
 const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
+const TOO_LONG = `too long to be a sample: its files may be ${size(JUDGE.sampleBytes)} at most`;
 
 /**
  * One test: a line that says what goes in, what should come out and how it
- * went, and under it, on demand, the same three things in full.
+ * went, with what is done to a whole test at its end, and under it, on demand,
+ * the same three things in full.
  */
 export function TestRow({
   n,
@@ -139,69 +142,63 @@ export function TestRow({
 
   return (
     <div id={`test-${test.id}`} className="case" data-open={open || undefined}>
-      <button
-        type="button"
-        className="case__line"
-        data-live
-        aria-expanded={open}
-        aria-label={`${open ? "Collapse" : "Expand"} test ${n}`}
-        aria-describedby={`about-${test.id} result-${test.id}`}
-        onClick={onToggle}
-      >
-        <span className="mono dim">{String(n).padStart(2, "0")}</span>
-        <span className="mono plain tst__in" id={`about-${test.id}`}>
-          {input.trim() ? (
-            <span className="tst__file">{testLine(input)}</span>
-          ) : (
-            <span className="tst__file dim">
-              {scripted ? `${languageById(test.lang).label} script` : "no input yet"}
-            </span>
-          )}
-          {scripted && ran && <span className="case__tag">script · {size(build!.inputBytes)}</span>}
-          {test.sample && <span className="case__tag">sample</span>}
-        </span>
-        <span className="mono plain tst__file tst__out" data-old={(fromSolution && stale) || undefined}>
-          {answer?.trim() ? testLine(answer) : <span className="dim">—</span>}
-        </span>
-        <span className="mono case__nums" id={`result-${test.id}`}>
-          <Status build={build} building={building} failed={failed} empty={empty} />
-        </span>
-        <svg className="result-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
-        </svg>
-      </button>
+      <div className="tst__row">
+        <button
+          type="button"
+          className="case__line"
+          data-live
+          aria-expanded={open}
+          aria-label={`${open ? "Collapse" : "Expand"} test ${n}`}
+          aria-describedby={`about-${test.id} result-${test.id}`}
+          onClick={onToggle}
+        >
+          <span className="mono dim">{String(n).padStart(2, "0")}</span>
+          <span className="mono plain tst__in" id={`about-${test.id}`}>
+            {input.trim() ? (
+              <span className="tst__file">{testLine(input)}</span>
+            ) : (
+              <span className="tst__file dim">
+                {scripted ? `${languageById(test.lang).label} script` : "no input yet"}
+              </span>
+            )}
+            {scripted && ran && <span className="case__tag">script · {size(build!.inputBytes)}</span>}
+          </span>
+          <span className="mono plain tst__file tst__out" data-old={(fromSolution && stale) || undefined}>
+            {answer?.trim() ? testLine(answer) : <span className="dim">—</span>}
+          </span>
+          <span className="mono case__nums" id={`result-${test.id}`}>
+            <Status build={build} building={building} failed={failed} empty={empty} />
+          </span>
+          <svg className="result-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+            <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
+          </svg>
+        </button>
+        <div className="tst__acts" role="group" aria-label={`Test ${n}`}>
+          <ToggleChip
+            on={test.sample}
+            onChange={(sample) => onChange({ sample })}
+            disabled={tooLong && !test.sample}
+            title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
+          >
+            sample
+          </ToggleChip>
+          <IconButton icon="duplicate" label={`Duplicate test ${n}`} onClick={() => onCopy?.()} disabled={!onCopy} />
+          <ConfirmButton
+            icon="delete"
+            title={`Delete test ${n}`}
+            onConfirm={onRemove}
+            question="Delete this test?"
+            detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
+            confirm="delete"
+          />
+        </div>
+      </div>
 
       <Disclosure open={open}>
         <div className="case__detail" onKeyDown={onKeyDown}>
-          <div className="tst__way">
-            <ToggleChip
-              on={test.sample}
-              onChange={(sample) => onChange({ sample })}
-              disabled={tooLong && !test.sample}
-              title="a sample is printed in the statement as a worked example"
-            >
-              sample
-            </ToggleChip>
-            {tooLong && (
-              <span className={`mono plain ${test.sample ? "acc" : "dim"}`}>
-                too long to be a sample: its files may be {size(JUDGE.sampleBytes)} at most
-              </span>
-            )}
-            <span className="tst__end">
-              <TextButton onClick={() => onCopy?.()} disabled={!onCopy}>
-                duplicate
-              </TextButton>
-              <ConfirmButton
-                quiet
-                onConfirm={onRemove}
-                question="Remove this test?"
-                detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
-                confirm="remove"
-              >
-                remove
-              </ConfirmButton>
-            </span>
-          </div>
+          {tooLong && (
+            <p className={`mono plain tst__why ${test.sample ? "acc" : "dim"}`}>{TOO_LONG}</p>
+          )}
           <Busy on={building} label={`Running test ${n}`}>
             <div className="tst__pair">
               {scripted && (

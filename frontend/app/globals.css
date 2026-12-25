@@ -228,6 +228,20 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
+/* ---------- ICON BUTTON ---------- */
+
+.icnbtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-50);
+  transition: color 160ms var(--ease), background 160ms var(--ease);
+}
+.icnbtn:hover:not(:disabled), .icnbtn[aria-expanded="true"] { color: var(--accent); }
+.icnbtn:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) { .icnbtn { width: 44px; height: 44px; } }
+
 /* ---------- BUSY ---------- */
 
 /*
@@ -5245,6 +5259,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst {
   --row: 41px;
   --num: 22px;
+  --acts: 142px;
   border-bottom: 1px solid var(--line-2);
 }
 
@@ -5272,6 +5287,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 .tst .addrow::before { color: var(--accent); }
 
+@media (pointer: coarse) { .tst { --acts: 180px; } }
+
 /* the two ways a test is made, side by side */
 .tst__add { display: grid; border-top: 1px solid var(--line-2); }
 .tst__add > .addrow + .addrow { border-top: 1px solid var(--line); }
@@ -5292,7 +5309,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__cols,
 .tst .case__line {
   display: grid;
-  grid-template-columns: var(--num) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.9fr) 16px;
+  grid-template-columns: var(--num) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.9fr) var(--acts) 16px;
   align-items: center;
   gap: 4px 16px;
 }
@@ -5300,6 +5317,24 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; }
 .tst .case[data-open] .case__line { background: var(--paper-2); }
+/* what is done to a whole test stands over the room its line leaves for it, as a
+   button cannot hold others */
+.tst__row { position: relative; }
+.tst__acts {
+  position: absolute;
+  top: 0;
+  right: calc(var(--gut) + 32px);
+  width: var(--acts);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.tst__acts > * { pointer-events: auto; }
+.tst__acts > .seg { margin-right: 4px; }
+.tst .case__line > .result-chevron { grid-column: -2; }
 .tst__in { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tst__in > .case__tag { flex: none; padding-block: 0; }
 .tst__file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5313,6 +5348,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst .case__line {
     grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, auto) 16px;
     grid-template-areas: "n in in go" "n out res go";
+    padding-bottom: 52px;
   }
   .tst .case__line > :first-child { grid-area: n; align-self: start; }
   .tst__in { grid-area: in; }
@@ -5320,6 +5356,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst__out::before { content: "→ "; color: var(--ink-50); }
   .tst .case__nums { grid-area: res; max-width: 48vw; }
   .tst .case__line > .result-chevron { grid-area: go; }
+  .tst__acts { inset: auto auto 4px calc(var(--gut) + var(--num) + 16px); width: auto; height: 44px; }
 }
 /* what a program prints is set as what is typed beside it is */
 .tst .cpane__body { min-height: 88px; font-size: 13px; }

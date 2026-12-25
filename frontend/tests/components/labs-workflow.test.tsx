@@ -287,7 +287,7 @@ it("puts a copy under its original and a new test last, open and ready to be wri
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
-  await user.click((await screen.findAllByRole("button", { name: "duplicate" }))[0]);
+  await user.click(await screen.findByRole("button", { name: "Duplicate test 1" }));
   const inputs = () => screen.getAllByRole("textbox", { name: "Test input", hidden: true });
   expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1"]);
   expect(inputs()[1]).toHaveFocus();
@@ -334,8 +334,21 @@ it("starts a script's random values from the seed it is given, and a copy from i
   await screen.findByRole("textbox", { name: "Seed" });
   await user.type(seed()[0], "0x42");
   expect(seed()[0]).toHaveValue("42");
-  await user.click(screen.getByRole("button", { name: "duplicate" }));
+  await user.click(screen.getByRole("button", { name: "Duplicate test 1" }));
   expect(seed().map((el) => (el as HTMLInputElement).value)).toEqual(["42", ""]);
   await user.click(screen.getAllByRole("button", { name: "random" })[1]);
   expect((seed()[1] as HTMLInputElement).value).toMatch(/^[1-9]\d*$/);
+});
+
+it("marks, copies and deletes a test from its row, without opening it", async () => {
+  const user = userEvent.setup();
+  open([newTest({ id: "a", input: "3" }), newTest({ id: "b", input: "1" })]);
+  render(<LiveProject />);
+  const row = async (n: number) => within(await screen.findByRole("group", { name: `Test ${n}` }));
+  await user.click((await row(2)).getByRole("button", { name: "sample" }));
+  expect((await row(2)).getByRole("button", { name: "sample" })).toHaveAttribute("aria-pressed", "true");
+  await user.click((await row(1)).getByRole("button", { name: "Delete test 1" }));
+  await user.click(screen.getByRole("button", { name: "delete" }));
+  expect(screen.getByRole("button", { name: "Expand test 1" })).toHaveTextContent("011");
+  expect(screen.queryByRole("button", { name: /test 2$/ })).toBeNull();
 });

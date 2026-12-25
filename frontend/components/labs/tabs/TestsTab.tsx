@@ -153,7 +153,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
         {tests.length > 0 && !visible.length && (
           <p role="status" className="mono dim plain tst__empty">
             {filter === "samples"
-              ? "No test is shown in the statement yet. Open one and turn on “sample”."
+              ? "No test is shown in the statement yet. Turn on “sample” in a test’s row."
               : filter === "failed"
                 ? "No test has failed."
                 : "Every test has been run."}{" "}

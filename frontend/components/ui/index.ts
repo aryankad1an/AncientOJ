@@ -51,6 +51,7 @@ export { Count, countText } from "./Count";
 export { ChatLog, ChatLine } from "./Chat";
 export { CodePane } from "./CodePane";
 export { DataPane } from "./DataPane";
+export { IconButton } from "./IconButton";
 export { VerdictMark } from "./Verdict";
 export { SplitPane } from "./SplitPane";
 export { Resizer, clampPct } from "./Resizer";

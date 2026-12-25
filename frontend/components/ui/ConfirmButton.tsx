@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
+import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
 import { Popover } from "./Popover";
 
@@ -22,6 +23,7 @@ export function ConfirmButton({
   confirm = "remove",
   disabled,
   quiet = false,
+  icon,
   align = "end",
 }: {
   onConfirm: () => void;
@@ -37,6 +39,8 @@ export function ConfirmButton({
   disabled?: boolean;
   /** a word in a line of text rather than a boxed button */
   quiet?: boolean;
+  /** a mark in a row rather than a boxed button; `title` is then its name */
+  icon?: Icon;
   /** which edge of the button the question hangs from */
   align?: "start" | "end";
 }) {
@@ -46,7 +50,9 @@ export function ConfirmButton({
       align={align}
       width={300}
       trigger={({ open, toggle }) =>
-        quiet ? (
+        icon ? (
+          <IconButton icon={icon} label={title ?? children} disabled={disabled} expanded={open} onClick={toggle} />
+        ) : quiet ? (
           <TextButton disabled={disabled} expanded={open} onClick={toggle}>
             {children}
           </TextButton>
