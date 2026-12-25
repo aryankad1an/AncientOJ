@@ -94,7 +94,13 @@ describe("Pagination", () => {
 });
 
 it("says a section is being built, and shows nothing else of it", () => {
-  render(<UnderConstruction section="Labs" />);
+  const still = vi.fn(() => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", still);
+  const frame = vi.spyOn(window, "requestAnimationFrame");
+  const { container } = render(<UnderConstruction section="Labs" />);
+  // nothing moves for a reader who asked for that: the tree stands finished
+  expect(frame).not.toHaveBeenCalled();
+  expect(container.querySelector(".bsite__say")).toHaveTextContent("7 of 7 nodes");
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Under construction");
   expect(screen.getByText("Labs")).toBeInTheDocument();
   expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/", "/blog", "/help"]);

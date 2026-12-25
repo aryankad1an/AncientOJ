@@ -4450,6 +4450,44 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .done { display: grid; gap: 20px; padding: clamp(40px, 7vw, 78px) var(--gut); }
 
 .done__acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.done__said { display: grid; align-content: start; gap: 20px; min-width: 0; }
+
+/* ---------- BUILDING SITE ---------- */
+
+/* the words and the site side by side, or the site under them where there is no room */
+.done--site { gap: clamp(28px, 5vw, 64px); }
+@media (min-width: 1001px) {
+  .done--site { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; }
+}
+
+/* the frames come from `lib/site`; here is only the ink they are drawn in */
+.bsite { min-width: 0; max-width: 760px; }
+.bsite svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bsite :is(path, line, circle) { vector-effect: non-scaling-stroke; }
+.bsite__line, .bsite__faint, .bsite__hook { fill: none; stroke: var(--ink-70); stroke-width: 1.5; stroke-linejoin: round; }
+.bsite__faint { stroke: var(--ink-30); stroke-width: 1; }
+.bsite__hook { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.bsite__solid { fill: var(--ink); }
+.bsite__cab { fill: var(--paper); stroke: var(--ink-70); stroke-width: 1.5; }
+.bsite__window { fill: var(--accent); opacity: 0.85; }
+/* what is still to come, as a plan has it */
+.bsite__plan { fill: none; stroke: var(--ink-30); stroke-width: 1; stroke-dasharray: 3 5; }
+.bsite__plan circle { fill: var(--paper); }
+.bsite .bsite__beam { stroke: var(--ink); stroke-width: 16.2; vector-effect: none; }
+.bsite__node { fill: var(--ink); }
+.bsite__lit, .bsite__spark, .bsite__signal { fill: var(--accent); }
+.bsite__ring { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.bsite__lamp { fill: var(--accent); animation: site-lamp 1.6s steps(1) infinite; }
+@keyframes site-lamp { 50% { opacity: 0.2; } }
+
+.bsite__say {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bsite__say [data-bad] { color: var(--accent); }
 
 
 /* ==========================================================

@@ -32,6 +32,7 @@ export { UserLink, UserList } from "./UserLink";
 export { When } from "./When";
 export { Popover } from "./Popover";
 export { Loading } from "./Loading";
+export { BuildingSite } from "./BuildingSite";
 export { Going } from "./Going";
 export { MemberPicker } from "./MemberPicker";
 export { TextButton } from "./TextButton";

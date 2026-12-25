@@ -38,7 +38,9 @@ Nothing new is drawn where a primitive exists.
 - Deleted but answered comment: "deleted".
 - Edited entry or comment: "edited" after the date.
 - Nav: signed out, *Profile* reads *Sign in*.
-- A section not built yet: its name, "Under construction", and the way to home, blog and help.
+- A section not built yet: its name, "Under construction", and the way to home, blog and help,
+  beside `BuildingSite`: a crane that puts up the site's mark, which is judged, fails and falls down.
+  With reduced motion it is the finished tree, still.
 - Opening an entry: the loading mark in its place; if it fails, "The entry could not be fetched." and *try again*.
 - A nav link whose page is slow to come: the rule under it beats.
 - Handle, as typed: the rule until there is something to check; "checking…";
