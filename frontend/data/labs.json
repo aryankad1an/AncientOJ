@@ -360,6 +360,28 @@
   "frames": {
     "checker": {
       "cpp20": {
+        "head": "bool check(istream& inp, istream& ans) {",
+        "body": "    // cin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    string out, want;\n    while (ans >> want)\n        if (!(cin >> out) || out != want) return false;\n    return !(cin >> out);",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def check(inp, ans):",
+        "body": "    # sys.stdin is the submission's output,\n    # inp is the test's input and ans is the expected output.\n    # Here the output is right when its tokens are the answer's, in the same order.\n    return sys.stdin.read().split() == ans.read().split()",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean check(Scanner inp, Scanner ans) {",
+        "body": "    // System.in is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    Scanner out = new Scanner(System.in);\n    while (ans.hasNext())\n        if (!out.hasNext() || !out.next().equals(ans.next())) return false;\n    return !out.hasNext();",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn check(inp: &str, ans: &str) -> bool {",
+        "body": "    // stdin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    out.split_whitespace().eq(ans.split_whitespace())",
+        "tail": "}"
+      }
+    },
+    "checkerOutput": {
+      "cpp20": {
         "head": "bool check(istream& inp) {",
         "body": "    // cin is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    long long n, a, b;\n    inp >> n;\n    if (!(cin >> a >> b)) return false;\n    string extra;\n    if (cin >> extra) return false;\n    return a > 0 && b > 0 && a + b == n;",
         "tail": "}"
@@ -534,7 +556,7 @@
         "tail": "}"
       }
     },
-    "checkerAnswer": {
+    "checkerOld": {
       "cpp20": {
         "head": "bool check(istream& inp, istream& ans) {",
         "body": "    // cin is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    long long best, total;\n    ans >> best;\n    if (!(cin >> total) || total != best) return false;\n    string extra;\n    return !(cin >> extra);",

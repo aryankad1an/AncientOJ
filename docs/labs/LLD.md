@@ -14,9 +14,10 @@
 >   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
->   input, and the test's input is passed to `check`; with `reads: "answer"`
->   the expected output is passed too. One saved with `reads` empty still gets
->   the three files as lines.
+>   input, and the test's input and expected output are passed to `check`; with
+>   `reads: "output"` it is the input alone. It starts out comparing tokens.
+>   One saved with `reads` empty still gets the three files as lines. What it
+>   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
 >   section still needs, with a link to it, and publishes once nothing does.
 > - A project is renamed by clicking its name in the bar.
@@ -112,7 +113,7 @@ ProjectFile[] }`.
 outputBytes, valid, fault, verdict, message, ms, memoryKb }`. Each file is its
 first `sampleBytes` (1 kB, in `frontend/data/judge.json`).
 `Package { owner, coauthors: i64[], code, title, difficulty, tags, org,
-limits {timeMs, memoryMb}, checker {kind, eps?, note?}, judgedBy, tests:
+limits {timeMs, memoryMb}, checker {kind, eps?}, judgedBy, tests:
 [{name, sample, input, answer, note}], files: [{name, type, data}] }`.
 
 Refusals are `{detail}`: 401, 404, 409, 413 "the project is over 8 MB",
@@ -150,8 +151,8 @@ stale, valid, verdict AC; plus at least one sample, and none with a file over
   `validCase` `K` times. Exit 1 at the first false.
 - checker: stdin is the submission's output, and `input.txt`, `answer.txt` and
   `output.txt` are in its working directory. `check` is passed the input as a
-  stream, and the answer as a second one when `reads` is `answer`; with `reads`
-  empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
+  stream, and the answer as a second one unless `reads` is `output`; with
+  `reads` empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
 `params(format)` is `validatorParams` from `lib/labs/programs.ts`.
 `stream(parsed, format) -> String` writes the typed validator's stdin.
 A test's seed is the one its setter gave it, or else `seed(test_id) -> u64`,
@@ -162,6 +163,8 @@ FNV-1a of the id.
 `format`, `bounds`, `sums`, `validator`, `solution`, `checker`,
 `meta.timeMs`, `meta.memoryMb`. `checker.reads` and the test's `seed` count
 only when set, so builds from before them stay good. Stale when it differs from the build row.
+The page compares the same things (`termsOf` in `lib/projects/build.ts`), so an
+edit marks its tests stale before it is saved; once it is, Labs' answer stands.
 
 ### Build (`build.rs`)
 `start(project, tests?)` inserts or resets `runs`, then spawns:

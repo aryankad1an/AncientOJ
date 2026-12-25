@@ -134,7 +134,8 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
             }
             "checker" => {
                 if checker.mode == "custom" {
-                    !is_starter("checker", &checker.code) && !checker.note.trim().is_empty()
+                    // as it starts out it compares tokens, which is a checker already
+                    !checker.code.trim().is_empty()
                 } else {
                     vocab::builtin(&checker.builtin).is_some()
                         && (checker.builtin != "rcmp" || checker.tolerance().is_some())
@@ -169,7 +170,7 @@ fn why(id: &str) -> &'static str {
         "constraints" => "fix the ranges, sums or facts the verifier reports",
         "solution" => "write the reference solution",
         "tests" => "every test needs an input or a script, at least one sample, and a valid file",
-        "checker" => "pick a shipped checker and give the reals a tolerance, or write your own and say what counts as valid",
+        "checker" => "pick a shipped checker and give the reals a tolerance, or write your own",
         _ => "not done",
     }
 }
@@ -257,6 +258,15 @@ mod tests {
             .map(|s| s.id)
             .collect();
         assert_eq!(done, ["checker", "files"]);
+    }
+
+    #[test]
+    fn a_checker_of_the_setter_s_own_is_done_as_it_starts_out_and_not_once_emptied() {
+        let mut d = ready_doc();
+        d.checker.mode = "custom".into();
+        assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
+        d.checker.code = "\n".into();
+        assert_eq!(readiness(&d, &[], &built_ok(&d)).len(), 1);
     }
 
     #[test]

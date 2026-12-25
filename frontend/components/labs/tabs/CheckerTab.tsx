@@ -8,7 +8,6 @@ import {
   FormRow,
   SectionBar,
   Segmented,
-  TextArea,
   TextField,
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
@@ -31,13 +30,13 @@ const OWN = "custom";
 const CHOICES = [...BUILTINS.map((b) => b.id), OWN];
 
 /** What a program is handed, and how that is said. */
-const READS = ["output", "answer"] as const;
+const READS = ["answer", "output"] as const;
 const READS_SAID = {
-  output: { label: "output and input", hint: "Standard input is the submission’s output. The test’s input is passed to your function." },
   answer: {
     label: "output and answer",
     hint: "Standard input is the submission’s output. The test’s input and its expected output are passed to your function.",
   },
+  output: { label: "output and input", hint: "Standard input is the submission’s output. The test’s input is passed to your function." },
 };
 
 /** How an answer is compared with the expected one. */
@@ -46,7 +45,7 @@ export function CheckerTab({ project }: { project: Project }) {
   const set = (patch: Partial<Project["checker"]>) =>
     patchProject(project.id, { checker: { ...c, ...patch } });
 
-  const fresh = { reads: "output", code: starterOf("checker", c.lang) } as const;
+  const fresh = { reads: "answer", code: starterOf("checker", c.lang) } as const;
 
   const builtin = builtinById(c.builtin);
   const shown = toChecker(project);
@@ -84,8 +83,7 @@ export function CheckerTab({ project }: { project: Project }) {
                 set(
                   v !== OWN
                     ? { mode: "builtin", builtin: v }
-                    : // a program nobody has written starts on the streams
-                      isStarter("checker", c.code) && !c.reads
+                    : isStarter("checker", c.code)
                       ? { mode: "custom", ...fresh }
                       : { mode: "custom" },
                 )
@@ -124,7 +122,7 @@ export function CheckerTab({ project }: { project: Project }) {
                     value={c.reads}
                     label={(v) => READS_SAID[v].label}
                     onChange={(reads) => {
-                      if (c.reads !== reads) set({ reads, code: rereads(c.code, c.lang, c.reads, reads) });
+                      if (c.reads !== reads) set({ reads, code: rereads(c.code, c.lang, reads) });
                     }}
                   />
                 </FormRow>
@@ -145,14 +143,6 @@ export function CheckerTab({ project }: { project: Project }) {
                   </ConfirmButton>
                 </FormRow>
               )}
-              <FormRow label="What counts as valid" hint="Printed in the statement, under the output format.">
-                <TextArea
-                  rows={3}
-                  value={c.note}
-                  onChange={(v) => set({ note: v })}
-                  placeholder="Any pair of indices whose values sum to x is accepted."
-                />
-              </FormRow>
             </>
           )}
         </FormGrid>
@@ -172,7 +162,8 @@ export function CheckerTab({ project }: { project: Project }) {
               onRun={() => {
                 if (project.tests.length && !running) void startBuild(project.id);
               }}
-              onChange={set}
+              // code kept from another language, or a file, may be under the other signature
+              onChange={(p) => set(p.lang && p.code ? { ...p, code: rereads(p.code, p.lang, c.reads) } : p)}
             />
           </Block>
         </>

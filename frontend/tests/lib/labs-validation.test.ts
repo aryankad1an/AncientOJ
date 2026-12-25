@@ -37,8 +37,8 @@ it("gives a written checker the signature of what it now reads, and leaves the r
   for (const lang of ["cpp20", "python3", "java17", "rust"]) {
     const { head, tail } = checkerFrame("output", lang);
     const mine = [head, "    mine", tail].join("\n");
-    const both = rereads(mine, lang, "output", "answer");
+    const both = rereads(mine, lang, "answer");
     expect(both).toBe([checkerFrame("answer", lang).head, "    mine", tail].join("\n"));
-    expect(rereads(both, lang, "answer", "output")).toBe(mine);
+    expect(rereads(both, lang, "output")).toBe(mine);
   }
 });

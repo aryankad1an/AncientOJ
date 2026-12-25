@@ -7,6 +7,7 @@ import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
 import { test as newTest, type Test } from "@/lib/labs";
+import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { visit } from "../navigation";
 
@@ -434,4 +435,19 @@ it("says in a toast what went wrong with the tests it ran, and nothing about a b
   vi.spyOn(labs, "build").mockRejectedValue(new Error("offline"));
   await run("run all");
   await waitFor(() => expect(said().at(-1)).toBe("Something went wrong; try again"), { timeout: 3000 });
+});
+
+it("puts a checker kept in another language under the signature of what is read now", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const own = { ...draft().checker, mode: "custom" as const, reads: "output" as const, code: "bool check(istream& inp) {\n    return true;\n}" };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), checker: own });
+  const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  writeStored("aoj:labs:code:h:checker:python3", "def check(inp, ans):\n    return False");
+  visit("/labs?project=h&tab=checker");
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: /^C\+\+20/ }));
+  await user.click(screen.getByRole("option", { name: "Python 3" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith("h",
+    { checker: { ...own, lang: "python3", code: "def check(inp):\n    return False" } }, false));
 });

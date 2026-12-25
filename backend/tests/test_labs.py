@@ -238,7 +238,7 @@ def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):
 
 def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
     custom = {"kind": "custom", "language": "python3", "source": "import sys; sys.exit(0)"}
-    special = {"kind": "special", "note": "any shortest path"}
+    special = {"kind": "special"}
     fake(FakeProject(*ids(db, "ann"), judged_by=custom, checker=special))
     got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
     # the page names a custom checker, and the judge has the setter's program for it
@@ -362,7 +362,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
         "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
         "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
         "validator": {**program, "on": False}, "solution": program,
-        "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "note": "", "reads": "output"},
+        "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "reads": "output"},
     }
     upload = {"name": "tree.png", "type": "image/png", "w": 1, "h": 1}
     picture = {**upload, "id": "f1", "bytes": 12, "added": "now", "url": "/api/labs/projects/p1/files/f1"}

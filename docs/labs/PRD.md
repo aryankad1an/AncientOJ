@@ -14,9 +14,10 @@
 >   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
->   input, and the test's input is passed to `check`; with `reads: "answer"`
->   the expected output is passed too. One saved with `reads` empty still gets
->   the three files as lines.
+>   input, and the test's input and expected output are passed to `check`; with
+>   `reads: "output"` it is the input alone. It starts out comparing tokens.
+>   One saved with `reads` empty still gets the three files as lines. What it
+>   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
 >   section still needs, with a link to it, and publishes once nothing does.
 > - A project is renamed by clicking its name in the bar.

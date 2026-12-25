@@ -269,7 +269,7 @@ describe("the workbench", () => {
   it("does not send a problem whose checker the judge does not have, nor offer its keys", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    const { container } = show(problem({ checker: { kind: "special", note: "any order" }, judgeable: false }));
+    const { container } = show(problem({ checker: { kind: "special" }, judgeable: false }));
     expect(container.querySelector(".wb__shortcut")).toBeNull();
     expect(screen.getByRole("button", { name: "run samples" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();

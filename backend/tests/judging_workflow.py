@@ -1,15 +1,61 @@
 """Run explicitly with backend/test-workflow.sh against disposable services."""
 
+import json
 import time
+from pathlib import Path
 from uuid import uuid4
 
+import pytest
+
 from app.services import problems
+
+FRAMES = json.loads((Path(__file__).parents[2] / "frontend/data/labs.json").read_text())["frames"]
 
 
 def submit(gql, client, code, source, language="python3"):
     return gql(client, "submit", input={
         "problem": code, "language": language, "requestId": str(uuid4()), "source": source,
     })
+
+
+def built(gql, client, pid):
+    """The project's build, run to its end."""
+    gql(client, "buildProject", id=pid)
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        result = gql(client, "buildProgress", id=pid)
+        assert "tests" not in result
+        if result["state"] != "running":
+            break
+        time.sleep(0.25)
+    assert result["state"] == "done", result
+    return gql(client, "projectBuild", id=pid)
+
+
+# what a checker starts out as, by what it reads: its frame, and what each of
+# these outputs is judged against an n of 5 and the answer beside it
+TOKENS = [("1  2\n\n3", "1 2 3", "AC"), ("é ü", "é ü", "AC"), ("1 2", "1 2 3", "WA"), ("1 2 3 4", "1 2 3", "WA"),
+          ("1 2 4", "1 2 3", "WA"), ("BYTES", "1", "WA")]
+SUM = [("2 3", "-", "AC"), ("2 4", "-", "WA"), ("2 3 0", "-", "WA"), ("x y", "-", "WA"), ("BYTES", "-", "WA")]
+LINES = [("1 2 \n3", "1 2\n3", "AC"), ("1 2 3", "1 2\n3", "WA"), ("BYTES", "1", "WA")]
+
+
+@pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
+def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
+    project = gql(ann, "createProject", name="Checked")
+    # prints what follows the first line, or bytes that are no text
+    echo = ("import sys\nsys.stdin.readline()\nout = sys.stdin.read()\n"
+            "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())")
+    for reads, frame, cases in [("answer", "checker", TOKENS), ("output", "checkerOutput", SUM), ("", "checkerLines", LINES)]:
+        code = "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
+        gql(ann, "patchProject", id=project["id"], patch={
+            "solution": {"lang": "python3", "code": echo},
+            "checker": {**project["checker"], "mode": "custom", "lang": lang, "code": code, "reads": reads},
+            "tests": [{**project["tests"][0], "id": str(i), "input": f"5\n{out}\n", "answer": "custom", "expected": answer}
+                      for i, (out, answer, _) in enumerate(cases)],
+        })
+        got = built(gql, ann, project["id"])["tests"]
+        assert [(t["verdict"], t["message"]) for t in got] == [(verdict, None) for *_, verdict in cases], reads
 
 
 def test_piles_on_all_generated_cases(db, ann, anon, gql):
@@ -47,16 +93,7 @@ def test_labs_to_public_history(ann, anon, bob, gql):
         "tests": tests,
     }
     assert gql(ann, "patchProject", id=pid, patch=patch)["revision"] > project["revision"]
-    gql(ann, "buildProject", id=pid)
-    deadline = time.monotonic() + 120
-    while time.monotonic() < deadline:
-        result = gql(ann, "buildProgress", id=pid)
-        assert "tests" not in result
-        if result["state"] != "running":
-            break
-        time.sleep(0.25)
-    assert result["state"] == "done", result
-    result = gql(ann, "projectBuild", id=pid)
+    result = built(gql, ann, pid)
     assert len(result["tests"]) == 60
     assert all(t["verdict"] == "AC" for t in result["tests"]), result
     assert gql(ann, "projectReadiness", id=pid)["ready"]

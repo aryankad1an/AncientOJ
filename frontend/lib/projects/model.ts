@@ -70,8 +70,6 @@ export type Project = {
     builtin: string;
     /** the tolerance a float comparison uses */
     eps: string;
-    /** what makes an answer valid, when a program has to decide */
-    note: string;
     lang: string;
     code: string;
     /** what the program is handed beside the output it reads; see `Reads` */
@@ -108,10 +106,9 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
       mode: "builtin",
       builtin: "wcmp",
       eps: "1e-6",
-      note: "",
       lang: "cpp20",
       code: starterOf("checker", "cpp20"),
-      reads: "output",
+      reads: "answer",
     },
   };
 }

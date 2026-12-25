@@ -132,7 +132,7 @@ export type Checker =
   | { kind: "exact" }
   | { kind: "tokens" }
   | { kind: "float"; eps: string }
-  | { kind: "special"; note: string };
+  | { kind: "special" };
 
 /**
  * Everything the list row does not carry. Its own file because a real API serves

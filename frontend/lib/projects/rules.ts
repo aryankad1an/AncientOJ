@@ -148,8 +148,7 @@ const filledSamples = (p: Project, builds: Builds) =>
 
 /** The comparison the browser can run, given what the checker tab declares. */
 export function toChecker(p: Project): Checker {
-  if (p.checker.mode === "custom")
-    return { kind: "special", note: p.checker.note.trim() || "a custom checker decides this" };
+  if (p.checker.mode === "custom") return { kind: "special" };
   const b = builtinById(p.checker.builtin);
   if (b.compare === "float") return { kind: "float", eps: p.checker.eps.trim() };
   return { kind: "tokens" };
@@ -187,16 +186,7 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
     checker: toChecker(p),
     statement: parseMarkdown(p.doc.statement, resolve),
     input: parseMarkdown(p.doc.input, resolve),
-    /*
-     * a custom checker's sentence prints with the output format: it is the rule
-     * an answer is judged by, and unguessable from the format alone
-     */
-    output: [
-      ...parseMarkdown(p.doc.output, resolve),
-      ...(p.checker.mode === "custom" && p.checker.note.trim()
-        ? parseMarkdown(p.checker.note.trim(), resolve)
-        : []),
-    ],
+    output: parseMarkdown(p.doc.output, resolve),
     constraints: constraintLines(p.bounds, p.sums, p.facts),
     samples,
     notes: p.doc.notes.trim()
