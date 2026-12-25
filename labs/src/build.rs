@@ -1,8 +1,12 @@
 //! A build turns a project's tests into files the judge can use: it prints the
-//! scripted ones, checks every test has a file, answers them with the reference solution, then judges that solution the
-//! way a contestant's would be. Each step writes its results as it ends.
+//! scripted ones, checks every test has a file, answers them with the reference
+//! solution, then judges that solution the way a contestant's would be. What the
+//! last build made of these tests goes as it starts; what this one did is kept
+//! once it ends, however far it got.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -16,6 +20,7 @@ use crate::vocab::is_starter;
 
 /// The most a project's tests may come to, inputs and answers together.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
+pub const TOO_MUCH: &str = "the tests come to more than 64 MB";
 /// The most one test's file may be, whether a script prints it or the solution.
 const FILE_MB: usize = 16;
 /// What a test script may use; its ten seconds are by the clock too, so one that
@@ -121,22 +126,17 @@ pub fn spawn(db: Db, judge: Judge, project: String, doc: Doc, only: Vec<String>)
                 Some("the build broke off; run the tests again".into())
             }
         };
-        if let Err(e) = store::finish_run(&db, &project, failed.as_deref()).await {
+        // left running it could not be built again, so a database that is away is waited for
+        for wait in [1, 5, 15, 60, 0] {
+            let Err(e) = store::finish_run(&db, &project, failed.as_deref()).await else { break };
             eprintln!("labs: could not finish the build of {project}: {e}");
+            tokio::time::sleep(Duration::from_secs(wait)).await;
         }
     });
 }
 
-async fn save_all(db: &Db, rows: &[BuildRow]) -> Result<(), Stop> {
-    for r in rows {
-        store::save_build(db, r).await?;
-    }
-    Ok(())
-}
-
 async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) -> Result<(), Stop> {
-    let ids: Vec<String> = doc.tests.iter().map(|t| t.id.clone()).collect();
-    store::prune_builds(db, project, &ids).await?;
+    let all: Vec<&str> = doc.tests.iter().map(|t| t.id.as_str()).collect();
     let tests: Vec<&Test> = doc
         .tests
         .iter()
@@ -153,55 +153,52 @@ async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) 
         })
         .collect();
 
-    // A failed generation must not leave old ACs available for publishing.
-    save_all(db, &rows).await?;
-    generate(db, judge, project, &tests, &mut rows).await?;
-    save_all(db, &rows).await?;
-    let total: usize = rows.iter().map(|r| r.input.len()).sum();
-    if total > MAX_BYTES {
-        return Err(Stop("the tests come to more than 64 MB".into()));
-    }
+    // A build that breaks off must not leave old ACs available for publishing.
+    let again: Vec<&str> = tests.iter().map(|t| t.id.as_str()).collect();
+    store::drop_builds(db, project, &again, &all).await?;
+    let ended = steps(db, judge, project, doc, &tests, &mut rows).await;
+    // one that stopped short keeps what it had by then
+    store::save_builds(db, &rows).await?;
+    ended
+}
 
-    check(&tests, &mut rows);
-    save_all(db, &rows).await?;
-
+async fn steps(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test], rows: &mut [BuildRow]) -> Result<(), Stop> {
+    generate(db, judge, project, tests, rows).await?;
+    within(rows)?;
+    check(tests, rows);
     if is_starter("solution", &doc.solution.code) {
         for r in rows.iter_mut().filter(|r| r.valid == Some(true)) {
             r.message = Some("no reference solution yet".into());
         }
-        save_all(db, &rows).await?;
         return Ok(());
     }
-    answer(db, judge, project, doc, &tests, &mut rows).await?;
-    save_all(db, &rows).await?;
-    let total: usize = rows
-        .iter()
-        .map(|r| r.input.len() + r.answer.as_ref().map_or(0, String::len))
-        .sum();
-    if total > MAX_BYTES {
-        return Err(Stop("the tests come to more than 64 MB".into()));
-    }
-
-    grade(db, judge, project, doc, &mut rows).await?;
-    save_all(db, &rows).await
+    answer(db, judge, project, doc, tests, rows).await?;
+    within(rows)?;
+    grade(db, judge, project, doc, rows).await
 }
 
-/// What a program printed for a test, or why there is no file of it, in words
-/// that go after the program's name.
-fn printed<'a>(o: &'a RunOutput, ex: &Execution, room: &Room) -> Result<&'a str, String> {
+/// Do the tests so far come to no more than a project may hold?
+fn within(rows: &[BuildRow]) -> Result<(), Stop> {
+    let total: usize = rows.iter().map(BuildRow::bytes).sum();
+    if total > MAX_BYTES { Err(Stop(TOO_MUCH.into())) } else { Ok(()) }
+}
+
+/// Everything an execution printed, which decides how much its last runs had left to print.
+fn printed_in_all(ex: &Execution) -> usize {
+    ex.runs.iter().map(|r| r.stdout.len()).sum()
+}
+
+/// Why there is no file of what a program printed for a test, if there is not,
+/// in words that go after the program's name. `kept` is what its runs printed in all.
+fn unprinted(o: &RunOutput, kept: usize, room: &Room) -> Option<String> {
     if o.clean() {
         // text in the database holds every character but this one
-        return if o.stdout.contains('\0') {
-            Err("printed a zero byte (\\0), which a test cannot hold".into())
-        } else {
-            Ok(&o.stdout)
-        };
+        return o.stdout.contains('\0').then(|| "printed a zero byte (\\0), which a test cannot hold".into());
     }
-    let kept: usize = ex.runs.iter().map(|r| r.stdout.len()).sum();
     if o.outcome == "ole" && kept + (room.output_mb << 20) > MAX_BYTES {
-        return Err("printed more than there is room for: the tests may come to 64 MB".into());
+        return Some("printed more than there is room for: the tests may come to 64 MB".into());
     }
-    Err(o.ending(room))
+    Some(o.ending(room))
 }
 
 fn invalid(r: &mut BuildRow, fault: String) {
@@ -231,29 +228,29 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
     let mut done = tests.iter().filter(|t| !t.scripted() || t.code.trim().is_empty()).count();
     store::step(db, project, "generate", done as i32).await?;
     for ((lang, code), at) in groups {
-        let runs = at
+        let runs: Vec<RunInput> = at
             .iter()
-            .map(|&i| RunInput {
-                id: tests[i].id.clone(),
-                input: format!("{}\n", tests[i].seeded()),
-            })
+            .map(|&i| RunInput { id: &tests[i].id, input: Cow::Owned(format!("{}\n", tests[i].seeded())) })
             .collect();
         let source = wrap("generator", &lang, &code, &[]);
-        let ex = judge.execute(&lang, &source, &SCRIPT, runs).await?;
+        let mut ex = judge.execute(&lang, &source, &SCRIPT, &runs).await?;
+        let kept = printed_in_all(&ex);
         for &i in &at {
             let r = &mut rows[i];
             if let Some(why) = &ex.compile {
                 invalid(r, format!("the test script does not compile: {}", clip(why, 2000)));
                 continue;
             }
-            match ex.runs.iter().find(|o| o.id == r.test_id) {
-                Some(o) => match printed(o, &ex, &SCRIPT) {
-                    Ok(text) => r.input = text.to_string(),
-                    Err(why) => invalid(r, format!("the test script {why}")),
+            match ex.runs.iter_mut().find(|o| o.id == r.test_id) {
+                Some(o) => match unprinted(o, kept, &SCRIPT) {
+                    None => r.input = std::mem::take(&mut o.stdout),
+                    Some(why) => invalid(r, format!("the test script {why}")),
                 },
                 None => invalid(r, "the judge did not run the test script".into()),
             }
         }
+        // the next script is not run for tests there is no more room for
+        within(rows)?;
         done += at.len();
         store::step(db, project, "generate", done as i32).await?;
     }
@@ -281,40 +278,39 @@ async fn answer(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test
     if valid.is_empty() {
         return Ok(());
     }
-    let runs = valid
+    let runs: Vec<RunInput> = valid
         .iter()
-        .map(|&i| RunInput {
-            id: rows[i].test_id.clone(),
-            input: rows[i].input.clone(),
-        })
+        .map(|&i| RunInput { id: &rows[i].test_id, input: Cow::Borrowed(&rows[i].input) })
         .collect();
     let s = &doc.solution;
     let room = Room { time_ms: doc.meta.time_ms, wall_ms: None, memory_mb: doc.meta.memory_mb, output_mb: FILE_MB };
-    let ex = judge.execute(&s.lang, &s.code, &room, runs).await?;
+    let mut ex = judge.execute(&s.lang, &s.code, &room, &runs).await?;
+    let kept = printed_in_all(&ex);
     if let Some(why) = &ex.compile {
         return Err(Stop(format!("the reference solution does not compile: {}", clip(why, 2000))));
     }
     for &i in &valid {
         let (t, r) = (tests[i], &mut rows[i]);
-        let ran = ex.runs.iter().find(|o| o.id == r.test_id);
-        if let Some(o) = ran {
-            r.ms = o.ms as i32;
-            r.memory_kb = o.memory_kb as i32;
-        }
         if !t.from_solution() {
             r.answer = Some(t.expected.clone());
-            r.output = ran.map(|o| o.stdout.replace('\0', ""));
-            // told in place of the judge's shorter word for it, if the judge has it stop there too
-            r.message = ran.and_then(|o| printed(o, &ex, &room).err()).map(|why| format!("the reference solution {why}"));
+        }
+        let Some(o) = ex.runs.iter_mut().find(|o| o.id == r.test_id) else {
+            if t.from_solution() {
+                r.message = Some("the judge did not run the reference solution".into());
+            }
             continue;
+        };
+        r.ms = o.ms as i32;
+        r.memory_kb = o.memory_kb as i32;
+        let why = unprinted(o, kept, &room);
+        let text = std::mem::take(&mut o.stdout);
+        if !t.from_solution() {
+            r.output = Some(if text.contains('\0') { text.replace('\0', "") } else { text });
+        } else if why.is_none() {
+            r.answer = Some(text);
         }
-        match ran {
-            Some(o) => match printed(o, &ex, &room) {
-                Ok(text) => r.answer = Some(text.to_string()),
-                Err(why) => r.message = Some(format!("the reference solution {why}")),
-            },
-            None => r.message = Some("the judge did not run the reference solution".into()),
-        }
+        // told in place of the judge's shorter word for it, if the judge has it stop there too
+        r.message = why.map(|why| format!("the reference solution {why}"));
     }
     store::step(db, project, "answer", rows.len() as i32).await?;
     Ok(())
@@ -327,11 +323,7 @@ async fn grade(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [Bui
     let tests: Vec<TestCase> = rows
         .iter()
         .filter_map(|r| {
-            r.answer.as_ref().map(|a| TestCase {
-                id: r.test_id.clone(),
-                input: r.input.clone(),
-                answer: a.clone(),
-            })
+            r.answer.as_ref().map(|answer| TestCase { id: &r.test_id, input: &r.input, answer })
         })
         .collect();
     if tests.is_empty() {
@@ -339,7 +331,7 @@ async fn grade(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [Bui
     }
     let s = &doc.solution;
     let got = judge
-        .submit(&s.lang, &s.code, doc.meta.time_ms, doc.meta.memory_mb, &judged_by(doc), tests)
+        .submit(&s.lang, &s.code, doc.meta.time_ms, doc.meta.memory_mb, &judged_by(doc), &tests)
         .await?;
     if got.broken || got.verdict.as_deref() == Some("CE") {
         let why = got.message.map(|m| m.replace('\0', "")).unwrap_or_else(|| "the judge failed".into());
@@ -391,14 +383,12 @@ mod tests {
             stdout: stdout.into(),
             stderr: String::new(),
         };
-        let ex = |runs| Execution { status: "done".into(), compile: None, broken: None, runs };
-        assert_eq!(printed(&ran("ok", "1 2\n"), &ex(vec![]), &SCRIPT), Ok("1 2\n"));
-        assert!(printed(&ran("ok", "1\0"), &ex(vec![]), &SCRIPT).unwrap_err().contains("zero byte"));
+        assert_eq!(unprinted(&ran("ok", "1 2\n"), 4, &SCRIPT), None);
+        assert!(unprinted(&ran("ok", "1\0"), 2, &SCRIPT).unwrap().contains("zero byte"));
         let over = ran("ole", "");
-        assert_eq!(printed(&over, &ex(vec![]), &SCRIPT).unwrap_err(), "printed more than 16 MB");
+        assert_eq!(unprinted(&over, 0, &SCRIPT).unwrap(), "printed more than 16 MB");
         // the tests before it left less room than one file may take
-        let full = ex(vec![ran("ok", &"7".repeat(49 << 20))]);
-        assert!(printed(&over, &full, &SCRIPT).unwrap_err().contains("64 MB"));
+        assert!(unprinted(&over, 49 << 20, &SCRIPT).unwrap().contains("64 MB"));
     }
 
     #[test]

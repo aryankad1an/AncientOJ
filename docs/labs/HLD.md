@@ -82,8 +82,8 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
      solution is responsible for;
   4. judge the solution on every test with the project's checker.
 
-  Each step reports test by test into the build table, and the screen polls
-  it. One build runs per project at a time. A test's build is stamped with a
+  Each step says how far it has got, which the screen polls, and the build
+  table is written once it ends. One build runs per project at a time. A test's build is stamped with a
   fingerprint of what it was built from, so an edit marks it stale.
 - **Package.** For publishing, labs answers with everything the problem
   needs: meta, limits, the checker (with the wrapped program if custom), every

@@ -133,13 +133,14 @@ class FakeProject:
         ]
         self.package = lambda: {
             "owner": owner, "coauthors": list(coauthors), "code": self.code, "title": "Sum",
+            "at": "2026-12-16T00:00:00.000001Z",
             "difficulty": "easy", "tags": ["math"], "org": "",
             "limits": {"timeMs": 1000, "memoryMb": 256},
             "checker": checker or {"kind": "tokens"}, "judgedBy": judged_by or {"kind": "ints"},
             "tests": self.tests,
             "files": [{"name": "tree.png", "type": "image/png", "data": "iVBORw0KGgpmYWtl"}],
         }
-        self.code, self.refuse_put, self.calls = None, None, []
+        self.code, self.at, self.refuse_put, self.calls = None, None, None, []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.calls.append((req.method, req.url.path))
@@ -149,7 +150,8 @@ class FakeProject:
             status, body = self.refuse_put
             return httpx.Response(status, json=body)
         if req.method == "PUT":
-            self.code = json.loads(req.content)["code"]
+            told = json.loads(req.content)
+            self.code, self.at = told["code"], told["at"]
         return httpx.Response(204)
 
 
@@ -169,6 +171,8 @@ def test_a_published_project_is_a_problem_at_once_unreviewed_under_the_next_code
     assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P001"]
     # labs hears the code last, once the problem is there to be named
     assert service.calls[-1] == ("PUT", "/projects/p1/published") and service.code == "AOJ-P001"
+    # and which edition is public: the one it packaged, not whatever has been saved since
+    assert service.at == service.package()["at"]
 
     pic = anon.get("/problems/p001/files/tree.png")
     assert (pic.content, pic.headers["content-type"]) == (PNG, "image/png")

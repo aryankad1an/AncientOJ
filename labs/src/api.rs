@@ -13,6 +13,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -20,7 +21,7 @@ use crate::build;
 use crate::judge::Judge;
 use crate::model::{self, Doc, KEYS};
 use crate::rules::review::{Built, progress_of, readiness};
-use crate::store::{self, BuildRow, Db, FileRow, ProjectRow, Role};
+use crate::store::{self, BuildHead, BuildRow, Db, FileRow, Head, ProjectRow, Role};
 use crate::vocab;
 
 pub struct App {
@@ -113,10 +114,17 @@ async fn access(app: &App, id: &str, who: &Caller) -> Answer<(ProjectRow, Role)>
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))
 }
 
-async fn owned(app: &App, id: &str, who: &Caller, what: &str) -> Answer<ProjectRow> {
-    match access(app, id, who).await? {
-        (row, Role::Owner) => Ok(row),
-        _ => Err(refuse(StatusCode::FORBIDDEN, format!("only the owner {what}"))),
+/// The same, for a call that has no use for the project's document.
+async fn entry(app: &App, id: &str, who: &Caller) -> Answer<(Head, Role)> {
+    store::head(&app.db, id, who.user)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))
+}
+
+fn owner<T>((row, role): (T, Role), what: &str) -> Answer<T> {
+    match role {
+        Role::Owner => Ok(row),
+        Role::Coauthor => Err(refuse(StatusCode::FORBIDDEN, format!("only the owner {what}"))),
     }
 }
 
@@ -131,19 +139,21 @@ fn file_json(f: &FileRow) -> Value {
 }
 
 /// What a build left, as the rules read it.
-fn built_map(doc: &Doc, rows: &[BuildRow]) -> HashMap<String, Built> {
+fn built_map(doc: &Doc, builds: &[BuildHead]) -> HashMap<String, Built> {
     let prints: HashMap<&str, String> = doc
         .tests
         .iter()
         .map(|t| (t.id.as_str(), build::fingerprint(doc, t)))
         .collect();
-    rows.iter()
+    builds
+        .iter()
         .map(|r| {
             let b = Built {
                 stale: prints.get(r.test_id.as_str()) != Some(&r.fingerprint),
-                has_input: !r.input.trim().is_empty(),
-                longest: r.input.len().max(r.answer.as_ref().map_or(0, String::len)),
-                answered: r.answer.is_some(),
+                // one of nothing but blanks was turned down as it was built
+                has_input: r.input_bytes > 0 && r.valid != Some(false),
+                longest: r.input_bytes.max(r.answer_bytes.unwrap_or(0)) as usize,
+                answered: r.answer_bytes.is_some(),
                 valid: r.valid,
                 fault: r.fault.clone(),
                 verdict: r.verdict.clone(),
@@ -158,7 +168,7 @@ fn built_map(doc: &Doc, rows: &[BuildRow]) -> HashMap<String, Built> {
 async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<Value>> {
     let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
     let files = store::files(&app.db, &ids).await?;
-    let marks = store::build_marks(&app.db, &ids).await?;
+    let builds = store::build_heads(&app.db, &ids, 0).await?;
     let owners: Vec<i64> = rows.iter().map(|r| r.owner_id).collect();
     let handles = store::handles(&app.db, &owners).await?;
     let codes: Vec<String> = rows.iter().filter_map(|r| r.published_code.clone()).collect();
@@ -172,7 +182,7 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
                 .filter(|f| f.project_id == r.id)
                 .map(|f| f.name.clone())
                 .collect();
-            let mine: Vec<BuildRow> = marks.iter().filter(|b| b.project_id == r.id).cloned().collect();
+            let mine: Vec<BuildHead> = builds.iter().filter(|b| b.project_id == r.id).cloned().collect();
             let (done, of) = progress_of(&doc, &names, &built_map(&doc, &mine));
             let published = r.published_code.as_ref().map(|code| {
                 let s = standing.get(code).copied().unwrap_or_default();
@@ -257,7 +267,7 @@ fn has_nul(v: &Value) -> bool {
 }
 
 async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Map<String, Value>>) -> Answer<Json<Value>> {
-    let (row, role) = access(&app, &id, &who).await?;
+    let (row, role) = entry(&app, &id, &who).await?;
     let unprocessable = |m: String| refuse(StatusCode::UNPROCESSABLE_ENTITY, m);
 
     if body.values().any(has_nul) {
@@ -326,7 +336,7 @@ async fn duplicate(State(app): State<Shared>, who: Caller, Path(id): Path<String
 }
 
 async fn remove(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<StatusCode> {
-    let row = owned(&app, &id, &who, "deletes a project").await?;
+    let row = owner(entry(&app, &id, &who).await?, "deletes a project")?;
     if let Some(code) = &row.published_code {
         // a withdrawn problem keeps its page without the project behind it
         let standing = store::standings(&app.db, std::slice::from_ref(code)).await;
@@ -363,7 +373,7 @@ fn file_name(raw: &str) -> Option<String> {
 }
 
 async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(up): Json<Upload>) -> Answer<(StatusCode, Json<Value>)> {
-    access(&app, &id, &who).await?;
+    entry(&app, &id, &who).await?;
     let bad = |m: &str| refuse(StatusCode::UNPROCESSABLE_ENTITY, m);
     let limits = &vocab::labs().files;
     let name = file_name(&up.name).ok_or_else(|| bad("a file name has no spaces, slashes or brackets"))?;
@@ -377,17 +387,15 @@ async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>
     if data.len() > limits.max_bytes {
         return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, format!("a file is at most {} kB", limits.max_bytes / 1000)));
     }
-    let used: i64 = store::files(&app.db, std::slice::from_ref(&id)).await?.iter().map(|f| f.bytes as i64).sum();
-    if used as usize + data.len() > limits.total_bytes {
-        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project's files would be over their room"));
-    }
     let f = store::NewFile { name: &name, kind: &up.kind, w: up.w.max(0), h: up.h.max(0), data: &data };
-    let row = store::add_file(&app.db, &id, f).await?;
+    let row = store::add_file(&app.db, &id, f, limits.total_bytes)
+        .await?
+        .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project's files would be over their room"))?;
     Ok((StatusCode::CREATED, Json(file_json(&row))))
 }
 
 async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Response> {
-    access(&app, &id, &who).await?;
+    entry(&app, &id, &who).await?;
     let (kind, data) = store::file_data(&app.db, &id, &file)
         .await?
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, "no file with that id"))?;
@@ -405,7 +413,7 @@ async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(St
 }
 
 async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<StatusCode> {
-    access(&app, &id, &who).await?;
+    entry(&app, &id, &who).await?;
     if !store::delete_file(&app.db, &id, &file).await? {
         return Err(refuse(StatusCode::NOT_FOUND, "no file with that id"));
     }
@@ -441,21 +449,22 @@ async fn build_file(
         .into_response())
 }
 
-async fn build_json(app: &App, row: &ProjectRow, progress_only: bool) -> Answer<Value> {
-    let run = store::run(&app.db, &row.id).await?.unwrap_or(store::RunRow {
+/// How far the build has got: all that a poll asks for while one runs.
+async fn progress_json(app: &App, id: &str) -> Answer<Value> {
+    let run = store::run(&app.db, id).await?.unwrap_or(store::RunRow {
         state: "idle".into(),
         ..store::RunRow::default()
     });
-    let mut response = json!({
+    Ok(json!({
         "state": run.state, "step": run.step, "done": run.done, "of": run.of,
         "message": run.message,
-    });
-    // Frequent progress polls need no test files, fingerprints or judge output.
-    if progress_only {
-        return Ok(response);
-    }
+    }))
+}
+
+async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
+    let mut response = progress_json(app, &row.id).await?;
     let doc = Doc::from_value(&row.doc);
-    let rows = store::builds(&app.db, &row.id).await?;
+    let rows = store::build_heads(&app.db, std::slice::from_ref(&row.id), vocab::sample_bytes()).await?;
     let built = built_map(&doc, &rows);
     let tests: Vec<Value> = rows
         .iter()
@@ -463,11 +472,11 @@ async fn build_json(app: &App, row: &ProjectRow, progress_only: bool) -> Answer<
             json!({
                 "id": r.test_id,
                 "stale": built.get(&r.test_id).is_some_and(|b| b.stale),
-                "input": shown(&r.input), "inputBytes": r.input.len(),
+                "input": shown(&r.input), "inputBytes": r.input_bytes,
                 "answer": r.answer.as_deref().map(shown),
-                "answerBytes": r.answer.as_ref().map_or(0, String::len),
+                "answerBytes": r.answer_bytes.unwrap_or(0),
                 "output": r.output.as_deref().map(shown),
-                "outputBytes": r.output.as_ref().map_or(0, String::len), "valid": r.valid, "fault": r.fault,
+                "outputBytes": r.output_bytes.unwrap_or(0), "valid": r.valid, "fault": r.fault,
                 "verdict": r.verdict, "message": r.message,
                 "ms": r.ms, "memoryKb": r.memory_kb,
             })
@@ -499,7 +508,7 @@ async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<Stri
         return Err(refuse(StatusCode::CONFLICT, "the tests are already running"));
     }
     build::spawn(app.db.clone(), app.judge.clone(), id, doc, only);
-    Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row, false).await?)))
+    Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row).await?)))
 }
 
 #[derive(Deserialize)]
@@ -511,20 +520,24 @@ struct BuildOptions {
 async fn read_build(
     State(app): State<Shared>, who: Caller, Path(id): Path<String>, Query(options): Query<BuildOptions>,
 ) -> Answer<Json<Value>> {
+    // Frequent progress polls need no document, test files or judge output.
+    if options.progress {
+        entry(&app, &id, &who).await?;
+        return Ok(Json(progress_json(&app, &id).await?));
+    }
     let (row, _) = access(&app, &id, &who).await?;
-    Ok(Json(build_json(&app, &row, options.progress).await?))
+    Ok(Json(build_json(&app, &row).await?))
 }
 
-async fn issues(app: &App, row: &ProjectRow, rows: &[BuildRow]) -> Answer<Value> {
+async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Value> {
     let doc = Doc::from_value(&row.doc);
     let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
     let names: Vec<String> = files.into_iter().map(|f| f.name).collect();
-    let mut issues = readiness(&doc, &names, &built_map(&doc, rows));
+    let mut issues = readiness(&doc, &names, &built_map(&doc, builds));
     let ids: HashSet<_> = doc.tests.iter().map(|t| &t.id).collect();
-    let bytes: usize = rows.iter().filter(|r| ids.contains(&r.test_id))
-        .map(|r| r.input.len() + r.answer.as_ref().map_or(0, String::len)).sum();
+    let bytes: usize = builds.iter().filter(|b| ids.contains(&b.test_id)).map(BuildHead::bytes).sum();
     let reason = if bytes > build::MAX_BYTES {
-        Some("the tests come to more than 64 MB")
+        Some(build::TOO_MUCH)
     } else if store::run(&app.db, &row.id).await?.is_some_and(|r| r.state == "running") {
         Some("wait for the tests to finish running")
     } else { None };
@@ -536,8 +549,8 @@ async fn issues(app: &App, row: &ProjectRow, rows: &[BuildRow]) -> Answer<Value>
 
 async fn read_readiness(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
     let (row, _) = access(&app, &id, &who).await?;
-    let rows = store::builds(&app.db, &id).await?;
-    let issues = issues(&app, &row, &rows).await?;
+    let builds = store::build_heads(&app.db, std::slice::from_ref(&id), 0).await?;
+    let issues = issues(&app, &row, &builds).await?;
     let ready = issues.as_array().is_some_and(Vec::is_empty);
     Ok(Json(json!({"ready": ready, "issues": issues})))
 }
@@ -556,9 +569,10 @@ fn internal(who: &Caller) -> Answer<()> {
 /// their answers, and its pictures.
 async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
     internal(&who)?;
-    let row = owned(&app, &id, &who, "publishes a project").await?;
+    let row = owner(access(&app, &id, &who).await?, "publishes a project")?;
     let rows = store::builds(&app.db, &id).await?;
-    let issues = issues(&app, &row, &rows).await?;
+    let heads: Vec<BuildHead> = rows.iter().map(BuildHead::from).collect();
+    let issues = issues(&app, &row, &heads).await?;
     if issues.as_array().is_some_and(|i| !i.is_empty()) {
         return Err(Refusal(StatusCode::CONFLICT, "not ready to publish".into(), Some(issues)));
     }
@@ -587,6 +601,8 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
         "owner": row.owner_id,
         "coauthors": store::coauthors(&app.db, &id).await?,
         "code": row.published_code,
+        // handed back once it is public, so an edit saved meanwhile still counts as one
+        "at": row.updated_at,
         "title": doc.meta.title.trim(),
         // rated and tagged once it is on the problemset, not by its setter
         "difficulty": "unrated",
@@ -603,12 +619,14 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
 #[derive(Deserialize)]
 struct Published {
     code: String,
+    /// `at` of the package that was published
+    at: DateTime<Utc>,
 }
 
 async fn published(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Published>) -> Answer<StatusCode> {
     internal(&who)?;
-    owned(&app, &id, &who, "publishes a project").await?;
-    store::set_published(&app.db, &id, body.code.trim()).await?;
+    owner(entry(&app, &id, &who).await?, "publishes a project")?;
+    store::set_published(&app.db, &id, body.code.trim(), body.at).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

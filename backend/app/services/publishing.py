@@ -170,8 +170,9 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
         for f in files.values()
     )
     db.flush()
-    # labs hears of it last, so a refusal there leaves the problem as it was
-    labs.internal("PUT", f"/projects/{project_id}/published", member.id, {"code": problem.code})
+    # labs hears of it last, so a refusal there leaves the problem as it was, and
+    # which edition it was, so an edit saved since still counts as not public
+    labs.internal("PUT", f"/projects/{project_id}/published", member.id, {"code": problem.code, "at": pkg["at"]})
     db.commit()
     return problems.full(db, problem.code)
 

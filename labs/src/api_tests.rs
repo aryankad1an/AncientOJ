@@ -3,9 +3,12 @@
 //! `public.problems` as the API keeps them and names it in
 //! LABS_TEST_DATABASE_URL; without one these tests say so and pass.
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
-use axum::Router;
+use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use base64::Engine;
@@ -24,6 +27,11 @@ const BOB: i64 = 102;
 const CAT: i64 = 103;
 
 async fn service() -> Option<Router> {
+    // most of these build nothing, so nothing should reach it
+    service_with("http://127.0.0.1:9").await
+}
+
+async fn service_with(judge: &str) -> Option<Router> {
     let Ok(url) = std::env::var("LABS_TEST_DATABASE_URL") else {
         eprintln!("labs: LABS_TEST_DATABASE_URL is unset, so the database tests did not run");
         return None;
@@ -31,8 +39,7 @@ async fn service() -> Option<Router> {
     let db = store::connect(&url).await.expect("the test database");
     Some(router(Arc::new(App {
         db,
-        // nothing here builds, so nothing should reach it
-        judge: Judge::new("http://127.0.0.1:9"),
+        judge: Judge::new(judge),
         key: KEY.into(),
     })))
 }
@@ -79,6 +86,168 @@ async fn created(app: &Router, owner: i64, name: &str) -> String {
     let (status, p) = Ask::new(app, owner).go("POST", "/projects", Some(json!({"name": name}))).await;
     assert_eq!(status, StatusCode::CREATED, "{p}");
     p["id"].as_str().unwrap().to_string()
+}
+
+/// A judge whose every program does what its source says: `echo` prints its input,
+/// `<n> of 7` prints that many sevens. Each execution it is asked for is kept.
+#[derive(Clone, Default)]
+struct FakeJudge {
+    asked: Arc<Mutex<Vec<Value>>>,
+    down: Arc<AtomicBool>,
+}
+
+impl FakeJudge {
+    async fn start(&self) -> String {
+        let keep = |State(j): State<FakeJudge>, Json(body): Json<Value>| async move {
+            if j.down.load(Ordering::SeqCst) {
+                return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({"detail": "the queue is full"})));
+            }
+            let mut asked = j.asked.lock().unwrap();
+            asked.push(body);
+            (StatusCode::ACCEPTED, Json(json!({"id": (asked.len() - 1).to_string()})))
+        };
+        let ran = |State(j): State<FakeJudge>, Path(n): Path<usize>| async move {
+            let asked = j.asked.lock().unwrap();
+            let source = asked[n]["source"].as_str().unwrap();
+            let sevens = source.lines().find_map(|l| l.trim().strip_suffix(" of 7")?.parse::<usize>().ok());
+            let runs: Vec<Value> = asked[n]["runs"].as_array().unwrap().iter().map(|r| {
+                let stdout = sevens.map_or_else(|| r["input"].as_str().unwrap().to_string(), |n| "7".repeat(n));
+                json!({"id": r["id"], "outcome": "ok", "exit": 0, "signal": null, "ms": 1, "memoryKb": 1,
+                       "stdout": stdout, "stderr": ""})
+            }).collect();
+            Json(json!({"status": "done", "compile": null, "runs": runs}))
+        };
+        let judged = |State(j): State<FakeJudge>, Path(n): Path<usize>| async move {
+            let cases: Vec<Value> = j.asked.lock().unwrap()[n]["tests"].as_array().unwrap().iter()
+                .map(|t| json!({"id": t["id"], "verdict": "AC", "ms": 2, "memoryKb": 2, "message": null}))
+                .collect();
+            Json(json!({"status": "done", "verdict": "AC", "message": null, "cases": cases}))
+        };
+        let app = Router::new()
+            .route("/executions", post(keep))
+            .route("/executions/{n}", get(ran))
+            .route("/submissions", post(keep))
+            .route("/submissions/{n}", get(judged))
+            .layer(DefaultBodyLimit::disable())
+            .with_state(self.clone());
+        let at = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", at.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(at, app).await.unwrap() });
+        url
+    }
+}
+
+/// Builds the project's tests, and answers what the last poll and the results say.
+async fn build(ask: &Ask<'_>, id: &str) -> Value {
+    let path = format!("/projects/{id}/build");
+    let (status, said) = ask.go("POST", &path, None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{said}");
+    while ask.go("GET", &format!("{path}?progress=true"), None).await.1["state"] == "running" {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    ask.go("GET", &path, None).await.1
+}
+
+/// A project with nothing left to do but run its tests.
+async fn finished(ask: &Ask<'_>, name: &str, tests: Value) -> String {
+    let id = created(ask.app, ask.user.unwrap(), name).await;
+    let whole = json!({
+        "meta": {"title": "Echo", "timeMs": 1000, "memoryMb": 256},
+        "doc": {"statement": "Say it.", "input": "n", "output": "n"},
+        "bounds": [{"id": "b", "name": "n", "lo": "1", "hi": "9"}],
+        "solution": {"lang": "python3", "code": "echo"},
+        "tests": tests,
+    });
+    let (status, said) = ask.go("PATCH", &format!("/projects/{id}"), Some(whole)).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    id
+}
+
+#[tokio::test]
+async fn a_build_is_read_by_the_start_of_its_files_and_packaged_with_the_whole_of_them() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let ann = Ask::new(&app, ANN);
+    let id = finished(&ann, "built", json!([
+        {"id": "typed", "origin": "manual", "sample": true, "input": "5\n"},
+        {"id": "long", "origin": "script", "lang": "python3", "code": "5000 of 7"},
+    ])).await;
+
+    let got = build(&ann, &id).await;
+    assert_eq!((got["state"].as_str(), got["done"].as_i64()), (Some("done"), Some(2)), "{got}");
+    let long = got["tests"].as_array().unwrap().iter().find(|t| t["id"] == "long").unwrap();
+    assert_eq!((long["input"].as_str().map(str::len), long["inputBytes"].as_i64()), (Some(1024), Some(5000)));
+    assert_eq!((long["answer"].as_str().map(str::len), long["answerBytes"].as_i64()), (Some(1024), Some(5000)));
+    assert_eq!((long["verdict"].as_str(), long["stale"].as_bool(), long["ms"].as_i64()), (Some("AC"), Some(false), Some(2)));
+    let (_, ready) = ann.go("GET", &format!("/projects/{id}/readiness"), None).await;
+    assert_eq!(ready, json!({"ready": true, "issues": []}));
+
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+    let (_, pkg) = inside.go("GET", &format!("/projects/{id}/package"), None).await;
+    assert_eq!(pkg["tests"][1]["input"].as_str(), Some("7".repeat(5000).as_str()));
+    assert_eq!(pkg["tests"][1]["answer"], pkg["tests"][1]["input"]);
+
+    // saved after it was packaged and before it was public, an edit is still one to publish
+    ann.go("PATCH", &format!("/projects/{id}"), Some(json!({"name": "renamed"}))).await;
+    let named = json!({"code": "AOJ-P901", "at": pkg["at"]});
+    assert_eq!(inside.go("PUT", &format!("/projects/{id}/published"), Some(named)).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(ann.go("GET", &format!("/projects/{id}"), None).await.1["published"]["edited"], json!(true));
+}
+
+#[tokio::test]
+async fn a_build_that_stops_short_leaves_no_earlier_pass_to_publish() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let ann = Ask::new(&app, ANN);
+    let id = finished(&ann, "stopped", json!([{"id": "a", "origin": "manual", "sample": true, "input": "5\n"}])).await;
+    build(&ann, &id).await;
+    let ready = format!("/projects/{id}/readiness");
+    assert_eq!(ann.go("GET", &ready, None).await.1["ready"], json!(true));
+
+    judge.down.store(true, Ordering::SeqCst);
+    let got = build(&ann, &id).await;
+    assert_eq!((got["state"].as_str(), got["message"].as_str()),
+               (Some("failed"), Some("the judge refused the run: the queue is full")));
+    // it got as far as the test's input, which is kept
+    assert_eq!((&got["tests"][0]["input"], &got["tests"][0]["verdict"]), (&json!("5\n"), &Value::Null));
+    assert_eq!(ann.go("GET", &ready, None).await.1["ready"], json!(false));
+}
+
+#[tokio::test]
+async fn scripts_stop_being_run_once_the_tests_have_no_more_room() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let ann = Ask::new(&app, ANN);
+    // three runs of the first come to 48 MB, and the second goes past the 64
+    let script = |id: usize, bytes: usize| json!({"id": format!("t{id}"), "origin": "script", "lang": "python3", "code": format!("{bytes} of 7")});
+    let tests = json!([script(1, 16 << 20), script(2, 16 << 20), script(3, 16 << 20), script(4, (16 << 20) + 1), script(5, 1)]);
+    let id = finished(&ann, "too much", tests).await;
+    let got = build(&ann, &id).await;
+    assert_eq!((got["state"].as_str(), got["message"].as_str()), (Some("failed"), Some("the tests come to more than 64 MB")));
+    assert_eq!(judge.asked.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn uploads_at_the_same_moment_share_the_room_there_is() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "crowded").await;
+    let ann = Ask::new(&app, ANN);
+    let limits = &crate::vocab::labs().files;
+    let png = json!({"name": "a.png", "type": "image/png", "data": B64.encode(vec![7; limits.max_bytes])});
+    let files = format!("/projects/{id}/files");
+    let fit = limits.total_bytes / limits.max_bytes;
+    for _ in 1..fit {
+        assert_eq!(ann.go("POST", &files, Some(png.clone())).await.0, StatusCode::CREATED);
+    }
+    // there is room for one more, and three ask for it
+    let (a, b, c) = tokio::join!(
+        ann.go("POST", &files, Some(png.clone())),
+        ann.go("POST", &files, Some(png.clone())),
+        ann.go("POST", &files, Some(png.clone())),
+    );
+    let mut got = [a.0, b.0, c.0];
+    got.sort();
+    assert_eq!(got, [StatusCode::CREATED, StatusCode::PAYLOAD_TOO_LARGE, StatusCode::PAYLOAD_TOO_LARGE]);
 }
 
 #[tokio::test]
@@ -133,7 +302,7 @@ async fn a_coauthor_writes_the_project_but_only_the_owner_credits_deletes_or_pub
 
     let bob_inside = Ask { internal: true, ..Ask::new(&app, BOB) };
     assert_eq!(bob_inside.go("GET", &format!("{path}/package"), None).await.0, StatusCode::FORBIDDEN);
-    assert_eq!(bob_inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P900"}))).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(bob_inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P900", "at": p["updated"]}))).await.0, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]
@@ -161,15 +330,19 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
 
     // the publishing route is the API's own, not the member's
-    assert_eq!(ann.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await.0, StatusCode::NO_CONTENT);
+    let edition = async || {
+        let saved = ann.go("GET", &path, None).await.1["updated"].clone();
+        Some(json!({"code": "AOJ-P901", "at": saved}))
+    };
+    assert_eq!(ann.go("PUT", &format!("{path}/published"), edition().await).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(inside.go("PUT", &format!("{path}/published"), edition().await).await.0, StatusCode::NO_CONTENT);
     let (_, p) = ann.go("GET", &path, None).await;
     // test.sh files AOJ-P901 as approved and in the problemset
     assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false, "edited": false}));
     // an edit is not public until it is published in its turn
     ann.go("PATCH", &path, Some(json!({"name": "renamed"}))).await;
     assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(true));
-    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P901"}))).await;
+    inside.go("PUT", &format!("{path}/published"), edition().await).await;
     assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(false));
 
     let (status, said) = ann.go("DELETE", &path, None).await;
@@ -186,7 +359,7 @@ async fn a_withdrawn_project_keeps_its_code_and_may_be_deleted() {
     let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
 
     // test.sh files AOJ-P902 as withdrawn by the API
-    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P902"}))).await;
+    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P902", "at": "2100-01-01T00:00:00Z"}))).await;
     let (_, p) = ann.go("GET", &path, None).await;
     assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true, "edited": false}));
     let (_, shelf) = ann.go("GET", "/projects", None).await;
@@ -298,7 +471,7 @@ async fn a_long_file_is_answered_by_its_start_and_downloads_whole() {
     let big = "é".repeat(5000);
     let db = store::connect(&std::env::var("LABS_TEST_DATABASE_URL").unwrap()).await.unwrap();
     let built = store::BuildRow { project_id: id.clone(), test_id: "big".into(), input: big.clone(), ..Default::default() };
-    store::save_build(&db, &built).await.unwrap();
+    store::save_builds(&db, &[built]).await.unwrap();
 
     let path = format!("/projects/{id}/build");
     let row = ann.go("GET", &path, None).await.1["tests"][0].clone();

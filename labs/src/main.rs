@@ -21,7 +21,7 @@ use config::Config;
 #[tokio::main]
 async fn main() {
     let cfg = Config::from_env();
-    let db = store::connect(&cfg.database_url)
+    let db = database(&cfg.database_url)
         .await
         .unwrap_or_else(|e| panic!("labs: the database at DATABASE_URL: {e}"));
     let app = Arc::new(api::App {
@@ -40,9 +40,15 @@ async fn main() {
         .expect("labs serves");
 }
 
+async fn database(url: &str) -> Result<store::Db, sqlx::Error> {
+    let db = store::connect(url).await?;
+    store::end_cut_off(&db).await?;
+    Ok(db)
+}
+
 /// SIGTERM is how Docker stops a container, and as PID 1 nothing else handles it:
 /// without this Docker waits out its timeout and kills Labs. A build cut off here
-/// is marked failed when Labs starts again (store::connect).
+/// is marked failed when Labs starts again (store::end_cut_off).
 async fn stopped() {
     use tokio::signal::unix::{SignalKind, signal};
     let mut term = signal(SignalKind::terminate()).expect("a SIGTERM handler");

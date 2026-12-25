@@ -2,6 +2,7 @@
 //! and keeps what it prints; `submit` judges the reference solution the way a
 //! contestant's would be. Both post, then poll until the judge is done.
 
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -15,10 +16,11 @@ pub struct Judge {
     http: reqwest::Client,
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub struct RunInput {
-    pub id: String,
-    pub input: String,
+/// One run of an execution. What it reads is lent, not copied: it can be megabytes.
+#[derive(Debug, Serialize)]
+pub struct RunInput<'a> {
+    pub id: &'a str,
+    pub input: Cow<'a, str>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -93,11 +95,39 @@ pub struct Execution {
     pub runs: Vec<RunOutput>,
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub struct TestCase {
-    pub id: String,
-    pub input: String,
-    pub answer: String,
+#[derive(Debug, Serialize)]
+pub struct TestCase<'a> {
+    pub id: &'a str,
+    pub input: &'a str,
+    pub answer: &'a str,
+}
+
+/// The program sent with either, and what each of its runs may use.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Program<'a> {
+    language: &'a str,
+    source: &'a str,
+    time_ms: i64,
+    memory_mb: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Execute<'a> {
+    #[serde(flatten)]
+    program: Program<'a>,
+    wall_ms: Option<i64>,
+    output_bytes: usize,
+    runs: &'a [RunInput<'a>],
+}
+
+#[derive(Serialize)]
+struct Submit<'a> {
+    #[serde(flatten)]
+    program: Program<'a>,
+    checker: &'a Value,
+    tests: &'a [TestCase<'a>],
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -130,7 +160,9 @@ struct Accepted {
 #[derive(Debug)]
 pub struct Failed(pub String);
 
-const POLL: Duration = Duration::from_millis(150);
+/// How long the judge is left before it is asked again: a moment at first, as most
+/// programs are done in one, and longer each time.
+const POLL: (Duration, Duration) = (Duration::from_millis(15), Duration::from_millis(200));
 const PATIENCE: Duration = Duration::from_secs(600);
 
 impl Judge {
@@ -144,7 +176,7 @@ impl Judge {
         }
     }
 
-    async fn post(&self, path: &str, body: &Value) -> Result<String, Failed> {
+    async fn post(&self, path: &str, body: &impl Serialize) -> Result<String, Failed> {
         let res = self
             .http
             .post(format!("{}{path}", self.url))
@@ -169,8 +201,10 @@ impl Judge {
     /// Ask for `path` until its status is `done`.
     async fn wait<T: for<'de> Deserialize<'de>>(&self, path: &str, done: impl Fn(&T) -> bool) -> Result<T, Failed> {
         let start = Instant::now();
+        let mut pause = POLL.0;
         loop {
-            tokio::time::sleep(POLL).await;
+            tokio::time::sleep(pause).await;
+            pause = (pause * 3 / 2).min(POLL.1);
             let res = self
                 .http
                 .get(format!("{}{path}", self.url))
@@ -193,16 +227,13 @@ impl Judge {
         }
     }
 
-    pub async fn execute(&self, language: &str, source: &str, room: &Room, runs: Vec<RunInput>) -> Result<Execution, Failed> {
-        let body = serde_json::json!({
-            "language": language,
-            "source": source,
-            "timeMs": room.time_ms,
-            "wallMs": room.wall_ms,
-            "memoryMb": room.memory_mb,
-            "outputBytes": room.output_mb << 20,
-            "runs": runs,
-        });
+    pub async fn execute(&self, language: &str, source: &str, room: &Room, runs: &[RunInput<'_>]) -> Result<Execution, Failed> {
+        let body = Execute {
+            program: Program { language, source, time_ms: room.time_ms, memory_mb: room.memory_mb },
+            wall_ms: room.wall_ms,
+            output_bytes: room.output_mb << 20,
+            runs,
+        };
         let id = self.post("/executions", &body).await?;
         let done = self.wait(&format!("/executions/{id}"), |e: &Execution| e.status == "done").await?;
         match done.broken {
@@ -211,15 +242,8 @@ impl Judge {
         }
     }
 
-    pub async fn submit(&self, language: &str, source: &str, time_ms: i64, memory_mb: i64, checker: &Value, tests: Vec<TestCase>) -> Result<Solution, Failed> {
-        let body = serde_json::json!({
-            "language": language,
-            "source": source,
-            "timeMs": time_ms,
-            "memoryMb": memory_mb,
-            "checker": checker,
-            "tests": tests,
-        });
+    pub async fn submit(&self, language: &str, source: &str, time_ms: i64, memory_mb: i64, checker: &Value, tests: &[TestCase<'_>]) -> Result<Solution, Failed> {
+        let body = Submit { program: Program { language, source, time_ms, memory_mb }, checker, tests };
         let id = self.post("/submissions", &body).await?;
         self.wait(&format!("/submissions/{id}"), |s: &Solution| s.status == "done").await
     }
