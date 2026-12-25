@@ -1,6 +1,8 @@
 """Labs (docs/labs): the labs service keeps projects; the API checks who is
 asking and passes a member's calls on, and asks it for what publishing needs."""
 
+from functools import cache
+
 import httpx
 
 from app.core.config import settings
@@ -13,14 +15,19 @@ OWN = {"package", "published"}
 KEPT = ("content-type", "content-disposition", "cache-control", "content-security-policy", "x-content-type-options")
 
 
+@cache
+def _client() -> httpx.Client:
+    """One for every call: its connections stay open, and starting one takes longer than labs does to answer."""
+    return httpx.Client(base_url=settings.labs_url, timeout=30)
+
+
 def _ask(method: str, path: str, member: int, *, internal: bool = False, **kw) -> httpx.Response:
     headers = {"X-Labs-Key": settings.labs_key, "X-Labs-User": str(member)}
     if internal:
         headers["X-Labs-Internal"] = "1"
     headers.update(kw.pop("headers", {}))
     try:
-        with httpx.Client(base_url=settings.labs_url, timeout=30) as c:
-            return c.request(method, path, headers=headers, **kw)
+        return _client().request(method, path, headers=headers, **kw)
     except httpx.TransportError as e:
         raise Unavailable(DOWN) from e
 

@@ -31,9 +31,11 @@ def fake(monkeypatch):
         monkeypatch.setattr(
             labs.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(service), **kw)
         )
+        labs._client.cache_clear()
         return service
 
-    return install
+    yield install
+    labs._client.cache_clear()
 
 
 def test_a_member_s_call_reaches_labs_as_the_api_vouches_for_it(ann, fake, db):
