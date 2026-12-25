@@ -8,6 +8,7 @@ The crate lives in `judge/`. Its dependencies are `axum`, `tokio`, `serde`,
 | --- | --- |
 | `POST /submissions` `Submit` | 202 `{id, status: "queued"}`. Returns 422 `{detail}` when L1 fails, and 503 `{detail}` when the queue is full |
 | `GET /submissions/{id}` | 200 `Solution`, or 404 `{detail}` |
+| `GET /submissions/{id}/outputs` | 200 `{outputs: string[]}`, all that was kept of what each test printed, for the last 32 solutions; or 404 |
 | `GET /health` | `{status: "ok", queued, workers}` |
 
 JSON fields are camelCase, like `frontend/lib/judge.ts`.
@@ -20,8 +21,10 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   verdict?, message?, failedOn?, ms, memoryKb, cases: [CaseResult]}`.
   `cases` grows while the solution is running. `message` carries the
   compiler's output on CE.
-- `CaseResult = {id, verdict, ms, memoryKb, message?, output?}`. `output` is
-  the first 1 KB of stdout. `message` explains an RE, ending with the first
+- `CaseResult = {id, verdict, ms, memoryKb, message?, output?, outputBytes}`.
+  `output` is the first 1 KB of stdout and `outputBytes` the length of all of
+  it. Up to 1 MB of each output, and 8 MB of a solution's, is kept apart for
+  `/outputs`, so that polling stays small. `message` explains an RE, ending with the first
   1 KB of stderr.
 - The body limit is 80 MB, which leaves room for JSON escaping on top of L1's
   64 MB.

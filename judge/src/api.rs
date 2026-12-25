@@ -10,7 +10,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
-use crate::model::{Execute, Execution, Solution, Submit};
+use crate::model::{Execute, Execution, Outputs, Solution, Submit};
 use crate::store::{Job, Queue, Store, Work, new_id};
 use crate::validate::{validate, validate_execute};
 
@@ -22,6 +22,7 @@ pub struct App {
     pub queue: Arc<Queue>,
     pub solutions: Arc<Store<Solution>>,
     pub executions: Arc<Store<Execution>>,
+    pub outputs: Arc<Store<Outputs>>,
     pub workers: usize,
 }
 
@@ -30,6 +31,7 @@ pub fn router(app: App) -> Router {
         .route("/health", get(health))
         .route("/submissions", post(submit))
         .route("/submissions/{id}", get(fetch))
+        .route("/submissions/{id}/outputs", get(fetch_outputs))
         .route("/executions", post(execute))
         .route("/executions/{id}", get(fetch_execution))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
@@ -79,6 +81,17 @@ fn queue(app: &App, id: String, work: Work, forget: impl FnOnce(&str)) -> Respon
 async fn fetch(State(app): State<App>, Path(id): Path<String>) -> Response {
     match app.solutions.get(&id) {
         Some(s) => Json(s).into_response(),
+        None => detail(StatusCode::NOT_FOUND, "no such submission"),
+    }
+}
+
+/// What the solution printed on each test, for as long as it is among the last few judged.
+async fn fetch_outputs(State(app): State<App>, Path(id): Path<String>) -> Response {
+    match app.outputs.get(&id) {
+        Some(o) => {
+            let texts: Vec<&str> = o.iter().map(|t| &**t).collect();
+            Json(json!({ "outputs": texts })).into_response()
+        }
         None => detail(StatusCode::NOT_FOUND, "no such submission"),
     }
 }

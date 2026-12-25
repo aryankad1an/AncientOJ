@@ -13,8 +13,8 @@ use std::thread;
 use crate::checker::check;
 use crate::lang::{COMPILE_LIMITS, Lang};
 use crate::model::{
-    CaseResult, CheckerKind, Ending, Event, Execute, Execution, RunOutput, Solution, Status, Submit,
-    TestCase, Verdict,
+    CaseResult, CheckerKind, Ending, Event, Execute, Execution, Outputs, RunOutput, Solution, Status,
+    Submit, TestCase, Verdict,
 };
 use crate::sandbox::{self, Cgroups, Exit, Limits, Outcome};
 use crate::store::{Queue, Store, Work};
@@ -23,6 +23,10 @@ use crate::store::{Queue, Store, Work};
 const COMPILE_MESSAGE: usize = 8 * 1024;
 /// How much of a test's stdout and stderr goes back with its verdict.
 const EXCERPT: usize = 1024;
+/// The most of one test's stdout that is kept to be read whole, and of all of a
+/// submission's together.
+const OUTPUT_KEPT: usize = 1 << 20;
+const OUTPUTS_KEPT: usize = 8 << 20;
 /// What an execution keeps of everything its runs print, together.
 const EXECUTION_OUTPUT: u64 = 64 << 20;
 /// A checker runs as its worker's uid plus this, so the solution, running as
@@ -49,6 +53,7 @@ pub struct Pool {
     pub queue: Arc<Queue>,
     pub solutions: Arc<Store<Solution>>,
     pub executions: Arc<Store<Execution>>,
+    pub outputs: Arc<Store<Outputs>>,
     pub cgroups: Arc<Cgroups>,
     pub work: PathBuf,
     pub base_uid: u32,
@@ -74,8 +79,12 @@ pub fn spawn(n: usize, pool: Arc<Pool>) {
                     match &job.work {
                         Work::Submit(sub) => {
                             let store = &pool.solutions;
+                            pool.outputs.insert(id, Outputs::new());
                             let judged = catch_unwind(AssertUnwindSafe(|| {
-                                evaluate(&env, id, sub, &mut |ev| store.update(id, |s| s.apply(ev)))
+                                evaluate(&env, id, sub, &mut |ev| match ev {
+                                    Event::Printed(text) => pool.outputs.update(id, |o| o.push(text)),
+                                    ev => store.update(id, |s| s.apply(ev)),
+                                })
                             }));
                             if judged.is_err() {
                                 store.update(id, |s| {
@@ -151,6 +160,7 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
 
     let argv = sub.language.run(dir);
     let lim = Limits::for_test(sub.time_ms, sub.memory_mb);
+    let mut room = OUTPUTS_KEPT;
     for (id, test) in sub.test_ids().into_iter().zip(&sub.tests) {
         let out = sandbox::run(
             env.cgroups,
@@ -168,6 +178,10 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
                 Compared::Differs
             }),
         })?;
+        let kept = whole_chars(&out.stdout, OUTPUT_KEPT.min(room));
+        room -= kept.len();
+        // told first, so a case that is there has its output there too
+        publish(Event::Printed(String::from_utf8_lossy(kept).into()));
         publish(Event::Case(case));
     }
     Ok(())
@@ -356,6 +370,18 @@ fn excerpt(b: &[u8], n: usize) -> String {
     format!("{}\n…", String::from_utf8_lossy(&b[..cut]))
 }
 
+/// The start of `b`, at most `n` bytes, not ending inside a character.
+fn whole_chars(b: &[u8], n: usize) -> &[u8] {
+    if b.len() <= n {
+        return b;
+    }
+    let mut end = n;
+    while end > 0 && n - end < 3 && b[end] & 0xC0 == 0x80 {
+        end -= 1;
+    }
+    &b[..end]
+}
+
 fn signal_name(s: i32) -> &'static str {
     match s {
         libc::SIGSEGV => "SIGSEGV",
@@ -394,6 +420,7 @@ pub fn classify(
         memory_kb: out.memory_kb,
         message: None,
         output: Some(excerpt(&out.stdout, EXCERPT)),
+        output_bytes: out.stdout.len() as u64,
     };
     let crashed = |c: &mut CaseResult, why: String| {
         c.verdict = Verdict::RE;
@@ -454,6 +481,15 @@ mod tests {
             Ok(if check(&spec, o, b"3") { Compared::Same } else { Compared::Differs })
         })
         .unwrap()
+    }
+
+    #[test]
+    fn a_kept_output_never_ends_inside_a_character() {
+        assert_eq!(whole_chars("aé".as_bytes(), 3), "aé".as_bytes());
+        assert_eq!(whole_chars("aéb".as_bytes(), 2), b"a");
+        assert_eq!(whole_chars("a😀b".as_bytes(), 4), b"a");
+        // what is not text is cut where it is
+        assert_eq!(whole_chars(&[0x80; 9], 6).len(), 3);
     }
 
     #[test]

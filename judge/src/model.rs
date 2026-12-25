@@ -1,6 +1,8 @@
 //! What is sent to the judge and what it answers, in the site's own shapes
 //! (`frontend/lib/judge.ts`).
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::lang::Lang;
@@ -112,6 +114,8 @@ pub struct CaseResult {
     /// the start of what the program printed
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
+    /// how much it printed; past the start, `/submissions/{id}/outputs` has the rest
+    pub output_bytes: u64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -132,11 +136,16 @@ pub struct Solution {
     pub cases: Vec<CaseResult>,
 }
 
+/// What a solution printed on each of its tests, in the order they ran.
+pub type Outputs = Vec<Arc<str>>;
+
 /// What a worker reports while it judges a solution.
 #[derive(Debug)]
 pub enum Event {
     Running,
     CompileError(String),
+    /// what the program printed on the case that follows
+    Printed(Arc<str>),
     Case(CaseResult),
     /// the judge itself failed; the solution is not to blame
     Broken(String),
@@ -234,6 +243,8 @@ impl Solution {
                 self.message = Some(m);
             }
             Event::Case(c) => self.cases.push(c),
+            // kept apart from the verdict, which is asked for many times over
+            Event::Printed(_) => {}
             Event::Broken(m) => {
                 self.broken = true;
                 self.message = Some(m);
@@ -266,6 +277,7 @@ mod tests {
             memory_kb,
             message: None,
             output: None,
+            output_bytes: 0,
         }
     }
 

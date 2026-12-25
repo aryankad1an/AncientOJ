@@ -9,6 +9,10 @@ use judge::sandbox::{Cgroups, lock_shared_dirs};
 use judge::store::{Queue, Store};
 use judge::worker::{self, Pool};
 
+/// How many of the last solutions judged still have their whole outputs: the API
+/// takes them as soon as it sees the verdict, and they can be large.
+const OUTPUTS: usize = 32;
+
 fn main() {
     let cfg = Config::from_env();
 
@@ -36,12 +40,14 @@ fn main() {
     let queue = Arc::new(Queue::new(cfg.queue));
     let solutions = Arc::new(Store::new(cfg.keep));
     let executions = Arc::new(Store::new(cfg.keep));
+    let outputs = Arc::new(Store::new(OUTPUTS.max(cfg.workers)));
     worker::spawn(
         cfg.workers,
         Arc::new(Pool {
             queue: queue.clone(),
             solutions: solutions.clone(),
             executions: executions.clone(),
+            outputs: outputs.clone(),
             cgroups,
             work: cfg.work.clone(),
             base_uid: cfg.runner_uid,
@@ -52,6 +58,7 @@ fn main() {
         queue,
         solutions,
         executions,
+        outputs,
         workers: cfg.workers,
     });
     let rt = tokio::runtime::Runtime::new().expect("a tokio runtime");
