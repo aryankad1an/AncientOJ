@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarButton, ConfirmButton, SectionBar, TextButton, useFilePicker } from "../../ui";
+import { BarButton, ConfirmButton, SectionBar, TextButton, toast, useFilePicker } from "../../ui";
 import {
   attachPictures,
   detachFile,
@@ -31,7 +31,8 @@ export function FilesTab({ project }: { project: Project }) {
     if (!list || list.length === 0 || uploading) return;
     setUploading(true);
     setError(null);
-    const { error: stopped } = await attachPictures(project, Array.from(list));
+    const { saved, error: stopped } = await attachPictures(project, Array.from(list));
+    if (saved.length) toast(saved.join(", "));
     if (stopped) setError(stopped);
     setUploading(false);
   };
@@ -118,7 +119,7 @@ export function FilesTab({ project }: { project: Project }) {
               {uploading ? "uploading…" : "choose files"}
             </BarButton>
             <p className="mono dim plain">
-              {FILES.accept.join(", ")} · up to {kb(FILES.maxBytes)} each
+              {FILES.accept.join(", ")} · photos and screenshots are compressed; a GIF or SVG may be {kb(FILES.maxBytes)}
             </p>
           </div>
         ) : (

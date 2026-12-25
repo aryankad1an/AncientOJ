@@ -3,6 +3,7 @@
 
 import labsJson from "@/data/labs.json";
 import { kb } from "./bytes";
+import { LARGEST, shrink, type Fit } from "./shrink";
 import type { Upload } from "./projects/api";
 
 export type ProjectFile = {
@@ -20,6 +21,9 @@ export type ProjectFile = {
 };
 
 export const FILES = (labsJson as { files: { maxBytes: number; totalBytes: number; types: string[]; accept: string[] } }).files;
+
+/** What a statement's picture is made to fit: twice as wide as the column it is read in, and quick to load. */
+const FIT: Fit = { aim: 200_000, side: 1600 };
 
 /** The picture as a data URL: sent as text, and shown before it is kept. */
 function readDataUrl(file: File): Promise<string> {
@@ -57,12 +61,21 @@ function freeName(wanted: string, taken: string[]): string {
   }
 }
 
-type Read = { file: Upload } | { error: string };
+type Read =
+  | {
+      file: Upload;
+      /** what making it smaller came to, where that was done */
+      saved?: string;
+    }
+  | { error: string };
 
-/** One picture off disk. Everything refusable is refused here. */
-export async function readImage(file: File, taken: string[], room: number): Promise<Read> {
-  if (!FILES.types.includes(file.type))
-    return { error: `${file.name} is ${file.type || "not a picture"} — ${FILES.accept.join(", ")} are the kinds a statement can hold` };
+/** One picture off disk, made smaller if it is a large one. Everything refusable is refused here. */
+export async function readImage(picked: File, taken: string[], room: number): Promise<Read> {
+  if (!FILES.types.includes(picked.type))
+    return { error: `${picked.name} is ${picked.type || "not a picture"} — ${FILES.accept.join(", ")} are the kinds a statement can hold` };
+  if (picked.size > LARGEST)
+    return { error: `${picked.name} is ${kb(picked.size)}, over the ${kb(LARGEST)} that can be made smaller here` };
+  const file = await shrink(picked, FIT);
   if (file.size > FILES.maxBytes)
     return { error: `${file.name} is ${kb(file.size)}, over the ${kb(FILES.maxBytes)} a single picture may be` };
   if (file.size > room)
@@ -73,6 +86,7 @@ export async function readImage(file: File, taken: string[], room: number): Prom
     const { w, h } = await measure(data);
     return {
       file: { name: freeName(file.name, taken), type: file.type, w, h, data },
+      saved: file === picked ? undefined : `${picked.name} compressed from ${kb(picked.size)} to ${kb(file.size)}`,
     };
   } catch {
     return { error: `${file.name} could not be read` };

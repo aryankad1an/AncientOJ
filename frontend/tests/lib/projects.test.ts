@@ -223,7 +223,7 @@ it("places a picture by the name it was kept under, not the one it was sent with
   vi.useRealTimers();
   server(() => json({ id: "f1", name: "tree-2.png", url: "/f1", bytes: 1, w: 0, h: 0 }));
   const got = await attachPictures(stored(), [new File(["x"], "tree.png", { type: "image/png" })]);
-  expect(got).toEqual({ names: ["tree-2.png"] });
+  expect(got).toEqual({ names: ["tree-2.png"], saved: [] });
 });
 
 it("names each picture the statement places once, however often it does", () => {

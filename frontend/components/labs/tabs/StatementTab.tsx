@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Block, MarkdownEditor, SectionBar, TextButton } from "../../ui";
+import { Block, MarkdownEditor, SectionBar, TextButton, toast } from "../../ui";
 import {
   attachPictures,
   figureRef,
@@ -57,7 +57,8 @@ export function StatementTab({ project }: { project: Project }) {
   const pictures = {
     accept: FILES.accept.join(","),
     add: async (picked: File[]) => {
-      const { names, error } = await attachPictures(project, picked);
+      const { names, saved, error } = await attachPictures(project, picked);
+      if (saved.length) toast(saved.join(", "));
       return { refs: names.map(figureRef), error };
     },
   };

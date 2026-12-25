@@ -19,9 +19,12 @@ import { api } from "@/lib/api";
 import { initialsOf, type Profile } from "@/lib/content";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { setMe, useSend } from "@/lib/session";
+import { LARGEST, shrink, type Fit } from "@/lib/shrink";
 
 /** The API's limits, checked here so nobody waits for an upload to be refused. */
 const MAX_AVATAR_BYTES = 512 * 1024;
+/** Shown at 92 pixels, and at three to one on a phone. */
+const AVATAR: Fit = { aim: 80_000, side: 400 };
 const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** Editing your own account. */
@@ -49,12 +52,13 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
   ];
   const blocked = check.state === "empty" || handleProblem(check) !== null || firstName.trim() === "";
 
-  const pick = (f: File | undefined) => {
-    if (!f) return;
-    if (!PICTURES.includes(f.type)) {
-      setBad(`${f.name} is not a PNG, JPEG, GIF or WebP`);
+  const pick = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    if (!PICTURES.includes(chosen.type)) {
+      setBad(`${chosen.name} is not a PNG, JPEG, GIF or WebP`);
       return;
     }
+    const f = chosen.size > LARGEST ? chosen : await shrink(chosen, AVATAR);
     if (f.size > MAX_AVATAR_BYTES) {
       setBad(
         `${f.name} is ${Math.ceil(f.size / 1024)} kB — the limit is ${MAX_AVATAR_BYTES / 1024} kB`,
@@ -65,7 +69,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
     setPicked(f);
     setAvatar(URL.createObjectURL(f));
   };
-  const picker = useFilePicker({ accept: PICTURES.join(","), onFiles: ([f]) => pick(f) });
+  const picker = useFilePicker({ accept: PICTURES.join(","), onFiles: ([f]) => void pick(f) });
 
   const save = () => {
     if (blocked) return;
