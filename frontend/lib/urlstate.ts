@@ -4,13 +4,26 @@
  */
 "use client";
 
-import { useCallback } from "react";
+import { startTransition, useCallback, useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export function useUrlState() {
   const router = useRouter();
   const path = usePathname();
-  const params = useSearchParams();
+  /* what was asked for, until the page for it has come: a switch moves when it
+     is pressed, not when the server has answered */
+  const [params, ask] = useOptimistic<URLSearchParams>(useSearchParams());
+
+  const go = useCallback(
+    (next: URLSearchParams) =>
+      startTransition(() => {
+        ask(next);
+        const q = next.toString();
+        // replace, not push: filtering a list should not fill the back button
+        router.replace(q ? `${path}?${q}` : path, { scroll: false });
+      }),
+    [ask, path, router],
+  );
 
   /** `null` or the default value drops the key, so a clean view has a clean URL. */
   const set = useCallback(
@@ -20,11 +33,9 @@ export function useUrlState() {
         if (v === null || v === "") next.delete(k);
         else next.set(k, v);
       });
-      const q = next.toString();
-      // replace, not push: filtering a list should not fill the back button
-      router.replace(q ? `${path}?${q}` : path, { scroll: false });
+      go(next);
     },
-    [params, path, router],
+    [params, go],
   );
 
   const get = useCallback((key: string, fallback = "") => params.get(key) ?? fallback, [params]);
@@ -41,19 +52,18 @@ export function useUrlState() {
       const next = new URLSearchParams(params.toString());
       next.delete(key);
       values.forEach((v) => next.append(key, v));
+      if (!shallow) return go(next);
       const q = next.toString();
-      const href = q ? `${path}?${q}` : path;
-      if (shallow) window.history.replaceState(null, "", href);
-      else router.replace(href, { scroll: false });
+      window.history.replaceState(null, "", q ? `${path}?${q}` : path);
     },
-    [params, path, router],
+    [params, path, go],
   );
 
   /**
    * Drops every key in one write. Two `set` calls in a handler would each build
    * on the query string as it was rendered, so the second would undo the first.
    */
-  const clear = useCallback(() => router.replace(path, { scroll: false }), [path, router]);
+  const clear = useCallback(() => go(new URLSearchParams()), [go]);
 
   return { get, set, all, setAll, clear };
 }

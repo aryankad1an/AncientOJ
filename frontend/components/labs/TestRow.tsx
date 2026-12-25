@@ -212,47 +212,46 @@ export function TestRow({
         <div className="case__detail" onKeyDown={onKeyDown}>
           <Busy on={building} label={`Running test ${n}`}>
             <div className="tst__pair">
-              {scripted && (
-                <CodeField
-                  label="Test script"
-                  lead={<>{way}{seed}</>}
-                  kind="generator"
-                  slot={`${slot}:${test.id}`}
-                  lang={test.lang}
-                  code={test.code}
-                  onRun={runnable ? onRun : undefined}
-                  actions={run}
-                  onChange={onChange}
-                />
-              )}
-              <div className="tst__col">
+              {/* one column whichever way the input is made: its switch stays where it is, so its fill can move */}
+              <div className="tst__col" data-script={scripted || undefined}>
+                {way}
                 {scripted ? (
-                  <>
-                    <div className="tst__way">
-                      <span className="mono dim">What it prints</span>
-                    </div>
-                    {ran ? (
-                      <Printed by="the script" text={printed} bytes={build!.inputBytes} href={`${files}/input`} stale={stale} />
-                    ) : crash.script ? (
-                      <Crashed who="the script" said={crash.script} stale={stale} />
-                    ) : (
-                      <Pending>Run the test to see the input your script prints.</Pending>
-                    )}
-                  </>
+                  <CodeField
+                    label="Test script"
+                    lead={seed}
+                    kind="generator"
+                    slot={`${slot}:${test.id}`}
+                    lang={test.lang}
+                    code={test.code}
+                    onRun={runnable ? onRun : undefined}
+                    actions={run}
+                    onChange={onChange}
+                  />
                 ) : (
-                  <>
-                    {way}
-                    <TextArea
-                      rows={5}
-                      variant="mono"
-                      aria-label="Test input"
-                      value={test.input}
-                      onChange={(v) => onChange({ input: v })}
-                      placeholder="Type or paste exactly what a solution will read"
-                    />
-                  </>
+                  <TextArea
+                    rows={5}
+                    variant="mono"
+                    aria-label="Test input"
+                    value={test.input}
+                    onChange={(v) => onChange({ input: v })}
+                    placeholder="Type or paste exactly what a solution will read"
+                  />
                 )}
               </div>
+              {scripted && (
+                <div className="tst__col">
+                  <div className="tst__way">
+                    <span className="mono dim">What it prints</span>
+                  </div>
+                  {ran ? (
+                    <Printed by="the script" text={printed} bytes={build!.inputBytes} href={`${files}/input`} stale={stale} />
+                  ) : crash.script ? (
+                    <Crashed who="the script" said={crash.script} stale={stale} />
+                  ) : (
+                    <Pending>Run the test to see the input your script prints.</Pending>
+                  )}
+                </div>
+              )}
               <div className="tst__col">
                 <div className="tst__way">
                   <span className="mono dim">Expected output</span>

@@ -2680,7 +2680,7 @@ button {
 
 .res__err { color: var(--accent); overflow-wrap: anywhere; }
 .res__err button { float: right; color: var(--ink); }
-.res__err a, .res__err button, .sub__counts button { text-decoration: underline; text-underline-offset: 3px; }
+.res__err a, .res__err button { text-decoration: underline; text-underline-offset: 3px; }
 
 /* an indeterminate sweep, since a queue gives no percentage */
 .res__bar {
@@ -2740,8 +2740,6 @@ button {
 }
 .sub__counts { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 .sub__counts strong { color: var(--ink); }
-.sub__counts button { color: var(--ink); min-height: 30px; }
-.sub__counts button:hover { color: var(--accent); }
 
 /* Keep the numeric columns in the same place even when a test has no details. */
 .res__body .case__line, .case__cols {
@@ -5075,8 +5073,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .fnc__acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-left: auto; }
 
 /* a script stands over the file it prints and the answer to it */
-.tst__pair > .fnc { grid-column: 1 / -1; }
-.tst__pair > .fnc .fnc__edit { height: clamp(220px, 34dvh, 360px); }
+.tst__col[data-script] { grid-column: 1 / -1; }
+.tst__col[data-script] .fnc__edit { height: clamp(220px, 34dvh, 360px); }
 
 .fnc__file {
   min-width: 0;
@@ -5460,7 +5458,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   /* what the solution did stays under the output it should have given */
   .tst__report > .tst__col[data-of="solution"] { grid-column: 2; }
   /* the two files start level, even where one column's controls take a second line */
-  .busy > .tst__pair:not(.tst__report) > .tst__col { grid-row: span 2; grid-template-rows: subgrid; row-gap: 10px; }
+  .busy > .tst__pair:not(.tst__report) > .tst__col:not([data-script]) { grid-row: span 2; grid-template-rows: subgrid; row-gap: 10px; }
   .tst__add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tst__add > .addrow + .addrow { border-top: 0; border-left: 1px solid var(--line); }
   .tst__pair .tst__pending { min-height: 119px; }
@@ -5468,6 +5466,16 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (pointer: coarse) {
   :is(.lab-project, .shelf, .lab-start) :is(.seg > button, .seg > a, .txtbtn, .backlink, .bsearch__in) { min-height: 44px; }
 }
+
+/*
+ * A script's column is one row of controls over its editor. The switch belongs
+ * to the column and the rest of the row to the code field, which steps aside
+ * here so that they share it.
+ */
+.tst__col[data-script] { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.tst__col[data-script] > .fnc { display: contents; }
+.tst__col[data-script] .fnc__head { flex: 1 1 auto; }
+.tst__col[data-script] > .fnc > :not(.fnc__head) { flex: 1 0 100%; min-width: 0; }
 
 /* a label and the switch that answers it; the panel's gap does the spacing */
 .tst__way {
@@ -5481,7 +5489,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__seed { display: flex; align-items: center; gap: 10px; }
 .tst__seed > label { display: flex; align-items: center; gap: 8px; }
 /* as tall as the switch it stands beside, and set apart from it */
-.tst__way + .tst__seed { margin-left: 10px; }
+@media (min-width: 780px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
 .tst__seed .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
 @media (pointer: coarse) { .tst__seed .frm__in.frm__in--mono { height: 44px; } }
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { ProjectRow } from "@/components/labs/ProjectList";
+import { TestRow } from "@/components/labs/TestRow";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { MemberPicker } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -93,4 +94,25 @@ it("opens every sample when the tests are opened, and any other test when asked"
   expect(open()).toEqual([true, true, true]);
   // running them is the section's own, so it is on the section's bar
   expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "run all" }));
+});
+
+it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const nothing = () => {};
+  function Row() {
+    const [test, setTest] = useState(newTest({ id: "a", input: "1\n" }));
+    return (
+      <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} failed=""
+        hasSolution open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
+        onRun={nothing} onRemove={nothing} onSolution={nothing} />
+    );
+  }
+  render(<Row />);
+  const script = screen.getByRole("button", { name: "script" });
+  const solution = screen.getByRole("button", { name: "from solution" });
+  await userEvent.click(script);
+  expect(screen.getByRole("textbox", { name: "Test script" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "script" })).toBe(script);
+  expect(script).toHaveAttribute("data-on", "true");
+  expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);
 });

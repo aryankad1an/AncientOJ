@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { startTransition } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useUrlState } from "@/lib/urlstate";
 import { router, visit } from "../navigation";
@@ -8,6 +9,21 @@ const here = () => window.location.pathname + window.location.search;
 describe("useUrlState", () => {
   beforeEach(() => visit("/blog?author=ann&read=b1&read=b2"));
   const state = () => renderHook(() => useUrlState()).result;
+
+  it("says what was asked for while the page for it is on its way", async () => {
+    let arrive = () => {};
+    router.replace.mockImplementationOnce((href) =>
+      startTransition(async () => {
+        await new Promise<void>((done) => (arrive = done));
+        visit(href);
+      }),
+    );
+    const got = state();
+    act(() => got.current.set({ author: "bob" }));
+    expect([got.current.get("author"), here()]).toEqual(["bob", "/blog?author=ann&read=b1&read=b2"]);
+    await act(async () => arrive());
+    expect([got.current.get("author"), here()]).toEqual(["bob", "/blog?author=bob&read=b1&read=b2"]);
+  });
 
   it("reads the address", () => {
     const { current } = state();

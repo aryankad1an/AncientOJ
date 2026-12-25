@@ -156,17 +156,19 @@ function Approval({ problem }: { problem: FullProblem }) {
   const me = useMe();
   const refresh = useRefresh();
   const { busy, send } = useSend();
-  // where the operator put it, until the page catches up
+  // where the operator put it, until the page catches up; put back if that did not go through
   const [approved, setApproved] = useState(problem.approved !== false);
   if (!me?.operator) return null;
   const turn = (on: boolean) =>
     send(async () => {
+      setApproved(on);
       try {
         const got = await api.approveProblem(problem.code, on);
         setApproved(got.approved !== false);
         toast(on ? "Approved: it is in the problemset" : "Back to unreviewed");
         refresh();
       } catch (e) {
+        setApproved(!on);
         toast(e instanceof Error ? e.message : "That did not go through");
         throw e;
       }

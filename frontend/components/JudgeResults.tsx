@@ -2,7 +2,7 @@
 
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useRef, useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, VerdictMark, When } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, ToggleChip, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { type CaseData, type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
@@ -274,9 +274,9 @@ function SubmissionCases({ row, s, profile }: {
               <strong>{ok} of {n} passed</strong>
               {s.failedOn && <span>First failure · {names[s.failedOn - 1]}</span>}
               {ok > 0 && ok < n && (
-                <button type="button" aria-pressed={failedOnly} onClick={() => setFailedOnly(!failedOnly)}>
+                <ToggleChip on={failedOnly} onChange={setFailedOnly}>
                   {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
-                </button>
+                </ToggleChip>
               )}
             </div>
             <Peaks result={s} />
