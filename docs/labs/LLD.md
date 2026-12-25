@@ -167,17 +167,23 @@ only when set, so builds from before them stay good. Stale when it differs from 
 `start(project, tests?)` inserts or resets `runs`, then spawns:
 1. **generate**: script tests grouped by `(lang, code)`, one `execute` per
    group with every test's seed; written tests take their input as typed.
-   A compile error marks the group's tests "the test script does not
+   Each run gets 10 s, of processor time and by the clock, 512 MB, and 16 MB of
+   output. A compile error marks the group's tests "the test script does not
    compile" with the message. The starter script runs like any other. A run that does not exit 0 marks its test with
    how it ended.
 2. **validate**: `validate()` in process; then, if `validator.on`, one
    `execute` of the wrapped validator over the valid tests.
-3. **answer**: one `execute` of the solution, under the project's limits.
+3. **answer**: one `execute` of the solution, under the project's limits
+   and with 16 MB of output.
    Tests answered by the solution take its stdout; others take `expected`.
    Skipped with "no reference solution yet" while the solution is the
    starter.
 4. **judge**: one `submit` of the solution with every test that has an
    answer and the project's `judgedBy`. Verdicts and messages land per test.
+At most four builds run at once, and the rest wait: each holds its tests' files
+in memory. A build always ends, even one that panics. A file with a zero byte
+is refused, as the database's text cannot hold one.
+
 Each step writes rows as results arrive and bumps `done`. More than 64 MB of
 inputs and answers stops the build with "the tests come to more than 64 MB".
 
@@ -186,16 +192,18 @@ inputs and answers stops the build with "the tests come to more than 64 MB".
 `eps`; custom → `{kind: custom, language, source: wrap(checker…)}`.
 
 ### Judge client (`judge.rs`)
-`execute(lang, source, time_ms, memory_mb, runs) -> Execution` and
+`execute(lang, source, room, runs) -> Execution`, where `Room {time_ms,
+wall_ms?, memory_mb, output_mb}` is what each run may use, and
 `submit(…) -> Solution`. POST, then GET every 150 ms, for up to 10 minutes.
 Transport failure is "the judge is not running; try again shortly".
 
 ## judge (`judge/`)
 - `model.rs`: `CheckerKind` gains `Ints`, `Yesno`, `Float`, `Custom`;
   `CheckerSpec { kind, eps: Option<f64>, language: Option<Lang>, source:
-  Option<String> }`. `Execute { language, source, timeMs, memoryMb, runs:
-  [{id, input}] }`. `Execution { id, status, compile: Option<String>, runs:
-  [{id, outcome: ok|tle|mle|re|ole, exit, ms, memoryKb, stdout, stderr}] }`.
+  Option<String> }`. `Execute { language, source, timeMs, memoryMb,
+  wallMs?, outputBytes?, runs: [{id, input}] }`. `Execution { id, status, compile: Option<String>, runs:
+  [{id, outcome: ok|tle|mle|re|ole|skipped, exit, signal?, ms, memoryKb,
+  stdout, stderr}] }`.
 - `validate.rs`: `float` needs `0 < eps < 1`; `custom` needs a language and a
   source of at most 256 KB. `validate_execute`: source at most 256 KB, 1 to
   100 runs, inputs at most 64 MB.
@@ -211,9 +219,11 @@ Transport failure is "the judge is not running; try again shortly".
   1024)`, and the files are removed. Exit 0 is AC, 1 is WA, anything else is
   RE "the checker failed: …".
   An execution compiles once and runs each input with its limits, keeping
-  stdout whole until the execution has kept 64 MB, past which a run is `ole`.
+  stdout whole. A run that prints more than `outputBytes`, or than what is left
+  of the execution's 64 MB, is `ole`. Once the runs that went past a limit have
+  taken a minute between them, the rest are `skipped`.
 - `api.rs`: `POST /executions`, `GET /executions/{id}`. A done execution is
-  removed when read. `Store` becomes generic over what it keeps.
+  removed when read; until then only its status is sent. `Store` becomes generic over what it keeps.
 
 ## api (`backend/`)
 ### Migration (next free number after the submissions work)

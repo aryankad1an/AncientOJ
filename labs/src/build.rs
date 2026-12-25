@@ -6,8 +6,9 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
 
-use crate::judge::{Failed, Judge, RunInput, TestCase};
+use crate::judge::{Execution, Failed, Judge, Room, RunInput, RunOutput, TestCase};
 use crate::model::{Doc, Test};
 use crate::programs::{self, wrap};
 use crate::store::{self, BuildRow, Db};
@@ -15,9 +16,13 @@ use crate::vocab::is_starter;
 
 /// The most a project's tests may come to, inputs and answers together.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// Limits for the setter's helper programs: generous, since they are not judged.
-const HELPER_MS: i64 = 10_000;
-const HELPER_MB: i64 = 1024;
+/// The most one test's file may be, whether a script prints it or the solution.
+const FILE_MB: usize = 16;
+/// What a test script may use; its ten seconds are by the clock too, so one that
+/// only waits is stopped as soon.
+const SCRIPT: Room = Room { time_ms: 10_000, wall_ms: Some(10_000), memory_mb: 512, output_mb: FILE_MB };
+/// Builds that run at once; each holds its tests' files in memory, so the rest wait.
+static BUILDING: Semaphore = Semaphore::const_new(4);
 
 /// What decides a test's build: if any of it changes, the build is stale.
 pub fn fingerprint(doc: &Doc, t: &Test) -> String {
@@ -105,8 +110,19 @@ impl From<Failed> for Stop {
 /// Runs a build to the end, in the background, and marks how it ended.
 pub fn spawn(db: Db, judge: Judge, project: String, doc: Doc, only: Vec<String>) {
     tokio::spawn(async move {
-        let ended = run(&db, &judge, &project, &doc, &only).await;
-        let failed = ended.err().map(|Stop(m)| m);
+        let _turn = BUILDING.acquire().await;
+        let work = {
+            let (db, project) = (db.clone(), project.clone());
+            tokio::spawn(async move { run(&db, &judge, &project, &doc, &only).await })
+        };
+        // even one that panics is marked as ended, or the project could never be built again
+        let failed = match work.await {
+            Ok(ended) => ended.err().map(|Stop(m)| m.replace('\0', "")),
+            Err(e) => {
+                eprintln!("labs: the build of {project} broke off: {e}");
+                Some("the build broke off; run the tests again".into())
+            }
+        };
         if let Err(e) = store::finish_run(&db, &project, failed.as_deref()).await {
             eprintln!("labs: could not finish the build of {project}: {e}");
         }
@@ -172,6 +188,24 @@ async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) 
     save_all(db, &rows).await
 }
 
+/// What a program printed for a test, or why there is no file of it, in words
+/// that go after the program's name.
+fn printed<'a>(o: &'a RunOutput, ex: &Execution, room: &Room) -> Result<&'a str, String> {
+    if o.clean() {
+        // text in the database holds every character but this one
+        return if o.stdout.contains('\0') {
+            Err("printed a zero byte (\\0), which a test cannot hold".into())
+        } else {
+            Ok(&o.stdout)
+        };
+    }
+    let kept: usize = ex.runs.iter().map(|r| r.stdout.len()).sum();
+    if o.outcome == "ole" && kept + (room.output_mb << 20) > MAX_BYTES {
+        return Err("printed more than there is room for: the tests may come to 64 MB".into());
+    }
+    Err(o.ending(room))
+}
+
 fn invalid(r: &mut BuildRow, fault: String) {
     r.valid = Some(false);
     r.fault = Some(fault);
@@ -207,7 +241,7 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
             })
             .collect();
         let source = wrap("generator", &lang, &code, &[]);
-        let ex = judge.execute(&lang, &source, HELPER_MS, HELPER_MB, runs).await?;
+        let ex = judge.execute(&lang, &source, &SCRIPT, runs).await?;
         for &i in &at {
             let r = &mut rows[i];
             if let Some(why) = &ex.compile {
@@ -215,8 +249,10 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
                 continue;
             }
             match ex.runs.iter().find(|o| o.id == r.test_id) {
-                Some(o) if o.clean() => r.input = o.stdout.clone(),
-                Some(o) => invalid(r, format!("the test script {}", o.ending())),
+                Some(o) => match printed(o, &ex, &SCRIPT) {
+                    Ok(text) => r.input = text.to_string(),
+                    Err(why) => invalid(r, format!("the test script {why}")),
+                },
                 None => invalid(r, "the judge did not run the test script".into()),
             }
         }
@@ -254,11 +290,10 @@ async fn answer(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test
         })
         .collect();
     let s = &doc.solution;
-    let ex = judge
-        .execute(&s.lang, &s.code, doc.meta.time_ms, doc.meta.memory_mb, runs)
-        .await?;
-    if let Some(why) = ex.compile {
-        return Err(Stop(format!("the reference solution does not compile: {}", clip(&why, 2000))));
+    let room = Room { time_ms: doc.meta.time_ms, wall_ms: None, memory_mb: doc.meta.memory_mb, output_mb: FILE_MB };
+    let ex = judge.execute(&s.lang, &s.code, &room, runs).await?;
+    if let Some(why) = &ex.compile {
+        return Err(Stop(format!("the reference solution does not compile: {}", clip(why, 2000))));
     }
     for &i in &valid {
         let (t, r) = (tests[i], &mut rows[i]);
@@ -269,12 +304,14 @@ async fn answer(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test
         }
         if !t.from_solution() {
             r.answer = Some(t.expected.clone());
-            r.output = ran.map(|o| o.stdout.clone());
+            r.output = ran.map(|o| o.stdout.replace('\0', ""));
             continue;
         }
         match ran {
-            Some(o) if o.clean() => r.answer = Some(o.stdout.clone()),
-            Some(o) => r.message = Some(format!("the reference solution {}", o.ending())),
+            Some(o) => match printed(o, &ex, &room) {
+                Ok(text) => r.answer = Some(text.to_string()),
+                Err(why) => r.message = Some(format!("the reference solution {why}")),
+            },
             None => r.message = Some("the judge did not run the reference solution".into()),
         }
     }
@@ -304,7 +341,7 @@ async fn grade(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [Bui
         .submit(&s.lang, &s.code, doc.meta.time_ms, doc.meta.memory_mb, &judged_by(doc), tests)
         .await?;
     if got.broken || got.verdict.as_deref() == Some("CE") {
-        let why = got.message.unwrap_or_else(|| "the judge failed".into());
+        let why = got.message.map(|m| m.replace('\0', "")).unwrap_or_else(|| "the judge failed".into());
         return Err(Stop(why));
     }
     let by_id: HashMap<&str, _> = got.cases.iter().map(|c| (c.id.as_str(), c)).collect();
@@ -337,6 +374,28 @@ mod tests {
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);
+    }
+
+    #[test]
+    fn what_a_program_printed_is_a_file_only_where_it_can_be_kept() {
+        let ran = |outcome: &str, stdout: &str| RunOutput {
+            id: "t".into(),
+            outcome: outcome.into(),
+            exit: Some(0),
+            signal: None,
+            ms: 1,
+            memory_kb: 1,
+            stdout: stdout.into(),
+            stderr: String::new(),
+        };
+        let ex = |runs| Execution { status: "done".into(), compile: None, broken: None, runs };
+        assert_eq!(printed(&ran("ok", "1 2\n"), &ex(vec![]), &SCRIPT), Ok("1 2\n"));
+        assert!(printed(&ran("ok", "1\0"), &ex(vec![]), &SCRIPT).unwrap_err().contains("zero byte"));
+        let over = ran("ole", "");
+        assert_eq!(printed(&over, &ex(vec![]), &SCRIPT).unwrap_err(), "printed more than 16 MB");
+        // the tests before it left less room than one file may take
+        let full = ex(vec![ran("ok", &"7".repeat(49 << 20))]);
+        assert!(printed(&over, &full, &SCRIPT).unwrap_err().contains("64 MB"));
     }
 
     #[test]

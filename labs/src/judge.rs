@@ -25,13 +25,29 @@ pub struct RunInput {
 #[serde(rename_all = "camelCase")]
 pub struct RunOutput {
     pub id: String,
-    /// `ok`, `tle`, `mle`, `re` or `ole`
+    /// `ok`, `tle`, `mle`, `re`, `ole` or `skipped`
     pub outcome: String,
     pub exit: Option<i32>,
+    pub signal: Option<String>,
     pub ms: u64,
     pub memory_kb: u64,
     pub stdout: String,
     pub stderr: String,
+}
+
+/// What each run of an execution may use.
+#[derive(Clone, Copy, Debug)]
+pub struct Room {
+    pub time_ms: i64,
+    /// by the clock, where that is not the judge's to say
+    pub wall_ms: Option<i64>,
+    pub memory_mb: i64,
+    pub output_mb: usize,
+}
+
+/// `10 s`, or `1500 ms` where it is no whole number of seconds.
+fn span(ms: i64) -> String {
+    if ms % 1000 == 0 { format!("{} s", ms / 1000) } else { format!("{ms} ms") }
 }
 
 impl RunOutput {
@@ -41,21 +57,26 @@ impl RunOutput {
     }
 
     /// How a run that was not clean ended, in a line a setter reads.
-    pub fn ending(&self) -> String {
+    /// The first line is enough by itself; what the program said is under it.
+    pub fn ending(&self, room: &Room) -> String {
         let said = self.stderr.trim();
-        let said = if said.is_empty() {
-            String::new()
-        } else {
-            let tail: String = said.chars().take(300).collect();
-            format!(": {tail}")
+        // Python says what went wrong last, and the others first
+        let line = if said.starts_with("Traceback") { said.lines().last() } else { said.lines().next() };
+        let line: String = line.unwrap_or("").trim().chars().take(200).collect();
+        let said = match said.lines().count() {
+            0 => String::new(),
+            1 => format!(": {line}"),
+            _ => format!(": {line}\n{said}"),
         };
         match self.outcome.as_str() {
-            "tle" => format!("ran past the time limit ({} ms)", self.ms),
-            "mle" => format!("ran past the memory limit ({} kB)", self.memory_kb),
-            "ole" => "printed more than the build may keep".to_string(),
-            _ => match self.exit {
-                Some(code) => format!("exited with code {code}{said}"),
-                None => format!("was killed{said}"),
+            "tle" => format!("ran past its time limit of {}", span(room.time_ms)),
+            "mle" => format!("went over its memory limit of {} MB", room.memory_mb),
+            "ole" => format!("printed more than {} MB", room.output_mb),
+            "skipped" => "was not run, as it had already gone past its limits on other tests".to_string(),
+            _ => match (self.exit, &self.signal) {
+                (Some(code), _) => format!("exited with code {code}{said}"),
+                (None, Some(signal)) => format!("crashed with {signal}{said}"),
+                (None, None) => format!("was killed{said}"),
             },
         }
     }
@@ -172,12 +193,14 @@ impl Judge {
         }
     }
 
-    pub async fn execute(&self, language: &str, source: &str, time_ms: i64, memory_mb: i64, runs: Vec<RunInput>) -> Result<Execution, Failed> {
+    pub async fn execute(&self, language: &str, source: &str, room: &Room, runs: Vec<RunInput>) -> Result<Execution, Failed> {
         let body = serde_json::json!({
             "language": language,
             "source": source,
-            "timeMs": time_ms,
-            "memoryMb": memory_mb,
+            "timeMs": room.time_ms,
+            "wallMs": room.wall_ms,
+            "memoryMb": room.memory_mb,
+            "outputBytes": room.output_mb << 20,
             "runs": runs,
         });
         let id = self.post("/executions", &body).await?;
@@ -211,6 +234,7 @@ mod tests {
             id: "t".into(),
             outcome: outcome.into(),
             exit,
+            signal: exit.is_none().then(|| "SIGSEGV".into()),
             ms: 1000,
             memory_kb: 2048,
             stdout: String::new(),
@@ -222,8 +246,18 @@ mod tests {
     fn a_run_that_was_not_clean_says_how_it_ended() {
         assert!(run("ok", Some(0), "").clean());
         assert!(!run("ok", Some(1), "").clean());
-        assert_eq!(run("tle", None, "").ending(), "ran past the time limit (1000 ms)");
-        assert_eq!(run("re", Some(3), " boom \n").ending(), "exited with code 3: boom");
-        assert_eq!(run("re", None, "").ending(), "was killed");
+        let room = Room { time_ms: 10_000, wall_ms: None, memory_mb: 512, output_mb: 16 };
+        let said = |r: RunOutput| r.ending(&room);
+        assert_eq!(said(run("tle", None, "")), "ran past its time limit of 10 s");
+        assert_eq!(run("tle", None, "").ending(&Room { time_ms: 1500, ..room }), "ran past its time limit of 1500 ms");
+        assert_eq!(said(run("mle", None, "")), "went over its memory limit of 512 MB");
+        assert_eq!(said(run("ole", None, "")), "printed more than 16 MB");
+        assert_eq!(said(run("ok", Some(3), " boom \n")), "exited with code 3: boom");
+        assert_eq!(said(run("re", None, "")), "crashed with SIGSEGV");
+        // the line that says why comes first, whichever end the language puts it at
+        let python = "Traceback (most recent call last):\n  File \"main.py\"\nValueError: no such size";
+        assert_eq!(said(run("ok", Some(1), python)), format!("exited with code 1: ValueError: no such size\n{python}"));
+        let cpp = "terminate called\n  what(): bad";
+        assert_eq!(said(run("ok", Some(1), cpp)), format!("exited with code 1: terminate called\n{cpp}"));
     }
 }
