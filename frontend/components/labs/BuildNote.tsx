@@ -1,7 +1,7 @@
 "use client";
 
 import { TextButton } from "../ui";
-import { useBuild, type Build } from "@/lib/projects";
+import { solutionStopped, useBuild, type Build } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
 /** What each step of a build is doing, as the strip says it. */
@@ -18,7 +18,8 @@ export const buildStep = (build: Build) =>
 /**
  * Where the project's build stands, under the bar of the section that started
  * it: why it stopped, or, with `tally`, what it is doing and how the solution
- * did. In the list of tests, a build of one test says so on that test.
+ * did. In the list of tests, a build of one test says so on that test, and a
+ * solution that does not compile on every test.
  */
 export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }) {
   const { build, error, running, only } = useBuild(id);
@@ -40,6 +41,8 @@ export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }
         </span>
       </div>
     );
+  // the tests say it themselves, where the solution's output would be
+  if (build.state === "failed" && !tally && solutionStopped(build.message ?? "")) return null;
   if (build.state === "failed")
     return (
       <div className="strip">

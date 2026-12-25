@@ -209,7 +209,8 @@ it("folds the section list and leaves it folded for the next visit", async () =>
   expect(screen.getByRole("button", { name: "Hide the section list" })).toBeVisible();
 });
 
-it("keeps a compiler's report to one line in the row and gives the rest in the open test", async () => {
+it("keeps a script's crash to one line in the row, and gives the rest where its output would be", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const report = "the test script does not compile: main.cpp:3:5: error\n    3 | int main(\n      |     ^~~~";
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null,
@@ -218,12 +219,54 @@ it("keeps a compiler's report to one line in the row and gives the rest in the o
       valid: false, fault: report, verdict: null, message: null, ms: 0, memoryKb: 0,
     }],
   });
-  render(<TestsTab project={draft()} />);
+  const tests = [newTest({ id: "a", input: "3" }), newTest({ id: "b", origin: "script", code: "int main(" })];
+  render(<TestsTab project={{ ...draft(), tests, solution: { ...draft().solution, code: "print(1)" } }} />);
   const row = await screen.findByRole("button", { name: "Expand test 2" });
   await waitFor(() => expect(row).toHaveTextContent("main.cpp:3:5: error"));
   expect(row).not.toHaveTextContent("int main(");
   await userEvent.click(row);
-  expect(screen.getByLabelText("Run report").textContent).toBe(report);
+  expect(within(screen.getByRole("group", { name: "why the script stopped" })).getByText(/int main\(/).textContent).toBe(report);
+  expect(screen.getByText(/Your solution was not run/)).toBeVisible();
+  expect(screen.queryByLabelText("Run report")).toBeNull();
+});
+
+it("says why the solution stopped where its output would be, or under the output typed for it", async () => {
+  const tests = [
+    newTest({ id: "a", sample: true, input: "3" }),
+    newTest({ id: "b", sample: true, input: "4", answer: "custom", expected: "16" }),
+    newTest({ id: "c", sample: true, input: "5" }),
+  ];
+  const crash = "the reference solution crashed with SIGSEGV";
+  const read = vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 3, of: 3, step: "", message: null,
+    tests: [
+      { ...madeOf("a", ""), answer: null, output: null, verdict: null, message: crash },
+      { ...madeOf("b", "16"), output: "", verdict: "TLE" },
+      // edited since: the reason stays while it is being put right
+      { ...madeOf("c", ""), answer: null, output: null, verdict: null, message: crash, stale: true },
+    ],
+  });
+  const project = { ...draft(), tests, solution: { ...draft().solution, code: "print(1)" } };
+  const first = render(<TestsTab project={project} />);
+  const panes = () => screen.getAllByRole("group", { name: "why your solution stopped" });
+  await waitFor(() => expect(panes()).toHaveLength(2));
+  expect(panes()[0]).toHaveTextContent(crash);
+  expect(panes()[1]).toHaveTextContent("The reference solution got time limit exceeded.");
+  expect(screen.getAllByLabelText("Expected output")[0]).toHaveValue("16");
+  expect(screen.getByRole("group", { name: "from the last run" })).toHaveTextContent(crash);
+  expect(screen.queryByLabelText("Run report")).toBeNull();
+  first.unmount();
+
+  // one that does not compile is why no test has a result
+  resetBuilds();
+  read.mockResolvedValue({
+    state: "failed", done: 0, of: 3, step: "", tests: [],
+    message: "the reference solution does not compile: main.cpp:1:5: error",
+  });
+  render(<TestsTab project={project} />);
+  await waitFor(() => expect(panes()).toHaveLength(3));
+  expect(screen.getAllByText(/main.cpp:1:5: error/, { selector: "pre" })).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Collapse test 1" })).toHaveTextContent("solution does not compile");
 });
 
 const madeOf = (id: string, answer: string): TestBuild => ({

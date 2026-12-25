@@ -2157,6 +2157,8 @@ button {
   text-indent: calc(var(--digits, 1) * -1ch - 1.5ch);
 }
 .cpane[data-cut] .cpane__ln::before { text-indent: 0; }
+.cpane[data-error] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.cpane[data-error] .cpane__body { color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cpane__cut { margin: 0; padding: 6px 12px; border-top: 1px dashed var(--line-2); font-size: 11px; }
 
 /* Line numbers in a sample: counted, not written, so they are never copied or
@@ -5455,6 +5457,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (min-width: 780px) {
   .tst__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tst__pair > .tst__col:only-child { grid-column: 1 / -1; }
+  /* what the solution did stays under the output it should have given */
+  .tst__report > .tst__col[data-of="solution"] { grid-column: 2; }
   /* the two files start level, even where one column's controls take a second line */
   .busy > .tst__pair:not(.tst__report) > .tst__col { grid-row: span 2; grid-template-rows: subgrid; row-gap: 10px; }
   .tst__add { grid-template-columns: repeat(2, minmax(0, 1fr)); }

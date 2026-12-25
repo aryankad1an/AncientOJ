@@ -97,6 +97,25 @@ export const whyFailed = (t: Test, b: TestBuild): string =>
         ? `The reference solution got ${verdictLabel(b.verdict as VerdictCode).toLowerCase()}.`
         : "The test has no result.";
 
+/** Is it the reference solution that stopped a whole build, by not compiling? */
+export const solutionStopped = (said: string) => said.startsWith("the reference solution");
+
+/**
+ * What went wrong with a test, by where it shows: in place of what the script
+ * would have printed, in place of what the solution would have, or, where it is
+ * neither's crash, under them. `stopped` is why the build ended before it had a
+ * result. A crash is told until the next run, a verdict only while it stands.
+ */
+export function failureOf(t: Test, b: TestBuild | undefined, stopped: string): { script?: string; solution?: string; rest?: string } {
+  if (stopped) return { [solutionStopped(stopped) ? "solution" : "rest"]: stopped.trim() };
+  if (!b) return {};
+  const said = (b.fault || b.message || "").trim();
+  if (b.fault && t.origin === "script" && /\bscript\b/.test(b.fault)) return { script: said };
+  if (!b.fault && b.verdict !== "AC" && b.verdict !== "WA" && (said || b.verdict) && !said.startsWith("the checker"))
+    return { solution: said || whyFailed(t, b) };
+  return testState(b) === "failed" ? { rest: said } : {};
+}
+
 /**
  * What went wrong in a build that has just ended, in a line, or nothing if
  * nothing did. `only` names the tests it was for, where it was not for all.

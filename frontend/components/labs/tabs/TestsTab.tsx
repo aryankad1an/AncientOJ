@@ -5,7 +5,7 @@ import { AddRow, BarButton, SectionBar, Segmented, TextButton } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
-import { openTests, patchProject, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
+import { openTests, patchProject, solutionStopped, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
 const FILTERS = ["all", "samples", "failed", "not run"] as const;
@@ -22,6 +22,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   const hasSolution = !isStarter("solution", solution.code);
   const { build, tests: built, running, only, error } = useBuild(project.id);
   const { set: go } = useUrlState();
+  /* a solution that does not compile stops a run of them all, and is why each has no result */
+  const stop = error || (build.state === "failed" && build.message) || "";
+  const stopped = (t: Test) =>
+    (only ? only.includes(t.id) : solutionStopped(stop) && !built[t.id]?.verdict && !built[t.id]?.fault &&
+      !!(t.origin === "script" ? t.code : t.input).trim()) ? stop : "";
   const of = (state: ReturnType<typeof testState>) => tests.filter((t) => testState(built[t.id]) === state);
   const passed = of("passed").length;
   const groups: Record<Filter, Test[]> = {
@@ -180,7 +185,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 build={built[t.id]}
                 building={running && (!only || only.includes(t.id))}
                 locked={running}
-                failed={only?.includes(t.id) ? error || (build.state === "failed" && build.message) || "" : ""}
+                failed={stopped(t)}
                 hasSolution={hasSolution}
                 open={open.has(t.id)}
                 onToggle={() => toggle(t.id)}

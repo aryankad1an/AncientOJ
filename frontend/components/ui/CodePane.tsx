@@ -10,7 +10,7 @@ import { useCopy } from "@/lib/clipboard";
  * nor a selection takes them along. A test's file goes in a `DataPane`, which
  * cuts a long one short.
  */
-export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false }: {
+export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, error = false }: {
   label: string;
   text: string;
   /** what the copy button takes, where that is not what is shown; `null` for no button */
@@ -23,12 +23,14 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   numbered?: boolean;
   /** the wheel goes past it until it is clicked into, where many of them stand in a page */
   inPage?: boolean;
+  /** what went wrong, standing where the text would have been */
+  error?: boolean;
 }) {
   const { done, copy: onCopy } = useCopy(copy ?? "");
   const save = { className: "cpane__save", title: `download ${label}`, "aria-label": `download ${label}` };
 
   return (
-    <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined}>
+    <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined} data-error={error || undefined}>
       <div className="cpane__head mono dim">
         <span>{label}</span>
         {copy && (

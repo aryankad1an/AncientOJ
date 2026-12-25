@@ -5,6 +5,7 @@ import { firstLine } from "@/lib/firstline";
 import {
   BarButton,
   Busy,
+  CodePane,
   ConfirmButton,
   DataPane,
   Disclosure,
@@ -21,7 +22,7 @@ import { CodeField } from "./CodeField";
 import { isStarter, originLabel, randomSeed, seedOf, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
 import { JUDGE, languageById, verdictLabel, type VerdictCode } from "@/lib/content";
-import { testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
+import { failureOf, testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
 
 const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
@@ -62,7 +63,7 @@ export function TestRow({
   building: boolean;
   /** any build is running, so another cannot start */
   locked: boolean;
-  /** why the last build stopped, when it was of this test alone */
+  /** why the last build stopped before this test had a result, where it did */
   failed: string;
   /** false when no reference solution has been written yet */
   hasSolution: boolean;
@@ -88,6 +89,7 @@ export function TestRow({
   const empty = !(scripted ? test.code : test.input).trim();
   const stale = !!build?.stale;
   const tooLong = tooLongForSample(test, build);
+  const crash = failureOf(test, build, failed);
   const runnable = !locked && !empty;
 
   /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
@@ -231,6 +233,8 @@ export function TestRow({
                     </div>
                     {ran ? (
                       <Printed by="the script" text={printed} bytes={build!.inputBytes} href={`${files}/input`} stale={stale} />
+                    ) : crash.script ? (
+                      <Crashed who="the script" said={crash.script} stale={stale} />
                     ) : (
                       <Pending>Run the test to see the input your script prints.</Pending>
                     )}
@@ -269,6 +273,8 @@ export function TestRow({
                     onChange={(v) => onChange({ expected: v })}
                     placeholder="Type or paste the right answer to this input"
                   />
+                ) : crash.solution ? (
+                  <Crashed who="your solution" said={crash.solution} stale={stale} />
                 ) : answer !== null ? (
                   <Printed
                     by="your solution"
@@ -279,9 +285,11 @@ export function TestRow({
                   />
                 ) : hasSolution ? (
                   <Pending>
-                    {testState(build) === "failed"
-                      ? "The last run gave no answer. The reason is below."
-                      : "Run the test and your reference solution fills this in."}
+                    {crash.script
+                      ? "Your solution was not run, as the script gave it no input."
+                      : testState(build) === "failed"
+                        ? "The last run gave no answer. The reason is below."
+                        : "Run the test and your reference solution fills this in."}
                   </Pending>
                 ) : (
                   <Pending>
@@ -291,7 +299,7 @@ export function TestRow({
                 )}
               </div>
             </div>
-            <Report test={test} build={build} failed={failed} files={files} />
+            <Report test={test} build={build} failed={failed} files={files} stale={stale} />
           </Busy>
           {test.sample && (
             <label className="tst__field">
@@ -340,26 +348,51 @@ const Pending = ({ children }: { children: ReactNode }) => (
   <p className="mono dim plain tst__pending">{children}</p>
 );
 
-/** Why a test did not pass, in full, beside what the solution printed where that is the reason. */
-function Report({ test, build, failed, files }: { test: Test; build: TestBuild | undefined; failed: string; files: string }) {
-  if (!failed && testState(build) !== "failed") return null;
-  const said = (failed || build?.fault || build?.message || "").trim();
-  const wrong = !failed && build?.verdict === "WA";
-  const why = failed ? "" : whyFailed(test, build!);
-  const output = wrong && test.answer === "custom" ? build!.output : null;
+/** Why a program printed nothing to show, where what it printed would be. */
+function Crashed({ who, said, stale }: { who: string; said: string; stale: boolean }) {
   return (
-    <div className="tst__pair tst__report" role="status">
-      <div className="tst__col">
-        {why && <p className="tst__why">{why}</p>}
-        {said && (
-          <pre className="mono acc strip__pre" aria-label="Run report">
-            {said}
-          </pre>
-        )}
-      </div>
-      {output !== null && (
-        <div className="tst__col">
-          <Printed by="your solution instead" text={output} bytes={build!.outputBytes} href={`${files}/output`} />
+    <div className="tst__shown" role="status" data-old={stale || undefined}>
+      <CodePane label={stale ? "from the last run" : `why ${who} stopped`} text={said} error inPage />
+    </div>
+  );
+}
+
+/**
+ * Why a test did not pass, where that does not stand in place of a file: under
+ * the two, with what the solution did under the output that was typed for it.
+ */
+function Report({ test, build, failed, files, stale }: {
+  test: Test;
+  build: TestBuild | undefined;
+  failed: string;
+  files: string;
+  stale: boolean;
+}) {
+  const { solution, rest } = failureOf(test, build, failed);
+  const typed = test.answer === "custom";
+  const crash = typed ? solution : undefined;
+  if (rest === undefined && !crash) return null;
+  const why = rest !== undefined && !failed ? whyFailed(test, build!) : "";
+  const output = why && typed && build!.verdict === "WA" ? build!.output : null;
+  return (
+    <div className="tst__pair tst__report">
+      {(why || rest) && (
+        <div className="tst__col" role="status">
+          {why && <p className="tst__why">{why}</p>}
+          {rest && (
+            <pre className="mono acc strip__pre" aria-label="Run report">
+              {rest}
+            </pre>
+          )}
+        </div>
+      )}
+      {(crash || output !== null) && (
+        <div className="tst__col" data-of="solution">
+          {crash ? (
+            <Crashed who="your solution" said={crash} stale={stale} />
+          ) : (
+            <Printed by="your solution instead" text={output!} bytes={build!.outputBytes} href={`${files}/output`} />
+          )}
         </div>
       )}
     </div>

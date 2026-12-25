@@ -164,7 +164,7 @@ async fn run(db: &Db, judge: &Judge, project: &str, doc: &Doc, only: &[String]) 
         return Err(Stop("the tests come to more than 64 MB".into()));
     }
 
-    check(&mut rows);
+    check(&tests, &mut rows);
     save_all(db, &rows).await?;
 
     if is_starter("solution", &doc.solution.code) {
@@ -264,10 +264,11 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
 
 /// Step 2: a test is one when it has a file. Reading the file against the
 /// input format is off for now, with the Input validation section.
-fn check(rows: &mut [BuildRow]) {
-    for r in rows.iter_mut().filter(|r| r.valid != Some(false)) {
+fn check(tests: &[&Test], rows: &mut [BuildRow]) {
+    for (t, r) in tests.iter().zip(rows).filter(|(_, r)| r.valid != Some(false)) {
         if r.input.trim().is_empty() {
-            invalid(r, "the test has no input".into());
+            let why = if t.scripted() { "the test script printed nothing" } else { "the test has no input" };
+            invalid(r, why.into());
         } else {
             r.valid = Some(true);
         }
@@ -305,6 +306,8 @@ async fn answer(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test
         if !t.from_solution() {
             r.answer = Some(t.expected.clone());
             r.output = ran.map(|o| o.stdout.replace('\0', ""));
+            // told in place of the judge's shorter word for it, if the judge has it stop there too
+            r.message = ran.and_then(|o| printed(o, &ex, &room).err()).map(|why| format!("the reference solution {why}"));
             continue;
         }
         match ran {
@@ -348,7 +351,10 @@ async fn grade(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [Bui
     for r in rows.iter_mut() {
         if let Some(c) = by_id.get(r.test_id.as_str()) {
             r.verdict = Some(c.verdict.clone());
-            r.message = c.message.clone();
+            let judged = matches!(c.verdict.as_str(), "AC" | "WA") || r.message.is_none();
+            if judged || c.message.as_deref().is_some_and(|m| m.starts_with("the checker")) {
+                r.message = c.message.clone();
+            }
             r.ms = c.ms as i32;
             r.memory_kb = c.memory_kb as i32;
         }
