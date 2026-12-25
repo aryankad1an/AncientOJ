@@ -1,16 +1,32 @@
 /** A project's build: what the judge made of its tests, asked again while one runs. */
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ApiError, reason } from "../api";
 import { labs, type Build, type TestBuild } from "./api";
-import { flush } from "./store";
+import type { Project } from "./model";
+import { flush, savedProject, useTyped } from "./store";
 
 /** How often a running build is asked about. */
 export const POLL_EVERY = 600;
 
-/** `only` names the tests the last build was asked for; null is all of them. */
-type Held = { build: Build | null; error: string; only: string[] | null };
+/** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it. */
+const termsOf = (p: Project, id: string) => {
+  const t = p.tests.find((x) => x.id === id);
+  const { checker: c, solution: s, meta } = p;
+  return t && [
+    t.origin, t.input, t.answer, t.expected, t.lang, t.code, t.seed,
+    s.lang, s.code, c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
+  ];
+};
+type Terms = NonNullable<ReturnType<typeof termsOf>>;
+const same = (a: Terms, b: Terms) => a.every((x, i) => x === b[i]);
+
+/**
+ * `only` names the tests the last build was asked for; null is all of them.
+ * `terms` is what each test was built from, so an edit shows before it is saved.
+ */
+type Held = { build: Build | null; error: string; only: string[] | null; terms: ReadonlyMap<string, Terms> };
 
 const IDLE: Build = { state: "idle", step: "", done: 0, of: 0, message: null, tests: [] };
 const held = new Map<string, Held>();
@@ -22,7 +38,7 @@ const listeners = new Set<() => void>();
 const asked = new Set<string>();
 type Ended = Held & { id: string };
 const waiting = new Set<(e: Ended) => void>();
-const NONE: Held = { build: null, error: "", only: null };
+const NONE: Held = { build: null, error: "", only: null, terms: new Map() };
 
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (fn: () => void) => {
@@ -53,6 +69,33 @@ function ended(id: string) {
 const keeping = (build: Build, last: Build | null | undefined): Build =>
   build.state === "running" && last ? { ...build, tests: last.tests } : build;
 
+/** What each test was built from, where Labs' word on what is stale was about the project the page holds. */
+function builtFrom(build: Build, project: Project, last: Held["terms"]): Held["terms"] {
+  const terms = new Map<string, Terms>();
+  for (const { id, stale } of build.tests) {
+    const now = termsOf(project, id);
+    const was = last.get(id);
+    if (!stale && now) terms.set(id, now);
+    else if (was && now && !same(was, now)) terms.set(id, was);
+  }
+  return terms;
+}
+
+/** The build beside the project as it is typed: a test is stale from the edit, and good again once it is undone. */
+function beside(build: Build, project: Project | null, terms: Held["terms"]): Build {
+  if (!project) return build;
+  let moved = false;
+  const tests = build.tests.map((t) => {
+    const was = terms.get(t.id);
+    const now = was && termsOf(project, t.id);
+    const stale = was && now ? !same(was, now) : t.stale;
+    if (stale === t.stale) return t;
+    moved = true;
+    return { ...t, stale };
+  });
+  return moved ? { ...build, tests } : build;
+}
+
 /** Keeps asking while the build runs, and stops once it ends. */
 function follow(id: string, build: Build) {
   const t = polls.get(id);
@@ -70,7 +113,8 @@ export async function readBuild(id: string) {
   const request = Symbol();
   requests.set(id, request);
   try {
-    const last = held.get(id)?.build;
+    const { build: last, terms } = held.get(id) ?? NONE;
+    const project = savedProject(id);
     let build: Build;
     if (last?.state === "running") {
       const progress = await labs.progress(id);
@@ -80,7 +124,10 @@ export async function readBuild(id: string) {
       build = await labs.readBuild(id);
     }
     if (requests.get(id) !== request) return;
-    hold(id, { build, error: "" });
+    if (build.state === "running") hold(id, { build, error: "" });
+    else if (project && savedProject(id) === project) hold(id, { build, error: "", terms: builtFrom(build, project, terms) });
+    // read under an edit: what was known stands, unless these are new results
+    else hold(id, { build, error: "", terms: last?.state === "running" ? NONE.terms : terms });
     follow(id, build);
   } catch (e) {
     if (requests.get(id) !== request) return;
@@ -155,7 +202,8 @@ export function useBuild(id: string, revision?: number) {
       else void readBuild(id);
     } else if (!held.has(id)) void readBuild(id);
   }, [id, revision]);
-  const build = h.build ?? IDLE;
+  const project = useTyped(id);
+  const build = useMemo(() => beside(h.build ?? IDLE, project, h.terms), [h.build, h.terms, project]);
   return { build, tests: byTest(build), error: h.error, only: h.only, running: build.state === "running" };
 }
 

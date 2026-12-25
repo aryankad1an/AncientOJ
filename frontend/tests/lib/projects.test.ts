@@ -231,6 +231,41 @@ it("ignores an older build read and resumes polling after a transient error", as
   ]);
 });
 
+it("calls a test stale from the edit that decides it, and good again once that is undone", async () => {
+  const built = (id: string, stale: boolean) => ({ id, stale, verdict: "AC" });
+  const project = { ...stored(), tests: [newTest({ id: "a", input: "1" }), newTest({ id: "b", input: "2" })] };
+  let stale = false;
+  let reply = () => json({ state: "done", tests: [built("a", stale), built("b", stale)] });
+  server(({ operation }) =>
+    operation === "project" ? json(project) : operation === "patchProject" ? saved(2) : reply());
+  await loadProject("p1");
+  await readBuild("p1");
+  const hook = renderHook(() => useBuild("p1"));
+  const said = () => Object.values(hook.result.current.tests).map((t) => t.stale);
+  const checker = (code: string) => act(() => patchProject("p1", { checker: { ...project.checker, code } }));
+
+  checker("mine");
+  expect(said()).toEqual([true, true]);
+  // a read that Labs answers before the edit is saved does not take it back
+  await act(() => readBuild("p1"));
+  expect(said()).toEqual([true, true]);
+  await act(() => flush("p1"));
+  stale = true;
+  await act(() => readBuild("p1"));
+  expect(said()).toEqual([true, true]);
+  checker(project.checker.code);
+  expect(said()).toEqual([false, false]);
+
+  // one test's own edit is no other's, and its note decides nothing
+  act(() => patchProject("p1", { tests: [{ ...project.tests[0], input: "3" }, { ...project.tests[1], note: "why" }] }));
+  expect(said()).toEqual([true, false]);
+  // Labs has the last word once everything is saved: here a co-author built it again
+  await act(() => flush("p1"));
+  reply = () => json({ state: "done", tests: [built("a", false), built("b", true)] });
+  await act(() => readBuild("p1"));
+  expect(said()).toEqual([false, true]);
+});
+
 it("polls just the counters until the report is ready and stops after loading it", async () => {
   let polls = 0;
   const sent = server(({ operation }) => {

@@ -158,6 +158,15 @@ export async function loadProject(id: string) {
 
 const NONE: Open = blank();
 
+/** The project as it is saved, or nothing while an edit has still to be. */
+export const savedProject = (id: string) => {
+  const o = open.get(id);
+  return o?.save === "saved" ? o.project : null;
+};
+
+/** The project as it is typed, where it is open; it is not asked for. */
+export const useTyped = (id: string) => useSyncExternalStore(subscribe, () => open.get(id)?.project ?? null, () => null);
+
 /** One project, open. It is asked for the first time it is wanted. */
 export function useProject(id: string | null) {
   const o = useSyncExternalStore(
