@@ -2,10 +2,10 @@
 
 import { useCase, useSubmission } from "@/lib/submissions";
 import { useRef, useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, VerdictMark, When } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
 import type { Action, Practice, Runner } from "@/lib/runner";
-import { type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
+import { type CaseData, type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
 
 
 const memory = (kb: number) => kb < 1024 ? `${kb} KB` : `${(kb / 1024).toFixed(1)} MB`;
@@ -73,15 +73,24 @@ function CaseRow({ c, name, practice = false, open: shown, onToggle, children }:
   );
 }
 
-/** What a case was given, what it should print, what it printed, and what went wrong. */
-function CaseDetail({ c, compared = true }: { c: CaseResult; compared?: boolean }) {
+/** What a case was given, what it should print, what it printed, and what went wrong. Of a
+ * submission's case the server says how long each file is and where the whole of it is. */
+function CaseDetail({ c, compared = true }: {
+  c: CaseResult & Partial<Pick<CaseData, "inputBytes" | "expectedBytes" | "downloads">>;
+  compared?: boolean;
+}) {
+  // a submission's files come already cut
+  const limit = c.downloads ? Infinity : undefined;
   return (
     <>
       {c.message && c.verdict !== "EX" && <pre className="res__msg">{c.message}</pre>}
       <div className="case__io">
-        {c.input != null && <CodePane label="input" text={c.input} empty="Empty input" numbered />}
-        {compared && c.expected != null && <CodePane label="expected" text={c.expected} empty="Empty output" numbered />}
-        {c.output != null && <CodePane label="your output" text={c.output} empty="No output" numbered />}
+        {c.input != null && <DataPane label="input" text={c.input} limit={limit} bytes={c.inputBytes ?? 0}
+          href={c.downloads?.input ?? undefined} empty="Empty input" />}
+        {compared && c.expected != null && <DataPane label="expected" text={c.expected} limit={limit} bytes={c.expectedBytes ?? 0}
+          href={c.downloads?.answer ?? undefined} empty="Empty output" />}
+        {c.output != null && <DataPane label="your output" text={c.output} limit={limit} bytes={c.outputBytes ?? 0}
+          href={c.downloads?.output ?? undefined} empty="No output" />}
       </div>
     </>
   );
@@ -203,12 +212,6 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
       {data.data ? (
         <>
           <CaseDetail c={{ ...c, ...data.data }} />
-          {data.data.downloads && (
-            <div className="case__files">
-              <BarLink href={data.data.downloads.input} download>download input</BarLink>
-              <BarLink href={data.data.downloads.answer} download>download answer</BarLink>
-            </div>
-          )}
           {data.data.changed ? (
             <p className="mono dim">This test has changed since the submission was judged: only what the code printed is kept.</p>
           ) : data.data.input == null && (

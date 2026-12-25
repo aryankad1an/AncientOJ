@@ -50,25 +50,16 @@ export function BarLink({
   href,
   children,
   on = false,
-  download = false,
 }: {
   href: string;
   children: ReactNode;
   on?: boolean;
-  /** a file the server sends as an attachment, saved rather than opened */
-  download?: boolean;
 }) {
   return (
     <div className="seg">
-      {download ? (
-        <a href={href} download data-on={on}>
-          {children}
-        </a>
-      ) : (
-        <Link href={href} data-on={on}>
-          {children}
-        </Link>
-      )}
+      <Link href={href} data-on={on}>
+        {children}
+      </Link>
     </div>
   );
 }

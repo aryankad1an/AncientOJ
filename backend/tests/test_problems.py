@@ -215,6 +215,8 @@ class FakeJudge:
         self.cases, self.verdict, self.more = cases, verdict, more
         self.sent, self.polls = None, 0
         self.refuse = None
+        # what the judge kept of each case, where that is more than it sends with the verdict
+        self.outputs = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.method == "POST":
@@ -222,6 +224,8 @@ class FakeJudge:
                 return httpx.Response(self.refuse[0], json={"detail": self.refuse[1]})
             self.sent = json.loads(request.content)
             return httpx.Response(202, json={"id": "J1", "status": "queued"})
+        if request.url.path.endswith("/outputs"):
+            return httpx.Response(200, json={"outputs": self.outputs})
         self.polls += 1
         if self.polls < 3:
             return httpx.Response(200, json={"id": "J1", "status": "running", "cases": []})
@@ -316,8 +320,8 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
     assert report["cases"][2] == {"id": "3", "verdict": "RE", "ms": 5, "memoryKb": 900, "sample": False}
     assert [c["sample"] for c in report["cases"]] == [True, True, False]
     assert anon.get(f"/submissions/{got['id']}/cases/3").json() == {
-        "input": "8 8", "expected": "16", "output": "out", "message": "stderr: 8 8", "downloadable": True,
-        "changed": False}
+        "input": "8 8", "inputBytes": 3, "expected": "16", "expectedBytes": 2, "output": "out", "outputBytes": 3,
+        "message": "stderr: 8 8", "downloads": ["input", "answer", "output"], "changed": False}
     assert anon.get(f"/submissions/{got['id']}/cases/4").status_code == 404
     answer = anon.get(f"/submissions/{got['id']}/cases/3/answer")
     assert answer.text == "16"
@@ -325,12 +329,12 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
 
 
 def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake, gql):
-    big = "1 2\n" * judging.SHOWN
+    big = "1 2\n" * submissions.SHOWN
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "3"),))})
     fake(FakeJudge([{"verdict": "AC", "output": "3"}], "AC"))
     sid = ann.post("/submissions", json=submission()).json()["id"]
     links = gql(anon, "submissionCase", id=sid, n=1)["downloads"]
-    assert links == {part: f"/api/submissions/{sid}/cases/1/{part}" for part in ("input", "answer")}
+    assert links == {part: f"/api/submissions/{sid}/cases/1/{part}" for part in ("input", "answer", "output")}
     got = anon.get(f"/submissions/{sid}/cases/1/input")
     assert got.text == big
     assert got.headers["content-disposition"] == 'attachment; filename="AOJ-P001-sample-1-input.txt"'
@@ -338,8 +342,9 @@ def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it
     assert "input" not in kept and "expected" not in kept
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "4"),))})
     assert anon.get(f"/submissions/{sid}/cases/1").json() == {
-        "output": "3", "downloadable": False, "changed": True}
-    assert gql(anon, "submissionCase", id=sid, n=1)["downloads"] is None
+        "output": "3", "outputBytes": 1, "downloads": ["output"], "changed": True}
+    # what the code printed is its own, so it outlives the test
+    assert anon.get(f"/submissions/{sid}/cases/1/output").text == "3"
     changed = anon.get(f"/submissions/{sid}/cases/1/answer")
     assert (changed.status_code, changed.json()["detail"]) == (
         409, "this test has changed since the submission was judged")
@@ -356,8 +361,8 @@ def test_a_submission_judged_before_cases_were_kept_opens_until_it_is_judged_aga
     db.commit()
     assert [c["sample"] for c in anon.get(f"/submissions/{sid}/report").json()["cases"]] == [True, False]
     assert anon.get(f"/submissions/{sid}/cases/1").json() == {
-        "input": "1 2", "expected": "3", "output": "3", "downloadable": False, "changed": False}
-    assert anon.get(f"/submissions/{sid}/cases/2").json() == {"downloadable": False, "changed": False}
+        "input": "1 2", "expected": "3", "output": "3", "downloads": ["output"], "changed": False}
+    assert anon.get(f"/submissions/{sid}/cases/2").json() == {"downloads": [], "changed": False}
     assert anon.get(f"/submissions/{sid}/cases/1/input").status_code == 409
     assert submissions.unkept(db) == [int(sid)]
 
@@ -366,19 +371,40 @@ def test_a_submission_judged_before_cases_were_kept_opens_until_it_is_judged_aga
     assert submissions.unkept(db) == []
     assert anon.get(f"/submissions/{sid}/report").json()["failedOn"] == 2
     assert anon.get(f"/submissions/{sid}/cases/2").json() == {
-        "input": "2 2", "expected": "4", "output": "15", "downloadable": True, "changed": False}
+        "input": "2 2", "inputBytes": 3, "expected": "4", "expectedBytes": 1, "output": "15", "outputBytes": 2,
+        "downloads": ["input", "answer", "output"], "changed": False}
 
 
-def test_a_long_public_sample_has_a_bounded_preview(seed, ann, fake):
-    big = "\n".join("9" * 9 for _ in range(judging.SHOWN))
+def test_a_case_shows_the_first_bytes_of_a_long_file_whatever_its_lines(seed, ann, fake):
+    # a short first line, then one that runs past what is shown
+    big = "é\n" + "9" * 5000
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "0"),))})
     fake(FakeJudge([{"verdict": "AC", "output": "abc\x00def"}], "AC"))
     sid = ann.post("/submissions", json=submission("x")).json()["id"]
     case = ann.get(f"/submissions/{sid}/cases/1").json()
     assert case["output"] == "abc␀def"
-    head, more = case["input"].rsplit("\n", 1)
-    assert more == "…"
-    assert len(head) <= judging.SHOWN and big.startswith(head + "\n")
+    assert case["input"] == "é\n" + "9" * (submissions.SHOWN - 3)
+    assert case["inputBytes"] == 5003
+
+
+def test_a_long_output_is_kept_to_download_until_it_is_judged_again(seed, ann, anon, db, fake):
+    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", "1 2", "3"), ("2", "2 2", "4")))})
+    whole = "7" * 3000
+    judge = fake(FakeJudge([{"verdict": "WA", "output": whole[:1024] + "\n…", "outputBytes": 3000},
+                            {"verdict": "WA", "output": "8" * 1024 + "\n…", "outputBytes": 9000}], "WA"))
+    judge.outputs = [whole, "8" * 2000]
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    case = anon.get(f"/submissions/{sid}/cases/1").json()
+    assert (case["output"], case["outputBytes"]) == ("7" * submissions.SHOWN, 3000)
+    assert anon.get(f"/submissions/{sid}/cases/1/output").text == whole
+    # longer than the judge keeps: what there is of it, and a name that says so
+    cut = anon.get(f"/submissions/{sid}/cases/2/output")
+    assert cut.text == "8" * 2000
+    assert 'filename="AOJ-P001-sample-2-output-first-2000-bytes.txt"' in cut.headers["content-disposition"]
+
+    fake(FakeJudge([{"verdict": "WA", "output": "9"}, {"verdict": "AC", "output": "4"}], "WA"))
+    judging.rejudge(db, int(sid))
+    assert anon.get(f"/submissions/{sid}/cases/1/output").text == "9"
 
 
 def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):

@@ -1,6 +1,6 @@
-import { Block, CodePane, Constraints, LabelledSection, RichLine, RichText, TextButton } from "./ui";
+import { Block, Constraints, DataPane, LabelledSection, RichLine, RichText, TextButton } from "./ui";
 import { ProblemHead } from "./ProblemHead";
-import type { FullProblem } from "@/lib/content";
+import { JUDGE, type FullProblem } from "@/lib/content";
 import { spans } from "@/lib/markdown";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
@@ -76,8 +76,8 @@ export function ProblemStatement({
           {problem.samples.map((s, i) => (
             <div key={s.id} className="sample">
               <div className="sample__io">
-                <CodePane label={`input ${i + 1}`} text={s.input} numbered />
-                <CodePane label={`output ${i + 1}`} text={s.output} numbered />
+                <DataPane label={`input ${i + 1}`} text={s.input} limit={JUDGE.sampleBytes} />
+                <DataPane label={`output ${i + 1}`} text={s.output} limit={JUDGE.sampleBytes} />
               </div>
               {s.note && (
                 <p className="sample__note dim">

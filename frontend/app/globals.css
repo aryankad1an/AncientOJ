@@ -228,20 +228,6 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
-/* the file a run printed is a file, so it is drawn as one */
-pre.pipe__out {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line-2);
-  background: var(--paper-2);
-  max-height: 260px;
-  overflow: auto;
-  font-size: 12.5px;
-  line-height: 20px;
-  white-space: pre;
-  tab-size: 4;
-}
-
 /* ---------- BUSY ---------- */
 
 /*
@@ -263,8 +249,8 @@ pre.pipe__out {
   transition: opacity var(--t-2) var(--ease);
 }
 .busy[data-on]::after { opacity: 1; transition-delay: 120ms; animation: busy-run 1400ms linear infinite; }
-.busy pre.pipe__out { transition: opacity var(--t-2) var(--ease); }
-.busy[data-on] pre.pipe__out { opacity: 0.45; transition-delay: 120ms; }
+.busy .cpane__body { transition: opacity var(--t-2) var(--ease); }
+.busy[data-on] .cpane__body { opacity: 0.45; transition-delay: 120ms; }
 @keyframes busy-run { to { --busy-at: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
   .busy[data-on]::after { animation: none; background: var(--accent); }
@@ -969,6 +955,7 @@ pre.pipe__out {
   .clps,
   .txtbtn,
   .cpane__copy,
+  .cpane__save,
   .find__x,
   .find__more,
   .sheet__x,
@@ -980,6 +967,7 @@ pre.pipe__out {
   .clps::after,
   .txtbtn::after,
   .cpane__copy::after,
+  .cpane__save::after,
   .find__x::after,
   .find__more::after,
   .sheet__x::after,
@@ -1830,7 +1818,9 @@ pre.pipe__out {
 .pv ~ .foot { display: none; }
 .pv .dim, .pv .tags, .pv .cpane__copy { color: var(--ink-70); }
 .pv .cpane__copy { opacity: 1; }
-.pv .cpane__copy:hover { color: var(--accent); }
+.pv .cpane__save { display: grid; place-items: center; color: var(--ink-50); }
+.cpane__head > span + .cpane__save { margin-left: auto; }
+:is(.cpane__copy, .cpane__save):hover { color: var(--accent); }
 .pv > .subbar .bar { min-height: var(--pbar); gap: 10px; }
 @media (max-width: 440px) {
   .pv > .subbar .bar { padding-inline: 12px; }
@@ -2119,7 +2109,16 @@ pre.pipe__out {
   white-space: pre;
   color: var(--ink);
 }
-
+/* the start of a longer file: a line of it can be the whole file, so it is folded
+   to the pane rather than run off its edge */
+.cpane[data-cut] .cpane__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cpane[data-cut] .cpane__ln {
+  display: block;
+  padding-left: calc(var(--digits, 1) * 1ch + 1.5ch);
+  text-indent: calc(var(--digits, 1) * -1ch - 1.5ch);
+}
+.cpane[data-cut] .cpane__ln::before { text-indent: 0; }
+.cpane__cut { margin: 0; padding: 6px 12px; border-top: 1px dashed var(--line-2); font-size: 11px; }
 
 /* Line numbers in a sample: counted, not written, so they are never copied or
    read out, and as quiet as the gutter of the editor. */
@@ -2719,6 +2718,7 @@ button:hover > .result-chevron { color: var(--ink); }
 .res__body .case__io { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
 .res__body .cpane__head { padding: 6px 8px; gap: 4px; }
 .res__body .cpane__body { padding: 8px; max-height: 180px; }
+.res__body .cpane__cut { padding-inline: 8px; }
 .res__body .case__detail .res__msg { margin-bottom: 8px; }
 @container bench (max-width: 510px) {
   .res__peaks { margin: 0; gap: 16px; }
@@ -5322,15 +5322,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst .case__line > .result-chevron { grid-area: go; }
 }
 /* what a program prints is set as what is typed beside it is */
-.tst pre.pipe__out {
-  min-height: 119px;
-  padding: 8px 10px;
-  font-size: 13px;
-  line-height: 1.55;
-  letter-spacing: 0.04em;
-}
-.tst pre.pipe__out > code { font: inherit; }
-.tst .tst__report pre.pipe__out { min-height: 0; }
+.tst .cpane__body { min-height: 88px; font-size: 13px; }
+.tst .tst__report .cpane__body { min-height: 0; }
 .tst__report { margin-top: 18px; transition: opacity var(--t-2) var(--ease); }
 .busy[data-on] > .tst__report { opacity: 0.45; }
 .tst .case__detail { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -5339,9 +5332,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* the two columns' labels share a line, whether or not a switch stands beside each */
 .tst__col > .tst__way { min-height: var(--ctl); }
 .case__busy { color: var(--ink-70); animation: pulse 1200ms var(--ease) infinite; }
-.tst__shown { position: relative; min-width: 0; }
-.tst__shown[data-old] code { color: var(--ink-50); }
-.tst__note { position: absolute; right: 1px; bottom: 1px; padding: 4px 10px; background: var(--paper-2); font-size: 11px; }
+.tst__shown { min-width: 0; }
+.tst__shown[data-old] .cpane__body { color: var(--ink-50); }
 .tst__why { margin: 0; line-height: 1.5; }
 .tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 8px 10px; }
 .tst__tools .seg > button { padding-inline: 8px; }
@@ -5365,6 +5357,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* what `rnd` starts from, beside the switch that says a script writes the test */
+.tst__seed { display: flex; align-items: center; gap: 10px; }
+.tst__seed > label { display: flex; align-items: center; gap: 8px; }
+/* as tall as the switch it stands beside, and set apart from it */
+.tst__way + .tst__seed { margin-left: 10px; }
+.tst__seed .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
+@media (pointer: coarse) { .tst__seed .frm__in.frm__in--mono { height: 44px; } }
 
 /* a mark that is not part of the switch beside it stands at the far end */
 .tst__way > .seg:last-child:not(:nth-child(2)) { margin-left: auto; }
@@ -6711,4 +6711,3 @@ html[data-shift]::after {
 }
 
 /* a submission's case, opened: its whole test to save */
-.case__files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

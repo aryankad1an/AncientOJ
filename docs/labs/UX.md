@@ -82,9 +82,11 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | The result | "running…", "empty", "not run", "changed · run again", the verdict via `VerdictMark` with its time or reason, or what stopped it |
 | An open test | input (typed or script) beside expected output (from solution or typed), with "run" at the top right of either kind. Cmd/Ctrl+Enter runs it |
 | A run | `Busy` draws a moving line round the test. Its last result stays until the new one is in, and nothing changes size |
-| After an edit | the old output stays, dimmed, with "from the last run" in its corner |
+| A script's seed | `TextField` "seed" beside the typed/script switch: "auto" is the test's own, and "random" picks another. `rnd` gives the same values until it changes |
+| What a program printed | `DataPane`, as everywhere a test's file is shown: whole when short, otherwise its first 1 kB folded to the pane, "truncated · first 1 kB of 673 kB" under it and a download in its head |
+| After an edit | the old output stays, dimmed, and its label reads "from the last run" |
 | A failure | under the two files: what happened, the report in mono, and for a wrong answer to a typed output, what the solution printed |
-| Sample | a `ToggleChip` "sample". On, the test is printed in the statement, and its explanation can be written |
+| Sample | a `ToggleChip` "sample" at the top of the open test. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and says why |
 | Adding | two `AddRow`s, "type a test" and "generate one with a script". The new test opens with the caret in it. "duplicate" puts a copy underneath; a copied script has its own seed |
 
 ### Checker

@@ -6,19 +6,21 @@ import {
   BarButton,
   Busy,
   ConfirmButton,
+  DataPane,
   Disclosure,
   Segmented,
   TextArea,
   TextButton,
+  TextField,
   ToggleChip,
   VerdictMark,
   useModKey,
 } from "../ui";
 import { CodeField } from "./CodeField";
-import { isStarter, originLabel, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
-import { kb } from "@/lib/files";
-import { languageById, verdictLabel, type VerdictCode } from "@/lib/content";
-import { testState, type TestBuild } from "@/lib/projects";
+import { isStarter, originLabel, randomSeed, seedOf, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
+import { size } from "@/lib/bytes";
+import { JUDGE, languageById, verdictLabel, type VerdictCode } from "@/lib/content";
+import { testState, tooLongForSample, type TestBuild } from "@/lib/projects";
 
 const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
@@ -31,6 +33,7 @@ export function TestRow({
   n,
   test,
   slot,
+  files,
   build,
   building,
   locked,
@@ -48,6 +51,8 @@ export function TestRow({
   test: Test;
   /** where this test's per-language drafts are kept */
   slot: string;
+  /** where the last build's files of this test are served whole */
+  files: string;
   /** what the last build made of it, if it has been built */
   build: TestBuild | undefined;
   /** a build that includes this test is running */
@@ -79,6 +84,7 @@ export function TestRow({
   const answer = fromSolution ? (build?.answer ?? null) : test.expected;
   const empty = !(scripted ? test.code : test.input).trim();
   const stale = !!build?.stale;
+  const tooLong = tooLongForSample(test, build);
   const runnable = !locked && !empty;
 
   /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
@@ -105,6 +111,22 @@ export function TestRow({
           )
         }
       />
+    </div>
+  );
+
+  const seed = (
+    <div className="tst__seed" title="rnd gives the same values on every run, until its seed changes">
+      <label>
+        <span className="mono dim">Seed</span>
+        <TextField
+          variant="mono"
+          inputMode="numeric"
+          value={test.seed}
+          onChange={(v) => onChange({ seed: seedOf(v) })}
+          placeholder="auto"
+        />
+      </label>
+      <TextButton onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
     </div>
   );
 
@@ -135,7 +157,7 @@ export function TestRow({
               {scripted ? `${languageById(test.lang).label} script` : "no input yet"}
             </span>
           )}
-          {scripted && ran && <span className="case__tag">script · {kb(build!.inputBytes)}</span>}
+          {scripted && ran && <span className="case__tag">script · {size(build!.inputBytes)}</span>}
           {test.sample && <span className="case__tag">sample</span>}
         </span>
         <span className="mono plain tst__file tst__out" data-old={(fromSolution && stale) || undefined}>
@@ -151,12 +173,41 @@ export function TestRow({
 
       <Disclosure open={open}>
         <div className="case__detail" onKeyDown={onKeyDown}>
+          <div className="tst__way">
+            <ToggleChip
+              on={test.sample}
+              onChange={(sample) => onChange({ sample })}
+              disabled={tooLong && !test.sample}
+              title="a sample is printed in the statement as a worked example"
+            >
+              sample
+            </ToggleChip>
+            {tooLong && (
+              <span className={`mono plain ${test.sample ? "acc" : "dim"}`}>
+                too long to be a sample: its files may be {size(JUDGE.sampleBytes)} at most
+              </span>
+            )}
+            <span className="tst__end">
+              <TextButton onClick={() => onCopy?.()} disabled={!onCopy}>
+                duplicate
+              </TextButton>
+              <ConfirmButton
+                quiet
+                onConfirm={onRemove}
+                question="Remove this test?"
+                detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
+                confirm="remove"
+              >
+                remove
+              </ConfirmButton>
+            </span>
+          </div>
           <Busy on={building} label={`Running test ${n}`}>
             <div className="tst__pair">
               {scripted && (
                 <CodeField
                   label="Test script"
-                  lead={way}
+                  lead={<>{way}{seed}</>}
                   kind="generator"
                   slot={`${slot}:${test.id}`}
                   lang={test.lang}
@@ -173,7 +224,7 @@ export function TestRow({
                       <span className="mono dim">What it prints</span>
                     </div>
                     {ran ? (
-                      <Printed label="What the script prints" text={printed} bytes={build!.inputBytes} stale={stale} />
+                      <Printed by="the script" text={printed} bytes={build!.inputBytes} href={`${files}/input`} stale={stale} />
                     ) : (
                       <Pending>Run the test to see the input your script prints.</Pending>
                     )}
@@ -214,9 +265,10 @@ export function TestRow({
                   />
                 ) : answer !== null ? (
                   <Printed
-                    label="What the reference solution prints"
+                    by="your solution"
                     text={answer}
                     bytes={build!.answerBytes}
+                    href={`${files}/answer`}
                     stale={stale}
                   />
                 ) : hasSolution ? (
@@ -233,32 +285,8 @@ export function TestRow({
                 )}
               </div>
             </div>
-            <Report test={test} build={build} failed={failed} />
+            <Report test={test} build={build} failed={failed} files={files} />
           </Busy>
-
-          <div className="tst__way tst__acts">
-            <ToggleChip
-              on={test.sample}
-              onChange={(sample) => onChange({ sample })}
-              title="a sample is printed in the statement as a worked example"
-            >
-              sample
-            </ToggleChip>
-            <span className="tst__end">
-              <TextButton onClick={() => onCopy?.()} disabled={!onCopy}>
-                duplicate
-              </TextButton>
-              <ConfirmButton
-                quiet
-                onConfirm={onRemove}
-                question="Remove this test?"
-                detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
-                confirm="remove"
-              >
-                remove
-              </ConfirmButton>
-            </span>
-          </div>
           {test.sample && (
             <label className="tst__field">
               <span className="mono dim">Explanation, printed under the sample (optional)</span>
@@ -277,17 +305,26 @@ export function TestRow({
 }
 
 /**
- * What a program printed. Where that is cut short, or is from before an edit,
- * a corner of the pane says so, so that saying it moves nothing.
+ * What a program printed, as the last run left it. Its label is where the pane
+ * says that something has changed since, so that saying it moves nothing.
  */
-function Printed({ label, text, bytes = 0, stale = false }: { label: string; text: string; bytes?: number; stale?: boolean }) {
-  const note = stale ? "from the last run" : bytes > text.length ? `first ${kb(text.length)} of ${kb(bytes)}` : "";
+function Printed({ by, text, bytes, href, stale = false }: {
+  by: string;
+  text: string;
+  bytes: number;
+  href: string;
+  stale?: boolean;
+}) {
   return (
     <div className="tst__shown" data-old={stale || undefined}>
-      <pre className="mono pipe__out" aria-label={label} tabIndex={0}>
-        <code>{text}</code>
-      </pre>
-      {note && <span className="mono dim plain tst__note">{note}</span>}
+      <DataPane
+        label={stale ? "from the last run" : `printed by ${by}`}
+        text={text}
+        bytes={bytes}
+        href={href}
+        limit={JUDGE.sampleBytes}
+        empty="(nothing)"
+      />
     </div>
   );
 }
@@ -297,7 +334,7 @@ const Pending = ({ children }: { children: ReactNode }) => (
 );
 
 /** Why a test did not pass, in full, beside what the solution printed where that is the reason. */
-function Report({ test, build, failed }: { test: Test; build: TestBuild | undefined; failed: string }) {
+function Report({ test, build, failed, files }: { test: Test; build: TestBuild | undefined; failed: string; files: string }) {
   if (!failed && testState(build) !== "failed") return null;
   const said = (failed || build?.fault || build?.message || "").trim();
   const wrong = !failed && build?.verdict === "WA";
@@ -321,8 +358,7 @@ function Report({ test, build, failed }: { test: Test; build: TestBuild | undefi
       </div>
       {output !== null && (
         <div className="tst__col">
-          <span className="mono dim">Your solution printed</span>
-          <Printed label="What the solution printed instead" text={output || "(nothing)"} />
+          <Printed by="your solution instead" text={output} bytes={build!.outputBytes} href={`${files}/output`} />
         </div>
       )}
     </div>

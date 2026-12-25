@@ -7,21 +7,29 @@ import { useCopy } from "@/lib/clipboard";
  * Literal text with a label and a copy button. Same frame as `.rt__code`.
  * `numbered` puts a quiet line number before each line, for input and output
  * read line by line; the numbers are drawn by CSS, so neither the copy button
- * nor a selection takes them along.
+ * nor a selection takes them along. A test's file goes in a `DataPane`, which
+ * cuts a long one short.
  */
-export function CodePane({ label, text, empty = "—", numbered = false }: {
+export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false }: {
   label: string;
   text: string;
+  /** what the copy button takes, where that is not what is shown; `null` for no button */
+  copy?: string | null;
+  /** the address of the whole file, or what saves it */
+  download?: string | (() => void);
+  /** the text is only a start: how much of what, said under it */
+  cut?: string;
   empty?: string;
   numbered?: boolean;
 }) {
-  const { done, copy: onCopy } = useCopy(text);
+  const { done, copy: onCopy } = useCopy(copy ?? "");
+  const save = { className: "cpane__save", title: `download ${label}`, "aria-label": `download ${label}` };
 
   return (
-    <div className="cpane">
+    <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined}>
       <div className="cpane__head mono dim">
         <span>{label}</span>
-        {text !== "" && (
+        {copy && (
           <button
             type="button"
             className="cpane__copy"
@@ -32,13 +40,25 @@ export function CodePane({ label, text, empty = "—", numbered = false }: {
             <span>{done ? "copied" : "copy"}</span>
           </button>
         )}
+        {typeof download === "string" ? (
+          <a {...save} href={download} download>{SAVE}</a>
+        ) : download && (
+          <button {...save} type="button" onClick={download}>{SAVE}</button>
+        )}
       </div>
       <pre className="cpane__body">
         {text === "" ? <span className="dim">{empty}</span> : numbered ? <Numbered text={text} /> : text}
       </pre>
+      {cut && <p className="cpane__cut mono dim plain">{cut}</p>}
     </div>
   );
 }
+
+const SAVE = (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+    <path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11" />
+  </svg>
+);
 
 /** One span per line, so CSS can count them. A final newline ends the last line; it does not start one. */
 function Numbered({ text }: { text: string }) {

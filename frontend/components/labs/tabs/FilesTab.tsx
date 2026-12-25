@@ -12,7 +12,8 @@ import {
   type Project,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-import { FILES, kb, type ProjectFile } from "@/lib/files";
+import { kb } from "@/lib/bytes";
+import { FILES, type ProjectFile } from "@/lib/files";
 
 /** The pictures a project carries. A statement places one by name. */
 export function FilesTab({ project }: { project: Project }) {

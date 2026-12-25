@@ -121,7 +121,7 @@ Use [named queries](frontend/lib/graphql/queries.graphql) to pick just the
 fields a screen needs. For example, the blog gets its page and up to five
 linked entries in one request. The inbox checks the session as it reads your
 alerts. Images and downloadable tests keep direct URLs. The API returns the
-download links only while the original test is available.
+links to a test only while the original is available.
 
 After editing the schema or a query, regenerate the TypeScript documents and
 variable types. Run these commands from the repository root after

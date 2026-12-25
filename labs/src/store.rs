@@ -358,6 +358,21 @@ pub async fn builds(db: &Db, project: &str) -> Result<Vec<BuildRow>, sqlx::Error
     .await
 }
 
+/// One of the files the last build left for a test, whole: its input, its answer
+/// or what the reference solution printed instead.
+pub async fn build_file(db: &Db, project: &str, test: &str, part: &str) -> Result<Option<String>, sqlx::Error> {
+    let found: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT CASE $3 WHEN 'input' THEN input WHEN 'answer' THEN answer WHEN 'output' THEN output END
+         FROM labs.builds WHERE project_id = $1 AND test_id = $2",
+    )
+    .bind(project)
+    .bind(test)
+    .bind(part)
+    .fetch_optional(db)
+    .await?;
+    Ok(found.flatten())
+}
+
 /// What the project list needs of every build: no files, only whether there
 /// was one and whether it held.
 pub async fn build_marks(db: &Db, projects: &[String]) -> Result<Vec<BuildRow>, sqlx::Error> {

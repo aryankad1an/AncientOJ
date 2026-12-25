@@ -287,3 +287,28 @@ async fn progress_omits_test_payloads_and_checks_project_access() {
     assert_eq!(progress, full);
     assert_eq!(Ask::new(&app, CAT).go("GET", &poll, None).await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_long_file_is_answered_by_its_start_and_downloads_whole() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "long files").await;
+    let ann = Ask::new(&app, ANN);
+    let tests = json!({"tests": [{"id": "small"}, {"id": "big", "origin": "script", "seed": "7"}]});
+    ann.go("PATCH", &format!("/projects/{id}"), Some(tests)).await;
+    let big = "é".repeat(5000);
+    let db = store::connect(&std::env::var("LABS_TEST_DATABASE_URL").unwrap()).await.unwrap();
+    let built = store::BuildRow { project_id: id.clone(), test_id: "big".into(), input: big.clone(), ..Default::default() };
+    store::save_build(&db, &built).await.unwrap();
+
+    let path = format!("/projects/{id}/build");
+    let row = ann.go("GET", &path, None).await.1["tests"][0].clone();
+    assert_eq!((row["input"].as_str().unwrap().len(), row["inputBytes"].as_u64()), (1024, Some(10_000)));
+    let (status, got, headers) = ann.raw("GET", &format!("{path}/big/input"), None).await;
+    assert_eq!((status, got), (StatusCode::OK, big.into_bytes()));
+    assert_eq!(headers[header::CONTENT_DISPOSITION], "attachment; filename=\"test-2-input.txt\"");
+    // no answer yet, no such file, and nobody else's to read
+    for file in ["big/answer", "big/fingerprint", "small/input"] {
+        assert_eq!(ann.go("GET", &format!("{path}/{file}"), None).await.0, StatusCode::NOT_FOUND, "{file}");
+    }
+    assert_eq!(Ask::new(&app, CAT).go("GET", &format!("{path}/big/input"), None).await.0, StatusCode::NOT_FOUND);
+}

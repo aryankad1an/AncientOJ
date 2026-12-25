@@ -1,6 +1,7 @@
 {
   "defaultLanguage": "cpp20",
   "maxSourceBytes": 65536,
+  "sampleBytes": 1024,
   "languages": [
     {
       "id": "cpp20",

@@ -136,13 +136,15 @@ input RunInput { problem: String!, language: String!, source: String!, cases: [C
 input SubmitInput { problem: String!, language: String!, source: String!, requestId: ID }
 type Case {
   id: ID!, verdict: String!, ms: Int!, memoryKb: Int!, sample: Boolean
-  input: String, expected: String, output: String, message: String
+  input: String, expected: String, output: String, outputBytes: Int, message: String
 }
-type CaseDownloads { input: String!, answer: String! }
+"""Links to whole files: the test's while the judged version still exists, and what the code printed."""
+type CaseDownloads { input: String, answer: String, output: String }
+"""The start of each file, and how many bytes the whole of it has."""
 type CaseData {
-  """Links to the original test files while the judged version still exists."""
-  downloads: CaseDownloads
-  input: String, expected: String, output: String, message: String, downloadable: Boolean!, changed: Boolean!
+  downloads: CaseDownloads!
+  input: String, inputBytes: Int, expected: String, expectedBytes: Int, output: String, outputBytes: Int
+  message: String, changed: Boolean!
 }
 type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String }
 type SubmissionSummary {
@@ -184,7 +186,7 @@ type Readiness { ready: Boolean!, issues: [Issue!]! }
 type Build { state: String!, step: String!, done: Int!, of: Int!, message: String, tests: [TestBuild!]! }
 type TestBuild {
   id: ID!, stale: Boolean!, input: String!, inputBytes: Int!, answer: String, answerBytes: Int!
-  output: String, valid: Boolean, fault: String, verdict: String, message: String, ms: Int!, memoryKb: Int!
+  output: String, outputBytes: Int!, valid: Boolean, fault: String, verdict: String, message: String, ms: Int!, memoryKb: Int!
 }
 type Meta { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
 input MetaInput { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
@@ -202,7 +204,7 @@ type Validator { on: Boolean!, lang: String!, code: String! }
 input ValidatorInput { on: Boolean!, lang: String!, code: String! }
 type Program { lang: String!, code: String! }
 input ProgramInput { lang: String!, code: String! }
-type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
-input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String! }
+type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String! }
+input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String }
 type Checker { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String!, reads: String! }
 input CheckerInput { mode: String!, builtin: String!, eps: String!, note: String!, lang: String!, code: String!, reads: String }

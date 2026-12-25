@@ -74,8 +74,7 @@ def case(c, id, n):
     sid = positive(id)
     data = problems.case(sid, n, c.db)
     base = f"/api/submissions/{sid}/cases/{n}"
-    downloads = {"input": f"{base}/input", "answer": f"{base}/answer"} if data.downloadable else None
-    return {**wire(data), "downloads": downloads}
+    return {**wire(data), "downloads": {part: f"{base}/{part}" for part in data.downloads}}
 
 
 def avatar(c, data):

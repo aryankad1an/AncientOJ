@@ -6,7 +6,7 @@ import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
-import { test as newTest } from "@/lib/labs";
+import { test as newTest, type Test } from "@/lib/labs";
 import { visit } from "../navigation";
 
 function draft(): Stored {
@@ -212,7 +212,7 @@ it("keeps a compiler's report to one line in the row and gives the rest in the o
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null,
     tests: [{
-      id: "b", stale: false, input: "", inputBytes: 0, answer: null, answerBytes: 0, output: null,
+      id: "b", stale: false, input: "", inputBytes: 0, answer: null, answerBytes: 0, output: null, outputBytes: 0,
       valid: false, fault: report, verdict: null, message: null, ms: 0, memoryKb: 0,
     }],
   });
@@ -225,7 +225,7 @@ it("keeps a compiler's report to one line in the row and gives the rest in the o
 });
 
 const madeOf = (id: string, answer: string): TestBuild => ({
-  id, stale: false, input: "", inputBytes: 0, answer, answerBytes: answer.length, output: answer,
+  id, stale: false, input: "", inputBytes: 0, answer, answerBytes: answer.length, output: answer, outputBytes: answer.length,
   valid: true, fault: null, verdict: "AC", message: null, ms: 1, memoryKb: 1,
 });
 
@@ -241,7 +241,7 @@ it("keeps a test's last output in place while it is built again, and says on tha
   vi.spyOn(labs, "progress").mockResolvedValueOnce(running).mockResolvedValue({ ...running, state: "failed" });
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 1, updated: draft().updated });
   const { container } = render(<TestsTab project={draft()} />);
-  const output = () => screen.getAllByLabelText("What the reference solution prints")[0];
+  const output = () => screen.getAllByLabelText("printed by your solution")[0];
   await waitFor(() => expect(output()).toHaveTextContent("41"));
 
   await user.click(screen.getAllByRole("button", { name: "run" })[0]);
@@ -274,7 +274,7 @@ it("tells tests apart by what is in them, and shows what the solution printed wh
   await userEvent.click(screen.getByRole("button", { name: "failed · 1" }));
   expect([row(1), row(3)]).toEqual([null, null]);
   await userEvent.click(row(2)!);
-  expect(screen.getByLabelText("What the solution printed instead")).toHaveTextContent("-1");
+  expect(screen.getByLabelText("printed by your solution instead")).toHaveTextContent("-1");
 
   await userEvent.click(screen.getByRole("button", { name: "not run · 1" }));
   await userEvent.click(screen.getByRole("button", { name: "run this one" }));
@@ -297,4 +297,45 @@ it("puts a copy under its original and a new test last, open and ready to be wri
   await user.click(screen.getByRole("button", { name: "type a test" }));
   await user.keyboard("7");
   expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1", "7"]);
+});
+
+/** The project as the service has it, its tests in place of the draft's. */
+const open = (tests: Test[]) => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  visit("/labs?tab=tests");
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), tests });
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+};
+
+it("offers no test the statement could not print whole as a sample, and lets go of one that has grown", async () => {
+  const user = userEvent.setup();
+  const long = "7 ".repeat(600);
+  const big = { ...madeOf("a", "1"), input: "9 9", inputBytes: 700_000 };
+  vi.spyOn(labs, "readBuild").mockResolvedValue({ state: "done", done: 1, of: 1, step: "", message: null, tests: [big] });
+  open([newTest({ id: "a", origin: "script", code: "print(1)", sample: true }), newTest({ id: "b", input: long })]);
+  render(<LiveProject />);
+  await screen.findByRole("button", { name: "Expand test 2" });
+  const rows = () => [...document.querySelectorAll<HTMLElement>(".case")].map((el) => within(el));
+  await waitFor(() => expect(rows()[0].getByText("truncated · first 3 B of 684 kB")).toBeVisible());
+  expect(rows()[0].getByRole("link", { name: "download printed by the script" }))
+    .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
+  await user.click(screen.getByRole("button", { name: "Expand test 2" }));
+  expect(rows()[1].getByRole("button", { name: "sample" })).toBeDisabled();
+  await user.click(rows()[0].getByRole("button", { name: "sample" }));
+  expect(rows()[0].getByRole("button", { name: "sample" })).toBeDisabled();
+  expect(screen.getByText(/These tests are too long to be one/)).toBeVisible();
+});
+
+it("starts a script's random values from the seed it is given, and a copy from its own", async () => {
+  const user = userEvent.setup();
+  open([newTest({ id: "a", origin: "script", code: "print(1)", sample: true })]);
+  render(<LiveProject />);
+  const seed = () => screen.getAllByRole("textbox", { name: "Seed" });
+  await screen.findByRole("textbox", { name: "Seed" });
+  await user.type(seed()[0], "0x42");
+  expect(seed()[0]).toHaveValue("42");
+  await user.click(screen.getByRole("button", { name: "duplicate" }));
+  expect(seed().map((el) => (el as HTMLInputElement).value)).toEqual(["42", ""]);
+  await user.click(screen.getAllByRole("button", { name: "random" })[1]);
+  expect((seed()[1] as HTMLInputElement).value).toMatch(/^[1-9]\d*$/);
 });

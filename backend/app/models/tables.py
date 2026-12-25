@@ -273,6 +273,17 @@ class ProblemCoauthor(Base):
     position: Mapped[int]
 
 
+class SubmissionOutput(Base):
+    """What a submission printed on one of its cases, where that is longer than its report shows."""
+
+    __tablename__ = "submission_outputs"
+
+    submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id", ondelete="CASCADE"), primary_key=True)
+    # the case's place in the report, from 1
+    n: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class ProblemTest(Base):
     """One test of a problem: an input and its answer. A sample is also printed."""
 

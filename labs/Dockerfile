@@ -1,13 +1,13 @@
 # Labs: projects, their files and builds (docs/labs). Built with the
-# frontend's data/labs.json beside it, as the `data` context compose.yaml
-# names, so the service and the browser read the same starters.
+# frontend's data/labs.json and judge.json beside it, as the `data` context
+# compose.yaml names, so the service and the browser read the same starters.
 
 FROM rust:1-trixie AS build
 WORKDIR /labs
 # the dependencies first, so a change to Labs alone rebuilds only it
 COPY Cargo.toml Cargo.lock* ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release && rm -rf src
-COPY --from=data labs.json data/labs.json
+COPY --from=data labs.json judge.json data/
 COPY migrations migrations
 COPY src src
 RUN touch src/main.rs && cargo build --release

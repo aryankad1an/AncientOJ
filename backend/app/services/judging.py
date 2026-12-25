@@ -15,7 +15,10 @@ from app.services import problems, submissions
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CUSTOM = "custom"
 POLL_S = 0.15
-SHOWN = submissions.SHOWN
+# how much of what a program printed the judge sends with its verdict; the rest is asked for
+EXCERPT = 1024
+# how much of an error a report keeps
+MESSAGE = 1024
 
 
 class JudgeRefused(Refusal):
@@ -49,6 +52,7 @@ def judge(body: dict) -> dict:
                     raise ValueError
                 if got["status"] == "done":
                     _validate(got, body["tests"])
+                    _whole_outputs(c, got)
                     return got
                 time.sleep(POLL_S)
     except (KeyError, TypeError, ValueError):
@@ -56,6 +60,22 @@ def judge(body: dict) -> dict:
     except (httpx.TransportError, httpx.HTTPStatusError):
         raise Unavailable("the judge is not running; try again shortly") from None
     raise Unavailable("the judge took too long; try again shortly")
+
+
+def _whole_outputs(c: httpx.Client, result: dict) -> None:
+    """Puts in each case all the judge kept of what it printed, where that is more than the start.
+    Without it a verdict still stands, so a judge that no longer has it is no failure."""
+    if all(case.get("outputBytes", 0) <= EXCERPT for case in result["cases"]):
+        return
+    try:
+        r = c.get(f"/submissions/{result['id']}/outputs", timeout=30)
+        r.raise_for_status()
+        outputs = r.json()["outputs"]
+        if len(outputs) == len(result["cases"]) and all(isinstance(o, str) for o in outputs):
+            for case, output in zip(result["cases"], outputs):
+                case["output"] = output
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        pass
 
 
 def _validate(result: dict, tests: list[dict]) -> None:
@@ -67,6 +87,7 @@ def _validate(result: dict, tests: list[dict]) -> None:
         return (
             isinstance(row, dict)
             and all(type(row.get(k)) is int and row[k] >= 0 for k in ("ms", "memoryKb"))
+            and type(row.get("outputBytes", 0)) is int
             and all(row.get(k) is None or isinstance(row[k], str) for k in ("message", "output"))
         )
 
@@ -112,9 +133,6 @@ def _terms(db, problem_code: str, language: str):
                "checker": checker_of(p)}
 
 
-_clip = submissions.clip
-
-
 def _case(c: dict, **shown) -> CaseOut:
     return CaseOut(
         id=c["id"], verdict=c["verdict"], ms=c["ms"], memory_kb=c["memoryKb"],
@@ -122,21 +140,34 @@ def _case(c: dict, **shown) -> CaseOut:
     )
 
 
-def _preview(value: str | None) -> str | None:
-    # Program output may contain NUL. JSONB cannot store that character.
-    return _clip(value.replace("\x00", "␀")) if value is not None else None
+def _storable(value: str | None) -> str | None:
+    # Program output may contain NUL. Postgres cannot store that character.
+    return value.replace("\x00", "␀") if value is not None else None
+
+
+def _said(value: str | None) -> str | None:
+    """An error as a report keeps it, cut at a line where it can be."""
+    value = _storable(value)
+    if value is None or len(value) <= MESSAGE:
+        return value
+    cut = value.rfind("\n", 0, MESSAGE)
+    return value[: cut if cut > 0 else MESSAGE] + "\n…"
 
 
 def _tested(c: dict, test) -> dict:
-    """A case as its submission keeps it: what the report lists, what the program printed, clipped,
-    and which test it was. The test itself stays the problem's, read when the case is opened."""
-    kept = _case(c, output=_preview(c.get("output")), message=_preview(c.get("message")))
+    """A case as its submission keeps it: what the report lists, the start of what the program
+    printed, and which test it was. The test itself stays the problem's, read when the case is opened."""
+    output = _storable(c.get("output"))
+    # what stands in for a byte that is not text can be longer than it
+    size = None if output is None else max(c.get("outputBytes", 0), len(output.encode()))
+    kept = _case(c, output=submissions.start(output), output_bytes=size, message=_said(c.get("message")))
     return {**kept.model_dump(by_alias=True), "sample": test.sample,
             "digest": submissions.digest(test.input, test.answer)}
 
 
-def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict]:
-    """`source` judged on `tests`: its verdict, and the report a submission keeps."""
+def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict, dict[int, str]]:
+    """`source` judged on `tests`: its verdict, the report a submission keeps, and the outputs
+    too long for the report, by case from 1."""
     got = judge(
         {**terms, "source": source,
          "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
@@ -145,8 +176,9 @@ def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict]:
         "failedOn": next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
         "ms": got["ms"], "memoryKb": got["memoryKb"],
         "cases": [_tested(c, t) for c, t in zip(got["cases"], tests)],
-        "message": _preview(got.get("message")) if got["verdict"] == "CE" else None,
-    }
+        "message": _said(got.get("message")) if got["verdict"] == "CE" else None,
+    }, {n: output for n, c in enumerate(got["cases"], 1)
+        if (output := _storable(c.get("output"))) and submissions.start(output) != output}
 
 
 def run(db, form: RunIn) -> RunOut:
@@ -173,7 +205,7 @@ def run(db, form: RunIn) -> RunOut:
     cases = []
     for c, test in zip(got["cases"], tests):
         case = _case(c, input=test["input"], expected=None if c["id"] == CUSTOM else test["answer"],
-                     output=c.get("output"), message=c.get("message"))
+                     output=c.get("output"), output_bytes=c.get("outputBytes"), message=c.get("message"))
         if c["id"] == CUSTOM and case.verdict in ("AC", "WA"):
             case.verdict = "EX"
             case.message = "custom input: nothing to compare against"
@@ -195,8 +227,8 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
     if old is not None:
         return old
     db.commit()
-    verdict, report = _judged(terms, form.source, tests)
-    return submissions.save(db, user_id, form, p, at, verdict, **report)
+    verdict, report, outputs = _judged(terms, form.source, tests)
+    return submissions.save(db, user_id, form, p, at, verdict, report, outputs)
 
 
 def rejudge(db, sid: int) -> tuple[str, str]:
@@ -211,6 +243,7 @@ def rejudge(db, sid: int) -> tuple[str, str]:
         raise Unprocessable(f"{p.code} has no tests to judge it on")
     terms = {"language": s.language, "timeMs": p.time_ms, "memoryMb": p.memory_mb, "checker": checker_of(p)}
     was = s.verdict
-    s.verdict, s.report = _judged(terms, s.source, tests)
+    s.verdict, s.report, outputs = _judged(terms, s.source, tests)
+    submissions.keep_outputs(db, sid, outputs)
     db.commit()
     return was, s.verdict

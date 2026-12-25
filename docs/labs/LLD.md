@@ -57,7 +57,7 @@ migrations/        0001_labs.sql
   text`, `bytes int`, `w int`, `h int`, `data bytea`, `added date`. Unique
   `(project_id, name)`.
 - `builds`: `project_id` (fk, cascade), `test_id text`, `fingerprint text`,
-  `input text`, `answer text null`, `output text null` (first 64 kB), `valid
+  `input text`, `answer text null`, `output text null` (where the answer is typed), `valid
   bool null`, `fault text null`, `verdict text null`, `message text null`,
   `ms int`, `memory_kb int`, `at timestamptz`. Primary key
   `(project_id, test_id)`.
@@ -96,6 +96,7 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `DELETE /projects/{id}/files/{file}` | owner, coauthor | 204 |
 | `POST /projects/{id}/build {tests?: string[]}` | owner, coauthor | 202 `Build`. 409 "a build is already running" |
 | `GET /projects/{id}/build` | owner, coauthor | `Build` |
+| `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor | the whole file, as a download. 404 when the last build left none |
 | `GET /projects/{id}/readiness` | owner, coauthor | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
 | `PUT /projects/{id}/published {code}` / `DELETE` | internal | 204 |
@@ -107,8 +108,9 @@ ProjectFile[] }`.
 `ProjectFile { id, name, type, bytes, w, h, added, url }`, where `url` is
 `/api/labs/projects/{id}/files/{file}`.
 `Build { state, step, done, of, message, tests: TestBuild[] }`, where
-`TestBuild { id, stale, input (first 64 kB), inputBytes, answer (first 64
-kB), answerBytes, output, valid, fault, verdict, message, ms, memoryKb }`.
+`TestBuild { id, stale, input, inputBytes, answer, answerBytes, output,
+outputBytes, valid, fault, verdict, message, ms, memoryKb }`. Each file is its
+first `sampleBytes` (1 kB, in `frontend/data/judge.json`).
 `Package { owner, coauthors: i64[], code, title, difficulty, tags, org,
 limits {timeMs, memoryMb}, checker {kind, eps?, note?}, judgedBy, tests:
 [{name, sample, input, answer, note}], files: [{name, type, data}] }`.
@@ -131,7 +133,8 @@ mode)` with the markdown `![alt](name)` and LaTeX `\includegraphics{name}`
 patterns of `lib/markdown.ts` and `lib/latex.ts`.
 
 `readiness(project, builds)` is `review` plus, for every test: built, not
-stale, valid, verdict AC; plus at least one sample.
+stale, valid, verdict AC; plus at least one sample, and none with a file over
+`sampleBytes`: the statement prints a sample whole.
 
 ### Programs (`programs.rs`)
 `wrap(kind, lang, code, params) -> String`:
@@ -151,13 +154,14 @@ stale, valid, verdict AC; plus at least one sample.
   empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
 `params(format)` is `validatorParams` from `lib/labs/programs.ts`.
 `stream(parsed, format) -> String` writes the typed validator's stdin.
-`seed(test_id) -> u64` is FNV-1a of the id.
+A test's seed is the one its setter gave it, or else `seed(test_id) -> u64`,
+FNV-1a of the id.
 
 ### Fingerprint
 `sha256` over the canonical JSON of: the test (minus `note`, `sample`),
 `format`, `bounds`, `sums`, `validator`, `solution`, `checker`,
-`meta.timeMs`, `meta.memoryMb`. `checker.reads` counts only when set, so
-builds from before it stay good. Stale when it differs from the build row.
+`meta.timeMs`, `meta.memoryMb`. `checker.reads` and the test's `seed` count
+only when set, so builds from before them stay good. Stale when it differs from the build row.
 
 ### Build (`build.rs`)
 `start(project, tests?)` inserts or resets `runs`, then spawns:

@@ -44,6 +44,7 @@ export type TestBuild = {
   answerBytes: number;
   /** what the reference solution printed */
   output: string | null;
+  outputBytes: number;
   /** null until the build has read the file */
   valid: boolean | null;
   fault: string | null;

@@ -15,8 +15,6 @@ use crate::vocab::is_starter;
 
 /// The most a project's tests may come to, inputs and answers together.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// What a build keeps of the solution's output for the setter to read.
-const KEEP_OUTPUT: usize = 64 * 1024;
 /// Limits for the setter's helper programs: generous, since they are not judged.
 const HELPER_MS: i64 = 10_000;
 const HELPER_MB: i64 = 1024;
@@ -39,6 +37,9 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     // added only where it is set, so builds made before it existed stay good
     if !c.reads.is_empty() {
         what["checker"]["reads"] = json!(c.reads);
+    }
+    if !t.seed.is_empty() {
+        what["test"]["seed"] = json!(t.seed);
     }
     let digest = Sha256::digest(what.to_string().as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -75,7 +76,7 @@ pub fn shown_checker(doc: &Doc) -> Value {
     }
 }
 
-fn clip(s: &str, max: usize) -> String {
+pub fn clip(s: &str, max: usize) -> String {
     if s.len() <= max {
         return s.to_string();
     }
@@ -202,7 +203,7 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
             .iter()
             .map(|&i| RunInput {
                 id: tests[i].id.clone(),
-                input: format!("{}\n", programs::seed(&tests[i].id)),
+                input: format!("{}\n", tests[i].seeded()),
             })
             .collect();
         let source = wrap("generator", &lang, &code, &[]);
@@ -263,12 +264,12 @@ async fn answer(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test
         let (t, r) = (tests[i], &mut rows[i]);
         let ran = ex.runs.iter().find(|o| o.id == r.test_id);
         if let Some(o) = ran {
-            r.output = Some(clip(&o.stdout, KEEP_OUTPUT));
             r.ms = o.ms as i32;
             r.memory_kb = o.memory_kb as i32;
         }
         if !t.from_solution() {
             r.answer = Some(t.expected.clone());
+            r.output = ran.map(|o| o.stdout.clone());
             continue;
         }
         match ran {
@@ -336,6 +337,18 @@ mod tests {
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);
+    }
+
+    #[test]
+    fn a_script_is_handed_the_seed_it_was_given_or_the_test_s_own() {
+        let mut d = Doc::blank();
+        let own = d.tests[0].seeded();
+        let before = fingerprint(&d, &d.tests[0]);
+        d.tests[0].seed = "42".into();
+        assert_eq!(d.tests[0].seeded(), 42);
+        assert_ne!(fingerprint(&d, &d.tests[0]), before);
+        d.tests[0].seed = "not a number".into();
+        assert_eq!(d.tests[0].seeded(), own);
     }
 
     #[test]

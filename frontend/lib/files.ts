@@ -2,6 +2,7 @@
 "use client";
 
 import labsJson from "@/data/labs.json";
+import { kb } from "./bytes";
 import type { Upload } from "./projects/api";
 
 export type ProjectFile = {
@@ -19,9 +20,6 @@ export type ProjectFile = {
 };
 
 export const FILES = (labsJson as { files: { maxBytes: number; totalBytes: number; types: string[]; accept: string[] } }).files;
-
-export const kb = (bytes: number) =>
-  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
 
 /** The picture as a data URL: sent as text, and shown before it is kept. */
 function readDataUrl(file: File): Promise<string> {

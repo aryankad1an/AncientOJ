@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLine, ChatLog, CodePane, Count, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented } from "@/components/ui";
+import { ChatLine, ChatLog, CodePane, Count, DataPane, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -127,6 +127,28 @@ describe("a numbered code pane", () => {
     expect(container.querySelector(".cpane__body")).toHaveTextContent(/^3 1 2 3$/);
     await userEvent.click(screen.getByRole("button", { name: "copy" }));
     expect(writeText).toHaveBeenCalledWith("3\n1 2 3\n");
+  });
+});
+
+describe("a file's pane", () => {
+  it("shows a short file whole and only the first bytes of a long one, with the rest to save", async () => {
+    const saved: Blob[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, {
+      createObjectURL: (b: Blob) => { saved.push(b); return "blob:x"; }, revokeObjectURL: () => {},
+    }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { container, rerender } = render(<DataPane label="input" text="1 2" />);
+    expect(screen.queryByRole("button", { name: "download input" })).toBeNull();
+    expect(screen.queryByText(/truncated/)).toBeNull();
+
+    const long = "é".repeat(2000);
+    rerender(<DataPane label="input" text={long} limit={101} />);
+    // half a character is no character
+    expect(container.querySelector(".cpane__body")!.textContent).toBe("é".repeat(50));
+    expect(screen.getByText("truncated · first 101 B of 4 kB")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "download input" }));
+    expect(saved[0].size).toBe(4000);
+    click.mockRestore();
   });
 });
 

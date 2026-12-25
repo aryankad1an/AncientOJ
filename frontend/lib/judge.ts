@@ -25,6 +25,8 @@ export type CaseResult = {
   memoryKb: number;
   /** what the program printed; absent when it never ran, and on a hidden test */
   output?: string | null;
+  /** how much it printed, where `output` may be only the start */
+  outputBytes?: number | null;
   expected?: string | null;
   input?: string | null;
   message?: string | null;
@@ -32,15 +34,17 @@ export type CaseResult = {
   sample?: boolean | null;
 };
 
-/** One case of a submission, read when its row is opened: each part clipped to its start. */
+/** One case of a submission, read when its row is opened: the start of each file and its length. */
 export type CaseData = {
   input?: string | null;
+  inputBytes?: number | null;
   expected?: string | null;
+  expectedBytes?: number | null;
   output?: string | null;
+  outputBytes?: number | null;
   message?: string | null;
-  /** the whole test can be downloaded: the problem still has it as it was judged */
-  downloadable: boolean;
-  downloads: { input: string; answer: string } | null;
+  /** where each file is whole: the test's while the problem still has it as it was judged */
+  downloads: { input?: string | null; answer?: string | null; output?: string | null };
   /** the problem's test has changed since, so only what the code printed is left */
   changed?: boolean;
 };

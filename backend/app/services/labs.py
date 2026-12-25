@@ -10,7 +10,7 @@ DOWN = "the labs service is not running; try again shortly"
 # what only the API asks for, on its own behalf, when it publishes
 OWN = {"package", "published"}
 # what a member's call carries back besides its body
-KEPT = ("content-type", "cache-control", "content-security-policy", "x-content-type-options")
+KEPT = ("content-type", "content-disposition", "cache-control", "content-security-policy", "x-content-type-options")
 
 
 def _ask(method: str, path: str, member: int, *, internal: bool = False, **kw) -> httpx.Response:

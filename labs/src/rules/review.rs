@@ -33,6 +33,8 @@ pub struct Built {
     pub stale: bool,
     /// the script printed something
     pub has_input: bool,
+    /// the bytes of its longer file, input or answer
+    pub longest: usize,
     pub answered: bool,
     pub valid: Option<bool>,
     pub fault: Option<String>,
@@ -86,6 +88,13 @@ fn has_sample(doc: &Doc, built: &HashMap<String, Built>) -> bool {
     doc.tests
         .iter()
         .any(|t| t.sample && (has_input(t, built) || !t.expected.trim().is_empty()))
+}
+
+/// Is it a sample with a file the page would cut short? The statement prints
+/// samples whole, so they are kept to what can be read there.
+fn too_long(t: &Test, b: Option<&Built>) -> bool {
+    let typed = if t.scripted() { 0 } else { t.input.len() }.max(if t.from_solution() { 0 } else { t.expected.len() });
+    t.sample && typed.max(b.filter(|b| !b.stale).map_or(0, |b| b.longest)) > vocab::sample_bytes()
 }
 
 pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Vec<Section> {
@@ -189,6 +198,9 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             out.push(test(at, "two tests have the same id".into()));
             continue;
         }
+        if too_long(t, built.get(&t.id)) {
+            out.push(test(at.clone(), "too long to be a sample: turn “sample” off, or make it smaller".into()));
+        }
         let Some(b) = built.get(&t.id) else {
             out.push(test(at, "not run yet".into()));
             continue;
@@ -272,6 +284,21 @@ mod tests {
         assert_eq!(got[1].0, "test 2");
         assert_eq!(got[2], ("test 3".into(), "the reference solution gets WA".into()));
         assert_eq!(got[3], ("test 4".into(), "not a valid test".into()));
+    }
+
+    #[test]
+    fn a_sample_the_page_would_cut_short_is_not_ready_and_a_long_test_is() {
+        let mut d = ready_doc();
+        let mut built = built_ok(&d);
+        built.get_mut(&d.tests[0].id).unwrap().longest = 1025;
+        let got = readiness(&d, &[], &built);
+        assert!(got.len() == 1 && got[0].text.starts_with("too long to be a sample"), "{got:?}");
+        built.get_mut(&d.tests[0].id).unwrap().longest = 1024;
+        assert_eq!(readiness(&d, &[], &built), []);
+        d.tests[0].input = "5".repeat(1025);
+        assert_eq!(readiness(&d, &[], &built).len(), 1);
+        d.tests[0].sample = false;
+        assert!(readiness(&d, &[], &built).iter().all(|m| !m.text.contains("too long")));
     }
 
     #[test]

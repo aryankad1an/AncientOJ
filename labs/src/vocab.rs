@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 
 const LABS_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/labs.json"));
+/// What the problem page and Labs share: here, how long a sample may be.
+const JUDGE_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/data/judge.json"));
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +68,22 @@ pub struct Labs {
 pub fn labs() -> &'static Labs {
     static L: OnceLock<Labs> = OnceLock::new();
     L.get_or_init(|| serde_json::from_str(LABS_JSON).expect("data/labs.json parses"))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Shared {
+    sample_bytes: usize,
+}
+
+/// The longest file a sample may have, and so how much of any test's file is
+/// shown: what a page cuts short is never what the statement prints.
+pub fn sample_bytes() -> usize {
+    static N: OnceLock<usize> = OnceLock::new();
+    *N.get_or_init(|| {
+        let shared: Shared = serde_json::from_str(JUDGE_JSON).expect("data/judge.json parses");
+        shared.sample_bytes
+    })
 }
 
 pub fn defaults() -> &'static Defaults {

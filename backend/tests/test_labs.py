@@ -64,6 +64,12 @@ def test_a_picture_comes_back_unable_to_run_anything(ann, fake):
     assert (r.content, r.headers["content-type"], r.headers["content-security-policy"]) == (b"<svg/>", "image/svg+xml", csp)
 
 
+def test_a_test_s_file_is_saved_under_the_name_labs_gives_it(ann, fake):
+    named = 'attachment; filename="test-2-input.txt"'
+    fake(FakeLabs(lambda req: httpx.Response(200, content=b"3", headers={"content-disposition": named})))
+    assert ann.get("/labs/projects/p1/build/t2/input").headers["content-disposition"] == named
+
+
 def test_a_refusal_from_labs_reaches_the_member_as_it_was_said(ann, fake):
     fake(FakeLabs(lambda req: httpx.Response(404, json={"detail": "no project with that id"})))
     r = ann.patch("/labs/projects/p9", json={"name": "x"})

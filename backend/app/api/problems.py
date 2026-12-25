@@ -93,8 +93,8 @@ def case(sid: SubmissionId, n: CaseNumber, db: Db) -> CaseData:
 
 
 @router.get("/submissions/{sid}/cases/{n}/{part}")
-def case_file(sid: SubmissionId, n: CaseNumber, part: Literal["input", "answer"], db: Db) -> Response:
-    name, text = submissions.test_file(db, sid, n, part)
+def case_file(sid: SubmissionId, n: CaseNumber, part: Literal["input", "answer", "output"], db: Db) -> Response:
+    name, text = submissions.case_file(db, sid, n, part)
     return Response(text, media_type="text/plain; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="{name}"',
         "X-Content-Type-Options": "nosniff",

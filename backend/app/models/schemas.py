@@ -391,6 +391,8 @@ class CaseOut(Sparse):
     # in a submission's report: a printed sample rather than one of the tests
     sample: bool | None = None
     output: str | None = None
+    # how much was printed, where `output` may be only the start of it
+    output_bytes: int | None = None
     expected: str | None = None
     input: str | None = None
     message: str | None = None
@@ -426,14 +428,18 @@ class SubmissionPages(Wire):
 
 
 class CaseData(Sparse):
-    """One case of a submission, read when it is opened: each part clipped to its start."""
+    """One case of a submission, read when it is opened: the start of each part, and how long it is."""
 
     input: str | None = None
+    input_bytes: int | None = None
     expected: str | None = None
+    expected_bytes: int | None = None
     output: str | None = None
+    output_bytes: int | None = None
     message: str | None = None
-    # its test can be downloaded whole, the problem still having it as it was judged
-    downloadable: bool
+    # what can be downloaded whole: the test while the problem still has it as it was judged, and
+    # what the code printed
+    downloads: list[Literal["input", "answer", "output"]]
     # the problem's test has changed since, so only what the code printed is left to show
     changed: bool = False
 

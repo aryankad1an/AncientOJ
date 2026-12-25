@@ -6,6 +6,8 @@ import type { Difficulty, Language, VerdictCode } from "./model";
 type Judge = {
   defaultLanguage: string;
   maxSourceBytes: number;
+  /** the longest file a sample may have: more than this is cut short wherever it is shown */
+  sampleBytes: number;
   languages: Language[];
   verdicts: Record<VerdictCode, string>;
 };

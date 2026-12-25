@@ -33,8 +33,6 @@ type Shared = Arc<App>;
 
 /// The most a project's document may hold, its tests' inputs included.
 const MAX_DOC: usize = 8 * 1024 * 1024;
-/// What a build answers of each file; the rest is counted, not sent.
-const SHOW: usize = 64 * 1024;
 
 pub fn router(app: Shared) -> Router {
     Router::new()
@@ -45,6 +43,7 @@ pub fn router(app: Shared) -> Router {
         .route("/projects/{id}/files", post(add_file))
         .route("/projects/{id}/files/{file}", get(file).delete(remove_file))
         .route("/projects/{id}/build", post(start_build).get(read_build))
+        .route("/projects/{id}/build/{test}/{part}", get(build_file))
         .route("/projects/{id}/readiness", get(read_readiness))
         .route("/projects/{id}/package", get(package))
         .route("/projects/{id}/published", put(published))
@@ -143,6 +142,7 @@ fn built_map(doc: &Doc, rows: &[BuildRow]) -> HashMap<String, Built> {
             let b = Built {
                 stale: prints.get(r.test_id.as_str()) != Some(&r.fingerprint),
                 has_input: !r.input.trim().is_empty(),
+                longest: r.input.len().max(r.answer.as_ref().map_or(0, String::len)),
                 answered: r.answer.is_some(),
                 valid: r.valid,
                 fault: r.fault.clone(),
@@ -414,15 +414,31 @@ async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): P
 
 /* -------------------------------------------------------------- builds */
 
+/// The start of a file: the rest is counted here, and is a download.
 fn shown(s: &str) -> String {
-    if s.len() <= SHOW {
-        return s.to_string();
-    }
-    let mut end = SHOW;
-    while !s.is_char_boundary(end) {
-        end -= 1;
-    }
-    s[..end].to_string()
+    build::clip(s, vocab::sample_bytes())
+}
+
+/// A file the last build left for a test, whole.
+async fn build_file(
+    State(app): State<Shared>, who: Caller, Path((id, test, part)): Path<(String, String, String)>,
+) -> Answer<Response> {
+    let (row, _) = access(&app, &id, &who).await?;
+    let n = Doc::from_value(&row.doc).tests.iter().position(|t| t.id == test);
+    let text = store::build_file(&app.db, &id, &test, &part).await?;
+    let (Some(n), Some(text)) = (n, text) else {
+        return Err(refuse(StatusCode::NOT_FOUND, "the test has no such file; run it first"));
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8".to_string()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"test-{}-{part}.txt\"", n + 1)),
+            (header::CACHE_CONTROL, "private, no-store".to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        ],
+        text,
+    )
+        .into_response())
 }
 
 async fn build_json(app: &App, row: &ProjectRow, progress_only: bool) -> Answer<Value> {
@@ -450,7 +466,8 @@ async fn build_json(app: &App, row: &ProjectRow, progress_only: bool) -> Answer<
                 "input": shown(&r.input), "inputBytes": r.input.len(),
                 "answer": r.answer.as_deref().map(shown),
                 "answerBytes": r.answer.as_ref().map_or(0, String::len),
-                "output": r.output, "valid": r.valid, "fault": r.fault,
+                "output": r.output.as_deref().map(shown),
+                "outputBytes": r.output.as_ref().map_or(0, String::len), "valid": r.valid, "fault": r.fault,
                 "verdict": r.verdict, "message": r.message,
                 "ms": r.ms, "memoryKb": r.memory_kb,
             })

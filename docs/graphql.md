@@ -47,9 +47,12 @@ The generator validates fragments and derives variable types from the schema.
 - `buildProgress` selects the build counters, step, state and message.
   When the selection omits `tests`, Labs skips the test files. The site asks
   for the complete `projectBuild` report when the build stops.
-- `submissionCase.downloads` contains the input and answer URLs or `null`
-  when the original test is unavailable. The file endpoint checks the test
-  again at download time.
+- `submissionCase` answers with the first 256 bytes of the input, the expected
+  answer and the output, and the length of each. `downloads` has the URL of
+  each whole file. The input and answer are `null` there when the original test
+  is unavailable, and the file endpoint checks the test again at download time.
+  The output is the submission's own, so it stays: up to 1 MB of each test's,
+  and 8 MB of a submission's.
 
 ## Change the schema
 

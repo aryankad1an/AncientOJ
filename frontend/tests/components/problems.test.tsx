@@ -204,7 +204,7 @@ describe("the workbench", () => {
     const results = screen.getByRole("region", { name: "Results" });
     await userEvent.click(button("custom input"));
     expect(results).not.toBeVisible();
-    const field = () => screen.getByLabelText("input");
+    const field = () => screen.getByRole("textbox", { name: "input" });
     await userEvent.type(field(), "42");
     await userEvent.click(button("Run input"));
     expect(screen.getByRole("status")).toHaveTextContent("Runtime error");
@@ -294,9 +294,9 @@ describe("submissions", () => {
   /** what opening each case of a submission asks the API for, in order */
   let opened: string[] = [];
   const caseData: Record<string, CaseData> = {
-    "1": { input: "1 2", expected: "3", downloadable: true,
+    "1": { input: "1 2", inputBytes: 5000, expected: "3", expectedBytes: 1,
       downloads: { input: "/files/in", answer: "/files/answer" } },
-    "2": { input: "8 8", expected: "16", output: "15", downloadable: false, downloads: null },
+    "2": { input: "8 8", expected: "16", output: "15", downloads: {} },
   };
   const openHistory = async (items: Submission[]) => {
     reader(profile());
@@ -330,7 +330,12 @@ describe("submissions", () => {
     await userEvent.click(sample);
     await screen.findByRole("link", { name: "download input" });
     expect([...container.querySelectorAll(".sheet .cpane__body")].map(n => n.textContent)).toEqual(["1 2", "3"]);
-    expect(screen.getByRole("link", { name: "download answer" })).toHaveAttribute("href", "/files/answer");
+    expect(screen.getByRole("link", { name: "download expected" })).toHaveAttribute("href", "/files/answer");
+    // the start of a file is never offered as if it were the file
+    expect(screen.getByText("truncated · first 3 B of 5 kB")).toBeVisible();
+    const pane = (name: string) => within(screen.getByRole("group", { name }));
+    expect(pane("input").queryByRole("button", { name: "copy" })).toBeNull();
+    expect(pane("expected").getByRole("button", { name: "copy" })).toBeVisible();
     await userEvent.click(button("View code"));
     expect(await current.findByText("solution 3")).toBeVisible();
     await userEvent.click(attempts[0]);
@@ -357,12 +362,12 @@ describe("submissions", () => {
   });
 
   it("says when a case's test has changed since it was judged", async () => {
-    caseData["2"] = { output: "15", downloadable: false, downloads: null, changed: true };
+    caseData["2"] = { output: "15", downloads: {}, changed: true };
     await openHistory([sub("1")]);
     await userEvent.click(button(/^Test 1,/));
     expect(await screen.findByText(/This test has changed since the submission was judged/)).toBeVisible();
     expect(screen.getByText("15")).toBeVisible();
-    caseData["2"] = { input: "8 8", expected: "16", output: "15", downloadable: false, downloads: null };
+    caseData["2"] = { input: "8 8", expected: "16", output: "15", downloads: {} };
   });
 
   it("shows compiler feedback with no test table", async () => {
@@ -472,7 +477,7 @@ it("runs the custom input from the keyboard, in its field and in the editor whil
   show();
   await userEvent.click(button("custom input"));
   await userEvent.click(button("use sample 1"));
-  const input = screen.getByLabelText("input");
+  const input = screen.getByRole("textbox", { name: "input" });
   fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
   await screen.findByText("Output ready", { selector: "strong" });
   const editor = screen.getByLabelText("Solution to Sum");

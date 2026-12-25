@@ -65,8 +65,8 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - **Programs.** A setter writes a function. Labs wraps it in a harness for
   its language (C++20, Python 3, Java 17, Rust) and sends the whole program to
   the judge:
-  - a generator is handed a seeded random source. The seed comes from the
-    test's id.
+  - a generator is handed a seeded random source. The seed is the
+    setter's, or else comes from the test's id.
   - a validator is handed the whole file as lines, or, when a format is
     declared, the values the format declares. Labs has already parsed the
     file, so it sends those values in a fixed plain form that the harness

@@ -135,6 +135,7 @@ describe("the preview", () => {
     answer: null,
     answerBytes: 0,
     output: null,
+    outputBytes: 0,
     valid: true,
     fault: null,
     verdict: null,
@@ -144,13 +145,15 @@ describe("the preview", () => {
     ...b,
   });
 
-  it("prints a scripted sample as its build printed it, and leaves out one never built", () => {
+  it("prints a scripted sample as its build printed it, and leaves out one never built or too long", () => {
     const ran = newTest({ id: "s1", origin: "script", sample: true });
     const unbuilt = newTest({ id: "s2", origin: "script", sample: true });
+    const long = newTest({ id: "s3", origin: "script", sample: true });
     const typed = newTest({ id: "m1", sample: true, input: "3\n", answer: "custom", expected: "6\n" });
-    const p = { ...stored(), tests: [ran, unbuilt, typed] };
+    const p = { ...stored(), tests: [ran, unbuilt, long, typed] };
     const page = toProblem(p, "AOJ-NEW", "ann", {
       s1: built({ id: "s1", input: "2\n1 2\n", answer: "3\n" }),
+      s3: built({ id: "s3", input: "9 9", inputBytes: 90_000, answer: "1" }),
     });
     expect(page.samples.map((s) => [s.input, s.output])).toEqual([
       ["2\n1 2", "3"],

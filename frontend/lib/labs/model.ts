@@ -60,6 +60,8 @@ export type Test = {
   /** `script`: the language its program is written in, and the program */
   lang: string;
   code: string;
+  /** `script`: what `rnd` starts from, in digits; empty, each test has one of its own */
+  seed: string;
 };
 
 export const newId = () => Math.random().toString(36).slice(2, 9);
@@ -89,7 +91,13 @@ const EMPTY_TEST: Omit<Test, "id"> = {
   note: "",
   lang: "cpp20",
   code: "",
+  seed: "",
 };
+
+/** What a setter typed for a seed, as the service reads it: a number that fits in 64 bits. */
+export const seedOf = (typed: string) => typed.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 18);
+
+export const randomSeed = () => String(1 + Math.floor(Math.random() * 999_999));
 
 export const bound = (b: Partial<Bound> = {}): Bound => ({
   id: newId(),

@@ -1,11 +1,12 @@
 """One public snapshot per deliberate submit. Never look up current tests for history: a
-download hands out the problem's test only while it is still the one that was judged."""
+download hands out the problem's test only while it is still the one that was judged. What the
+code printed is the submission's own, and stays."""
 
 import hashlib
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, text, tuple_
+from sqlalchemy import delete, func, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -15,21 +16,22 @@ from app.models.schemas import (
     CaseData, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
     SubmitIn,
 )
-from app.models.tables import Problem, ProblemTest, Submission
+from app.models.tables import Problem, ProblemTest, Submission, SubmissionOutput
 
 PAGE = 20
 # what a report says of each case; the rest is read a case at a time, as it is opened
 LISTED = ("id", "verdict", "ms", "memoryKb")
-# how much of a test's text a submission shows: enough to see where it went wrong
-SHOWN = 1024
+# how many bytes of a file a submission shows; the whole of it is a download
+SHOWN = 256
+# how a report from before outputs were kept whole ends one it cut
+CUT = "\n…"
 
 
-def clip(text: str | None) -> str | None:
-    """The start of `text`, cut at a line where it can be, with an ellipsis line if anything is left out."""
-    if text is None or len(text) <= SHOWN:
-        return text
-    cut = text.rfind("\n", 0, SHOWN)
-    return text[: cut if cut > 0 else SHOWN] + "\n…"
+def start(text: str | None) -> str | None:
+    """The first `SHOWN` bytes of `text`, less a character they would cut in two."""
+    if text is None:
+        return None
+    return text[:SHOWN].encode()[:SHOWN].decode(errors="ignore")
 
 
 def digest(input: str, answer: str) -> str:
@@ -117,12 +119,17 @@ def case(db: Session, sid: int, n: int) -> CaseData:
     if c is None:
         raise NotFound("the submission has no such case")
     test = _judged_on(db, problem_id, c)
+    printed = {
+        "output": c.get("output"), "output_bytes": c.get("outputBytes"), "message": c.get("message"),
+    }
+    whole = ["output"] if _output(db, sid, n, c) is not None else []
     if test is None:
         # an older submission kept its samples' text; a test since changed has none to show
-        return CaseData(input=c.get("input"), expected=c.get("expected"), output=c.get("output"),
-                        message=c.get("message"), changed="digest" in c, downloadable=False)
-    return CaseData(input=clip(test.input), expected=clip(test.answer), output=c.get("output"),
-                    message=c.get("message"), downloadable=True)
+        return CaseData(input=c.get("input"), expected=c.get("expected"), **printed,
+                        downloads=whole, changed="digest" in c)
+    return CaseData(input=start(test.input), input_bytes=len(test.input.encode()),
+                    expected=start(test.answer), expected_bytes=len(test.answer.encode()), **printed,
+                    downloads=["input", "answer", *whole])
 
 
 def _judged_on(db: Session, problem_id: int, c: dict) -> ProblemTest | None:
@@ -134,8 +141,28 @@ def _judged_on(db: Session, problem_id: int, c: dict) -> ProblemTest | None:
     return test if test and digest(test.input, test.answer) == c["digest"] else None
 
 
-def test_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
-    """The whole input or answer of the test the `n`th case was judged on, and a name to save it as."""
+def _output(db: Session, sid: int, n: int, c: dict) -> str | None:
+    """All that was kept of what the code printed on a case, or None if only its start was."""
+    shown = c.get("output")
+    if shown is None:
+        return None
+    if "outputBytes" not in c:
+        return None if shown.endswith(CUT) else shown
+    if len(shown.encode()) >= c["outputBytes"]:
+        return shown
+    return db.scalar(select(SubmissionOutput.text).where(SubmissionOutput.submission_id == sid,
+                                                         SubmissionOutput.n == n))
+
+
+def keep_outputs(db: Session, sid: int, outputs: dict[int, str]) -> None:
+    """Keeps the outputs that are longer than a report shows, in place of any kept before."""
+    db.execute(delete(SubmissionOutput).where(SubmissionOutput.submission_id == sid))
+    db.add_all(SubmissionOutput(submission_id=sid, n=n, text=text) for n, text in outputs.items())
+
+
+def case_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
+    """The whole input or answer of the test the `n`th case was judged on, or what the code printed
+    on it, and a name to save it as."""
     row = db.execute(select(Submission.report, Problem.id, Problem.code)
                      .join(Problem).where(Submission.id == sid)).one_or_none()
     if row is None:
@@ -145,14 +172,21 @@ def test_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
     if n > len(cases):
         raise NotFound("the submission has no such case")
     c = cases[n - 1]
+    kind = _sample(c)
+    k = sum(_sample(x) == kind for x in cases[:n])
+    name = f"{code}-{'sample' if kind else 'test'}-{k}-{part}"
+    if part == "output":
+        output = _output(db, sid, n, c)
+        if output is None:
+            raise Conflict("only the start of this output was kept")
+        # the judge keeps the first megabyte or so; the name says when that was not all of it
+        kept = len(output.encode())
+        return f"{name}{f'-first-{kept}-bytes' if kept < c.get('outputBytes', 0) else ''}.txt", output
     test = _judged_on(db, problem_id, c)
     if test is None:
         raise Conflict("this test has changed since the submission was judged" if "digest" in c
                        else "this submission was judged before its tests could be downloaded")
-    kind = _sample(c)
-    k = sum(_sample(x) == kind for x in cases[:n])
-    name = f"{code}-{'sample' if kind else 'test'}-{k}-{part}.txt"
-    return name, test.input if part == "input" else test.answer
+    return f"{name}.txt", test.input if part == "input" else test.answer
 
 
 def source(db: Session, sid: int) -> str:
@@ -189,13 +223,15 @@ def previous(db: Session, user_id: int, form: SubmitIn, problem: Problem) -> Sub
 
 
 def save(db: Session, user_id: int, form: SubmitIn,
-         problem: Problem, at: datetime, verdict: str, **report) -> SubmissionOut:
+         problem: Problem, at: datetime, verdict: str, report: dict, outputs: dict[int, str]) -> SubmissionOut:
     statement = insert(Submission).values(
         user_id=user_id, problem_id=problem.id, request_id=form.request_id,
         language=form.language, source=form.source, at=at, verdict=verdict, report=report,
-    ).on_conflict_do_nothing(index_elements=["user_id", "request_id"])
+    ).on_conflict_do_nothing(index_elements=["user_id", "request_id"]).returning(Submission.id)
     try:
-        db.execute(statement)
+        sid = db.scalar(statement)
+        if sid is not None:
+            keep_outputs(db, sid, outputs)
         # Also handles a concurrent request that committed while this job ran.
         result = previous(db, user_id, form, problem)
         if result is None:

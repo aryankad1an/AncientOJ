@@ -3,6 +3,7 @@
  * misses, each test's file and answer as the last build left them, and the
  * problem it would publish as. Whether it is ready is the labs service's word.
  */
+import { byteLength } from "../bytes";
 import { FILES } from "../files";
 import { parseMarkdown, spans } from "../markdown";
 import {
@@ -11,6 +12,7 @@ import {
   type FullProblem,
   type Resolve,
   type Sample,
+  JUDGE,
 } from "../content";
 import { builtinById, constraintLines, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
@@ -60,6 +62,16 @@ export const testAnswer = (t: Test, builds: Builds) =>
   t.answer === "custom" ? t.expected : (builds[t.id]?.answer ?? "");
 
 /**
+ * Is a file of this test too long for the statement to print? Samples are shown
+ * whole, so one that would be cut short is not one.
+ */
+export const tooLongForSample = (t: Test, b: TestBuild | undefined) =>
+  Math.max(
+    t.origin === "script" ? (b?.inputBytes ?? 0) : byteLength(t.input),
+    t.answer === "custom" ? byteLength(t.expected) : (b?.answerBytes ?? 0),
+  ) > JUDGE.sampleBytes;
+
+/**
  * Where a test stands: `waiting` to be run, for the first time or again since
  * something that decides it changed, or run and `passed` or `failed`.
  */
@@ -73,7 +85,7 @@ export const testState = (b: TestBuild | undefined): "waiting" | "passed" | "fai
 /** The tests the statement prints as worked examples. */
 const filledSamples = (p: Project, builds: Builds) =>
   p.tests.filter(
-    (t) => t.sample && (testInput(t, builds).trim() !== "" || testAnswer(t, builds).trim() !== ""),
+    (t) => t.sample && !tooLongForSample(t, builds[t.id]) && (testInput(t, builds).trim() !== "" || testAnswer(t, builds).trim() !== ""),
   );
 
 /** The comparison the browser can run, given what the checker tab declares. */

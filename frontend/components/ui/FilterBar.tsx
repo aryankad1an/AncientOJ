@@ -77,16 +77,18 @@ export function ToggleChip({
   on,
   onChange,
   title,
+  disabled,
   children,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
+  disabled?: boolean;
   /** what turning it on or off does */
   title?: string;
   children: ReactNode;
 }) {
   return (
-    <BarButton on={on} pressed={on} title={title} onClick={() => onChange(!on)}>
+    <BarButton on={on} pressed={on} title={title} disabled={disabled} onClick={() => onChange(!on)}>
       {children}
     </BarButton>
   );

@@ -101,6 +101,8 @@ pub struct Test {
     pub note: String,
     pub lang: String,
     pub code: String,
+    /// what the script's random values start from; empty, it comes from the id
+    pub seed: String,
 }
 
 impl Checker {
@@ -114,6 +116,10 @@ impl Checker {
 impl Test {
     pub fn scripted(&self) -> bool {
         self.origin == "script"
+    }
+    /// The number the script is handed: the setter's, or else one of the test's own.
+    pub fn seeded(&self) -> u64 {
+        self.seed.trim().parse().unwrap_or_else(|_| crate::programs::seed(&self.id))
     }
     pub fn from_solution(&self) -> bool {
         self.answer != "custom"

@@ -5,7 +5,7 @@ import { AddRow, BarButton, SectionBar, Segmented, TextButton } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
-import { openTests, patchProject, startBuild, testState, useBuild, type Project } from "@/lib/projects";
+import { openTests, patchProject, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
 const FILTERS = ["all", "samples", "failed", "not run"] as const;
@@ -31,6 +31,8 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     "not run": of("waiting"),
   };
   const samples = groups.samples.length;
+  /* the one offered while the statement has none */
+  const fit = tests.findIndex((t) => !tooLongForSample(t, built[t.id]));
   const [filter, setFilter] = useState<Filter>("all");
   /* a test run or fixed while the list is narrowed stays until the list is asked for again,
      rather than going from under the reader */
@@ -116,7 +118,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
       {!samples && tests.length > 0 && (
         <p className="strip mono plain">
           The statement has no sample yet.{" "}
-          <TextButton onClick={() => patchTest(tests[0].id, { sample: true })}>show test 1 as one</TextButton>
+          {fit < 0 ? (
+            "These tests are too long to be one, so add a small test."
+          ) : (
+            <TextButton onClick={() => patchTest(tests[fit].id, { sample: true })}>show test {fit + 1} as one</TextButton>
+          )}
         </p>
       )}
 
@@ -170,6 +176,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 n={i + 1}
                 test={t}
                 slot={`${project.id}:test`}
+                files={`/api/labs/projects/${project.id}/build/${t.id}`}
                 build={built[t.id]}
                 building={running && (!only || only.includes(t.id))}
                 locked={running}
@@ -179,7 +186,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 onToggle={() => toggle(t.id)}
                 onChange={(patch) => patchTest(t.id, patch)}
                 onRun={() => void startBuild(project.id, [t.id])}
-                onCopy={room ? () => insert({ ...t, id: newId(), sample: false, note: "" }, i + 1) : undefined}
+                onCopy={room ? () => insert({ ...t, id: newId(), sample: false, note: "", seed: "" }, i + 1) : undefined}
                 onRemove={() => setTests(tests.filter((x) => x.id !== t.id))}
                 onSolution={() => go({ tab: "solution" })}
               />
