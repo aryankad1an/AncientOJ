@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BarButton, ConfirmButton, SectionBar, TextButton, useFilePicker } from "../../ui";
 import {
   attachPictures,
   detachFile,
   figureRef,
   fileRoom,
-  fileUsed,
-  missingFiles,
+  placedFiles,
   type Project,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
@@ -23,8 +22,9 @@ export function FilesTab({ project }: { project: Project }) {
   const [hot, setHot] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const { used, of } = fileRoom(project);
-  const missing = missingFiles(project);
+  const { used: taken, of } = fileRoom(project);
+  const placed = useMemo(() => placedFiles(project), [project]);
+  const missing = [...placed.missing];
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
@@ -79,7 +79,7 @@ export function FilesTab({ project }: { project: Project }) {
 
       <SectionBar
         label="Files"
-        meta={`${used ? kb(used) : "0 kB"} of ${kb(of)}`}
+        meta={`${taken ? kb(taken) : "0 kB"} of ${kb(of)}`}
         actions={project.files.length > 0 &&
           <BarButton on onClick={picker.open} disabled={uploading}>
             {uploading ? "uploading…" : "add a picture"}
@@ -100,7 +100,10 @@ export function FilesTab({ project }: { project: Project }) {
           e.preventDefault();
           setHot(true);
         }}
-        onDragLeave={() => setHot(false)}
+        onDragLeave={(e) => {
+          // over a picture in it is still over it
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHot(false);
+        }}
         onDrop={(e) => {
           e.preventDefault();
           void take(e.dataTransfer.files);
@@ -121,7 +124,7 @@ export function FilesTab({ project }: { project: Project }) {
         ) : (
           <ul className="fls__list">
             {project.files.map((f) => {
-              const placed = fileUsed(project, f.name);
+              const used = placed.used.has(f.name);
               return (
                 <li key={f.id} className="fls__row">
                   <span className="fls__thumb">
@@ -138,8 +141,8 @@ export function FilesTab({ project }: { project: Project }) {
                     </span>
                   </span>
 
-                  <span className="mono dim plain fls__use" data-on={placed || undefined}>
-                    {placed ? "placed in the statement" : "not placed yet"}
+                  <span className="mono dim plain fls__use" data-on={used || undefined}>
+                    {used ? "placed in the statement" : "not placed yet"}
                   </span>
 
                   <span className="fls__acts">
@@ -151,7 +154,7 @@ export function FilesTab({ project }: { project: Project }) {
                       onConfirm={() => void remove(f)}
                       question="Remove this picture?"
                       detail={
-                        placed
+                        used
                           ? `${f.name} is used in the statement. Removing it will leave a missing image.`
                           : f.name
                       }

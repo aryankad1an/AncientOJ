@@ -9,6 +9,8 @@ import { flush, savedProject, useTyped } from "./store";
 
 /** How often a running build is asked about. */
 export const POLL_EVERY = 600;
+/** And how soon at first: a few small tests are done in a moment. */
+export const POLL_FIRST = 200;
 
 /** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it. */
 const termsOf = (p: Project, id: string) => {
@@ -97,14 +99,14 @@ function beside(build: Build, project: Project | null, terms: Held["terms"]): Bu
 }
 
 /** Keeps asking while the build runs, and stops once it ends. */
-function follow(id: string, build: Build) {
+function follow(id: string, build: Build, after = POLL_EVERY) {
   const t = polls.get(id);
   if (t) clearTimeout(t);
   polls.delete(id);
   if (build.state !== "running") return ended(id);
   polls.set(
     id,
-    setTimeout(() => void readBuild(id), POLL_EVERY),
+    setTimeout(() => void readBuild(id), after),
   );
 }
 
@@ -119,7 +121,7 @@ export async function readBuild(id: string) {
     if (last?.state === "running") {
       const progress = await labs.progress(id);
       if (requests.get(id) !== request) return;
-      build = progress.state === "running" ? keeping({ ...progress, tests: [] }, last) : await labs.readBuild(id);
+      build = progress.state === "running" ? keeping({ ...progress, tests: [] }, last) : keeping(await labs.readBuild(id), last);
     } else {
       build = await labs.readBuild(id);
     }
@@ -163,7 +165,7 @@ export async function startBuild(id: string, tests?: string[]) {
     const build = keeping(await labs.build(id, tests), previous);
     if (requests.get(id) !== request) return;
     hold(id, { build, error: "" });
-    follow(id, build);
+    follow(id, build, POLL_FIRST);
   } catch (e) {
     if (requests.get(id) !== request) return;
     hold(id, { build: previous, error: reason(e) });

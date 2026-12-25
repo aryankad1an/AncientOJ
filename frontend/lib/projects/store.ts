@@ -8,6 +8,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, reason } from "../api";
+import type { ProjectFile } from "../files";
 import type { ProjectKind } from "./model";
 import { labs, type Patch, type Stored, type Summary, type Upload } from "./api";
 
@@ -290,17 +291,17 @@ export async function removeProject(id: string) {
   emit();
 }
 
-/** Keeps a picture with the project, or says why it could not. */
-export async function attachFile(id: string, file: Upload): Promise<string | null> {
+/** Keeps a picture with the project and answers it as kept, its name included, or says why it could not. */
+export async function attachFile(id: string, file: Upload): Promise<ProjectFile | { error: string }> {
   try {
     const start = generation;
     const kept = await labs.upload(id, file);
     checkSession(start);
     const p = entry(id).project;
     if (p) put(id, { project: behind({ ...p, files: [...p.files, kept] }) });
-    return null;
+    return kept;
   } catch (e) {
-    return reason(e);
+    return { error: reason(e) };
   }
 }
 

@@ -3,7 +3,7 @@
  * misses, each test's file and answer as the last build left them, and the
  * problem it would publish as. Whether it is ready is the labs service's word.
  */
-import { byteLength } from "../bytes";
+import { longerThan } from "../bytes";
 import { FILES } from "../files";
 import { firstLine } from "../firstline";
 import { parseMarkdown, spans } from "../markdown";
@@ -41,15 +41,12 @@ const docBlocks = (p: Project): Block[] => {
   return DOC_FIELDS.flatMap((f) => parseMarkdown(p.doc[f], resolve));
 };
 
-/** Names the statement writes that no file answers to. */
-export const missingFiles = (p: Project): string[] =>
-  docBlocks(p)
-    .filter((b): b is Extract<Block, { k: "img" }> => b.k === "img" && b.src === "")
-    .map((b) => b.name);
-
-/** True when a picture is placed somewhere in the statement. */
-export const fileUsed = (p: Project, name: string) =>
-  docBlocks(p).some((b) => b.k === "img" && b.name === name);
+/** The names the statement places, each once: those a file answers to, and those none does. */
+export function placedFiles(p: Project): { used: Set<string>; missing: Set<string> } {
+  const placed = { used: new Set<string>(), missing: new Set<string>() };
+  for (const b of docBlocks(p)) if (b.k === "img") placed[b.src ? "used" : "missing"].add(b.name);
+  return placed;
+}
 
 /* ------------------------------------------------------------------ tests */
 
@@ -69,10 +66,8 @@ export const testAnswer = (t: Test, builds: Builds) =>
  * whole, so one that would be cut short is not one.
  */
 export const tooLongForSample = (t: Test, b: TestBuild | undefined) =>
-  Math.max(
-    t.origin === "script" ? (b?.inputBytes ?? 0) : byteLength(t.input),
-    t.answer === "custom" ? byteLength(t.expected) : (b?.answerBytes ?? 0),
-  ) > JUDGE.sampleBytes;
+  (t.origin === "script" ? (b?.inputBytes ?? 0) > JUDGE.sampleBytes : longerThan(t.input, JUDGE.sampleBytes)) ||
+  (t.answer === "custom" ? longerThan(t.expected, JUDGE.sampleBytes) : (b?.answerBytes ?? 0) > JUDGE.sampleBytes);
 
 /**
  * Where a test stands: `waiting` to be run, for the first time or again since

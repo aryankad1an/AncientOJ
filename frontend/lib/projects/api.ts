@@ -33,7 +33,7 @@ export type Summary = {
 /** A project open for writing: its row, its document, and the revision saved. */
 export type Stored = Project & Omit<Summary, keyof Project> & { revision: number };
 
-/** What the last build made of one test. Files are cut at 64 kB; the byte counts are whole. */
+/** What the last build made of one test. Each file is its start, as much as a sample may be; the byte counts are whole. */
 export type TestBuild = {
   id: string;
   /** something that decides this test has changed since */

@@ -96,11 +96,11 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects/{id}/files/{file}` | owner, coauthor | the bytes, with their type |
 | `DELETE /projects/{id}/files/{file}` | owner, coauthor | 204 |
 | `POST /projects/{id}/build {tests?: string[]}` | owner, coauthor | 202 `Build`. 409 "a build is already running" |
-| `GET /projects/{id}/build` | owner, coauthor | `Build` |
+| `GET /projects/{id}/build` | owner, coauthor | `Build`, each file as its start and its length; `?progress=true` leaves out the tests |
 | `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor | the whole file, as a download. 404 when the last build left none |
 | `GET /projects/{id}/readiness` | owner, coauthor | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
-| `PUT /projects/{id}/published {code}` / `DELETE` | internal | 204 |
+| `PUT /projects/{id}/published {code, at}` | internal | 204. `at` is the package's, so what was saved after it counts as not public |
 
 `Summary { id, name, kind, created, updated, title, owner, role, done, of,
 published: {code, approved} | null }`.
@@ -186,8 +186,11 @@ At most four builds run at once, and the rest wait: each holds its tests' files
 in memory. A build always ends, even one that panics. A file with a zero byte
 is refused, as the database's text cannot hold one.
 
-Each step writes rows as results arrive and bumps `done`. More than 64 MB of
-inputs and answers stops the build with "the tests come to more than 64 MB".
+The rows of the tests being built are deleted as it starts, so one that breaks
+off leaves no old pass to publish, and written once, together, as it ends,
+however far it got. Each step bumps `done`. More than 64 MB of inputs and answers
+stops the build with "the tests come to more than 64 MB", before the next
+script is run.
 
 `judgedBy` is the judge's checker: builtin `wcmp` → `tokens`, `ncmp` →
 `ints`, `yesno` → `yesno`, `fcmp` → `exact`, `rcmpN` → `float` with its
@@ -196,7 +199,8 @@ inputs and answers stops the build with "the tests come to more than 64 MB".
 ### Judge client (`judge.rs`)
 `execute(lang, source, room, runs) -> Execution`, where `Room {time_ms,
 wall_ms?, memory_mb, output_mb}` is what each run may use, and
-`submit(…) -> Solution`. POST, then GET every 150 ms, for up to 10 minutes.
+`submit(…) -> Solution`. POST, then GET after 15 ms and
+then less often, down to every 200 ms, for up to 10 minutes.
 Transport failure is "the judge is not running; try again shortly".
 
 ## judge (`judge/`)
@@ -260,7 +264,7 @@ Transport failure is "the judge is not running; try again shortly".
 3. In one transaction: the problem with `project_id` (new code
    `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
    `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
-4. `labs.internal("PUT", f"/projects/{id}/published", {code})`.
+4. `labs.internal("PUT", f"/projects/{id}/published", {code, at})`.
 `unpublish(db, member, project_id)` checks ownership (labs' `GET
 /projects/{id}` role is `owner`), sets the problem `withdrawn`, and calls
 `DELETE …/published`. Nothing is deleted: submissions point at the problem.
@@ -294,8 +298,8 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
   - `createProject`, `duplicateProject`, `removeProject`, `attachFile`,
     `detachFile` are async;
   - `flush(id)` saves at once (before a build or publish).
-- `lib/projects/build.ts`: `useBuild(id)`, polling every 600 ms while
-  `running`; `startBuild(id, tests?)` flushes, then posts.
+- `lib/projects/build.ts`: `useBuild(id)`, polling 200 ms after a start and
+  then every 600 ms while `running`; `startBuild(id, tests?)` flushes, then posts.
 - `lib/projects/rules.ts`: `testInput`, `filledSamples`, `review`,
   `progress`, `toProblem` take the build's `TestBuild` map, for inputs and
   answers. `generated` leaves `Test`.

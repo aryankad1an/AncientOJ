@@ -6,7 +6,7 @@
 "use client";
 
 import { labs, type Published } from "./api";
-import { markPublished, flush } from "./store";
+import { markPublished, flush, savedProject } from "./store";
 import { toProblem, type Builds } from "./rules";
 import type { Project } from "./model";
 
@@ -26,12 +26,14 @@ export function publishedDoc(p: Project, builds: Builds, author: string) {
 /** Saves, then publishes; answers the code the problem is published under. */
 export async function publish(p: Project, builds: Builds, author: string): Promise<string> {
   await flush(p.id);
+  const sent = savedProject(p.id);
   const problem = await labs.publish(p.id, publishedDoc(p, builds, author));
   markPublished(p.id, {
     code: problem.code,
     approved: Boolean((problem as { approved?: boolean }).approved),
     withdrawn: false,
-    edited: false,
+    // what was typed while it was on its way is not public yet
+    edited: !sent || savedProject(p.id) !== sent,
   });
   return problem.code;
 }

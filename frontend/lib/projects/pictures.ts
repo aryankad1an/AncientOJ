@@ -25,9 +25,10 @@ export async function attachPictures(
   for (const file of picked) {
     const read = await readImage(file, [...taken, ...names], room);
     if ("error" in read) return { names, error: read.error };
-    const error = await attachFile(project.id, read.file);
-    if (error) return { names, error };
-    names.push(read.file.name);
+    const kept = await attachFile(project.id, read.file);
+    if ("error" in kept) return { names, error: kept.error };
+    // a co-author's upload may have taken the name first
+    names.push(kept.name);
     room -= file.size;
   }
   return { names };

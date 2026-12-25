@@ -13,11 +13,15 @@ import {
   loadProject,
   patchProject,
   resetProjects,
+  savedProject,
   useSaveState,
 } from "@/lib/projects/store";
-import { toChecker, toProblem } from "@/lib/projects/rules";
+import { attachPictures } from "@/lib/projects/pictures";
+import { publish } from "@/lib/projects/publish";
+import { useReadiness } from "@/lib/projects/readiness";
+import { placedFiles, toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
-import { POLL_EVERY, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
+import { POLL_EVERY, POLL_FIRST, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
 import { later, profile, reader } from "../things";
 import { act, renderHook } from "@testing-library/react";
 
@@ -195,6 +199,58 @@ it("saves the pending edit when leaving before the debounce", async () => {
   expect(sent.map(s => s.body)).toEqual([{ name: "edited" }]);
 });
 
+it("holds what is typed while it is being published as an edit still to publish", async () => {
+  await opened();
+  const going = later<Response>();
+  server((s) => (s.operation === "publishProject" ? going.promise : saved(2)));
+  const publishing = publish(savedProject("p1")!, {}, "ann");
+  await vi.advanceTimersByTimeAsync(0);
+  patchProject("p1", { name: "late" });
+  await flush("p1");
+  going.answer(json({ code: "AOJ-P001", approved: false }));
+  await publishing;
+  expect(savedProject("p1")!.published).toMatchObject({ code: "AOJ-P001", edited: true });
+
+  server(() => json({ code: "AOJ-P001", approved: false }));
+  await publish(savedProject("p1")!, {}, "ann");
+  expect(savedProject("p1")!.published!.edited).toBe(false);
+});
+
+it("places a picture by the name it was kept under, not the one it was sent with", async () => {
+  await opened();
+  // the browser cannot decode a picture here, and says so as it would of a broken one
+  vi.stubGlobal("Image", class { onerror = () => {}; set src(_: string) { this.onerror(); } });
+  vi.useRealTimers();
+  server(() => json({ id: "f1", name: "tree-2.png", url: "/f1", bytes: 1, w: 0, h: 0 }));
+  const got = await attachPictures(stored(), [new File(["x"], "tree.png", { type: "image/png" })]);
+  expect(got).toEqual({ names: ["tree-2.png"] });
+});
+
+it("names each picture the statement places once, however often it does", () => {
+  const p = stored();
+  const doc = { ...p.doc, statement: "![](a.png)\n\n![](b.png)\n\n![](b.png)", notes: "![](a.png)" };
+  const files = [{ id: "f", name: "a.png", type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "/a" }];
+  expect(placedFiles({ ...p, doc, files })).toEqual({ used: new Set(["a.png"]), missing: new Set(["b.png"]) });
+});
+
+it("takes no report from before a build for one of the project after it", async () => {
+  let ready = true;
+  const again = later<Response>();
+  server(() => (ready ? json({ ready, issues: [] }) : again.promise));
+  const project = stored();
+  const hook = renderHook(({ running }) => useReadiness(project, "saved", running), { initialProps: { running: false } });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(hook.result.current.fresh).toBe(true);
+
+  // the build changes what is ready and not the revision
+  ready = false;
+  hook.rerender({ running: true });
+  hook.rerender({ running: false });
+  expect([hook.result.current.fresh, hook.result.current.report?.ready]).toEqual([false, true]);
+  await act(async () => again.answer(json({ ready, issues: [] })));
+  expect([hook.result.current.fresh, hook.result.current.report?.ready]).toEqual([true, false]);
+});
+
 it("clears the previous account's projects and ignores a late response", async () => {
   reader(profile());
   const pending = later<Response>();
@@ -278,7 +334,8 @@ it("polls just the counters until the report is ready and stops after loading it
   });
   await startBuild("p1");
   const hook = renderHook(() => useBuild("p1"));
-  await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY));
+  // asked soon after it starts, and then less often
+  await act(() => vi.advanceTimersByTimeAsync(POLL_FIRST));
   expect(hook.result.current.build.done).toBe(1);
   expect(hook.result.current.tests.old.id).toBe("old");
   await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY * 3));
