@@ -8,10 +8,12 @@ import { TextButton } from "./TextButton";
  * `toast()`; the one `<Toaster>` in the layout shows it, across page changes.
  */
 
-type Note = { id: number; text: string; leaving: boolean };
+type Note = { id: number; text: string; leaving: boolean; error?: boolean };
 
 /** long enough to read a sentence; the clock stops while the pointer or focus is on one */
 export const TOAST_MS = 4000;
+/** what went wrong takes longer to take in */
+export const ERROR_MS = 9000;
 /** the fade out, kept in step with `.toast[data-leaving]` */
 const LEAVE_MS = 180;
 /** past this many, the oldest goes */
@@ -43,10 +45,10 @@ export function forgetToasts() {
   change([]);
 }
 
-/** Says something was saved. The same words twice in a row show once, timed afresh. */
-export function toast(text: string) {
+/** Says something was saved, or, as an `error`, what went wrong. The same words twice in a row show once, timed afresh. */
+export function toast(text: string, { error = false } = {}) {
   const kept = notes.filter((n) => n.text !== text || n.leaving);
-  const shown = [...kept, { id: next++, text, leaving: false }];
+  const shown = [...kept, { id: next++, text, leaving: false, error }];
   change(shown.slice(-MOST));
 }
 
@@ -108,7 +110,7 @@ export function Toaster() {
 
 function Toast({ note, held }: { note: Note; held: boolean }) {
   /** what is left of its time, kept across a hold */
-  const left = useRef(TOAST_MS);
+  const left = useRef(note.error ? ERROR_MS : TOAST_MS);
 
   useEffect(() => {
     if (held || note.leaving) return;
@@ -121,7 +123,7 @@ function Toast({ note, held }: { note: Note; held: boolean }) {
   }, [held, note.id, note.leaving]);
 
   return (
-    <div className="toast" data-leaving={note.leaving || undefined}>
+    <div className="toast" data-error={note.error || undefined} data-leaving={note.leaving || undefined}>
       <span className="toast__mark" aria-hidden />
       <span className="toast__text">{note.text}</span>
       <TextButton onClick={() => dismiss(note.id)}>dismiss</TextButton>

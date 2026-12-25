@@ -7,6 +7,7 @@ import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
 import { test as newTest, type Test } from "@/lib/labs";
+import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { visit } from "../navigation";
 
 function draft(): Stored {
@@ -42,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   resetProjects();
   resetBuilds();
+  forgetToasts();
 });
 
 it("keeps the filtered shelf in project links and recovers from empty results", async () => {
@@ -352,4 +354,41 @@ it("marks, copies and deletes a test from its row, without opening it", async ()
   await user.click(screen.getByRole("button", { name: "delete" }));
   expect(screen.getByRole("button", { name: "Expand test 1" })).toHaveTextContent("011");
   expect(screen.queryByRole("button", { name: /test 2$/ })).toBeNull();
+});
+
+it("says in a toast what went wrong with the tests it ran, and nothing about a build it only read", async () => {
+  const user = userEvent.setup();
+  visit("/labs?project=h&tab=tests");
+  const over = "the test script ran past its time limit of 10 s";
+  const bad = (id: string, fault: string): TestBuild => ({ ...madeOf(id, ""), answer: null, valid: false, verdict: null, fault });
+  const read = vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null, tests: [bad("a", over), bad("b", over)],
+  });
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 1, updated: draft().updated });
+  const running = { state: "running" as const, done: 0, of: 1, step: "generate", message: null };
+  vi.spyOn(labs, "build").mockResolvedValue({ ...running, tests: [] });
+  vi.spyOn(labs, "progress").mockResolvedValue({ ...running, state: "done" });
+  render(<><ProjectView project={draft()} /><Toaster /></>);
+  const said = () => [...document.querySelectorAll(".toast__text")].map((t) => t.textContent);
+  const run = async (name: string) => {
+    await waitFor(() => expect(screen.getAllByRole("button", { name })[0]).toBeEnabled());
+    await user.click(screen.getAllByRole("button", { name })[0]);
+  };
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  expect(said()).toEqual([]);
+
+  await run("run all");
+  await waitFor(() => expect(said()).toEqual(["2 tests failed. The test script ran past its time limit of 10 s"]), { timeout: 3000 });
+
+  // one test run alone speaks for itself only, whatever became of the others
+  read.mockResolvedValue({
+    state: "done", done: 1, of: 1, step: "", message: null,
+    tests: [{ ...madeOf("a", ""), answer: null, verdict: null, message: "the reference solution crashed with SIGSEGV\nmore" }, bad("b", over)],
+  });
+  await run("run");
+  await waitFor(() => expect(said().at(-1)).toBe("Test 1: The reference solution crashed with SIGSEGV"), { timeout: 3000 });
+
+  vi.spyOn(labs, "build").mockRejectedValue(new Error("offline"));
+  await run("run all");
+  await waitFor(() => expect(said().at(-1)).toBe("Something went wrong; try again"), { timeout: 3000 });
 });

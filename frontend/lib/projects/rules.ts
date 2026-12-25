@@ -5,6 +5,7 @@
  */
 import { byteLength } from "../bytes";
 import { FILES } from "../files";
+import { firstLine } from "../firstline";
 import { parseMarkdown, spans } from "../markdown";
 import {
   type Block,
@@ -13,10 +14,12 @@ import {
   type Resolve,
   type Sample,
   JUDGE,
+  verdictLabel,
+  type VerdictCode,
 } from "../content";
 import { builtinById, constraintLines, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
-import type { TestBuild } from "./api";
+import type { Build, TestBuild } from "./api";
 
 /* ------------------------------------------------------------------ files */
 
@@ -81,6 +84,42 @@ export const testState = (b: TestBuild | undefined): "waiting" | "passed" | "fai
     : b.valid === true && b.answer !== null && b.verdict === "AC"
       ? "passed"
       : "failed";
+
+/** Why a failed test failed, where the build did not say it in words of its own. */
+export const whyFailed = (t: Test, b: TestBuild): string =>
+  b.verdict === "WA"
+    ? t.answer === "solution"
+      ? "The checker turned down the reference solution’s own output."
+      : "The reference solution printed something else. Correct whichever is wrong."
+    : b.fault || b.message
+      ? ""
+      : b.verdict
+        ? `The reference solution got ${verdictLabel(b.verdict as VerdictCode).toLowerCase()}.`
+        : "The test has no result.";
+
+/**
+ * What went wrong in a build that has just ended, in a line, or nothing if
+ * nothing did. `only` names the tests it was for, where it was not for all.
+ */
+export function buildTrouble(tests: Test[], build: Build | null, error: string, only: string[] | null): string {
+  const stopped = error || (build?.state === "failed" ? firstLine(build.message) || "the build failed" : "");
+  if (stopped) return sentence(stopped);
+  const builds = Object.fromEntries((build?.tests ?? []).map((b) => [b.id, b]));
+  const failed = tests.flatMap((t, i) =>
+    (!only || only.includes(t.id)) && testState(builds[t.id]) === "failed"
+      ? [{ n: i + 1, why: sentence(firstLine(builds[t.id].fault || builds[t.id].message) || whyFailed(t, builds[t.id])) }]
+      : [],
+  );
+  if (!failed.length) return "";
+  if (failed.length === 1) return `Test ${failed[0].n}: ${failed[0].why}`;
+  const same = failed.every((f) => f.why === failed[0].why);
+  return `${failed.length} tests failed. ${same ? "" : `Test ${failed[0].n}: `}${failed[0].why}`;
+}
+
+const sentence = (s: string) => {
+  const t = s.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 /** The tests the statement prints as worked examples. */
 const filledSamples = (p: Project, builds: Builds) =>

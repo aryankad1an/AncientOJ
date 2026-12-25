@@ -87,6 +87,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | What a program printed | `DataPane`, as everywhere a test's file is shown: whole when short, otherwise its first 1 kB folded to the pane, "truncated · first 1 kB of 673 kB" under it and a download in its head |
 | After an edit | the old output stays, dimmed, and its label reads "from the last run" |
 | A failure | under the two files: what happened, the report in mono, and for a wrong answer to a typed output, what the solution printed |
+| A run that ends badly | also a toast, edged in the accent and shown for 9 seconds: "Test 4: The test script went over its memory limit of 512 MB", or for several, "3 tests failed." and the first reason. Only for a run started from this page |
 | Sample | a `ToggleChip` "sample" on the test's line. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and its `Hint` says why when it is pointed at |
 | Adding | two `AddRow`s, "type a test" and "generate one with a script". The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy underneath; a copied script has its own seed |
 

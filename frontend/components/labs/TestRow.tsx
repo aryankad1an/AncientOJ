@@ -21,7 +21,7 @@ import { CodeField } from "./CodeField";
 import { isStarter, originLabel, randomSeed, seedOf, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
 import { JUDGE, languageById, verdictLabel, type VerdictCode } from "@/lib/content";
-import { testState, tooLongForSample, type TestBuild } from "@/lib/projects";
+import { testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
 
 const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
@@ -345,13 +345,7 @@ function Report({ test, build, failed, files }: { test: Test; build: TestBuild |
   if (!failed && testState(build) !== "failed") return null;
   const said = (failed || build?.fault || build?.message || "").trim();
   const wrong = !failed && build?.verdict === "WA";
-  const why = !wrong
-    ? said
-      ? ""
-      : `The reference solution got ${verdictLabel(build!.verdict as VerdictCode).toLowerCase()}.`
-    : test.answer === "solution"
-      ? "The checker turned down the reference solution’s own output."
-      : "The reference solution printed something else. Correct whichever is wrong.";
+  const why = failed ? "" : whyFailed(test, build!);
   const output = wrong && test.answer === "custom" ? build!.output : null;
   return (
     <div className="tst__pair tst__report" role="status">

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TOAST_MS, Toaster, toast } from "@/components/ui/Toast";
+import { ERROR_MS, TOAST_MS, Toaster, toast } from "@/components/ui/Toast";
 
 const say = (text: string) => act(() => toast(text));
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -29,6 +29,14 @@ describe("a toast", () => {
     pass(1);
     expect(document.querySelector(".toast")).toHaveAttribute("data-leaving");
     pass(200);
+    expect(shown()).toEqual([]);
+  });
+
+  it("leaves an error up for longer", () => {
+    act(() => toast("Test 1: it crashed", { error: true }));
+    pass(TOAST_MS + 200);
+    expect(shown()).toEqual(["Test 1: it crashed"]);
+    pass(ERROR_MS - TOAST_MS);
     expect(shown()).toEqual([]);
   });
 

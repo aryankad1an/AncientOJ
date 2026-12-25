@@ -17,7 +17,7 @@ export {
   useSaveState,
   type SaveState,
 } from "./store";
-export { byTest, readBuild, resetBuilds, startBuild, useBuild } from "./build";
+export { byTest, onBuildEnd, readBuild, resetBuilds, startBuild, useBuild } from "./build";
 export { publish, publishedDoc, unpublish } from "./publish";
 export { attachPictures, figureRef } from "./pictures";
 export { useReadiness, type Checks } from "./readiness";

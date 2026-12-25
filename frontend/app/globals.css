@@ -6567,6 +6567,8 @@ html[data-shift]::after {
   background: var(--accent);
 }
 
+.toast[data-error] { border-color: var(--accent); }
+
 .toast__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .toast[data-leaving] { animation: toast-out 180ms var(--ease) both; }

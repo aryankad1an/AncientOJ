@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, EditableText, PageBar, Segmented, TextButton } from "../ui";
+import { BackLink, BarButton, EditableText, PageBar, Segmented, TextButton, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState } from "./PublishState";
 import { Overview } from "./tabs/Overview";
@@ -17,7 +17,9 @@ import { ChecksTab } from "./tabs/ChecksTab";
 import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
+  buildTrouble,
   flush,
+  onBuildEnd,
   patchProject,
   toProblem,
   useBuild,
@@ -51,6 +53,16 @@ export function ProjectView({ project }: { project: Stored }) {
   const save = useSaveState(project.id);
   const { tests: builds, running } = useBuild(project.id, project.revision);
   const checks = useReadiness(project, save, running);
+  /* whichever section a run was started from, and wherever its test stands, what went wrong is said in view */
+  const { id, tests } = project;
+  useEffect(
+    () =>
+      onBuildEnd((e) => {
+        const said = e.id === id ? buildTrouble(tests, e.build, e.error, e.only) : "";
+        if (said) toast(said, { error: true });
+      }),
+    [id, tests],
+  );
   const own = project.role === "owner";
   const published = project.published;
   const live = !!published && !published.withdrawn;

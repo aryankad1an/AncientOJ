@@ -18,6 +18,10 @@ const requests = new Map<string, symbol>();
 const refresh = new Set<string>();
 const polls = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
+/** builds started from this page, which is told how they end */
+const asked = new Set<string>();
+type Ended = Held & { id: string };
+const waiting = new Set<(e: Ended) => void>();
 const NONE: Held = { build: null, error: "", only: null };
 
 const emit = () => listeners.forEach((l) => l());
@@ -31,6 +35,20 @@ function hold(id: string, next: Partial<Held>) {
   emit();
 }
 
+/** Calls `fn` when a build started from this page ends, however it does. */
+export function onBuildEnd(fn: (e: Ended) => void) {
+  waiting.add(fn);
+  return () => {
+    waiting.delete(fn);
+  };
+}
+
+function ended(id: string) {
+  if (!asked.delete(id)) return;
+  const h = held.get(id) ?? NONE;
+  waiting.forEach((fn) => fn({ ...h, id }));
+}
+
 /** While a build runs, each test keeps what the last one made of it, so nothing on the page is emptied and filled again. */
 const keeping = (build: Build, last: Build | null | undefined): Build =>
   build.state === "running" && last ? { ...build, tests: last.tests } : build;
@@ -40,7 +58,7 @@ function follow(id: string, build: Build) {
   const t = polls.get(id);
   if (t) clearTimeout(t);
   polls.delete(id);
-  if (build.state !== "running") return;
+  if (build.state !== "running") return ended(id);
   polls.set(
     id,
     setTimeout(() => void readBuild(id), POLL_EVERY),
@@ -70,6 +88,7 @@ export async function readBuild(id: string) {
     const retry = !(e instanceof ApiError) || !e.status || e.status >= 500;
     hold(id, { build: retry ? build : null, error: reason(e) });
     if (retry && build) follow(id, build);
+    else ended(id);
   } finally {
     if (requests.get(id) === request) {
       requests.delete(id);
@@ -83,6 +102,7 @@ export async function startBuild(id: string, tests?: string[]) {
   if (held.get(id)?.build?.state === "running") return;
   const request = Symbol();
   requests.set(id, request);
+  asked.add(id);
   refresh.delete(id);
   const previous = held.get(id)?.build ?? null;
   hold(id, {
@@ -103,7 +123,7 @@ export async function startBuild(id: string, tests?: string[]) {
     if (e instanceof ApiError && e.status === 409) {
       requests.delete(id);
       await readBuild(id);
-    }
+    } else ended(id);
   } finally {
     if (requests.get(id) === request) requests.delete(id);
   }
@@ -116,6 +136,7 @@ export function resetBuilds() {
   requests.clear();
   refresh.clear();
   held.clear();
+  asked.clear();
   emit();
 }
 
