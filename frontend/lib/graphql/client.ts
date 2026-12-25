@@ -1,4 +1,5 @@
 /** A single transport for server rendering and the browser. Only the server supplies a cookie. */
+import { longerThan } from "../bytes";
 import { documents, type Variables } from "./documents";
 import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Who } from "../api";
 import type { Comment, FullProblem, Post, PostPage, Problem, Profile, Tally } from "../content";
@@ -91,6 +92,9 @@ export async function graph<K extends keyof Variables>(
   variables: Variables[K],
   options: Options = {},
 ): Promise<Result[K]> {
+  const body = JSON.stringify({ query: documents[operationName], operationName, variables });
+  // a browser refuses outright to keep more than 64 kB going after its page is gone
+  const keepalive = options.keepalive && !longerThan(body, 60 * 1024);
   let res: Response;
   try {
     res = await fetch(`${options.origin ?? "/api"}/graphql`, {
@@ -100,8 +104,8 @@ export async function graph<K extends keyof Variables>(
         "content-type": "application/json",
         ...(options.cookie ? { cookie: options.cookie } : {}),
       },
-      ...(options.keepalive && { keepalive: true }),
-      body: JSON.stringify({ query: documents[operationName], operationName, variables }),
+      ...(keepalive && { keepalive: true }),
+      body,
     });
   } catch {
     throw new ApiError(0, offline);

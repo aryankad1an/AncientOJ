@@ -56,6 +56,17 @@ describe("what is asked for", () => {
   });
 });
 
+it("asks a browser to outlive the page only for what it agrees to carry", async () => {
+  const kept = async (body: string) => {
+    const f = answer(200, { data: { saveDraft: {} } });
+    await api.saveDraft({ title: "t", body }, true);
+    return f.mock.calls[0][1]?.keepalive;
+  };
+  expect(await kept("short")).toBe(true);
+  // counted in bytes: these are two each
+  expect(await kept("é".repeat(40_000))).toBeUndefined();
+});
+
 describe("what comes back", () => {
   it("is the answer", async () => {
     answer(200, { data: { votePost: { up: 1, down: 0, vote: 1 } } });
