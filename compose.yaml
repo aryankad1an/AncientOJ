@@ -93,6 +93,9 @@ services:
   judge:
     build: ./judge
     image: ancientoj/judge
+    # what a killed run leaves behind falls to the container's first process,
+    # which has to clear it away
+    init: true
     cap_add: [SYS_ADMIN]
     cgroup: private
     security_opt: [apparmor=unconfined]

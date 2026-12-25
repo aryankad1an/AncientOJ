@@ -26,6 +26,10 @@ const COMPILE_MESSAGE: usize = 8 * 1024;
 const EXCERPT: usize = 1024;
 /// What an execution keeps of everything its runs print, together.
 const EXECUTION_OUTPUT: u64 = 64 << 20;
+/// How long, by the clock, a program's runs may spend going past their limits
+/// before the rest are left out: one that never ends would otherwise hold its
+/// worker for every one of its inputs.
+const OVERRUN_MS: u64 = 60_000;
 /// A checker runs as its worker's uid plus this, so the solution, running as
 /// the worker's own, can neither read it nor what it is handed.
 const CHECKER_UID: u32 = 50_000;
@@ -44,6 +48,8 @@ pub struct Env<'a> {
     pub cgroups: &'a Cgroups,
     pub work: &'a Path,
     pub uid: u32,
+    /// how long runs may go past their limits, together (`OVERRUN_MS`)
+    pub overrun_ms: u64,
 }
 
 pub struct Pool {
@@ -71,6 +77,7 @@ pub fn spawn(n: usize, pool: Arc<Pool>) {
                         cgroups: &pool.cgroups,
                         work: &pool.work,
                         uid,
+                        overrun_ms: OVERRUN_MS,
                     };
                     let id = job.id.as_str();
                     match &job.work {
@@ -160,7 +167,22 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
     let argv = sub.language.run(dir);
     let lim = Limits::for_test(sub.time_ms, sub.memory_mb);
     let mut room = MAX_OUTPUTS;
+    let mut overrun = 0;
     for (id, test) in sub.test_ids().into_iter().zip(&sub.tests) {
+        if overrun >= env.overrun_ms {
+            // it is turned down whatever these would have come to
+            publish(Event::Printed("".into()));
+            publish(Event::Case(CaseResult {
+                id,
+                verdict: Verdict::TLE,
+                ms: 0,
+                memory_kb: 0,
+                message: Some("not run: the solution had already spent too long past its limits".into()),
+                output: Some(String::new()),
+                output_bytes: 0,
+            }));
+            continue;
+        }
         let out = sandbox::run(
             env.cgroups,
             &argv,
@@ -177,6 +199,9 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
                 Compared::Differs
             }),
         })?;
+        if out.cpu_out || out.wall_out || out.oom || out.output_out {
+            overrun += out.wall_ms;
+        }
         let kept = whole_chars(&out.stdout, sub.keep_output.min(room));
         room -= kept.len();
         // told first, so a case that is there has its output there too
@@ -257,14 +282,24 @@ fn execute_in(
     seal(dir, env.uid)?;
     let argv = ex.language.run(dir);
     let mut room = EXECUTION_OUTPUT;
+    let mut overrun = 0;
+    let usual = Limits::for_test(ex.time_ms, ex.memory_mb);
     for run in &ex.runs {
+        if overrun >= env.overrun_ms {
+            update(&mut |e| e.runs.push(RunOutput::skipped(run.id.clone())));
+            continue;
+        }
         let lim = Limits {
-            output_bytes: room.max(1),
-            ..Limits::for_test(ex.time_ms, ex.memory_mb)
+            output_bytes: ex.output_bytes.unwrap_or(room).min(room).max(1),
+            wall_ms: ex.wall_ms.unwrap_or(usual.wall_ms),
+            ..usual
         };
         let out = sandbox::run(env.cgroups, &argv, dir, Some(run.input.as_bytes()), env.uid, &lim)?;
         let got = ending(run.id.clone(), &out, &lim);
         room = room.saturating_sub(got.stdout.len() as u64);
+        if matches!(got.outcome, Ending::Tle | Ending::Mle | Ending::Ole) {
+            overrun += out.wall_ms;
+        }
         update(&mut |e| e.runs.push(got.clone()));
     }
     Ok(())
@@ -290,10 +325,14 @@ pub fn ending(id: String, out: &Outcome, lim: &Limits) -> RunOutput {
         id,
         outcome,
         exit,
+        signal: match out.exit {
+            Exit::Signal(s) if outcome == Ending::Re => Some(signal_name(s)),
+            _ => None,
+        },
         ms: out.cpu_ms,
         memory_kb: out.memory_kb,
         stdout: if keep { String::from_utf8_lossy(&out.stdout).into_owned() } else { String::new() },
-        stderr: excerpt(&out.stderr, EXCERPT),
+        stderr: both_ends(&out.stderr, EXCERPT),
     }
 }
 
@@ -367,6 +406,17 @@ fn excerpt(b: &[u8], n: usize) -> String {
     }
     let cut = b[..n].iter().rposition(|&c| c == b'\n').filter(|&i| i > 0).unwrap_or(n);
     format!("{}\n…", String::from_utf8_lossy(&b[..cut]))
+}
+
+/// `b`, or, past `n` bytes, its two ends: some languages say what went wrong
+/// first, and some last.
+fn both_ends(b: &[u8], n: usize) -> String {
+    if b.len() <= n {
+        return String::from_utf8_lossy(b).into_owned();
+    }
+    let tail = &b[b.len() - n / 2..];
+    let tail = tail.iter().position(|&c| c == b'\n').map_or(tail, |i| &tail[i + 1..]);
+    format!("{}\n{}", excerpt(&b[..=n / 2], n / 2), String::from_utf8_lossy(tail))
 }
 
 /// The start of `b`, at most `n` bytes, not ending inside a character.

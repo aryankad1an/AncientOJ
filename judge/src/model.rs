@@ -161,6 +161,12 @@ pub struct Execute {
     pub source: String,
     pub time_ms: u64,
     pub memory_mb: u64,
+    /// how long a run may take by the clock; a test's allowance unless it is given
+    #[serde(default)]
+    pub wall_ms: Option<u64>,
+    /// how much one run may print; all of what the execution may keep unless it is given
+    #[serde(default)]
+    pub output_bytes: Option<u64>,
     pub runs: Vec<RunInput>,
 }
 
@@ -178,8 +184,10 @@ pub enum Ending {
     Tle,
     Mle,
     Re,
-    /// printed more than the execution may keep
+    /// printed more than a run may, or than the execution may keep
     Ole,
+    /// not run: the ones before it had gone past their limits for too long
+    Skipped,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -189,6 +197,9 @@ pub struct RunOutput {
     pub outcome: Ending,
     /// the exit code, when it exited rather than being killed
     pub exit: Option<i32>,
+    /// what killed it, when something did
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signal: Option<&'static str>,
     pub ms: u64,
     pub memory_kb: u64,
     pub stdout: String,
@@ -205,6 +216,21 @@ pub struct Execution {
     /// the judge itself failed; what ran before it did is kept
     pub broken: Option<String>,
     pub runs: Vec<RunOutput>,
+}
+
+impl RunOutput {
+    pub fn skipped(id: String) -> RunOutput {
+        RunOutput {
+            id,
+            outcome: Ending::Skipped,
+            exit: None,
+            signal: None,
+            ms: 0,
+            memory_kb: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        }
+    }
 }
 
 impl Execution {

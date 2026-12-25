@@ -36,7 +36,8 @@ fn main() {
 
     let queue = Arc::new(Queue::new(cfg.queue));
     let solutions = Arc::new(Store::new(cfg.keep));
-    let executions = Arc::new(Store::new(cfg.keep));
+    // each is large and goes once it is read, so only those still to be read need room
+    let executions = Arc::new(Store::new(cfg.queue + cfg.workers + 8));
     let outputs = Arc::new(Outputs::new(MAX_OUTPUTS * cfg.workers.max(2)));
     worker::spawn(
         cfg.workers,

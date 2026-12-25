@@ -113,9 +113,12 @@ async fn execute(State(app): State<App>, body: Result<Json<Execute>, JsonRejecti
     queue(&app, id, Work::Execute(ex), |id| app.executions.remove(id))
 }
 
+/// What its runs printed can be large, so it is sent once, when all have ended,
+/// and is gone from here with that.
 async fn fetch_execution(State(app): State<App>, Path(id): Path<String>) -> Response {
-    match app.executions.get(&id) {
-        Some(e) => Json(e).into_response(),
+    match app.executions.take(&id) {
+        Some(Ok(e)) => Json(e).into_response(),
+        Some(Err(status)) => Json(json!({ "id": id, "status": status })).into_response(),
         None => detail(StatusCode::NOT_FOUND, "no such execution"),
     }
 }

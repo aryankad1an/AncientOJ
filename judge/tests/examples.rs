@@ -33,6 +33,7 @@ fn misjudged(problem: &serde_json::Value, file: &Path) -> Option<String> {
         cgroups: common::cgroups(),
         work: &common::work(),
         uid: common::UID,
+        overrun_ms: 60_000,
     };
     let id = new_id();
     let mut s = Solution::new(id.clone(), sub.language, sub.tests.len());

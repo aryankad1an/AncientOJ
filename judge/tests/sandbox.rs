@@ -152,3 +152,38 @@ fn shared_scratch_space_is_closed_to_it() {
         assert_ne!(out.exit, Exit::Code(0), "{dir} was writable");
     }
 }
+
+fn python(script: &str) -> Outcome {
+    let argv = ["/usr/bin/python3".to_string(), "-c".into(), script.into()];
+    run(common::cgroups(), &argv, &common::work(), None, common::UID, &lim()).unwrap()
+}
+
+#[test]
+fn shared_memory_does_not_outlive_the_run() {
+    // System V segments stay until they are removed, whoever made them
+    let make = "import ctypes; print(ctypes.CDLL(None).shmget(0x414f4a, 1 << 20, 0o1666) >= 0)";
+    let find = "import ctypes; print(ctypes.CDLL(None).shmget(0x414f4a, 0, 0) >= 0)";
+    assert_eq!(python(make).stdout, b"True\n");
+    assert_eq!(python(find).stdout, b"False\n");
+}
+
+#[test]
+fn it_can_make_no_namespace_and_look_into_no_other_process() {
+    let out = python(
+        "import ctypes, os\n\
+         c = ctypes.CDLL(None, use_errno=True)\n\
+         print(c.unshare(0x10000000), ctypes.get_errno())\n\
+         print(c.ptrace(0, 0, 0, 0), ctypes.get_errno())\n\
+         print(c.syscall({'aarch64': 220, 'x86_64': 56}[os.uname().machine], 0x10000011, 0, 0, 0, 0), ctypes.get_errno())",
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "-1 1\n-1 1\n-1 1\n", "{:?}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_fork_bomb_is_held_to_its_processes_and_is_gone_after() {
+    let started = Instant::now();
+    let out = sh(":() { : | : & }; : ; while :; do :; done", None, Limits { cpu_ms: 500, ..lim() });
+    assert!(out.cpu_out || out.wall_out || out.exit != Exit::Code(0));
+    assert!(started.elapsed().as_secs() < 5);
+    assert_eq!(sh("echo still here", None, lim()).stdout, b"still here\n");
+}

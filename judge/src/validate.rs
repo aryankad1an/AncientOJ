@@ -50,6 +50,12 @@ pub fn validate_execute(e: &Execute) -> Result<(), String> {
         return Err("source: at most 256 KB".into());
     }
     limits(e.time_ms, e.memory_mb)?;
+    if !e.wall_ms.is_none_or(|w| (100..=30_000).contains(&w)) {
+        return Err("wallMs: between 100 and 30000".into());
+    }
+    if !e.output_bytes.is_none_or(|b| (1..=MAX_TEST_BYTES as u64).contains(&b)) {
+        return Err("outputBytes: at most 64 MB".into());
+    }
     if e.runs.is_empty() || e.runs.len() > MAX_TESTS {
         return Err("runs: between 1 and 100".into());
     }
@@ -184,9 +190,17 @@ mod tests {
             source: "x".repeat(MAX_PROGRAM),
             time_ms: 10_000,
             memory_mb: 1024,
+            wall_ms: None,
+            output_bytes: Some(64 << 20),
             runs: vec![run("a"), run("b")],
         };
         assert_eq!(validate_execute(&e), Ok(()));
+        e.output_bytes = Some((64 << 20) + 1);
+        assert!(validate_execute(&e).unwrap_err().contains("outputBytes"));
+        e.output_bytes = None;
+        e.wall_ms = Some(30_001);
+        assert!(validate_execute(&e).unwrap_err().contains("wallMs"));
+        e.wall_ms = None;
         e.runs.push(run("a"));
         assert_eq!(validate_execute(&e), Err("runs: two are called a".into()));
         e.runs.clear();

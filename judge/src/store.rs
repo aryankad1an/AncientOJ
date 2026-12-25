@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::model::{Execute, Submit};
+use crate::model::{Execute, Execution, Status, Submit};
 
 /// A lock whose holder panicked is still usable: every update is a whole value.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -122,6 +122,20 @@ impl<T: Clone> Store<T> {
     pub fn update(&self, id: &str, f: impl FnOnce(&mut T)) {
         if let Some(s) = lock(&self.kept).map.get_mut(id) {
             f(s);
+        }
+    }
+}
+
+impl Store<Execution> {
+    /// Hands an execution over for good once it is done; until then, only its status.
+    pub fn take(&self, id: &str) -> Option<Result<Execution, Status>> {
+        let mut k = lock(&self.kept);
+        match k.map.get(id)?.status {
+            Status::Done => {
+                k.order.retain(|x| x != id);
+                k.map.remove(id).map(Ok)
+            }
+            other => Some(Err(other)),
         }
     }
 }
@@ -253,6 +267,16 @@ mod tests {
         o.open("d");
         o.push("c", "1234567890".into());
         assert!(o.get("c", 1).is_some() && o.get("a", 1).is_none());
+    }
+
+    #[test]
+    fn an_execution_is_handed_over_once_and_only_when_it_is_done() {
+        let s = Store::new(5);
+        s.insert("a", Execution::new("a".into()));
+        assert!(matches!(s.take("a"), Some(Err(Status::Queued))));
+        s.update("a", |e| e.status = Status::Done);
+        assert!(matches!(s.take("a"), Some(Ok(_))));
+        assert!(s.take("a").is_none());
     }
 
     #[test]

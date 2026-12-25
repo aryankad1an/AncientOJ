@@ -115,6 +115,12 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   - `Outcome {exit: Exit::Code(i32)|Signal(i32), cpu_ms, wall_ms, memory_kb,
     oom, cpu_out, wall_out, output_out, stdout: Vec<u8>, stderr: Vec<u8>}`.
     `stderr` keeps its first 64 KB.
+  - Between fork and exec, a run also gets a network and System V shared memory
+    of its own, and a seccomp filter (`DENIED`) that refuses new namespaces,
+    mounts, `ptrace`, `bpf`, `io_uring`, keys and the like. `clone3` answers
+    `ENOSYS`, so that libc falls back to `clone`, whose flags can be read.
+  - What a killed run leaves behind is reaped by the container's init
+    (`init: true` in compose).
 - `worker.rs`:
   - `fn spawn(n, queue, store, cfg, cgroups)` starts `n` named threads, each
     running `loop { judge(queue.pop()) }`.
@@ -126,7 +132,8 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
        stderr, or `compilation took too long` / `used too much memory`.
     3. Recursively `chown` `work/<id>` to root, with directories at 0755 and
        files at 0644; the `main` binary keeps 0755.
-    4. For each test, in order:
+    4. For each test, in order (once those past a limit have taken a minute
+       between them, the rest are TLE with "not run: …"):
        1. Run `run()` with the input as stdin.
        2. Classify the result with `classify(&Outcome, &test, &Limits,
           checker)`.

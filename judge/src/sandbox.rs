@@ -253,6 +253,88 @@ fn exited_within(fd: &OwnedFd, ms: i32) -> bool {
     unsafe { libc::poll(&mut p, 1, ms) > 0 }
 }
 
+/* ---------------------------------------------------------------- seccomp */
+
+#[cfg(target_arch = "x86_64")]
+const ARCH: u32 = 0xC000_003E;
+#[cfg(target_arch = "aarch64")]
+const ARCH: u32 = 0xC000_00B7;
+
+/// Calls no solution or compiler has a use for, and through which kernels have
+/// been broken out of: namespaces and mounts, other processes, keys, and the
+/// kernel's own programmable parts.
+const DENIED: [libc::c_long; 24] = [
+    libc::SYS_unshare,
+    libc::SYS_setns,
+    libc::SYS_mount,
+    libc::SYS_umount2,
+    libc::SYS_pivot_root,
+    libc::SYS_mount_setattr,
+    libc::SYS_open_tree,
+    libc::SYS_move_mount,
+    libc::SYS_fsopen,
+    libc::SYS_fsconfig,
+    libc::SYS_fsmount,
+    libc::SYS_ptrace,
+    libc::SYS_process_vm_readv,
+    libc::SYS_process_vm_writev,
+    libc::SYS_bpf,
+    libc::SYS_perf_event_open,
+    libc::SYS_userfaultfd,
+    libc::SYS_io_uring_setup,
+    libc::SYS_io_uring_enter,
+    libc::SYS_io_uring_register,
+    libc::SYS_add_key,
+    libc::SYS_request_key,
+    libc::SYS_keyctl,
+    libc::SYS_kexec_load,
+];
+
+const NEW_NAMESPACE: libc::c_int = libc::CLONE_NEWNS
+    | libc::CLONE_NEWCGROUP
+    | libc::CLONE_NEWUTS
+    | libc::CLONE_NEWIPC
+    | libc::CLONE_NEWUSER
+    | libc::CLONE_NEWPID
+    | libc::CLONE_NEWNET;
+
+/// The filter that refuses them, for the kernel to run on every call.
+fn seccomp() -> Vec<libc::sock_filter> {
+    const LOAD: u32 = libc::BPF_LD | libc::BPF_W | libc::BPF_ABS;
+    const EQ: u32 = libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K;
+    const ANY: u32 = libc::BPF_JMP | libc::BPF_JSET | libc::BPF_K;
+    const RET: u32 = libc::BPF_RET | libc::BPF_K;
+    // where `seccomp_data` has the call, the architecture and the first argument's low half
+    const NR: u32 = 0;
+    const ARCHITECTURE: u32 = 4;
+    const ARG0: u32 = 16;
+    let op = |code: u32, k: u32, jt: u8, jf: u8| libc::sock_filter { code: code as u16, jt, jf, k };
+    let refuse = |errno: i32| op(RET, libc::SECCOMP_RET_ERRNO | errno as u32, 0, 0);
+
+    let mut f = vec![
+        op(LOAD, ARCHITECTURE, 0, 0),
+        op(EQ, ARCH, 1, 0),
+        op(RET, libc::SECCOMP_RET_KILL_PROCESS, 0, 0),
+        op(LOAD, NR, 0, 0),
+    ];
+    // x86-64's second table of the same calls
+    #[cfg(target_arch = "x86_64")]
+    f.extend([op(libc::BPF_JMP | libc::BPF_JGE | libc::BPF_K, 0x4000_0000, 0, 1), refuse(libc::EPERM)]);
+    for nr in DENIED {
+        f.extend([op(EQ, nr as u32, 0, 1), refuse(libc::EPERM)]);
+    }
+    // its flags are behind a pointer, where a filter cannot look; without it libc uses `clone`
+    f.extend([op(EQ, libc::SYS_clone3 as u32, 0, 1), refuse(libc::ENOSYS)]);
+    f.extend([
+        op(EQ, libc::SYS_clone as u32, 0, 3),
+        op(LOAD, ARG0, 0, 0),
+        op(ANY, NEW_NAMESPACE as u32, 0, 1),
+        refuse(libc::EPERM),
+        op(RET, libc::SECCOMP_RET_ALLOW, 0, 0),
+    ]);
+    f
+}
+
 /// Reads a pipe to its end, keeping the first `keep` bytes. Past `cap`, it
 /// raises `over` and kills the group, then goes on draining.
 fn reader(
@@ -326,6 +408,8 @@ pub fn run(
     let cpu_s = lim.cpu_ms.div_ceil(1000) + 1;
     let (stack, fsize) = (lim.memory_bytes, lim.output_bytes);
 
+    let filter = seccomp();
+
     let mut cmd = Command::new(&argv[0]);
     cmd.args(&argv[1..])
         .current_dir(dir)
@@ -343,8 +427,9 @@ pub fn run(
             if libc::write(procs_fd, b"0".as_ptr().cast(), 1) != 1 {
                 return Err(io::Error::last_os_error());
             }
-            // a network of its own, with nothing in it
-            check(libc::unshare(libc::CLONE_NEWNET))?;
+            // a network of its own, with nothing in it, and shared memory of its
+            // own, which would otherwise outlive the run and its memory limit
+            check(libc::unshare(libc::CLONE_NEWNET | libc::CLONE_NEWIPC))?;
             setrlimit(libc::RLIMIT_STACK, stack, stack)?;
             setrlimit(libc::RLIMIT_CPU, cpu_s, cpu_s + 1)?;
             setrlimit(libc::RLIMIT_FSIZE, fsize, fsize)?;
@@ -354,6 +439,11 @@ pub fn run(
             check(libc::setgid(uid))?;
             check(libc::setuid(uid))?;
             check(libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0))?;
+            let program = libc::sock_fprog {
+                len: filter.len() as u16,
+                filter: filter.as_ptr().cast_mut(),
+            };
+            check(libc::prctl(libc::PR_SET_SECCOMP, libc::SECCOMP_MODE_FILTER, &program))?;
             Ok(())
         });
     }

@@ -15,14 +15,52 @@ fn env() -> Env<'static> {
         cgroups: common::cgroups(),
         work,
         uid: common::UID,
+        overrun_ms: 60_000,
     }
 }
 
-fn executed(ex: &Execute) -> Execution {
+fn executed_in(env: &Env, ex: &Execute) -> Execution {
     let id = new_id();
     let mut e = Execution::new(id.clone());
-    execute(&env(), &id, ex, &mut |f| f(&mut e));
+    execute(env, &id, ex, &mut |f| f(&mut e));
     e
+}
+
+fn executed(ex: &Execute) -> Execution {
+    executed_in(&env(), ex)
+}
+
+#[test]
+fn a_program_that_never_ends_is_not_run_on_every_input() {
+    let env = Env { overrun_ms: 500, ..env() };
+    let source = "import time\nif input() == 'wait': time.sleep(30)\nprint('fine')\n";
+    let inputs = ["go", "wait", "wait", "go"];
+    let e = executed_in(&env, &Execute {
+        language: judge::lang::Lang::Python3,
+        source: source.into(),
+        time_ms: 1000,
+        memory_mb: 64,
+        wall_ms: Some(300),
+        output_bytes: None,
+        runs: (0..4).map(|i| RunInput { id: i.to_string(), input: format!("{}\n", inputs[i]) }).collect(),
+    });
+    let got: Vec<_> = e.runs.iter().map(|r| r.outcome).collect();
+    assert_eq!(got, [Ending::Ok, Ending::Tle, Ending::Tle, Ending::Skipped]);
+
+    let sub: Submit = serde_json::from_value(json!({
+        "language": "python3", "source": source, "timeMs": 100, "memoryMb": 64,
+        "tests": (["go", "wait", "go"].map(|input| json!({"input": input, "answer": "fine"}))),
+    }))
+    .unwrap();
+    let mut cases = Vec::new();
+    evaluate(&env, &new_id(), &sub, &mut |ev| {
+        if let Event::Case(c) = ev {
+            cases.push(c);
+        }
+    });
+    let got: Vec<_> = cases.iter().map(|c| c.verdict).collect();
+    assert_eq!(got, [Verdict::AC, Verdict::TLE, Verdict::TLE]);
+    assert!(cases[2].message.as_deref().is_some_and(|m| m.starts_with("not run")));
 }
 
 #[test]
@@ -32,6 +70,8 @@ fn an_execution_runs_every_input_and_keeps_all_it_printed() {
         source: "import sys\nn = int(input())\nprint(*range(n))\nsys.exit(n % 2)\n".into(),
         time_ms: 2000,
         memory_mb: 256,
+        wall_ms: None,
+        output_bytes: None,
         runs: ["3", "4", "200000"]
             .iter()
             .enumerate()
@@ -54,11 +94,54 @@ fn an_execution_that_does_not_compile_runs_nothing_and_says_why() {
         source: "int main( {".into(),
         time_ms: 1000,
         memory_mb: 256,
+        wall_ms: None,
+        output_bytes: None,
         runs: vec![RunInput { id: "a".into(), input: String::new() }],
     };
     let e = executed(&ex);
     assert!(e.compile.is_some_and(|m| m.contains("error")));
     assert!(e.runs.is_empty());
+}
+
+#[test]
+fn each_way_past_an_execution_s_limits_is_told_apart_and_the_rest_still_run() {
+    let ex = Execute {
+        language: judge::lang::Lang::Python3,
+        source: r#"
+import os, sys, time
+what = input()
+if what == "sleep": time.sleep(30)
+if what == "print": print("7" * (3 << 20))
+if what == "grow": b = b"x" * (200 << 20)
+if what == "crash": os.abort()
+if what == "raise":
+    print("7" * 5000, file=sys.stderr)
+    raise ValueError("no such size")
+print("fine")
+"#
+        .into(),
+        time_ms: 1000,
+        memory_mb: 64,
+        wall_ms: Some(700),
+        output_bytes: Some(2 << 20),
+        runs: ["sleep", "print", "grow", "crash", "raise", "nothing"]
+            .iter()
+            .map(|w| RunInput { id: w.to_string(), input: format!("{w}\n") })
+            .collect(),
+    };
+    let e = executed(&ex);
+    let got: Vec<_> = e.runs.iter().map(|r| (r.id.as_str(), r.outcome, r.exit, r.signal)).collect();
+    assert_eq!(got, [
+        ("sleep", Ending::Tle, None, None),
+        ("print", Ending::Ole, None, None),
+        ("grow", Ending::Mle, None, None),
+        ("crash", Ending::Re, None, Some("SIGABRT")),
+        ("raise", Ending::Ok, Some(1), None),
+        ("nothing", Ending::Ok, Some(0), None),
+    ]);
+    // the last line of a long complaint is the one that says why
+    assert!(e.runs[4].stderr.ends_with("ValueError: no such size\n"), "{}", e.runs[4].stderr);
+    assert_eq!(e.runs[5].stdout, "fine\n");
 }
 
 fn judged(checker: serde_json::Value, outputs: &str) -> Solution {
