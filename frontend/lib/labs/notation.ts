@@ -1,25 +1,17 @@
 /** Ranges, sums and facts as the statement prints them. */
 import type { Bound, Fact, SumRule } from "./model";
-import { baseName } from "./quantities";
+import { baseName, whole } from "./quantities";
 
 /* --------------------------------------------------------------- notation */
 
-const POWERS = ["", "10", "10^2", "10^3", "10^4", "10^5", "10^6", "10^7", "10^8", "10^9"];
-
-/** `200000` -> `2·10^5`. Only exact round numbers; anything else stays as typed. */
+/** `200000` -> `2·10^5`, `1e18` -> `10^{18}`. Only exact round numbers; any other is set in full. */
 export function notate(raw: string): string {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || Math.abs(n) < 1000) return raw.trim();
-  const sign = n < 0 ? "-" : "";
-  const abs = Math.abs(n);
-  for (let k = POWERS.length - 1; k >= 3; k--) {
-    const p = 10 ** k;
-    if (abs % p === 0) {
-      const m = abs / p;
-      if (m < 10) return `${sign}${m === 1 ? "" : `${m}·`}${POWERS[k]}`;
-    }
-  }
-  return raw.trim();
+  const n = whole(raw);
+  if (n === null) return raw.trim();
+  const round = /^(-?)([1-9])(0{3,})$/.exec(String(n));
+  if (!round) return String(n);
+  const [, sign, digit, { length: k }] = round;
+  return `${sign}${digit === "1" ? "" : `${digit}·`}10^${k < 10 ? k : `{${k}}`}`;
 }
 
 /** `a[i]` in a box sets as `a_i`; `a[i][j]` as `a_{i,j}`. */

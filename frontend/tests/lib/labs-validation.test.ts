@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bound, field, sumRule, validate, verifyBounds } from "@/lib/labs";
+import { bound, constraintLines, field, sumRule, validate, verifyBounds } from "@/lib/labs";
 
 const repeat = [field({ names: "t" }), field({ kind: "repeat", count: "t" })];
 const bounds = [bound({ name: "n", hi: "10" })];
@@ -31,4 +31,11 @@ it("compares signed 64-bit limits and exponent notation without rounding", () =>
   const format = [field({ names: "n" })];
   expect(validate("9223372036854775807", format, [range]).ok).toBe(true);
   expect(validate("9223372036854775807", format, [{ ...range, hi: "9223372036854775806" }]).ok).toBe(false);
+});
+
+it("prints a bound the way a statement writes it, however it was typed", () => {
+  const line = (hi: string) => constraintLines([bound({ name: "n", lo: "1", hi })])[0];
+  expect(["200000", "1e5", "1e18", "3000000000000", "1.5e5", "999", "1000000007", "n"].map((hi) => line(hi).slice(8))).toEqual(
+    ["2·10^5", "10^5", "10^{18}", "3·10^{12}", "150000", "999", "1000000007", "n"],
+  );
 });
