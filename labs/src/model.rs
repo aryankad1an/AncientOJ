@@ -134,9 +134,8 @@ pub struct Checker {
     pub eps: String,
     pub lang: String,
     pub code: String,
-    /// what the program is handed beside the output on its stdin: `answer`, the
-    /// input and the answer; `output`, the input alone. Empty, it was written when a
-    /// checker was handed all three files as lines.
+    /// `answer`: the output is on its stdin, and it is handed the input and the
+    /// answer as streams. Empty, it was written when all three came as lines.
     pub reads: String,
 }
 

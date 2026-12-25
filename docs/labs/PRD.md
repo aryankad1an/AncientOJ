@@ -14,8 +14,8 @@
 >   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
->   input, and the test's input and expected output are passed to `check`; with
->   `reads: "output"` it is the input alone. It starts out comparing tokens.
+>   input, and the test's input and expected output are passed to `check`. It
+>   starts out comparing tokens.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
@@ -90,8 +90,8 @@ Files. Each keeps what it does today, and adds:
   pass it on every test.
 - S8. The programs are written as the functions the starters show (a
   generator gets a seeded `rnd`, a validator gets the values the format
-  declares, a checker gets the output on standard input and the test's input,
-  and the answer if it asks, as streams). The
+  declares, a checker gets the output on standard input and the test's input
+  and answer as streams). The
   setter never writes the reading or printing around them.
 
 ### Running

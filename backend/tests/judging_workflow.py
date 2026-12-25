@@ -33,25 +33,24 @@ def built(gql, client, pid):
 
 
 # what a checker starts out as, by what it reads: its frame, and what each of
-# these outputs is judged against an n of 5 and the answer beside it
+# these outputs comes to against the answer beside it
 TOKENS = [("1  2\n\n3", "1 2 3", "AC"), ("é ü", "é ü", "AC"), ("1 2", "1 2 3", "WA"), ("1 2 3 4", "1 2 3", "WA"),
           ("1 2 4", "1 2 3", "WA"), ("BYTES", "1", "WA")]
-SUM = [("2 3", "-", "AC"), ("2 4", "-", "WA"), ("2 3 0", "-", "WA"), ("x y", "-", "WA"), ("BYTES", "-", "WA")]
 LINES = [("1 2 \n3", "1 2\n3", "AC"), ("1 2 3", "1 2\n3", "WA"), ("BYTES", "1", "WA")]
 
 
 @pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
 def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
     project = gql(ann, "createProject", name="Checked")
-    # prints what follows the first line, or bytes that are no text
-    echo = ("import sys\nsys.stdin.readline()\nout = sys.stdin.read()\n"
+    # prints its input, or bytes that are no text
+    echo = ("import sys\nout = sys.stdin.read()\n"
             "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())")
-    for reads, frame, cases in [("answer", "checker", TOKENS), ("output", "checkerOutput", SUM), ("", "checkerLines", LINES)]:
+    for reads, frame, cases in [("answer", "checker", TOKENS), ("", "checkerLines", LINES)]:
         code = "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
         gql(ann, "patchProject", id=project["id"], patch={
             "solution": {"lang": "python3", "code": echo},
             "checker": {**project["checker"], "mode": "custom", "lang": lang, "code": code, "reads": reads},
-            "tests": [{**project["tests"][0], "id": str(i), "input": f"5\n{out}\n", "answer": "custom", "expected": answer}
+            "tests": [{**project["tests"][0], "id": str(i), "input": f"{out}\n", "answer": "custom", "expected": answer}
                       for i, (out, answer, _) in enumerate(cases)],
         })
         got = built(gql, ann, project["id"])["tests"]

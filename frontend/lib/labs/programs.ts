@@ -7,11 +7,11 @@ import { FRAMES, TOOLKITS, type Frame, type Recipe } from "./vocab";
 export type ProgramKind = "checker" | "validator" | "generator" | "solution";
 
 /**
- * A checker reads the submission's output from its standard input. Beside it,
- * it is handed the test's input and the expected output (`answer`), or the
- * input alone (`output`). Empty, it was written when all three came as lines.
+ * A checker reads the submission's output from its standard input, and is
+ * handed the test's input and the expected output as streams (`answer`).
+ * Empty, it was written when all three came as lines.
  */
-export type Reads = "output" | "answer" | "";
+export type Reads = "answer" | "";
 
 const EMPTY_FRAME: Frame = { head: "", body: "", tail: "" };
 
@@ -25,20 +25,9 @@ const joinFrame = (f: Frame) => [f.head, f.body, f.tail].filter((s) => s !== "")
 export const starterOf = (kind: ProgramKind, lang: string, frame?: Frame) =>
   joinFrame(frame ?? frameOf(kind, lang));
 
-const CHECKER_FRAMES: Record<Reads, string> = { answer: "checker", output: "checkerOutput", "": "checkerLines" };
-
 /** The checker's frame, by what it reads. */
 export const checkerFrame = (reads: Reads, lang: string): Frame =>
-  FRAMES[CHECKER_FRAMES[reads]]?.[lang] ?? EMPTY_FRAME;
-
-/** A written checker under the signature of what it is now handed; the rest is the setter's. */
-export const rereads = (code: string, lang: string, to: Reads) => {
-  const { head } = checkerFrame(to, lang);
-  const was = (Object.keys(CHECKER_FRAMES) as Reads[])
-    .map((reads) => checkerFrame(reads, lang).head)
-    .find((h) => h !== head && code.includes(h));
-  return was ? code.replace(was, () => head) : code;
-};
+  FRAMES[reads ? "checker" : "checkerLines"]?.[lang] ?? EMPTY_FRAME;
 
 /** Has this program been written yet, or is it still one of the starters? */
 export function isStarter(kind: ProgramKind, code: string): boolean {

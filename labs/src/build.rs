@@ -437,11 +437,9 @@ mod tests {
         let source = |d: &Doc| judged_by(d)["source"].as_str().unwrap().to_string();
         assert!(source(&d).contains("return check(inp, ans) ?"));
         let answer = fingerprint(&d, &d.tests[0]);
-        d.checker.reads = "output".into();
-        assert!(source(&d).contains("return check(inp) ?"));
-        assert_ne!(fingerprint(&d, &d.tests[0]), answer);
-        // one written before there was a choice is still handed the files as lines
+        // one written before there were streams is still handed the files as lines
         d.checker.reads.clear();
         assert!(source(&d).contains("aoj_file(\"output.txt\")"));
+        assert_ne!(fingerprint(&d, &d.tests[0]), answer);
     }
 }

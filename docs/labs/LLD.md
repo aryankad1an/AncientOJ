@@ -14,8 +14,8 @@
 >   the project sets). `ncmp`, `fcmp`, `rcmpN` and `yesno` are gone; the judge
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
->   input, and the test's input and expected output are passed to `check`; with
->   `reads: "output"` it is the input alone. It starts out comparing tokens.
+>   input, and the test's input and expected output are passed to `check`. It
+>   starts out comparing tokens.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
@@ -151,8 +151,7 @@ stale, valid, verdict AC; plus at least one sample, and none with a file over
   `validCase` `K` times. Exit 1 at the first false.
 - checker: stdin is the submission's output, and `input.txt`, `answer.txt` and
   `output.txt` are in its working directory. `check` is passed the input as a
-  stream, and the answer as a second one unless `reads` is `output`; with
-  `reads` empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
+  stream, and the answer as a second one; with `reads` empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
 `params(format)` is `validatorParams` from `lib/labs/programs.ts`.
 `stream(parsed, format) -> String` writes the typed validator's stdin.
 A test's seed is the one its setter gave it, or else `seed(test_id) -> u64`,

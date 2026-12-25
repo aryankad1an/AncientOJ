@@ -287,7 +287,7 @@
     "checker": [
       {
         "what": "what you get",
-        "how": "the submission's output on stdin, and the test's input as a stream; the answer too, if you ask for it"
+        "how": "the submission's output on stdin, and the test's input and expected output as streams"
       },
       {
         "what": "what you return",
@@ -377,28 +377,6 @@
       "rust": {
         "head": "fn check(inp: &str, ans: &str) -> bool {",
         "body": "    // stdin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    out.split_whitespace().eq(ans.split_whitespace())",
-        "tail": "}"
-      }
-    },
-    "checkerOutput": {
-      "cpp20": {
-        "head": "bool check(istream& inp) {",
-        "body": "    // cin is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    long long n, a, b;\n    inp >> n;\n    if (!(cin >> a >> b)) return false;\n    string extra;\n    if (cin >> extra) return false;\n    return a > 0 && b > 0 && a + b == n;",
-        "tail": "}"
-      },
-      "python3": {
-        "head": "def check(inp):",
-        "body": "    # sys.stdin is the submission's output, inp is the test's input.\n    # Here any two positive integers that sum to n are right.\n    n = int(inp.readline())\n    out = sys.stdin.read().split()\n    if len(out) != 2 or not all(x.isdecimal() for x in out):\n        return False\n    a, b = map(int, out)\n    return a > 0 and b > 0 and a + b == n",
-        "tail": ""
-      },
-      "java17": {
-        "head": "boolean check(Scanner inp) {",
-        "body": "    // System.in is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    Scanner out = new Scanner(System.in);\n    long n = inp.nextLong();\n    if (!out.hasNextLong()) return false;\n    long a = out.nextLong();\n    if (!out.hasNextLong()) return false;\n    long b = out.nextLong();\n    return !out.hasNext() && a > 0 && b > 0 && a + b == n;",
-        "tail": "}"
-      },
-      "rust": {
-        "head": "fn check(inp: &str) -> bool {",
-        "body": "    // stdin is the submission's output, inp is the test's input.\n    // Here any two positive integers that sum to n are right.\n    let out = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let n: i64 = inp.split_whitespace().next().unwrap().parse().unwrap();\n    let nums: Option<Vec<i64>> = out.split_whitespace().map(|x| x.parse().ok()).collect();\n    matches!(nums.as_deref(), Some(&[a, b]) if a > 0 && b > 0 && a + b == n)",
         "tail": "}"
       }
     },
@@ -553,28 +531,6 @@
       "rust": {
         "head": "fn check(input: &[String], answer: &[String], output: &[String]) -> bool {",
         "body": "    // several answers can be right, so judge `output` rather than compare it\n    if output.len() != answer.len() {\n        return false;\n    }\n    output.iter().zip(answer).all(|(o, a)| o == a)",
-        "tail": "}"
-      }
-    },
-    "checkerOld": {
-      "cpp20": {
-        "head": "bool check(istream& inp, istream& ans) {",
-        "body": "    // cin is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    long long best, total;\n    ans >> best;\n    if (!(cin >> total) || total != best) return false;\n    string extra;\n    return !(cin >> extra);",
-        "tail": "}"
-      },
-      "python3": {
-        "head": "def check(inp, ans):",
-        "body": "    # sys.stdin is the submission's output, inp is the test's input, ans is the expected output.\n    # Here a total is right when it equals the answer's.\n    best = int(ans.readline())\n    out = sys.stdin.read().split()\n    return len(out) == 1 and out[0].isdecimal() and int(out[0]) == best",
-        "tail": ""
-      },
-      "java17": {
-        "head": "boolean check(Scanner inp, Scanner ans) {",
-        "body": "    // System.in is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    Scanner out = new Scanner(System.in);\n    long best = ans.nextLong();\n    return out.hasNextLong() && out.nextLong() == best && !out.hasNext();",
-        "tail": "}"
-      },
-      "rust": {
-        "head": "fn check(inp: &str, ans: &str) -> bool {",
-        "body": "    // stdin is the submission's output, inp is the test's input, ans is the expected output.\n    // Here a total is right when it equals the answer's.\n    let out = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let best: i64 = ans.split_whitespace().next().unwrap().parse().unwrap();\n    let nums: Option<Vec<i64>> = out.split_whitespace().map(|x| x.parse().ok()).collect();\n    nums.as_deref() == Some(&[best])",
         "tail": "}"
       }
     }

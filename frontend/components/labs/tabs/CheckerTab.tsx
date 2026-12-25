@@ -18,7 +18,6 @@ import {
   checkerFrame,
   checkerLabel,
   isStarter,
-  rereads,
   starterOf,
   toleranceOk,
 } from "@/lib/labs";
@@ -28,16 +27,6 @@ import { patchProject, startBuild, toChecker, useBuild, type Project } from "@/l
 /** The last of the choices: a program the setter writes. */
 const OWN = "custom";
 const CHOICES = [...BUILTINS.map((b) => b.id), OWN];
-
-/** What a program is handed, and how that is said. */
-const READS = ["answer", "output"] as const;
-const READS_SAID = {
-  answer: {
-    label: "output and answer",
-    hint: "Standard input is the submission’s output. The test’s input and its expected output are passed to your function.",
-  },
-  output: { label: "output and input", hint: "Standard input is the submission’s output. The test’s input is passed to your function." },
-};
 
 /** How an answer is compared with the expected one. */
 export function CheckerTab({ project }: { project: Project }) {
@@ -73,7 +62,7 @@ export function CheckerTab({ project }: { project: Project }) {
           <FormRow
             label="Compare answers as"
             as="group"
-            hint={c.mode === "builtin" ? builtin.hint : "Your program reads the output and decides. For problems with several right answers."}
+            hint={c.mode === "builtin" ? builtin.hint : "Your program reads the submission’s output from standard input, and is passed the test’s input and its expected output."}
           >
             <Segmented
               options={CHOICES}
@@ -91,59 +80,41 @@ export function CheckerTab({ project }: { project: Project }) {
             />
           </FormRow>
 
-          {c.mode === "builtin" ? (
-            <>
-              {builtin.compare === "float" && (
-                <FormRow
-                  label="Tolerance"
-                  bad={!toleranceOk(c.eps)}
-                  hint={
-                    toleranceOk(c.eps)
-                      ? "Absolute or relative. The statement prints it."
-                      : "Enter a number above 0 and below 1, such as 1e-6."
-                  }
-                >
-                  <TextField
-                    value={c.eps}
-                    onChange={(v) => set({ eps: v })}
-                    variant="mono"
-                    placeholder="1e-6"
-                    maxLength={16}
-                  />
-                </FormRow>
-              )}
-            </>
-          ) : (
-            <>
-              {c.reads ? (
-                <FormRow label="Your program reads" as="group" hint={READS_SAID[c.reads].hint}>
-                  <Segmented
-                    options={READS}
-                    value={c.reads}
-                    label={(v) => READS_SAID[v].label}
-                    onChange={(reads) => {
-                      if (c.reads !== reads) set({ reads, code: rereads(c.code, c.lang, reads) });
-                    }}
-                  />
-                </FormRow>
-              ) : (
-                <FormRow
-                  label="Your program reads"
-                  as="group"
-                  hint="This checker takes the input, answer and output as lists of lines, and still works. New ones read streams."
-                >
-                  <ConfirmButton
-                    align="start"
-                    question="Start again with streams?"
-                    detail="The checker you have written is replaced by a new starting point."
-                    confirm="replace"
-                    onConfirm={() => set(fresh)}
-                  >
-                    switch to streams
-                  </ConfirmButton>
-                </FormRow>
-              )}
-            </>
+          {c.mode === "builtin" && builtin.compare === "float" && (
+            <FormRow
+              label="Tolerance"
+              bad={!toleranceOk(c.eps)}
+              hint={
+                toleranceOk(c.eps)
+                  ? "Absolute or relative. The statement prints it."
+                  : "Enter a number above 0 and below 1, such as 1e-6."
+              }
+            >
+              <TextField
+                value={c.eps}
+                onChange={(v) => set({ eps: v })}
+                variant="mono"
+                placeholder="1e-6"
+                maxLength={16}
+              />
+            </FormRow>
+          )}
+          {c.mode === "custom" && !c.reads && (
+            <FormRow
+              label="Your program reads"
+              as="group"
+              hint="This checker takes the input, answer and output as lists of lines, and still works. New ones read streams."
+            >
+              <ConfirmButton
+                align="start"
+                question="Start again with streams?"
+                detail="The checker you have written is replaced by a new starting point."
+                confirm="replace"
+                onConfirm={() => set(fresh)}
+              >
+                switch to streams
+              </ConfirmButton>
+            </FormRow>
           )}
         </FormGrid>
       </Block>
@@ -155,15 +126,15 @@ export function CheckerTab({ project }: { project: Project }) {
             <CodeField
               label="Checker"
               kind="checker"
-              slot={`${project.id}:checker`}
+              // drafts of the one form are no use to the other
+              slot={`${project.id}:checker${c.reads && ":streams"}`}
               lang={c.lang}
               code={c.code}
               frame={checkerFrame(c.reads, c.lang)}
               onRun={() => {
                 if (project.tests.length && !running) void startBuild(project.id);
               }}
-              // code kept from another language, or a file, may be under the other signature
-              onChange={(p) => set(p.lang && p.code ? { ...p, code: rereads(p.code, p.lang, c.reads) } : p)}
+              onChange={set}
             />
           </Block>
         </>

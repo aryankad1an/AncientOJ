@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bound, checkerFrame, field, rereads, sumRule, validate, verifyBounds } from "@/lib/labs";
+import { bound, field, sumRule, validate, verifyBounds } from "@/lib/labs";
 
 const repeat = [field({ names: "t" }), field({ kind: "repeat", count: "t" })];
 const bounds = [bound({ name: "n", hi: "10" })];
@@ -31,14 +31,4 @@ it("compares signed 64-bit limits and exponent notation without rounding", () =>
   const format = [field({ names: "n" })];
   expect(validate("9223372036854775807", format, [range]).ok).toBe(true);
   expect(validate("9223372036854775807", format, [{ ...range, hi: "9223372036854775806" }]).ok).toBe(false);
-});
-
-it("gives a written checker the signature of what it now reads, and leaves the rest as written", () => {
-  for (const lang of ["cpp20", "python3", "java17", "rust"]) {
-    const { head, tail } = checkerFrame("output", lang);
-    const mine = [head, "    mine", tail].join("\n");
-    const both = rereads(mine, lang, "answer");
-    expect(both).toBe([checkerFrame("answer", lang).head, "    mine", tail].join("\n"));
-    expect(rereads(both, lang, "output")).toBe(mine);
-  }
 });
