@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import { MarkdownEditor, type Pictures } from "@/components/ui/MarkdownEditor";
 
 /** The real editor, open at the end of `start`, and the source it hands back. */
+const file = { src: "/tree-1.png", w: 800, h: 400 };
+const found = () => file;
+
 function open(start: string, pictures?: Pictures) {
   let kept = start;
   function Host() {
@@ -19,6 +22,7 @@ function open(start: string, pictures?: Pictures) {
         variant="entry"
         autoFocus
         pictures={pictures}
+        resolve={pictures && found}
       />
     );
   }
@@ -111,7 +115,29 @@ describe("a picture", () => {
     getSelection()!.collapse(live().querySelector(".lv")!.firstChild, 6);
     fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [png] } });
     await waitFor(() => expect(ed.source()).toBe("before\n\n![](tree-1.png)\n\nafter"));
-    expect(live()).toHaveTextContent(/^after$/);
+    // it is left open, drawn under its source, to be given a size
+    expect(live()).toHaveTextContent("![](tree-1.png)");
+    expect(document.querySelector(".mde__pic img")).toHaveAttribute("src", "/tree-1.png");
+  });
+
+  it("is sized by one side while it keeps its shape, by both when it does not, and goes back to its own", () => {
+    const ed = open("![](tree-1.png)", { accept: ".png", add: async () => ({ refs: [] }) });
+    const side = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name });
+    const type = (name: string, value: string) => fireEvent.change(side(name), { target: { value } });
+    expect(side("Width").placeholder).toBe("800");
+    type("Width", "300px");
+    expect(ed.source()).toBe("![](tree-1.png =300x)");
+    expect(side("Height").value).toBe("150");
+    type("Height", "100");
+    expect(ed.source()).toBe("![](tree-1.png =x100)");
+    fireEvent.click(screen.getByRole("button", { name: "keep shape" }));
+    type("Width", "500");
+    expect(ed.source()).toBe("![](tree-1.png =500x100)");
+    // emptied to type another number, it is not yet unset
+    type("Width", "");
+    expect(ed.source()).toBe("![](tree-1.png =500x100)");
+    fireEvent.click(screen.getByRole("button", { name: "original size" }));
+    expect(ed.source()).toBe("![](tree-1.png)");
   });
 
   it("is taken from a paste, and one that is refused leaves the text alone and says why", async () => {

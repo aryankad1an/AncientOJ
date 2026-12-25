@@ -22,6 +22,7 @@ export { Votes, useVote } from "./Votes";
 export { Composer } from "./Composer";
 export { Busy } from "./Busy";
 export { EditableText } from "./EditableText";
+export { PictureSize } from "./PictureSize";
 export { MarkdownEditor } from "./MarkdownEditor";
 export { MarkdownSource } from "./MarkdownSource";
 export { Keys, useModKey } from "./Keys";

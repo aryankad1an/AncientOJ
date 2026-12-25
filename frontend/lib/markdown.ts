@@ -90,20 +90,51 @@ export const MARK = {
  *  into a table, and the only place a column's alignment is stated. */
 const CELL = String.raw`\s*(?::?-{2,}:?|:-:?|-:)\s*`;
 const RULE = new RegExp(String.raw`^\s*\|?(?:${CELL}\|)+${CELL}\|?\s*$|^\s*\|${CELL}\|\s*$`);
-/** A figure, matched anywhere on a line — a picture ending a sentence is still a picture. */
-const IMAGE = /!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?\)/;
+/**
+ * A figure, matched anywhere on a line — a picture ending a sentence is still a
+ * picture. Its size, if it is given one, comes last: `![](tree.png =300x200)`,
+ * or one side of it, `=300x`, for the other to follow. Labs reads the same
+ * (labs/src/rules/review.rs).
+ */
+const IMAGE = /!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?(?:\s{1,20}=(\d{0,4})x(\d{0,4}))?\)/;
+
+export type Size = { w?: number; h?: number };
+
+/** Both sides of a picture given one or both, the other following from its own shape where that is known. */
+export function sized(want: Size, own: Size | null | undefined): Size {
+  if (!want.w === !want.h) return want;
+  if (!own?.w || !own.h) return want;
+  const side = (n: number) => Math.min(9999, Math.max(1, Math.round(n)));
+  return want.w ? { w: want.w, h: side((want.w * own.h) / own.w) } : { w: side((want.h! * own.w) / own.h), h: want.h };
+}
+
+const sizeIn = (img: RegExpExecArray): Size => ({ w: Number(img[4]) || undefined, h: Number(img[5]) || undefined });
+
+/** The one picture a block of source is, with the size it is given; null for anything else. */
+export function pictureIn(src: string): { name: string; size: Size } | null {
+  const img = IMAGE.exec(src);
+  return img && img[0] === src.trim() ? { name: img[2], size: sizeIn(img) } : null;
+}
+
+/** That picture's source with another size, or none. */
+export const resizePicture = (src: string, { w, h }: Size) =>
+  src.replace(IMAGE, (_, alt: string, name: string, cap?: string) =>
+    `![${alt}](${name}${cap === undefined ? "" : ` "${cap}"`}${w || h ? ` =${w ?? ""}x${h ?? ""}` : ""})`);
 
 /** Builds the figure a line names; a missing file is reported in its place. */
-export function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve): Block {
+export function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve, want: Size = {}): Block {
   const found = resolve?.(name) ?? null;
+  const given = Boolean(want.w || want.h);
+  const { w, h } = given ? sized(want, found) : (found ?? {});
   return {
     k: "img",
     name: name.trim(),
     src: found?.src ?? "",
     alt: alt.trim() || name,
     cap: cap?.trim() || undefined,
-    w: found?.w,
-    h: found?.h,
+    w,
+    h,
+    ...(given && { sized: true }),
   };
 }
 
@@ -229,7 +260,7 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
         const before = rest.slice(0, img.index).trim();
         if (before) para.push(before);
         flushAll();
-        out.push(imageBlock(img[2], img[1], img[3], resolve));
+        out.push(imageBlock(img[2], img[1], img[3], resolve, sizeIn(img)));
         rest = rest.slice(img.index + img[0].length);
       }
       const after = rest.trim();

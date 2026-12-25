@@ -4942,6 +4942,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   background: var(--paper-2);
 }
 
+/* its writer chose the size, so only the column's width holds it in */
+.fig__img[data-sized] { max-height: none; }
+
 /* a picture the project no longer holds says so where it would have been */
 .fig--gone {
   justify-items: center;
@@ -5486,12 +5489,19 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 /* what `rnd` starts from, beside the switch that says a script writes the test */
-.tst__seed { display: flex; align-items: center; gap: 10px; }
-.tst__seed > label { display: flex; align-items: center; gap: 8px; }
+.tst__seed, .psize { display: flex; align-items: center; gap: 10px; }
+:is(.tst__seed, .psize) > label { display: flex; align-items: center; gap: 8px; }
 /* as tall as the switch it stands beside, and set apart from it */
 @media (min-width: 780px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
-.tst__seed .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
-@media (pointer: coarse) { .tst__seed .frm__in.frm__in--mono { height: 44px; } }
+:is(.tst__seed, .psize) .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
+@media (pointer: coarse) { :is(.tst__seed, .psize) .frm__in.frm__in--mono { height: 44px; } }
+
+/* a picture's two sides, over the picture they size */
+.psize { flex-wrap: wrap; gap: 8px 14px; }
+.psize .frm__in.frm__in--mono { width: 7ch; }
+.mde__pic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 8px 0 12px; }
+.mde__pic .rt { max-width: none; }
+.mde__pic .fig { margin: 0; }
 
 /* a mark that is not part of the switch beside it stands at the far end */
 .tst__way > .seg:last-child:not(:nth-child(2)) { margin-left: auto; }

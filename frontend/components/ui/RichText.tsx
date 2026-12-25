@@ -134,7 +134,8 @@ function Table({ block, known }: { block: Extract<Block, { k: "table" }> } & Kno
 
 /**
  * A picture in a statement. The intrinsic size is in the source, so the space is
- * held before decode. A missing file says so where the picture would have been.
+ * held before decode. One given a size is drawn at that size, or, where the
+ * column is narrower, at that shape. A missing file says so where the picture would have been.
  */
 function Figure({ block }: { block: Extract<Block, { k: "img" }> }) {
   if (!block.src)
@@ -154,6 +155,10 @@ function Figure({ block }: { block: Extract<Block, { k: "img" }> }) {
         alt={block.alt}
         width={block.w}
         height={block.h}
+        data-sized={block.sized}
+        style={block.sized
+          ? { width: block.w, height: block.w ? undefined : block.h, aspectRatio: block.w && block.h ? `${block.w} / ${block.h}` : undefined }
+          : undefined}
       />
       {block.cap && <figcaption className="mono dim">{block.cap}</figcaption>}
     </figure>

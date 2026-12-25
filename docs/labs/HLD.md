@@ -23,7 +23,9 @@
 > - A project is renamed by clicking its name in the bar.
 > - A build keeps each test's last result on screen until the new one is in,
 >   and marks only the tests it was asked for.
-> - The statement's editors take pictures: chosen, pasted or dropped.
+> - The statement's editors take pictures: chosen, pasted or dropped. A large one
+>   is compressed in the browser first, and each can be given a width and a
+>   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
 > - Input validation is off for now. Its tab and the build's validate step are
 >   gone; its code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.

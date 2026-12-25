@@ -57,6 +57,9 @@ def _block(b) -> bool:
                 isinstance(b.get("name"), str)
                 and all(isinstance(b.get(k, ""), str) for k in ("alt", "cap"))
                 and all(type(b.get(k, 0)) is int for k in ("w", "h"))
+                and isinstance(b.get("sized", False), bool)
+                # a size the writer gave is one the page is laid out by
+                and (not b.get("sized") or all(1 <= b.get(k, 1) <= 9999 for k in ("w", "h")))
             )
     return False
 

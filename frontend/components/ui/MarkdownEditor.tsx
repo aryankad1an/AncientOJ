@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   memo,
   useLayoutEffect,
   useRef,
@@ -11,11 +12,12 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
+import { PictureSize } from "./PictureSize";
 import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
 import { useFilePicker } from "./FilePicker";
 import { useMentions } from "./MentionMenu";
-import { parseMarkdown } from "@/lib/markdown";
+import { parseMarkdown, pictureIn, resizePicture, type Size } from "@/lib/markdown";
 import type { Resolve } from "@/lib/content";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
 import { breakAt, enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
@@ -243,21 +245,33 @@ export function MarkdownEditor({
 
   /**
    * Pictures, each a block of its own: where the caret is in a paragraph, after
-   * any other block, or at the end of a text nobody is in. The caret goes on
-   * under them.
+   * any other block, or at the end of a text nobody is in. One is left open, to
+   * be given its size; the caret goes on under several.
    */
   const place = (refs: string[]) => {
     remember();
+    const on = refs.length === 1 ? { back: 1, at: refs[0].length } : { back: 0, at: 0 };
     if (active === null) {
       const next = [...blocks.filter((b) => b.trim() !== ""), ...refs, ""];
-      return go(next, next.length - 1, 0, null);
+      return go(next, next.length - 1 - on.back, on.at, null);
     }
     const src = blocks[active];
     const spot = live.current && kindOf(src) === "p" ? selectionOf(live.current)?.start : undefined;
     const at = spot ?? src.length;
     const before = src.slice(0, at).trimEnd();
     const head = [...blocks.slice(0, active), ...(before ? [before] : []), ...refs];
-    go([...head, src.slice(at).trimStart(), ...blocks.slice(active + 1)], head.length, 0, null);
+    go([...head, src.slice(at).trimStart(), ...blocks.slice(active + 1)], head.length - on.back, on.at, null);
+  };
+
+  /** The open picture is given a size. The caret stays in the field it is typed in. */
+  const resize = (size: Size) => {
+    const el = live.current;
+    if (active === null || !el) return;
+    remember();
+    const next = [...blocks];
+    next[active] = resizePicture(blocks[active], size);
+    commit(next);
+    paintLive(el, next[active]);
   };
 
   const take = async (files: File[]) => {
@@ -547,6 +561,8 @@ export function MarkdownEditor({
 
   const here = active !== null ? kindOf(blocks[active] ?? "") : null;
   const pressed = here ? PRESSED[here] : undefined;
+  const picture = active !== null && resolve ? pictureIn(blocks[active] ?? "") : null;
+  const file = picture && resolve?.(picture.name);
   const empty = blocks.every((b) => b.trim() === "");
 
   return (
@@ -597,33 +613,41 @@ export function MarkdownEditor({
 
         {blocks.map((src, i) =>
           i === active ? (
-            // its children are drawn by lib/livemd, never by React: it is given none
-            <div
-              key={`live-${i}`}
-              ref={attach}
-              className="mde__live"
-              data-kind={kindOf(src)}
-              contentEditable
-              suppressContentEditableWarning
-              role="textbox"
-              aria-multiline="true"
-              aria-label={label}
-              data-ph={blocks.length === 1 ? placeholder : undefined}
-              // misspellings are underlined, never changed: the system's autocorrect
-              // would make a lone "i" an "I", and a handle or a term something else
-              spellCheck
-              autoCorrect="off"
-              onInput={(e) => {
-                const ev = e.nativeEvent as InputEvent;
-                if (ev.isComposing) return;
-                typed(e.currentTarget, ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
-              }}
-              // a composed word (an accent, a kana run) is drawn once it is finished
-              onCompositionEnd={(e) => typed(e.currentTarget, false)}
-              onKeyDown={keys}
-              onPaste={pasted}
-              onDrop={(e) => e.preventDefault()}
-            />
+            <Fragment key={`live-${i}`}>
+              {/* its children are drawn by lib/livemd, never by React: it is given none */}
+              <div
+                ref={attach}
+                className="mde__live"
+                data-kind={kindOf(src)}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label={label}
+                data-ph={blocks.length === 1 ? placeholder : undefined}
+                // misspellings are underlined, never changed: the system's autocorrect
+                // would make a lone "i" an "I", and a handle or a term something else
+                spellCheck
+                autoCorrect="off"
+                onInput={(e) => {
+                  const ev = e.nativeEvent as InputEvent;
+                  if (ev.isComposing) return;
+                  typed(e.currentTarget, ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
+                }}
+                // a composed word (an accent, a kana run) is drawn once it is finished
+                onCompositionEnd={(e) => typed(e.currentTarget, false)}
+                onKeyDown={keys}
+                onPaste={pasted}
+                onDrop={(e) => e.preventDefault()}
+              />
+              {/* a picture's source says little about it, so it is drawn under it as it is sized */}
+              {picture && file && (
+                <div className="mde__pic">
+                  <PictureSize value={picture.size} own={file} onChange={resize} />
+                  <View src={src} resolve={resolve} />
+                </div>
+              )}
+            </Fragment>
           ) : src.trim() === "" ? null : (
             <div key={`view-${i}`} className="mde__blk" data-kind={kindOf(src)} onMouseDown={pick(i)}>
               <View src={src} resolve={resolve} />

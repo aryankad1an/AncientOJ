@@ -30,7 +30,9 @@ export type Block =
   /** a formula on its own line, written as LaTeX */
   | { k: "math"; t: string }
   /** A picture. `src` is empty when nothing answered to `name`. */
-  | { k: "img"; name: string; src: string; alt: string; cap?: string; w?: number; h?: number };
+  | { k: "img"; name: string; src: string; alt: string; cap?: string; w?: number; h?: number;
+      /** `w` and `h` are the size its writer gave it, not the file's own */
+      sized?: boolean };
 
 /** Resolves the file name a statement writes to a picture, or null. */
 export type Resolve = (name: string) => { src: string; w?: number; h?: number } | null;

@@ -42,11 +42,12 @@ pub struct Built {
     pub message: Option<String>,
 }
 
-/// The names of the pictures a piece of Markdown places.
+/// The names of the pictures a piece of Markdown places. A size may follow the
+/// name, `![](tree.png =300x200)`, as the page reads it (frontend/lib/markdown.ts).
 pub fn picture_refs(text: &str) -> Vec<String> {
     static MD: OnceLock<Regex> = OnceLock::new();
     let re = MD.get_or_init(|| {
-        Regex::new(r#"!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?\)"#).unwrap()
+        Regex::new(r#"!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?(?:\s{1,20}=\d{0,4}x\d{0,4})?\)"#).unwrap()
     });
     re.captures_iter(text)
         .filter_map(|c| c.get(2))
@@ -315,7 +316,7 @@ mod tests {
     fn a_picture_the_statement_places_must_be_in_files() {
         let mut d = ready_doc();
         d.doc.statement = "See ![a tree](tree.png) and ![](x.svg \"cap\").".into();
-        d.doc.notes = "![](fig.png) and ![](tree.png) again".into();
-        assert_eq!(missing_pictures(&d, &["x.svg".into()]), ["tree.png", "fig.png"]);
+        d.doc.notes = "![](fig.png) and ![](tree.png \"cap\" =300x) again, ![](map.png =20x30)".into();
+        assert_eq!(missing_pictures(&d, &["x.svg".into()]), ["tree.png", "fig.png", "map.png"]);
     }
 }

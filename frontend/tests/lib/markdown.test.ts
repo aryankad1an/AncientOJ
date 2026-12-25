@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { excerpt, minutesFor, parseMarkdown, safeHref, spans, words } from "@/lib/markdown";
+import { excerpt, minutesFor, parseMarkdown, pictureIn, resizePicture, safeHref, spans, words } from "@/lib/markdown";
 import { latexToText, notation, parseMath } from "@/lib/math";
 
 const kinds = (src: string) => parseMarkdown(src).map((b) => b.k);
@@ -103,6 +103,26 @@ describe("blocks", () => {
 
   it("does not show a picture from anywhere: there are none to show", () =>
     expect(parseMarkdown("![a](https://tracker.example/x.png)")[0]).toMatchObject({ k: "img", src: "" }));
+
+  it.each([
+    ["![](t.png)", { w: 800, h: 400 }],
+    ["![](t.png =200x)", { w: 200, h: 100, sized: true }],
+    ["![](t.png \"cap\" =x100)", { w: 200, h: 100, sized: true, cap: "cap" }],
+    ["![](t.png =300x300)", { w: 300, h: 300, sized: true }],
+    ["![](t.png =x)", { w: 800, h: 400 }],
+  ])("%s is drawn at the size it is given", (src, size) => {
+    const [got] = parseMarkdown(src, () => ({ src: "/t", w: 800, h: 400 }));
+    expect(JSON.parse(JSON.stringify(got))).toEqual({ k: "img", name: "t.png", src: "/t", alt: "t.png", ...size });
+  });
+
+  it("writes a picture's size after its caption, and takes it out again", () => {
+    const src = '![a $1](t.png "cap" =20x)';
+    expect(pictureIn(src)).toEqual({ name: "t.png", size: { w: 20 } });
+    expect(resizePicture(src, { w: 30, h: 40 })).toBe('![a $1](t.png "cap" =30x40)');
+    expect(resizePicture(src, {})).toBe('![a $1](t.png "cap")');
+    // a paragraph with a picture in it is not a picture
+    expect(pictureIn("see ![](t.png)")).toBeNull();
+  });
 
   it("never loses a word somebody wrote", () => {
     const src = "alpha\n# beta\n- gamma\n> delta\n```\nepsilon\n```\n| zeta | eta |\n|---|---|\n| theta | iota |\nkappa ![l](m) lambda";

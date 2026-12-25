@@ -282,7 +282,7 @@ def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_pa
 
 @pytest.mark.parametrize("block", [
     {"k": "p"}, {"k": "list", "items": [None]},
-    {"k": "img", "name": []}, {"k": "table", "rows": [[{}]], "align": ["c"]},
+    {"k": "img", "name": []}, {"k": "img", "name": "tree.png", "sized": True, "h": 10**9}, {"k": "table", "rows": [[{}]], "align": ["c"]},
     {"k": "p", "s": [{"t": {"bad": 1}}]}, {"k": "math", "t": "bad\x00text"},
 ])
 def test_malformed_blocks_cannot_break_a_published_page(ann, fake, db, block):
