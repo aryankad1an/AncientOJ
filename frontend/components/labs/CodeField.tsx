@@ -110,6 +110,7 @@ export function CodeField({
             onRun={onRun}
             language={languageById(lang)}
             ariaLabel={label}
+            inPage
           />
         </div>
       </div>

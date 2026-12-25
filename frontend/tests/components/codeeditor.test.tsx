@@ -40,6 +40,19 @@ describe("the wheel over the code", () => {
     // a sideways flick is the CSS's to decide
     expect(fireEvent.wheel(el, { deltaX: 100, deltaY: 10 })).toBe(true);
   });
+
+  it("goes to the page the code stands in, until the code is clicked into and has more to show", () => {
+    const { container } = render(
+      <CodeEditor inPage value="a" onChange={() => {}} language={languageById("cpp20")} />,
+    );
+    const el = container.querySelector<HTMLElement>(".ed__scroll")!;
+    sized(el, 900, 300);
+    expect(fireEvent.wheel(el, { deltaY: -100 })).toBe(true);
+    container.querySelector("textarea")!.focus();
+    expect(fireEvent.wheel(el, { deltaY: -100 })).toBe(false);
+    sized(el, 300, 300);
+    expect(fireEvent.wheel(el, { deltaY: 100 })).toBe(true);
+  });
 });
 
 describe("the caret's line", () => {

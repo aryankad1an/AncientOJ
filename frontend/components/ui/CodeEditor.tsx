@@ -54,6 +54,7 @@ export function CodeEditor({
   onSubmit,
   ariaLabel = "Solution source",
   describedBy,
+  inPage = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -64,6 +65,8 @@ export function CodeEditor({
   onSubmit?: () => void;
   ariaLabel?: string;
   describedBy?: string;
+  /** it stands in a page that scrolls: the wheel goes past it until it is clicked into */
+  inPage?: boolean;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const typed = useRef<string | null>(null);
@@ -146,7 +149,8 @@ export function CodeEditor({
   /* The wheel over the code is the code's, even at its ends and even when it is
      short enough not to scroll at all. `overscroll-behavior: contain` says so in
      CSS, but only for a box that overflows, and Safari reads it loosely even
-     then; this says it in every browser. Sideways is left to the CSS. */
+     then; this says it in every browser. Sideways is left to the CSS. In a page
+     it is the page's, unless the code is being worked on and has more to show. */
   useLayoutEffect(() => {
     const el = scroll.current;
     if (!el) return;
@@ -154,13 +158,14 @@ export function CodeEditor({
       if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // a pinch, or sideways
       if (canScrollInside(e.target, el, e.deltaY)) return;
       const end = el.scrollHeight - el.clientHeight;
+      if (inPage && (end <= 0 || !el.contains(document.activeElement))) return;
       if ((e.deltaY < 0 && el.scrollTop <= 0) || (e.deltaY > 0 && el.scrollTop >= end - 1)) {
         e.preventDefault();
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [inPage]);
 
   /* ------------------------------------------------------------ movement */
 
@@ -409,8 +414,11 @@ export function CodeEditor({
   // plain ASCII, the usual case, is one byte a character; only other text needs encoding
   const bytes = useMemo(() => (/^[\x00-\x7f]*$/.test(value) ? value.length : new TextEncoder().encode(value).length), [value]);
 
+  /* more lines than fit */
+  const tall = view.h > 0 && lines.length * cell.h + 2 * PAD.y > view.h;
+
   return (
-    <div className="ed">
+    <div className="ed" data-in-page={inPage ? (tall ? "tall" : "") : undefined}>
       <span className="ed__rule" ref={rule} aria-hidden>
         {"M".repeat(40)}
       </span>
@@ -521,6 +529,7 @@ export function CodeEditor({
         <span>
           ln {caret.line} · col {caret.col}
         </span>
+        {inPage && tall && <span className="ed__cue">click to scroll</span>}
         <span>
           {lines.length} {lines.length === 1 ? "line" : "lines"} · {bytes} B
         </span>

@@ -330,6 +330,7 @@ function Printed({ by, text, bytes, href, stale = false }: {
         href={href}
         limit={JUDGE.sampleBytes}
         empty="(nothing)"
+        inPage
       />
     </div>
   );

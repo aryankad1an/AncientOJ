@@ -2418,6 +2418,20 @@ button {
   overscroll-behavior: contain;
 }
 
+/* In a page the page scrolls, past the code and all, until the code is clicked
+   into; code that fits never takes the wheel. Sideways it always scrolls. */
+.ed[data-in-page]:not([data-in-page="tall"]:focus-within) .ed__scroll,
+.cpane__body[data-in-page]:not(:focus),
+.tst textarea:not(:focus, .ed__ta) {
+  overflow-y: hidden;
+  overscroll-behavior-y: auto;
+}
+.cpane__body[data-in-page] { scrollbar-gutter: stable; }
+.cpane__body[data-in-page]:focus { outline: 1px solid var(--ink-30); outline-offset: -1px; }
+.cpane__body[data-in-page]:focus-visible { outline-color: var(--accent); }
+.ed__cue { color: var(--ink-50); transition: opacity 140ms var(--ease); }
+.ed:focus-within .ed__cue { opacity: 0; }
+
 .ed__rows {
   display: flex;
   align-items: stretch;
