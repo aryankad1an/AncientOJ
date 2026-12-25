@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChipGrid } from "./ChipGrid";
 import { useUrlState } from "@/lib/urlstate";
 import { BarButton, Segmented } from "./BarButton";
+import { Hint } from "./Hint";
 import { Menu, toOptions, type MenuOption, type MenuProps } from "./Menu";
 import { Popover } from "./Popover";
 
@@ -78,20 +79,25 @@ export function ToggleChip({
   onChange,
   title,
   disabled,
+  hint,
   children,
 }: {
   on: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** shown at once when pointed at, in place of `title`: why it is off limits */
+  hint?: string;
   /** what turning it on or off does */
   title?: string;
   children: ReactNode;
 }) {
-  return (
-    <BarButton on={on} pressed={on} title={title} disabled={disabled} onClick={() => onChange(!on)}>
+  const chip = (id?: string) => (
+    <BarButton on={on} pressed={on} title={hint ? undefined : title} describedBy={id} disabled={disabled}
+      onClick={() => onChange(!on)}>
       {children}
     </BarButton>
   );
+  return hint ? <Hint text={hint} still={disabled}>{chip}</Hint> : chip();
 }
 
 /** A labelled choice in the bar. Thin wrapper over `Menu`. */

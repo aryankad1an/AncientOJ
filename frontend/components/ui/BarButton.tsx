@@ -13,6 +13,7 @@ export function BarButton({
   expanded,
   pressed,
   submit = false,
+  describedBy,
 }: {
   on?: boolean;
   onClick?: () => void;
@@ -26,6 +27,8 @@ export function BarButton({
   pressed?: boolean;
   /** sends the form it is in */
   submit?: boolean;
+  /** the id of a `Hint` that says more about it */
+  describedBy?: string;
 }) {
   return (
     <div className="seg">
@@ -35,6 +38,7 @@ export function BarButton({
         data-open={expanded}
         aria-expanded={expanded}
         aria-pressed={pressed}
+        aria-describedby={describedBy}
         onClick={onClick}
         disabled={disabled}
         title={title}

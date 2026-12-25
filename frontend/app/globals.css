@@ -228,6 +228,31 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
+/* ---------- HINT ---------- */
+
+.hint { position: relative; display: inline-flex; }
+.hint__tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: max-content;
+  max-width: 250px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink-30);
+  background: var(--paper-2);
+  box-shadow: 0 12px 32px -12px var(--shadow);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 140ms var(--ease), visibility 140ms;
+}
+.hint:is(:hover, :focus-visible, :has(:focus-visible)) > .hint__tip { visibility: visible; opacity: 1; }
+
 /* ---------- ICON BUTTON ---------- */
 
 .icnbtn {
@@ -5317,9 +5342,48 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; }
 .tst .case[data-open] .case__line { background: var(--paper-2); }
+/*
+ * Several tests can be open at once, all alike inside. Each is one piece: a rule
+ * runs down its side from its line to its end, a gap parts it from the next, and
+ * its line stays pinned, number and all, for as long as any of it is in view.
+ */
+.tst .case__line > :first-child { transition: color var(--t-2) var(--ease); }
+.tst .case[data-open] .case__line > :first-child { color: var(--accent); font-weight: 700; }
+.tst__row::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--t-2) var(--ease);
+}
+.tst .case[data-open] > .tst__row::before { opacity: 1; }
+.tst .case__detail { box-shadow: inset 3px 0 0 var(--accent); }
+.tst .case > .disc > .disc__in::after {
+  content: "";
+  display: block;
+  height: 24px;
+  border-top: 1px solid var(--line-2);
+}
 /* what is done to a whole test stands over the room its line leaves for it, as a
    button cannot hold others */
 .tst__row { position: relative; }
+.tst__row:is(:hover, :focus-within) { z-index: 5; }
+@media (min-width: 780px) and (min-height: 600px) {
+  .tst .case[data-open] > .tst__row {
+    position: sticky;
+    top: calc(var(--mast) + var(--pbar));
+    z-index: 4;
+    box-shadow: 0 1px 0 var(--line-2);
+  }
+  .tst .case[data-open] > .tst__row:is(:hover, :focus-within) { z-index: 5; }
+  /* what is tabbed to stops clear of the pinned line */
+  .tst .case__detail :is(a, button, input, textarea) { scroll-margin-top: calc(var(--mast) + var(--pbar) + 64px); }
+}
+/* a question asked from the line covers the page, as any popover does */
+.tst .case > .tst__row:has(.pop__panel) { z-index: 60; }
 .tst__acts {
   position: absolute;
   top: 0;
@@ -5333,7 +5397,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   pointer-events: none;
 }
 .tst__acts > * { pointer-events: auto; }
-.tst__acts > .seg { margin-right: 4px; }
+.tst__acts > :is(.seg, .hint) { margin-right: 4px; }
 .tst .case__line > .result-chevron { grid-column: -2; }
 .tst__in { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tst__in > .case__tag { flex: none; padding-block: 0; }
@@ -5357,6 +5421,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst .case__nums { grid-area: res; max-width: 48vw; }
   .tst .case__line > .result-chevron { grid-area: go; }
   .tst__acts { inset: auto auto 4px calc(var(--gut) + var(--num) + 16px); width: auto; height: 44px; }
+  .tst__acts .hint__tip { right: auto; left: 0; }
 }
 /* what a program prints is set as what is typed beside it is */
 .tst .cpane__body { min-height: 88px; font-size: 13px; }
@@ -5371,7 +5436,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .case__busy { color: var(--ink-70); animation: pulse 1200ms var(--ease) infinite; }
 .tst__shown { min-width: 0; }
 .tst__shown[data-old] .cpane__body { color: var(--ink-50); }
-.tst__why { margin: 0; line-height: 1.5; }
 .tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 8px 10px; }
 .tst__tools .seg > button { padding-inline: 8px; }
 @media (min-width: 780px) {

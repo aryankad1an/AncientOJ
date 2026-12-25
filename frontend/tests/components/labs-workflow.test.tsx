@@ -321,6 +321,7 @@ it("offers no test the statement could not print whole as a sample, and lets go 
     .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
   await user.click(screen.getByRole("button", { name: "Expand test 2" }));
   expect(rows()[1].getByRole("button", { name: "sample" })).toBeDisabled();
+  expect(rows()[1].getByRole("button", { name: "sample" })).toHaveAccessibleDescription(/too long to be a sample/);
   await user.click(rows()[0].getByRole("button", { name: "sample" }));
   expect(rows()[0].getByRole("button", { name: "sample" })).toBeDisabled();
   expect(screen.getByText(/These tests are too long to be one/)).toBeVisible();

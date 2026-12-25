@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { firstLine } from "@/lib/firstline";
 import {
   BarButton,
@@ -133,6 +133,17 @@ export function TestRow({
     </div>
   );
 
+  /* an open test's line stays in view while its contents scroll under it, so closing it there first
+     goes back up to where it belongs: the line keeps its place on screen */
+  const row = useRef<HTMLDivElement>(null);
+  const fold = () => {
+    const line = row.current?.getBoundingClientRect().top ?? 0;
+    const test = row.current?.parentElement;
+    const top = test ? test.getBoundingClientRect().top + test.clientTop : 0;
+    if (open && top < line) window.scrollBy({ top: top - line, behavior: "instant" });
+    onToggle();
+  };
+
   /* the script's editor answers the same keys itself */
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
@@ -142,7 +153,7 @@ export function TestRow({
 
   return (
     <div id={`test-${test.id}`} className="case" data-open={open || undefined}>
-      <div className="tst__row">
+      <div className="tst__row" ref={row}>
         <button
           type="button"
           className="case__line"
@@ -150,7 +161,7 @@ export function TestRow({
           aria-expanded={open}
           aria-label={`${open ? "Collapse" : "Expand"} test ${n}`}
           aria-describedby={`about-${test.id} result-${test.id}`}
-          onClick={onToggle}
+          onClick={fold}
         >
           <span className="mono dim">{String(n).padStart(2, "0")}</span>
           <span className="mono plain tst__in" id={`about-${test.id}`}>
@@ -178,7 +189,8 @@ export function TestRow({
             on={test.sample}
             onChange={(sample) => onChange({ sample })}
             disabled={tooLong && !test.sample}
-            title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
+            hint={tooLong ? TOO_LONG : undefined}
+            title="a sample is printed in the statement as a worked example"
           >
             sample
           </ToggleChip>
@@ -196,9 +208,6 @@ export function TestRow({
 
       <Disclosure open={open}>
         <div className="case__detail" onKeyDown={onKeyDown}>
-          {tooLong && (
-            <p className={`mono plain tst__why ${test.sample ? "acc" : "dim"}`}>{TOO_LONG}</p>
-          )}
           <Busy on={building} label={`Running test ${n}`}>
             <div className="tst__pair">
               {scripted && (
