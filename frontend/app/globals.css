@@ -227,6 +227,13 @@ button {
 /* ---------- HELP ---------- */
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
+/* a guide's step: its words, then the example they are about, one under the other */
+.guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 78ch; }
+.guide .deflist code { color: var(--ink); text-transform: none; }
+/* an example is read whole, so nothing in it scrolls up and down */
+.guide .cpane__body { max-height: none; }
+.guide__shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; align-items: start; }
+.guide__shows[data-long] { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- TIP ---------- */
 

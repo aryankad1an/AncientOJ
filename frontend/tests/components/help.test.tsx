@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
-import { helpTopic } from "@/lib/help";
+import { HELP, helpTopic } from "@/lib/help";
 import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
@@ -126,5 +126,32 @@ describe("the editor's tools", () => {
     tools();
     expect(tip("Bold")[1]).toEqual(["⌘", "B"]);
     expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-keyshortcuts", "Meta+B");
+  });
+});
+
+describe("the guides", () => {
+  it("sets every example in the language the address asks for, toolkit and all", async () => {
+    visit("/help/scripts?lang=python3");
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    render(<HelpView topic={helpTopic("scripts")!} />);
+    expect(screen.getAllByText(/def generate\(rnd\):/).length).toBeGreaterThan(1);
+    expect(screen.getByText("rnd.randint(lo, hi)")).toBeVisible();
+    expect(screen.queryByText(/void generate/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "C++20" }));
+    expect(location.search).toBe("");
+    expect(screen.getByText("rnd.next(lo, hi)")).toBeVisible();
+    expect(screen.queryByText(/def generate/)).toBeNull();
+  });
+
+  it("links from each page to the others, and to no page that is not there", () => {
+    for (const topic of HELP) {
+      const page = render(<HelpView topic={topic} />);
+      const nav = within(screen.getByRole("navigation", { name: "Help pages" }));
+      expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(HELP.map((t) => `/help/${t.id}`));
+      expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);
+      const inside = [...page.container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!.slice(6));
+      expect(inside.filter((id) => !helpTopic(id))).toEqual([]);
+      page.unmount();
+    }
   });
 });

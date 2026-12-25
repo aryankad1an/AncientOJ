@@ -9,6 +9,7 @@ import {
   SectionBar,
   Segmented,
   TextField,
+  TextLink,
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
@@ -121,7 +122,8 @@ export function CheckerTab({ project }: { project: Project }) {
 
       {c.mode === "custom" && (
         <>
-          <SectionBar label="Checker program" meta={languageById(c.lang).label} />
+          <SectionBar label="Checker program" meta={languageById(c.lang).label}
+            actions={<TextLink href="/help/checkers">how to write one</TextLink>} />
           <Block>
             <CodeField
               label="Checker"

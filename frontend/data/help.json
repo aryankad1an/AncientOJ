@@ -4,7 +4,226 @@
       "id": "writing",
       "label": "Writing on the blog",
       "blurb": "Entries, comments, replies and messages are all written in Markdown, in the same box. Every example below is live: change what is typed and the page beside it follows.",
-      "syntax": "blog"
+      "syntax": "blog",
+      "short": "writing"
+    },
+    {
+      "id": "problems",
+      "label": "Creating a problem",
+      "short": "problems",
+      "blurb": "From an empty project to a problem anyone can solve, one step at a time.",
+      "sections": [
+        {
+          "title": "The idea",
+          "body": "A problem starts as a **project** in [Labs](/labs). Only you, and any co-authors you add, can see it. You fill in its sections one by one, and publish it when they are all ready.\n\nYou will need three things:\n\n1. a **statement**, which says what to solve\n2. a **solution** of your own, which solves it\n3. some **tests**, which decide if somebody else's code is right\n\nEverything you type is saved as you go."
+        },
+        {
+          "title": "1. Start a project",
+          "body": "Open [Labs](/labs), press **new project** and give it a name. The name is only for you. Readers see the *public title*, which you set next."
+        },
+        {
+          "title": "2. Overview",
+          "body": "- **Public title**: what readers see in the problemset.\n- **Time limit**: how long a solution may run on one test. 1000 ms is one second. Two or three times what your own solution takes is a fair limit.\n- **Memory limit**: 256 MB is right for almost every problem.\n- **Co-authors**: members who can edit the project with you."
+        },
+        {
+          "title": "3. Statement",
+          "body": "There are four boxes. Say things once, in short sentences.\n\n- **Statement**: what is given, and what to find.\n- **Input format**: what each line of the input holds.\n- **Output format**: what to print. If several answers are right, say so here.\n- **Notes**: optional. A good place to explain a sample.\n\nThey are written in Markdown, with maths between dollar signs. [Writing on the blog](/help/writing) shows all of it. Here is a small one:",
+          "shows": [
+            {
+              "label": "statement",
+              "text": "You are given $n$ numbers. Find the largest one."
+            },
+            {
+              "label": "input format",
+              "text": "The first line contains $n$.\nThe second line contains $n$ integers $a_1, \\dots, a_n$."
+            },
+            {
+              "label": "output format",
+              "text": "Print one integer: the largest number."
+            }
+          ]
+        },
+        {
+          "title": "4. Constraints",
+          "body": "Say how big every number can be. Readers choose their algorithm by this, so do not leave one out.\n\nFor the problem above: `n` is from 1 to 100000, and `a[i]` is from 1 to 1000000000.\n\nYou can also limit a **sum** over test cases, or state a **fact**, such as \"all numbers are different\". Make sure your tests keep to what you say here."
+        },
+        {
+          "title": "5. Solution",
+          "body": "Write a whole program that solves the problem, just as you would submit it. It reads the input and prints the answer.\n\nThis matters twice. It **works out the expected output** of your tests, so you do not have to, and it shows that the problem can be solved within the limits.",
+          "code": {
+            "cpp20": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    long long best = LLONG_MIN;\n    for (int i = 0; i < n; i++) {\n        long long a;\n        cin >> a;\n        best = max(best, a);\n    }\n    cout << best << \"\\n\";\n}",
+            "python3": "n = int(input())\na = list(map(int, input().split()))\nprint(max(a))"
+          }
+        },
+        {
+          "title": "6. Tests",
+          "body": "A test is an **input** and the **output** it should give.\n\n- **Input**: type it, or choose **script** and let a small program print a large one. See [Writing a test script](/help/scripts).\n- **Expected output**: leave it on **from solution**, and your solution fills it in when you press **run**.\n- **Sample**: turn this on to print the test in the statement as an example. A sample's files can be 1 kB at most.\n\nA good set of tests has:\n\n1. one or two small samples\n2. the smallest input allowed, such as `n = 1`\n3. the largest input allowed, so slow solutions fail\n4. special cases: all numbers equal, already sorted, negative numbers\n5. a few random ones"
+        },
+        {
+          "title": "7. Checker",
+          "body": "The checker decides if an output is right. The usual one compares it with the expected output word by word, and ignores extra spaces and line breaks.\n\n- One right answer: keep **tokens**.\n- Answers with decimals: choose **reals**, and how far off an answer may be.\n- Several right answers: choose **your own checker**. See [Writing a checker](/help/checkers)."
+        },
+        {
+          "title": "8. Publish",
+          "body": "The list on the left has a ✓ beside every section that is ready. **Review checks** says what is missing from the others, and takes you to it.\n\nThen press **publish**. Your problem gets a code such as `AOJ-P012` and is public at once. It is marked *unreviewed* until an operator has looked at it.\n\nChanged something later? Press **publish edits**. Until you do, readers see the old version."
+        },
+        {
+          "title": "If something is wrong",
+          "body": "| You see | What it means |\n| :-- | :-- |\n| WA on a test | your solution and the expected output differ. Correct whichever is wrong |\n| TLE on a test | your solution is slower than the time limit |\n| RE on a test | your solution crashed. The test says why |\n| changed since it was run | something it depends on was edited. Run it again |\n| a greyed-out button | point at it, and it tells you why |"
+        }
+      ]
+    },
+    {
+      "id": "scripts",
+      "label": "Writing a test script",
+      "short": "test scripts",
+      "blurb": "Large tests, made by a few lines of code instead of by hand.",
+      "sections": [
+        {
+          "title": "What it is",
+          "body": "A **test script** is a small function that prints one test's input. Use it when an input is too long to type, such as 100000 numbers.\n\nOne script makes one test. You write only the function `generate`. There is no `main` and nothing to read.\n\nTo add one, open **Tests** in your project and press **generate one with a script**."
+        },
+        {
+          "title": "Your first script",
+          "body": "Say the input format is: first `n`, then `n` numbers. This prints 1000 random numbers from 1 to 1000000.",
+          "code": {
+            "cpp20": "void generate(Rng& rnd) {\n    int n = 1000;\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        cout << rnd.next(1, 1000000) << \" \";\n    }\n    cout << \"\\n\";\n}",
+            "python3": "def generate(rnd):\n    n = 1000\n    print(n)\n    a = [rnd.randint(1, 1000000) for _ in range(n)]\n    print(*a)"
+          },
+          "after": "\nPress **run**. What the script printed shows beside it, and your solution's answer to it shows as the expected output.\n"
+        },
+        {
+          "title": "What rnd can do",
+          "body": "`rnd` gives you every random value you need.",
+          "toolkit": "generator"
+        },
+        {
+          "title": "The same test every time",
+          "body": "`rnd` starts from a number called the **seed**. The same seed always gives the same values, so your test never changes by itself.\n\n- Leave the seed empty, and each test gets one of its own.\n- Type another number, or press **random**, to get a different test from the same script.\n\nTake every random value from `rnd`. Do not use `rand()`, the clock, or Python's own `random`: those would change the test on every run."
+        },
+        {
+          "title": "Example: a permutation",
+          "body": "The numbers from 1 to `n`, each once, in a random order.",
+          "code": {
+            "cpp20": "void generate(Rng& rnd) {\n    int n = 8;\n    cout << n << \"\\n\";\n    for (int x : rnd.perm(n)) cout << x << \" \";\n    cout << \"\\n\";\n}",
+            "python3": "def generate(rnd):\n    n = 8\n    print(n)\n    print(*rnd.perm(n))"
+          },
+          "shows": [
+            {
+              "label": "it could print",
+              "text": "8\n3 7 1 8 5 2 6 4"
+            }
+          ]
+        },
+        {
+          "title": "Example: a random tree",
+          "body": "Join every node from 2 to `n` to an earlier one. That always makes a tree: no cycles, and everything connected.",
+          "code": {
+            "cpp20": "void generate(Rng& rnd) {\n    int n = 5;\n    cout << n << \"\\n\";\n    for (int v = 2; v <= n; v++) {\n        cout << rnd.next(1, v - 1) << \" \" << v << \"\\n\";\n    }\n}",
+            "python3": "def generate(rnd):\n    n = 5\n    print(n)\n    for v in range(2, n + 1):\n        print(rnd.randint(1, v - 1), v)"
+          },
+          "shows": [
+            {
+              "label": "it could print",
+              "text": "5\n1 2\n1 3\n3 4\n2 5"
+            }
+          ]
+        },
+        {
+          "title": "Example: a hard case",
+          "body": "A script does not have to be random. The largest `n` with the numbers in falling order catches many slow solutions.",
+          "code": {
+            "cpp20": "void generate(Rng& rnd) {\n    int n = 100000;\n    cout << n << \"\\n\";\n    for (int i = n; i >= 1; i--) cout << i << \" \";\n    cout << \"\\n\";\n}",
+            "python3": "def generate(rnd):\n    n = 100000\n    print(n)\n    print(*range(n, 0, -1))"
+          }
+        },
+        {
+          "title": "Remember",
+          "body": "- Print exactly what your **input format** says, and nothing else. A stray \"done\" becomes part of the test.\n- Keep every number inside your **constraints**.\n- A script may run for 10 seconds and use 512 MB.\n- If it crashes or does not compile, the reason shows where its output would be."
+        }
+      ]
+    },
+    {
+      "id": "checkers",
+      "label": "Writing a checker",
+      "short": "checkers",
+      "blurb": "For problems with more than one right answer.",
+      "sections": [
+        {
+          "title": "Do you need one?",
+          "body": "| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is chosen already |\n| asks for a decimal number | **reals**, with a tolerance such as `1e-6` |\n| has several right answers | **your own checker** |\n\nSeveral right answers means things like \"print *any* shortest path\" or \"print them in *any* order\". The usual checker accepts only what your own solution printed, so it would turn other right answers down."
+        },
+        {
+          "title": "How it works",
+          "body": "A checker is one function, `check`. It runs after a submission has finished on a test. It returns **true** to accept the output, or **false** for a wrong answer.\n\nIt can read three things:",
+          "streams": true,
+          "after": "\nYou do not write a `main` or open any files.\n"
+        },
+        {
+          "title": "The simplest one",
+          "body": "This is what you start with. It accepts an output whose words are the same as the expected ones, in the same order.",
+          "code": {
+            "cpp20": "bool check(istream& inp, istream& ans) {\n    string out, want;\n    while (ans >> want) {\n        if (!(cin >> out)) return false;  // too short\n        if (out != want) return false;    // different\n    }\n    return !(cin >> out);                 // nothing extra\n}",
+            "python3": "def check(inp, ans):\n    return sys.stdin.read().split() == ans.read().split()"
+          }
+        },
+        {
+          "title": "Example: any order",
+          "body": "*Print all the numbers, in any order.* Sort both lists, then compare them.",
+          "code": {
+            "cpp20": "bool check(istream& inp, istream& ans) {\n    vector<string> want, out;\n    string word;\n    while (ans >> word) want.push_back(word);\n    while (cin >> word) out.push_back(word);\n    sort(want.begin(), want.end());\n    sort(out.begin(), out.end());\n    return want == out;\n}",
+            "python3": "def check(inp, ans):\n    want = ans.read().split()\n    out = sys.stdin.read().split()\n    return sorted(want) == sorted(out)"
+          },
+          "shows": [
+            {
+              "label": "expected output",
+              "text": "1 2 3"
+            },
+            {
+              "label": "also accepted",
+              "text": "3 1 2"
+            },
+            {
+              "label": "wrong answer",
+              "text": "1 2 2"
+            }
+          ]
+        },
+        {
+          "title": "Example: any valid pair",
+          "body": "*Given `n` numbers and `x`, print the positions of any two that add up to `x`, or -1 if there are none.*\n\nHere the expected output is not enough. The checker reads the **input** again, and tests the pair that was printed. It uses the expected output only to know if a pair exists.",
+          "code": {
+            "cpp20": "bool check(istream& inp, istream& ans) {\n    // the test's input\n    int n;\n    long long x;\n    inp >> n >> x;\n    vector<long long> a(n + 1);\n    for (int i = 1; i <= n; i++) inp >> a[i];\n\n    int expected, i, j;\n    string extra;\n    ans >> expected;\n    if (!(cin >> i)) return false;  // printed nothing\n\n    // no pair exists: only -1 is right\n    if (expected == -1) return i == -1 && !(cin >> extra);\n\n    if (!(cin >> j)) return false;\n    if (cin >> extra) return false;\n    if (i < 1 || i > n || j < 1 || j > n || i == j) return false;\n    return a[i] + a[j] == x;\n}",
+            "python3": "def check(inp, ans):\n    # the test's input\n    n, x = map(int, inp.readline().split())\n    a = [0] + list(map(int, inp.readline().split()))\n\n    out = sys.stdin.read().split()\n\n    # no pair exists: only -1 is right\n    if ans.read().split() == [\"-1\"]:\n        return out == [\"-1\"]\n\n    if len(out) != 2:\n        return False\n    try:\n        i, j = int(out[0]), int(out[1])\n    except ValueError:\n        return False  # not numbers\n    if not (1 <= i <= n and 1 <= j <= n) or i == j:\n        return False\n    return a[i] + a[j] == x"
+          },
+          "shows": [
+            {
+              "label": "input",
+              "text": "4 7\n3 4 5 2"
+            },
+            {
+              "label": "accepted",
+              "text": "1 2"
+            },
+            {
+              "label": "also accepted",
+              "text": "3 4"
+            },
+            {
+              "label": "wrong answer",
+              "text": "1 3"
+            }
+          ]
+        },
+        {
+          "title": "Never trust the output",
+          "body": "A submission can print anything: nothing at all, letters, or a million numbers. Before you use what it printed:\n\n1. **Did the read work?** If not, return false.\n2. **Is it in range?** Test a position *before* you use it as an index, or your checker will crash.\n3. **Is there anything extra?** If so, return false."
+        },
+        {
+          "title": "Try it",
+          "body": "1. Open **Checker** in your project, choose **your own checker** and write it.\n2. Press **run all tests**. Your own solution should pass every one.\n3. Now break your solution on purpose, for example by printing a wrong number, and run again. Every test should fail. If one still passes, the checker is too kind.\n4. Put your solution back.\n\nTell readers too. Write \"if there are several answers, print any of them\" in the **output format**."
+        }
+      ]
     }
   ]
 }

@@ -97,6 +97,7 @@ export function ProjectList() {
             <div>
               <span className="mono acc">Labs</span>
               <h1 className="pgtitle">Projects</h1>
+              <TextLink href="/help/problems">how to create a problem</TextLink>
             </div>
             <NewProject onCreated={opened}>
               <span aria-hidden>＋ </span>new project

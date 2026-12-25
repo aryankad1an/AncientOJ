@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AddRow, BarButton, SectionBar, Segmented, TextButton } from "../../ui";
+import { AddRow, BarButton, SectionBar, Segmented, TextButton, TextLink } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
@@ -102,13 +102,16 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
       <SectionBar
         label="Tests"
         actions={
-          <BarButton
-            on
-            onClick={() => void startBuild(project.id)}
-            disabled={cannotRun(project, running)}
-          >
-            {running && !only ? "running…" : "run all"}
-          </BarButton>
+          <>
+            <TextLink href="/help/scripts">help with scripts</TextLink>
+            <BarButton
+              on
+              onClick={() => void startBuild(project.id)}
+              disabled={cannotRun(project, running)}
+            >
+              {running && !only ? "running…" : "run all"}
+            </BarButton>
+          </>
         }
         meta={
           running && !only

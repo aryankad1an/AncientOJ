@@ -1,13 +1,20 @@
-import { Block, RichLine } from "../ui";
+import { Block, RichLine, SubBar } from "../ui";
+import { Guide } from "./Guide";
+import { HelpPages } from "./HelpPages";
 import { Reference } from "./Reference";
+import type { HelpTopic } from "@/lib/help";
 import { SYNTAX } from "@/lib/labs";
 import { spans } from "@/lib/markdown";
-import type { HelpTopic } from "@/lib/help";
 
-/** One help page: what it is about, then every example, live. */
+/** One help page: the way to the others, what it is about, then its steps or its live examples. */
 export function HelpView({ topic }: { topic: HelpTopic }) {
   return (
     <article>
+      <SubBar>
+        <nav className="bar" aria-label="Help pages">
+          <HelpPages topic={topic.id} />
+        </nav>
+      </SubBar>
       <Block>
         <header className="phead">
           <span className="mono dim">help</span>
@@ -18,7 +25,7 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
         </header>
       </Block>
 
-      <Reference rows={SYNTAX[topic.syntax] ?? []} />
+      {topic.sections ? <Guide sections={topic.sections} /> : <Reference rows={SYNTAX[topic.syntax ?? ""] ?? []} />}
     </article>
   );
 }

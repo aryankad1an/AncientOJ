@@ -166,7 +166,14 @@ people.forEach((p) => {
 const help = read("help");
 unique("help", help.topics.map((t) => t.id));
 help.topics.forEach((t) => {
-  if (!labs.syntax?.[t.syntax]?.length) fail(`help/${t.id}`, `no ${t.syntax} examples`);
+  // a guide goes step by step, each example in both languages; the other kind is a page of live examples
+  if (t.sections)
+    t.sections.forEach((step) => {
+      if (!step.title?.trim() || !step.body?.trim()) fail(`help/${t.id}`, "a step has no title or no words");
+      if (step.code && !["cpp20", "python3"].every((l) => step.code[l]?.trim()))
+        fail(`help/${t.id}`, `“${step.title}” is not in every language`);
+    });
+  else if (!labs.syntax?.[t.syntax]?.length) fail(`help/${t.id}`, `no ${t.syntax} examples`);
 });
 
 site.nav.forEach((n) => {

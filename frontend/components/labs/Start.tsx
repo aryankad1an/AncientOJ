@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Art } from "../ui";
+import { Art, TextLink } from "../ui";
 import { SignInFirst } from "../SignInFirst";
 
 /** The same introduction before sign-in and on an empty shelf. */
@@ -11,7 +11,7 @@ export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: s
         <h1 className="pgtitle">Set a problem</h1>
         <p>
           Write a programming challenge, check your solution against test cases and publish it to the
-          problemset.
+          problemset. <TextLink href="/help/problems">How to create a problem</TextLink>
         </p>
         {action ? (
           <div className="done__acts">{action}</div>
