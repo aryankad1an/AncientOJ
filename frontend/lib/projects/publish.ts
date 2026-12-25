@@ -5,14 +5,19 @@
  */
 "use client";
 
-import { labs, type Published } from "./api";
-import { markPublished, flush, savedProject } from "./store";
-import { toProblem, type Builds } from "./rules";
+import { useState } from "react";
+import { ApiError, reason } from "../api";
+import { labs, type Issue, type Published, type Stored } from "./api";
+import { runChanged } from "./build";
 import type { Project } from "./model";
+import type { Checks } from "./readiness";
+import { testState, tooLongForSample, toProblem, type Builds } from "./rules";
+import { markPublished, flush, savedProject } from "./store";
 
 /** The parts of the problem page the statement makes. */
-export function publishedDoc(p: Project, builds: Builds, author: string) {
-  const page = toProblem(p, "AOJ-NEW", author, builds);
+export function publishedDoc(p: Project) {
+  // the samples and the setter's name come from the labs service
+  const page = toProblem(p, "AOJ-NEW", "", {});
   return {
     origin: page.origin,
     statement: page.statement,
@@ -23,20 +28,60 @@ export function publishedDoc(p: Project, builds: Builds, author: string) {
   };
 }
 
-/** Saves, then publishes; answers the code the problem is published under. */
-export async function publish(p: Project, builds: Builds, author: string): Promise<string> {
-  await flush(p.id);
-  const sent = savedProject(p.id);
-  const problem = await labs.publish(p.id, publishedDoc(p, builds, author));
-  markPublished(p.id, {
+/**
+ * Saves, runs the tests that have changed, then publishes; answers the code the
+ * problem is published under. The statement is read back from the service, as
+ * its tests are: this page may hold an older one than another tab has saved.
+ */
+export async function publish(id: string): Promise<string> {
+  await flush(id);
+  await runChanged(id);
+  const sent = savedProject(id);
+  const problem = await labs.publish(id, publishedDoc(await labs.read(id)));
+  markPublished(id, {
     code: problem.code,
     approved: Boolean((problem as { approved?: boolean }).approved),
     withdrawn: false,
     // what was typed while it was on its way is not public yet
-    edited: !sent || savedProject(p.id) !== sent,
+    edited: !sent || savedProject(id) !== sent,
   });
   return problem.code;
 }
+
+/** Is it only that a test has changed since it was run? Publishing runs it. */
+function onlyToRun({ section, where }: Issue, { tests }: Project, builds: Builds) {
+  const t = section === "tests" ? tests[Number(/^test (\d+)$/.exec(where)?.[1]) - 1] : undefined;
+  return !!t && testState(builds[t.id]) === "waiting" && !tooLongForSample(t, builds[t.id]);
+}
+
+/** The one way to publish an open project, whichever button asks; `say` is told how it went. */
+export function usePublish(project: Stored, checks: Checks, builds: Builds, say: (text: string, failed: boolean) => void) {
+  const [busy, setBusy] = useState(false);
+  const { report, fresh } = checks;
+  /** what the setter has to put right first, as far as is known */
+  const blocking = fresh && report ? report.issues.filter((i) => !onlyToRun(i, project, builds)).length : 0;
+  /** Answers whether it is the checks that stand in the way. */
+  const go = async (): Promise<boolean> => {
+    if (blocking) {
+      say(`Not published: ${blocking} ${blocking === 1 ? "thing" : "things"} to fix first`, true);
+      return true;
+    }
+    setBusy(true);
+    try {
+      say(`Published as ${await publish(project.id)}`, false);
+      return false;
+    } catch (e) {
+      const unready = e instanceof ApiError && e.status === 409;
+      say(unready ? "Not published: the checks say what is left to fix" : `Not published. ${reason(e)}`, true);
+      return unready;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { go, busy, blocking };
+}
+
+export type Publishing = ReturnType<typeof usePublish>;
 
 /** Takes the problem out of the problemset; the project and the code stay. */
 export async function unpublish(id: string, published: NonNullable<Published>) {

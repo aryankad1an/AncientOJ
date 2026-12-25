@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, EditableText, PageBar, Segmented, TextButton, toast } from "../ui";
+import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, Segmented, TextButton, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState } from "./PublishState";
 import { Overview } from "./tabs/Overview";
@@ -23,6 +23,7 @@ import {
   patchProject,
   toProblem,
   useBuild,
+  usePublish,
   useReadiness,
   useSaveState,
   type DocField,
@@ -84,6 +85,11 @@ export function ProjectView({ project }: { project: Stored }) {
   const index = TABS.findIndex((t) => t.id === tab);
   const prev = checking ? undefined : TABS[index - 1];
   const next = checking ? undefined : TABS[index + 1];
+  const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
+  const publish = () => void publishing.go().then((unready) => unready && pick(CHECKS));
+  /* new edits to a problem nobody has approved go straight out; what changes how it stands is asked first */
+  const asks = !publishing.blocking && (!live || published.approved);
+  const publishWord = publishing.busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish";
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<DocField>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
@@ -121,14 +127,31 @@ export function ProjectView({ project }: { project: Stored }) {
             />
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && !(checking && view === "build") && (
-              <BarButton
-                on={!live || behind}
-                disabled={live && !behind}
-                title={live && !behind ? "nothing has changed since it was published" : undefined}
-                onClick={() => pick(CHECKS)}
-              >
-                {live ? "publish edits" : published ? "publish again" : "publish"}
-              </BarButton>
+              asks ? (
+                <ConfirmButton
+                  on={!live || behind}
+                  disabled={publishing.busy || (live && !behind)}
+                  title={live && !behind ? "nothing has changed since it was published" : undefined}
+                  question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
+                  detail={live
+                    ? "They replace the public version at once, and the problem goes back to awaiting review."
+                    : "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."}
+                  confirm={live ? "publish edits" : "publish"}
+                  keep="not yet"
+                  onConfirm={publish}
+                >
+                  {publishWord}
+                </ConfirmButton>
+              ) : (
+                <BarButton
+                  on={!live || behind}
+                  disabled={publishing.busy || (live && !behind)}
+                  title={live && !behind ? "nothing has changed since it was published" : undefined}
+                  onClick={publish}
+                >
+                  {publishWord}
+                </BarButton>
+              )
             )}
           </>
         }
@@ -182,7 +205,7 @@ export function ProjectView({ project }: { project: Stored }) {
           />
           <div className="tabs__panel" ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
             {checking ? (
-              <ChecksTab project={project} checks={checks} behind={behind} onPick={pick} />
+              <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPick={pick} />
             ) : tab === "tests" ? (
               <TestsTab project={project} target={target} />
             ) : (

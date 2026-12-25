@@ -21,6 +21,8 @@ export function ConfirmButton({
   question,
   detail,
   confirm = "remove",
+  keep,
+  on,
   disabled,
   quiet = false,
   icon,
@@ -36,6 +38,10 @@ export function ConfirmButton({
   detail?: ReactNode;
   /** what the confirming button says */
   confirm?: string;
+  /** what the button that leaves things as they are says */
+  keep?: string;
+  /** the filled button of its bar */
+  on?: boolean;
   disabled?: boolean;
   /** a word in a line of text rather than a boxed button */
   quiet?: boolean;
@@ -57,7 +63,7 @@ export function ConfirmButton({
             {children}
           </TextButton>
         ) : (
-          <BarButton disabled={disabled} title={title} expanded={open} onClick={toggle}>
+          <BarButton on={on} disabled={disabled} title={title} expanded={open} onClick={toggle}>
             {children}
           </BarButton>
         )
@@ -68,6 +74,7 @@ export function ConfirmButton({
           question={question ?? `${children}?`}
           detail={detail}
           confirm={confirm}
+          keep={keep}
           onKeep={close}
           onConfirm={() => {
             close();
@@ -84,12 +91,14 @@ export function Confirm({
   question,
   detail,
   confirm,
+  keep: stay = "keep it",
   onKeep,
   onConfirm,
 }: {
   question: string;
   detail?: ReactNode;
   confirm: string;
+  keep?: string;
   onKeep: () => void;
   onConfirm: () => void;
 }) {
@@ -106,7 +115,7 @@ export function Confirm({
       {detail && <p className="mono dim plain cfm__what">{detail}</p>}
       <div className="cfm__acts">
         <span ref={keep}>
-          <BarButton onClick={onKeep}>keep it</BarButton>
+          <BarButton onClick={onKeep}>{stay}</BarButton>
         </span>
         <BarButton on onClick={onConfirm}>
           {confirm}

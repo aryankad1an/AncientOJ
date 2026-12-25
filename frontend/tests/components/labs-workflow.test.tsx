@@ -7,6 +7,7 @@ import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
 import { starterOf, test as newTest, type Test } from "@/lib/labs";
+import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { visit } from "../navigation";
@@ -176,9 +177,67 @@ it("offers to publish only once a published project is edited, and warns that it
   await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(publish).toBeEnabled();
   await user.click(publish);
+  expect(screen.getByText(/goes back to awaiting review/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "not yet" }));
+  await user.click(screen.getByRole("button", { name: /review checks/ }));
   const checks = screen.getByRole("region", { name: "Checks" });
   await waitFor(() => expect(within(checks).getByText(/goes back to awaiting review/)).toBeVisible());
-  expect(within(checks).getByRole("button", { name: "publish edits now" })).toBeEnabled();
+  expect(within(checks).getByRole("button", { name: "publish edits" })).toBeEnabled();
+});
+
+it("publishes edits from the bar: runs the test that changed, then sends the statement as it is saved", async () => {
+  const user = userEvent.setup();
+  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
+  // another tab has saved a newer statement than the one this page opened with
+  const saved = { ...draft(), published, doc: { ...draft().doc, statement: "Newer." } };
+  vi.spyOn(labs, "read").mockResolvedValueOnce({ ...draft(), published }).mockResolvedValue(saved);
+  const done = { state: "done" as const, done: 2, of: 2, step: "", message: null };
+  let ran = false;
+  vi.spyOn(labs, "readBuild").mockImplementation(async () =>
+    ({ ...done, tests: [madeOf("a", "1"), { ...madeOf("b", "1"), stale: !ran }] }));
+  const run = vi.spyOn(labs, "build").mockImplementation(async () => {
+    ran = true;
+    return { ...done, tests: [madeOf("a", "1"), madeOf("b", "1")] };
+  });
+  const send = vi.spyOn(labs, "publish").mockImplementation(async () => {
+    expect(ran).toBe(true);
+    return { code: "AOJ-P003", approved: false } as never;
+  });
+  render(<><LiveProject /><Toaster /></>);
+  const publish = await screen.findByRole("button", { name: "publish edits" });
+  await waitFor(() => expect(labs.readiness).toHaveBeenCalled());
+  await user.click(publish);
+  expect(await screen.findByText("Published as AOJ-P003")).toBeVisible();
+  expect(run.mock.calls).toEqual([["h", ["b"]]]);
+  expect(send.mock.calls[0][1].statement).toEqual([{ k: "p", s: [{ t: "Newer." }] }]);
+  expect(screen.getByRole("button", { name: "publish edits" })).toBeDisabled();
+});
+
+it("says what stands in the way of publishing and opens the checks, known or found out by asking", async () => {
+  const user = userEvent.setup();
+  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null, tests: [madeOf("a", "1"), madeOf("b", "1")],
+  });
+  const ready = vi.spyOn(labs, "readiness")
+    .mockResolvedValue({ ready: false, issues: [{ section: "statement", where: "Statement", text: "write it" }] });
+  const send = vi.spyOn(labs, "publish").mockRejectedValue(new ApiError(409, "not ready to publish"));
+  const page = render(<><LiveProject /><Toaster /></>);
+  await screen.findByRole("button", { name: "Statement, needs work" });
+  await user.click(screen.getByRole("button", { name: "publish edits" }));
+  expect(screen.getByText("Not published: 1 thing to fix first")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Checks" })).getByRole("button", { name: "publish edits" })).toBeDisabled();
+  expect(send).not.toHaveBeenCalled();
+  page.unmount();
+
+  visit("/labs");
+  ready.mockResolvedValue({ ready: true, issues: [] });
+  render(<><LiveProject /><Toaster /></>);
+  await screen.findByRole("button", { name: "Statement, ready" });
+  await user.click(screen.getByRole("button", { name: "publish edits" }));
+  expect(await screen.findByText("Not published: the checks say what is left to fix")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Checks" })).toBeVisible();
 });
 
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {

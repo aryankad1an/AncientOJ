@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { BarButton, Block, DefList, Loading, SectionBar, toast } from "../../ui";
-import { reason } from "@/lib/api";
+import { BarButton, Block, DefList, Loading, SectionBar } from "../../ui";
 import { firstLine } from "@/lib/firstline";
 import { TABS, checkerLabel } from "@/lib/labs";
-import { publish, toChecker, useBuild, type Checks, type Issue, type Stored } from "@/lib/projects";
+import { toChecker, useBuild, type Checks, type Issue, type Publishing, type Stored } from "@/lib/projects";
 
 /**
  * Everything between the project and publishing, section by section, and the
@@ -15,35 +13,24 @@ import { publish, toChecker, useBuild, type Checks, type Issue, type Stored } fr
 export function ChecksTab({
   project,
   checks,
+  publishing,
   behind,
   onPick,
 }: {
   project: Stored;
   checks: Checks;
+  publishing: Publishing;
   /** there are edits the public page does not have */
   behind: boolean;
   /** opens the section an issue names */
   onPick: (section: string, test?: string) => void;
 }) {
-  const { tests, running } = useBuild(project.id);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { running } = useBuild(project.id);
+  const { busy, blocking, go } = publishing;
   const { report, fresh, failed, retry } = checks;
   const { published } = project;
   const live = !!published && !published.withdrawn;
   const current = live && !behind;
-
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      toast(`Published as ${await publish(project, tests, project.owner)}`);
-    } catch (e) {
-      setError(reason(e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const open = (i: Issue) => {
     const match = i.section === "tests" && /^test (\d+)$/.exec(i.where);
@@ -74,20 +61,14 @@ export function ChecksTab({
             <BarButton
               on={!current}
               onClick={() => void go()}
-              disabled={!report?.ready || !fresh || busy || current}
+              disabled={blocking > 0 || busy || current}
               title={current ? "nothing has changed since it was published" : undefined}
             >
-              {busy ? "publishing…" : live ? "publish edits now" : published ? "publish again now" : "publish now"}
+              {busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish"}
             </BarButton>
           )
         }
       />
-
-      {error && (
-        <div className="strip" role="alert">
-          <span className="mono acc plain">{error}</span>
-        </div>
-      )}
 
       {!report ? (
         failed ? (
@@ -100,7 +81,7 @@ export function ChecksTab({
         )
       ) : (
         <>
-          {report.ready && (
+          {!blocking && (
             <Block>
               <div className="chk__out">
                 <p>
@@ -111,6 +92,7 @@ export function ChecksTab({
                       : published.approved
                         ? "Your edits replace the public version at once, and the problem goes back to awaiting review."
                         : "Your edits replace the public version at once."}
+                  {left > 0 && " Tests that have changed are run first."}
                 </p>
                 <DefList
                   termWidth={96}

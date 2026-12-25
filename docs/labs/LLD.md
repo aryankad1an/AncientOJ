@@ -18,8 +18,12 @@
 >   starts out comparing tokens.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
-> - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
->   section still needs, with a link to it, and publishes once nothing does.
+> - The bar's button publishes: it saves, runs the tests that have changed,
+>   then publishes. It asks first where that changes how the problem stands
+>   (a first publication, one taken out, or one already approved). Where
+>   something has to be put right it opens the Checks page (`tab=checks`),
+>   which lists what each section still needs, with a link to it, and has the
+>   same button.
 > - A project is renamed by clicking its name in the bar.
 > - A build keeps each test's last result on screen until the new one is in,
 >   and marks only the tests it was asked for.
@@ -305,8 +309,8 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 - `lib/projects/rules.ts`: `testInput`, `filledSamples`, `review`,
   `progress`, `toProblem` take the build's `TestBuild` map, for inputs and
   answers. `generated` leaves `Test`.
-- `lib/projects/publish.ts`: `publish(project, builds, me)` flushes, renders
-  `toProblem`, and posts `{doc}`.
+- `lib/projects/publish.ts`: `publish(id)` flushes, runs the tests that have
+  changed, reads the project back, renders `toProblem`, and posts `{doc}`.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
   shows the save state and the publish control; `ChecksTab` lists what is
   left to do and publishes; `TestsTab`, `TestRow`, `SolutionTab`,

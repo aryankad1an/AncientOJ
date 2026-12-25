@@ -18,8 +18,12 @@
 >   starts out comparing tokens.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
-> - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
->   section still needs, with a link to it, and publishes once nothing does.
+> - The bar's button publishes: it saves, runs the tests that have changed,
+>   then publishes. It asks first where that changes how the problem stands
+>   (a first publication, one taken out, or one already approved). Where
+>   something has to be put right it opens the Checks page (`tab=checks`),
+>   which lists what each section still needs, with a link to it, and has the
+>   same button.
 > - A project is renamed by clicking its name in the bar.
 > - A build keeps each test's last result on screen until the new one is in,
 >   and marks only the tests it was asked for.
@@ -58,9 +62,9 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Project bar, build/preview switch | `PageBar`, `Segmented`, `BarButton`, unchanged |
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
 | Save state | the existing `mono dim plain` span in the bar: "saved as you type", "saving…", or in accent "not saved: {reason}" |
-| Publish control | a `BarButton` "publish" (or "publish again") in the bar, opening the Checks page |
+| Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the Checks page if something is left to fix |
 | Checks, not ready | `ChecksTab`: a row per section with what it still needs, and "fix" opening it there |
-| Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and `BarButton on` "publish now" |
+| Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and the bar's publish button |
 | Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `ConfirmButton` "unpublish" |
 | Section rail, panels | unchanged |
 

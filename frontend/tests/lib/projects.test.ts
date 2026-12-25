@@ -202,8 +202,13 @@ it("saves the pending edit when leaving before the debounce", async () => {
 it("holds what is typed while it is being published as an edit still to publish", async () => {
   await opened();
   const going = later<Response>();
-  server((s) => (s.operation === "publishProject" ? going.promise : saved(2)));
-  const publishing = publish(savedProject("p1")!, {}, "ann");
+  const built = { state: "done", tests: stored().tests.map((t) => ({ id: t.id, stale: false })) };
+  const answer = (published: () => Response | Promise<Response>) => server((s) =>
+    s.operation === "publishProject" ? published()
+      : s.operation === "projectBuild" ? json(built)
+        : s.operation === "project" ? json(stored()) : saved(2));
+  answer(() => going.promise);
+  const publishing = publish("p1");
   await vi.advanceTimersByTimeAsync(0);
   patchProject("p1", { name: "late" });
   await flush("p1");
@@ -211,8 +216,8 @@ it("holds what is typed while it is being published as an edit still to publish"
   await publishing;
   expect(savedProject("p1")!.published).toMatchObject({ code: "AOJ-P001", edited: true });
 
-  server(() => json({ code: "AOJ-P001", approved: false }));
-  await publish(savedProject("p1")!, {}, "ann");
+  answer(() => json({ code: "AOJ-P001", approved: false }));
+  await publish("p1");
   expect(savedProject("p1")!.published!.edited).toBe(false);
 });
 

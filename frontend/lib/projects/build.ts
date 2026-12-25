@@ -148,10 +148,10 @@ export async function readBuild(id: string) {
 
 /** A new build supersedes any earlier poll, including an initial idle response. */
 export async function startBuild(id: string, tests?: string[]) {
+  asked.add(id);
   if (held.get(id)?.build?.state === "running") return;
   const request = Symbol();
   requests.set(id, request);
-  asked.add(id);
   refresh.delete(id);
   const previous = held.get(id)?.build ?? null;
   hold(id, {
@@ -175,6 +175,25 @@ export async function startBuild(id: string, tests?: string[]) {
     } else ended(id);
   } finally {
     if (requests.get(id) === request) requests.delete(id);
+  }
+}
+
+/** Runs the tests that have not been run as they are now saved, and waits until they have been. */
+export async function runChanged(id: string) {
+  // a second look, for what changed while a build that was already under way ran
+  for (let looks = 0; looks < 2; looks++) {
+    const [build, { tests }] = await Promise.all([labs.readBuild(id), labs.read(id)]);
+    const built = byTest(build);
+    const changed = tests.filter((t) => built[t.id]?.stale !== false).map((t) => t.id);
+    if (build.state !== "running" && !changed.length) return;
+    await new Promise<void>((done) => {
+      const off = onBuildEnd((e) => {
+        if (e.id !== id) return;
+        off();
+        done();
+      });
+      void startBuild(id, changed.length === tests.length ? undefined : changed);
+    });
   }
 }
 
