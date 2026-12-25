@@ -59,6 +59,17 @@ export const testInput = (t: Test, builds: Builds) =>
 export const testAnswer = (t: Test, builds: Builds) =>
   t.answer === "custom" ? t.expected : (builds[t.id]?.answer ?? "");
 
+/**
+ * Where a test stands: `waiting` to be run, for the first time or again since
+ * something that decides it changed, or run and `passed` or `failed`.
+ */
+export const testState = (b: TestBuild | undefined): "waiting" | "passed" | "failed" =>
+  !b || b.stale
+    ? "waiting"
+    : b.valid === true && b.answer !== null && b.verdict === "AC"
+      ? "passed"
+      : "failed";
+
 /** The tests the statement prints as worked examples. */
 const filledSamples = (p: Project, builds: Builds) =>
   p.tests.filter(

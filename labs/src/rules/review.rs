@@ -190,11 +190,11 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             continue;
         }
         let Some(b) = built.get(&t.id) else {
-            out.push(test(at, "not built yet".into()));
+            out.push(test(at, "not run yet".into()));
             continue;
         };
         if b.stale {
-            out.push(test(at, "edited since the last build — build again".into()));
+            out.push(test(at, "changed since it was last run".into()));
         } else if b.valid != Some(true) {
             out.push(test(at, b.fault.clone().unwrap_or_else(|| "not a valid test".into())));
         } else if !b.answered {
@@ -268,7 +268,7 @@ mod tests {
         built.get_mut(&d.tests[2].id).unwrap().verdict = Some("WA".into());
         built.get_mut(&d.tests[3].id).unwrap().valid = Some(false);
         let got: Vec<_> = readiness(&d, &[], &built).into_iter().map(|m| (m.at, m.text)).collect();
-        assert_eq!(got[0], ("test 1".into(), "not built yet".into()));
+        assert_eq!(got[0], ("test 1".into(), "not run yet".into()));
         assert_eq!(got[1].0, "test 2");
         assert_eq!(got[2], ("test 3".into(), "the reference solution gets WA".into()));
         assert_eq!(got[3], ("test 4".into(), "not a valid test".into()));

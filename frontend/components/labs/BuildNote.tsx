@@ -13,7 +13,7 @@ const STEPS: Record<string, string> = {
 
 /** What a running build is doing, for the bar of the section that started it. */
 export const buildStep = (build: Build) =>
-  `${STEPS[build.step] ?? "building"} · ${build.done} of ${build.of}`;
+  `${STEPS[build.step] ?? "running"} · ${build.done} of ${build.of}`;
 
 /**
  * Where the project's build stands, under the bar of the section that started
@@ -54,8 +54,8 @@ export function BuildNote({ id, tally = false }: { id: string; tally?: boolean }
         <span className="mono bld" data-ok={judged.length ? ok === judged.length : undefined}>
           {judged.length === 0
             ? build.tests.some((t) => t.stale)
-              ? "edited since the last build"
-              : "the last build judged no tests"
+              ? "changed since the last run"
+              : "no test was judged"
             : `accepted on ${ok} of ${judged.length} ${judged.length === 1 ? "test" : "tests"}`}
         </span>
         <TextButton onClick={() => set({ tab: "tests" })}>see the tests →</TextButton>

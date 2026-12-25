@@ -36,7 +36,7 @@ beforeEach(() => {
   });
   vi.spyOn(labs, "readiness").mockResolvedValue({
     ready: false,
-    issues: [{ section: "tests", where: "test 2", text: "not built yet" }],
+    issues: [{ section: "tests", where: "test 2", text: "not run yet" }],
   });
 });
 afterEach(() => {
@@ -82,7 +82,7 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: /test 2.*not built yet/ }));
+  await user.click(await screen.findByRole("button", { name: /test 2.*not run yet/ }));
   expect(screen.getByRole("button", { name: "Collapse test 2" })).toHaveFocus();
 });
 
@@ -221,7 +221,7 @@ it("keeps a compiler's report to one line in the row and gives the rest in the o
   await waitFor(() => expect(row).toHaveTextContent("main.cpp:3:5: error"));
   expect(row).not.toHaveTextContent("int main(");
   await userEvent.click(row);
-  expect(screen.getByLabelText("Build report").textContent).toBe(report);
+  expect(screen.getByLabelText("Run report").textContent).toBe(report);
 });
 
 const madeOf = (id: string, answer: string): TestBuild => ({
@@ -241,15 +241,60 @@ it("keeps a test's last output in place while it is built again, and says on tha
   vi.spyOn(labs, "progress").mockResolvedValueOnce(running).mockResolvedValue({ ...running, state: "failed" });
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 1, updated: draft().updated });
   const { container } = render(<TestsTab project={draft()} />);
-  expect(await screen.findByText("41")).toBeVisible();
+  const output = () => screen.getAllByLabelText("What the reference solution prints")[0];
+  await waitFor(() => expect(output()).toHaveTextContent("41"));
 
-  await user.click(screen.getAllByRole("button", { name: "build this test" })[0]);
+  await user.click(screen.getAllByRole("button", { name: "run" })[0]);
   const busy = () => [...container.querySelectorAll(".case")].map((c) => !!c.querySelector("[aria-busy]"));
   expect(busy()).toEqual([true, false]);
   await waitFor(() => expect(labs.progress).toHaveBeenCalled());
-  expect(screen.getByText("41")).toBeVisible();
+  expect(output()).toHaveTextContent("41");
 
   await waitFor(() => expect(busy()).toEqual([false, false]), { timeout: 3000 });
   expect(screen.getByRole("button", { name: "Collapse test 1" })).toHaveTextContent("the judge went away");
   expect(screen.getByRole("button", { name: "Expand test 2" })).not.toHaveTextContent("the judge went away");
+});
+
+it("tells tests apart by what is in them, and shows what the solution printed where it disagrees", async () => {
+  const tests = [
+    newTest({ id: "a", input: "2\n1 2\n" }),
+    newTest({ id: "b", input: "3", answer: "custom", expected: "0" }),
+    newTest({ id: "c", input: "9" }),
+  ];
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null,
+    tests: [madeOf("a", "41"), { ...madeOf("b", "0"), verdict: "WA", output: "-1\n" }],
+  });
+  const run = vi.spyOn(labs, "build").mockReturnValue(new Promise(() => {}));
+  render(<TestsTab project={{ ...draft(), tests }} />);
+  const row = (n: number) => screen.queryByRole("button", { name: `Expand test ${n}` });
+  await waitFor(() => expect(row(1)).toHaveTextContent("2 ↵ 1 241AC"));
+
+  // a test that has not been run is not one that failed
+  await userEvent.click(screen.getByRole("button", { name: "failed · 1" }));
+  expect([row(1), row(3)]).toEqual([null, null]);
+  await userEvent.click(row(2)!);
+  expect(screen.getByLabelText("What the solution printed instead")).toHaveTextContent("-1");
+
+  await userEvent.click(screen.getByRole("button", { name: "not run · 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "run this one" }));
+  await waitFor(() => expect(run).toHaveBeenCalledWith("h", ["c"]));
+});
+
+it("puts a copy under its original and a new test last, open and ready to be written", async () => {
+  const user = userEvent.setup();
+  visit("/labs?tab=tests");
+  vi.spyOn(labs, "read").mockResolvedValue(draft());
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  render(<LiveProject />);
+  await user.click((await screen.findAllByRole("button", { name: "duplicate" }))[0]);
+  const inputs = () => screen.getAllByRole("textbox", { name: "Test input", hidden: true });
+  expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1"]);
+  expect(inputs()[1]).toHaveFocus();
+  // the statement still shows the one sample
+  expect(screen.getByRole("button", { name: "samples · 1" })).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "type a test" }));
+  await user.keyboard("7");
+  expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1", "7"]);
 });

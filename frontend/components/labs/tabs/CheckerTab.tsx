@@ -62,7 +62,7 @@ export function CheckerTab({ project }: { project: Project }) {
             on
             onClick={() => void startBuild(project.id)}
             disabled={running || project.tests.length === 0}
-            title="builds every test and judges the reference solution with this checker"
+            title="runs the reference solution on every test and judges it with this checker"
           >
             {running ? "running…" : "run all tests"}
           </BarButton>

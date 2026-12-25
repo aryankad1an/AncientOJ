@@ -70,8 +70,6 @@ export function formatPreview(format: Field[]): PreviewLine[] {
   return out;
 }
 
-/** What the row of a test says about itself before anything is run. */
-export const testSize = (input: string) => {
-  const lines = input.replace(/\n+$/, "").split("\n").length;
-  return `${lines} line${lines === 1 ? "" : "s"} · ${input.length} B`;
-};
+/** A file on one line, for a row to be known by: its lines joined, and cut where no row could show more. */
+export const testLine = (text: string) =>
+  text.slice(0, 240).trim().split(/\s*\n\s*/).join(" ↵ ");

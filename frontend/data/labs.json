@@ -182,7 +182,7 @@
   "origins": [
     {
       "id": "manual",
-      "label": "written"
+      "label": "typed"
     },
     {
       "id": "script",

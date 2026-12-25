@@ -76,12 +76,16 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 ### Tests
 | Element | Rendered by |
 | --- | --- |
-| Build all | `BarButton on` "build all" in the section's actions. While running it reads "building 12 of 40" and is disabled |
-| A test's line | `TestRow`'s existing line. The status span shows, in order of precedence: "building…", "not built", "stale: edited since the build", the validator's fault in accent, the verdict via `VerdictMark`, or "valid" |
-| A build | `Busy` draws a moving line round each test being built. Its last result stays until the new one is in |
-| A script's run | the "run" `BarButton` on the editor's bar builds that one test on the judge. The input pane shows the first 64 kB, then "… 1.2 MB in all" |
-| Expected answer from the solution | the existing pending line becomes the solution's output in a `pre.pipe__out`, or "build to see what the solution prints" |
-| Compile errors | a `strip` with the message in mono, under the editor of the program that failed |
+| Run all | `BarButton on` "run all" in the section's bar, which reads "3 of 5 passed", or the step it is on while running. The word is "run" everywhere; "build" is the service's |
+| Narrowing the list | `Segmented`: all, samples, failed, not run, each with its count. A test never run, or changed since, is "not run", not "failed". A narrowed list offers "run these 3" |
+| A test's line | `TestRow`: its number, its input and its expected output on one line each, and the result. A script's row adds its size, a sample's says so. Long files are cut, and phones put the output under the input |
+| The result | "running…", "empty", "not run", "changed · run again", the verdict via `VerdictMark` with its time or reason, or what stopped it |
+| An open test | input (typed or script) beside expected output (from solution or typed), with "run" at the top right of either kind. Cmd/Ctrl+Enter runs it |
+| A run | `Busy` draws a moving line round the test. Its last result stays until the new one is in, and nothing changes size |
+| After an edit | the old output stays, dimmed, with "from the last run" in its corner |
+| A failure | under the two files: what happened, the report in mono, and for a wrong answer to a typed output, what the solution printed |
+| In the statement | `Segmented`: hidden, or shown as a sample, which adds the explanation |
+| Adding | two `AddRow`s, "type a test" and "generate one with a script". The new test opens with the caret in it. "duplicate" puts a copy underneath; a copied script has its own seed |
 
 ### Checker
 | Element | Rendered by |
@@ -105,8 +109,8 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 - Saving: "saving…". Saved: "saved as you type". Failed: "not saved: the labs
   service is not running". The page keeps the edit and tries again on the
   next one.
-- Build in progress: "building 12 of 40". Done: the bar's meta reads "40 tests
-  · built" or "40 tests · 3 to fix".
+- Tests running: "running the test scripts · 12 of 40". Done: "37 of 40
+  passed".
 - A refusal from the judge or labs reads as it was said.
 - Publishing, not ready: "Before this can be published" heads the list.
 - Publishing, done: a toast "Published as AOJ-P006", and the strip appears.

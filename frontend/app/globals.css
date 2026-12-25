@@ -4613,7 +4613,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (min-width: 900px) {
   .lab-jumps { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 5; background: var(--paper); }
 }
-.lab-foot > :last-child, .tst__tools > .txtbtn { margin-left: auto; }
+.lab-foot > :last-child { margin-left: auto; }
 .lab-foot .backlink, .lab-jumps .txtbtn { padding-block: 8px; }
 .lab-foot .backlink:hover { color: var(--accent); }
 .tst .case { scroll-margin-block: calc(var(--mast) + var(--pbar) + 16px) 16px; }
@@ -5249,14 +5249,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .tst .case__line,
-.tst > .addrow {
+.tst .addrow {
   min-height: var(--row);
   padding: 9px var(--gut);
 }
 
 /* the mark stands where the row's number stands, so the labels share an edge */
-.tst .case__line > :first-child,
-.tst > .addrow::before { width: var(--num); }
+.tst .addrow::before { width: var(--num); }
 
 /*
  * A row of the plan is divided by a rule and nothing else, so the add row is
@@ -5267,37 +5266,93 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * line of data, so it takes the firmer rule that ends a list and a label at
  * full ink where a row's is dim.
  */
-.tst > .addrow {
+.tst .addrow {
   border: 0;
-  border-top: 1px solid var(--line-2);
   color: var(--ink);
 }
+.tst .addrow::before { color: var(--accent); }
 
-.tst > .addrow::before { color: var(--accent); }
-
-.tst .case__io { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+/* the two ways a test is made, side by side */
+.tst__add { display: grid; border-top: 1px solid var(--line-2); }
+.tst__add > .addrow + .addrow { border-top: 1px solid var(--line); }
 
 .tst__field { display: grid; gap: 6px; min-width: 0; }
 
-.tst__acts > .pop { margin-left: auto; }
+/* what ends a line of controls stands at its far edge */
+.tst__end { display: flex; align-items: center; gap: 18px; margin-left: auto; }
+.tst__end > .pop { display: flex; }
+.tst__run { margin-left: auto; }
+.fnc__acts > .tst__run { margin-left: 0; }
+
+/*
+ * A test in one line: its number, what goes in, what should come out, how it
+ * went. The columns are the list's, so the eye can run down any one of them,
+ * and a long file is cut rather than wrapped.
+ */
+.tst__cols,
+.tst .case__line {
+  display: grid;
+  grid-template-columns: var(--num) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.9fr) 16px;
+  align-items: center;
+  gap: 4px 16px;
+}
+.tst__cols { padding: 8px var(--gut); font-size: 11px; border-bottom: 1px solid var(--line); }
 .tst .case + .case { border-top: 1px solid var(--line); }
-.tst .case__line { width: 100%; text-align: left; min-height: 48px; gap: 8px 12px; }
-/* the arrow keeps to the row's end, whatever the row wraps to */
-.tst .case__line { position: relative; padding-right: calc(var(--gut) + 28px); }
-.tst .case__line > .result-chevron { position: absolute; top: 16px; right: var(--gut); }
+.tst .case__line { width: 100%; text-align: left; min-height: 48px; }
 .tst .case[data-open] .case__line { background: var(--paper-2); }
-.tst pre.pipe__out { min-height: 118px; }
+.tst__in { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tst__in > .case__tag { flex: none; padding-block: 0; }
+.tst__file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tst__out[data-old] { color: var(--ink-50); }
+.tst .case__nums { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.tst .case__nums > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tst .case__nums > .vd { flex: none; }
+@media (max-width: 779px) {
+  .tst__cols { display: none; }
+  .tst__col > .tst__way { gap: 8px; }
+  .tst .case__line {
+    grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, auto) 16px;
+    grid-template-areas: "n in in go" "n out res go";
+  }
+  .tst .case__line > :first-child { grid-area: n; align-self: start; }
+  .tst__in { grid-area: in; }
+  .tst__out { grid-area: out; color: var(--ink-70); }
+  .tst__out::before { content: "→ "; color: var(--ink-50); }
+  .tst .case__nums { grid-area: res; max-width: 48vw; }
+  .tst .case__line > .result-chevron { grid-area: go; }
+}
+/* what a program prints is set as what is typed beside it is */
+.tst pre.pipe__out {
+  min-height: 119px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+}
+.tst pre.pipe__out > code { font: inherit; }
+.tst .tst__report pre.pipe__out { min-height: 0; }
+.tst__report { margin-top: 18px; transition: opacity var(--t-2) var(--ease); }
+.busy[data-on] > .tst__report { opacity: 0.45; }
 .tst .case__detail { padding-top: 16px; grid-template-columns: minmax(0, 1fr); }
 .tst__pair { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .tst__col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 /* the two columns' labels share a line, whether or not a switch stands beside each */
 .tst__col > .tst__way { min-height: var(--ctl); }
 .case__busy { color: var(--ink-70); animation: pulse 1200ms var(--ease) infinite; }
-.tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 16px; }
+.tst__shown { position: relative; min-width: 0; }
+.tst__shown[data-old] code { color: var(--ink-50); }
+.tst__note { position: absolute; right: 1px; bottom: 1px; padding: 4px 10px; background: var(--paper-2); font-size: 11px; }
+.tst__why { margin: 0; line-height: 1.5; }
+.tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 8px 10px; }
 .tst__tools .seg > button { padding-inline: 8px; }
 @media (min-width: 780px) {
   .tst__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tst__pair .tst__pending { min-height: 118px; }
+  .tst__pair > .tst__col:only-child { grid-column: 1 / -1; }
+  /* the two files start level, even where one column's controls take a second line */
+  .busy > .tst__pair:not(.tst__report) > .tst__col { grid-row: span 2; grid-template-rows: subgrid; row-gap: 10px; }
+  .tst__add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tst__add > .addrow + .addrow { border-top: 0; border-left: 1px solid var(--line); }
+  .tst__pair .tst__pending { min-height: 119px; }
 }
 @media (pointer: coarse) {
   :is(.lab-project, .shelf, .lab-start) :is(.seg > button, .seg > a, .txtbtn, .backlink, .bsearch__in) { min-height: 44px; }

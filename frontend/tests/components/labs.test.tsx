@@ -91,6 +91,6 @@ it("opens every sample when the tests are opened, and any other test when asked"
 
   await userEvent.click(screen.getByRole("button", { name: "Expand test 2" }));
   expect(open()).toEqual([true, true, true]);
-  // the build is the section's own, so it is on the section's bar
-  expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "build all" }));
+  // running them is the section's own, so it is on the section's bar
+  expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "run all" }));
 });

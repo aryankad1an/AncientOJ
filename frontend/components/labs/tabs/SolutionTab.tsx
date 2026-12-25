@@ -29,7 +29,7 @@ export function SolutionTab({ project }: { project: Project }) {
             on
             onClick={() => void startBuild(project.id)}
             disabled={running || !written || project.tests.length === 0}
-            title={written ? "builds every test and judges the solution on them" : "write the solution first"}
+            title={written ? "runs the solution on every test" : "write the solution first"}
           >
             {running ? "running…" : "run all tests"}
           </BarButton>

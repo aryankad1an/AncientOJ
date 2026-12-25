@@ -60,7 +60,7 @@ export function ChecksTab({
         label="Checks"
         meta={
           running
-            ? "building tests…"
+            ? "running tests…"
             : !report
               ? undefined
               : !fresh

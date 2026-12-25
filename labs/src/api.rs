@@ -476,10 +476,10 @@ async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<Stri
         doc.tests.iter().filter(|t| only.contains(&t.id)).count()
     };
     if of == 0 {
-        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "there are no tests to build"));
+        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "there are no tests to run"));
     }
     if !store::start_run(&app.db, &id, of as i32).await? {
-        return Err(refuse(StatusCode::CONFLICT, "a build is already running"));
+        return Err(refuse(StatusCode::CONFLICT, "the tests are already running"));
     }
     build::spawn(app.db.clone(), app.judge.clone(), id, doc, only);
     Ok((StatusCode::ACCEPTED, Json(build_json(&app, &row, false).await?)))
@@ -509,7 +509,7 @@ async fn issues(app: &App, row: &ProjectRow, rows: &[BuildRow]) -> Answer<Value>
     let reason = if bytes > build::MAX_BYTES {
         Some("the tests come to more than 64 MB")
     } else if store::run(&app.db, &row.id).await?.is_some_and(|r| r.state == "running") {
-        Some("wait for the build to finish")
+        Some("wait for the tests to finish running")
     } else { None };
     if let Some(text) = reason {
         issues.push(crate::rules::review::Missing { section: "tests".into(), at: "Tests".into(), text: text.into() });

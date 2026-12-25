@@ -1,17 +1,32 @@
 "use client";
 
+import type { KeyboardEvent, ReactNode } from "react";
 import { firstLine } from "@/lib/firstline";
-import { BarButton, Busy, ConfirmButton, Disclosure, Segmented, TextArea, ToggleChip, VerdictMark } from "../ui";
+import {
+  BarButton,
+  Busy,
+  ConfirmButton,
+  Disclosure,
+  Segmented,
+  TextArea,
+  TextButton,
+  VerdictMark,
+  useModKey,
+} from "../ui";
 import { CodeField } from "./CodeField";
-import { isStarter, originLabel, starterOf, testSize, type Origin, type Test } from "@/lib/labs";
+import { isStarter, originLabel, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
 import { kb } from "@/lib/files";
-import { languageById, type VerdictCode } from "@/lib/content";
-import type { TestBuild } from "@/lib/projects";
+import { languageById, verdictLabel, type VerdictCode } from "@/lib/content";
+import { testState, type TestBuild } from "@/lib/projects";
 
-const WAYS = ["manual", "script"] as const;
+const ORIGINS = ["manual", "script"] as const;
 const ANSWERS = ["solution", "custom"] as const;
+const PLACES = ["hidden", "sample"] as const;
 
-/** One test: a line always, the file on demand. */
+/**
+ * One test: a line that says what goes in, what should come out and how it
+ * went, and under it, on demand, the same three things in full.
+ */
 export function TestRow({
   n,
   test,
@@ -25,7 +40,9 @@ export function TestRow({
   onToggle,
   onChange,
   onRun,
+  onCopy,
   onRemove,
+  onSolution,
 }: {
   n: number;
   test: Test;
@@ -45,33 +62,58 @@ export function TestRow({
   open: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<Test>) => void;
-  /** builds this test alone on the judge */
+  /** runs this test alone on the judge */
   onRun: () => void;
+  /** another like it, under it; absent when the plan is full */
+  onCopy?: () => void;
   onRemove: () => void;
+  /** opens the section the reference solution is written in */
+  onSolution: () => void;
 }) {
+  const mod = useModKey();
   const scripted = test.origin === "script";
   const fromSolution = test.answer === "solution";
   const printed = scripted && build && build.inputBytes > 0 ? build.input : "";
   const ran = printed !== "";
-  const said = (failed || (build && !build.stale ? build.fault || build.message : "") || "").trim();
+  const input = scripted ? printed : test.input;
+  const answer = fromSolution ? (build?.answer ?? null) : test.expected;
+  const empty = !(scripted ? test.code : test.input).trim();
+  const stale = !!build?.stale;
+  const runnable = !locked && !empty;
 
+  /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
+  const run = (
+    <span className="tst__run">
+      <BarButton on onClick={onRun} disabled={!runnable} title={`runs this test alone · ${mod} enter`}>
+        run
+      </BarButton>
+    </span>
+  );
   const way = (
     <div className="tst__way">
       <span className="mono dim">Input</span>
       <Segmented
-        options={WAYS}
+        options={ORIGINS}
         value={scripted ? "script" : "manual"}
-        onChange={(v) =>
+        label={originLabel}
+        onChange={(origin: Origin) =>
           onChange(
             // a script nobody has written starts from today's starter, which says what `rnd` can do
-            v === "script" && isStarter("generator", test.code)
-              ? { origin: v as Origin, code: starterOf("generator", test.lang) }
-              : { origin: v as Origin },
+            origin === "script" && isStarter("generator", test.code)
+              ? { origin, code: starterOf("generator", test.lang) }
+              : { origin },
           )
         }
       />
     </div>
   );
+
+  /* the script's editor answers the same keys itself */
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    if (runnable) onRun();
+  };
 
   return (
     <div id={`test-${test.id}`} className="case" data-open={open || undefined}>
@@ -81,24 +123,26 @@ export function TestRow({
         data-live
         aria-expanded={open}
         aria-label={`${open ? "Collapse" : "Expand"} test ${n}`}
-        aria-describedby={`result-${test.id}`}
+        aria-describedby={`about-${test.id} result-${test.id}`}
         onClick={onToggle}
       >
-        <span className="mono dim">#{String(n).padStart(2, "0")}</span>
-        <span className="mono">{originLabel(test.origin)}</span>
-        {test.sample && <span className="mono case__tag">sample</span>}
-        <span className="mono dim plain">
-          {scripted && !ran
-            ? `${languageById(test.lang).label} · not run yet`
-            : scripted
-              ? // a long file comes cut short, and its lines cannot be counted from what came
-                build!.inputBytes > printed.length
-                ? kb(build!.inputBytes)
-                : testSize(printed)
-              : testSize(test.input)}
+        <span className="mono dim">{String(n).padStart(2, "0")}</span>
+        <span className="mono plain tst__in" id={`about-${test.id}`}>
+          {input.trim() ? (
+            <span className="tst__file">{testLine(input)}</span>
+          ) : (
+            <span className="tst__file dim">
+              {scripted ? `${languageById(test.lang).label} script` : "no input yet"}
+            </span>
+          )}
+          {scripted && ran && <span className="case__tag">script · {kb(build!.inputBytes)}</span>}
+          {test.sample && <span className="case__tag">sample</span>}
+        </span>
+        <span className="mono plain tst__file tst__out" data-old={(fromSolution && stale) || undefined}>
+          {answer?.trim() ? testLine(answer) : <span className="dim">—</span>}
         </span>
         <span className="mono case__nums" id={`result-${test.id}`}>
-          <Status test={test} build={build} building={building} failed={failed} />
+          <Status build={build} building={building} failed={failed} empty={empty} />
         </span>
         <svg className="result-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
           <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
@@ -106,9 +150,8 @@ export function TestRow({
       </button>
 
       <Disclosure open={open}>
-        <div className="case__detail">
-          {said.includes("\n") && <pre className="mono acc strip__pre" aria-label="Build report">{said}</pre>}
-          <Busy on={building} label={`Building test ${n}`}>
+        <div className="case__detail" onKeyDown={onKeyDown}>
+          <Busy on={building} label={`Running test ${n}`}>
             <div className="tst__pair">
               {scripted && (
                 <CodeField
@@ -118,17 +161,8 @@ export function TestRow({
                   slot={`${slot}:${test.id}`}
                   lang={test.lang}
                   code={test.code}
-                  onRun={locked ? undefined : onRun}
-                  actions={
-                    <BarButton
-                      on
-                      onClick={onRun}
-                      disabled={locked || !test.code.trim()}
-                      title="runs the script on the judge; what it prints is this test's input"
-                    >
-                      {ran ? "run again" : "run"}
-                    </BarButton>
-                  }
+                  onRun={runnable ? onRun : undefined}
+                  actions={run}
                   onChange={onChange}
                 />
               )}
@@ -136,34 +170,25 @@ export function TestRow({
                 {scripted ? (
                   <>
                     <div className="tst__way">
-                      <span className="mono dim">Printed input</span>
-                      {ran && build!.inputBytes > printed.length && (
-                        <span className="mono dim plain">
-                          first {kb(printed.length)} of {kb(build!.inputBytes)}
-                        </span>
-                      )}
+                      <span className="mono dim">What it prints</span>
                     </div>
                     {ran ? (
-                      <pre className="mono pipe__out" aria-label="What the script prints">
-                        <code>{printed}</code>
-                      </pre>
+                      <Printed label="What the script prints" text={printed} bytes={build!.inputBytes} stale={stale} />
                     ) : (
-                      <p className="mono dim plain tst__pending">Run the script to see the file it prints.</p>
+                      <Pending>Run the test to see the input your script prints.</Pending>
                     )}
                   </>
                 ) : (
                   <>
                     {way}
-                    <label className="tst__field">
-                      <span className="sr-only">Test input</span>
-                      <TextArea
-                        rows={5}
-                        variant="mono"
-                        value={test.input}
-                        onChange={(v) => onChange({ input: v })}
-                        placeholder="Enter test input"
-                      />
-                    </label>
+                    <TextArea
+                      rows={5}
+                      variant="mono"
+                      aria-label="Test input"
+                      value={test.input}
+                      onChange={(v) => onChange({ input: v })}
+                      placeholder="Type or paste exactly what a solution will read"
+                    />
                   </>
                 )}
               </div>
@@ -173,73 +198,75 @@ export function TestRow({
                   <Segmented
                     options={ANSWERS}
                     value={test.answer}
-                    onChange={(v) => onChange({ answer: v as Test["answer"] })}
+                    label={(v) => (v === "solution" ? "from solution" : "typed")}
+                    onChange={(v) => onChange({ answer: v })}
                   />
+                  {!scripted && run}
                 </div>
-
-                {fromSolution ? (
-                  build?.answer != null && !build.stale ? (
-                    <div className="tst__field">
-                      <pre className="mono pipe__out" data-ran aria-label="What the reference solution prints">
-                        <code>{build.answer}</code>
-                      </pre>
-                      {build.answerBytes > build.answer.length && (
-                        <span className="mono dim plain">
-                          The first {kb(build.answer.length)} of {kb(build.answerBytes)}.
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="mono dim plain tst__pending">
-                      {hasSolution
-                        ? "Build this test to see the reference solution’s output."
-                        : "Write a reference solution or choose Custom to enter the answer."}
-                    </p>
-                  )
+                {!fromSolution ? (
+                  <TextArea
+                    rows={5}
+                    variant="mono"
+                    aria-label="Expected output"
+                    value={test.expected}
+                    onChange={(v) => onChange({ expected: v })}
+                    placeholder="Type or paste the right answer to this input"
+                  />
+                ) : answer !== null ? (
+                  <Printed
+                    label="What the reference solution prints"
+                    text={answer}
+                    bytes={build!.answerBytes}
+                    stale={stale}
+                  />
+                ) : hasSolution ? (
+                  <Pending>
+                    {testState(build) === "failed"
+                      ? "The last run gave no answer. The reason is below."
+                      : "Run the test and your reference solution fills this in."}
+                  </Pending>
                 ) : (
-                  <label className="tst__field">
-                    <span className="sr-only">Expected output</span>
-                    <TextArea
-                      rows={5}
-                      variant="mono"
-                      value={test.expected}
-                      onChange={(v) => onChange({ expected: v })}
-                      placeholder="Enter expected output"
-                    />
-                  </label>
+                  <Pending>
+                    Your reference solution fills this in, once there is one.{" "}
+                    <TextButton onClick={onSolution}>write it →</TextButton>
+                  </Pending>
                 )}
               </div>
             </div>
+            <Report test={test} build={build} failed={failed} />
           </Busy>
+
           <div className="tst__way tst__acts">
-            <ToggleChip
-              on={test.sample}
-              onChange={(v) => onChange({ sample: v })}
-              title="a sample is printed in the statement as a worked example"
-            >
-              show as sample
-            </ToggleChip>
-            {!scripted && (
-              <BarButton onClick={onRun} disabled={locked || !test.input.trim()}>
-                build this test
-              </BarButton>
-            )}
-            <ConfirmButton
-              onConfirm={onRemove}
-              question="Remove this test?"
-              detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
-            >
-              remove test
-            </ConfirmButton>
+            <span className="mono dim">In the statement</span>
+            <Segmented
+              options={PLACES}
+              value={test.sample ? "sample" : "hidden"}
+              label={(v) => (v === "sample" ? "shown as a sample" : "hidden")}
+              onChange={(v) => onChange({ sample: v === "sample" })}
+            />
+            <span className="tst__end">
+              <TextButton onClick={() => onCopy?.()} disabled={!onCopy}>
+                duplicate
+              </TextButton>
+              <ConfirmButton
+                quiet
+                onConfirm={onRemove}
+                question="Remove this test?"
+                detail={`Test ${String(n).padStart(2, "0")}${test.sample ? ", a sample" : ""}.`}
+                confirm="remove"
+              >
+                remove
+              </ConfirmButton>
+            </span>
           </div>
           {test.sample && (
             <label className="tst__field">
-              <span className="mono dim">Sample explanation (optional)</span>
+              <span className="mono dim">Explanation, printed under the sample (optional)</span>
               <TextArea
                 rows={2}
                 value={test.note}
                 onChange={(v) => onChange({ note: v })}
-                placeholder="Explain how the input leads to this output."
+                placeholder="Why this input gives this output"
               />
             </label>
           )}
@@ -250,38 +277,88 @@ export function TestRow({
 }
 
 /**
- * Where the test stands, the most pressing first: building, never built,
- * edited since, the build's fault, how the solution did, or valid.
+ * What a program printed. Where that is cut short, or is from before an edit,
+ * a corner of the pane says so, so that saying it moves nothing.
  */
+function Printed({ label, text, bytes = 0, stale = false }: { label: string; text: string; bytes?: number; stale?: boolean }) {
+  const note = stale ? "from the last run" : bytes > text.length ? `first ${kb(text.length)} of ${kb(bytes)}` : "";
+  return (
+    <div className="tst__shown" data-old={stale || undefined}>
+      <pre className="mono pipe__out" aria-label={label} tabIndex={0}>
+        <code>{text}</code>
+      </pre>
+      {note && <span className="mono dim plain tst__note">{note}</span>}
+    </div>
+  );
+}
+
+const Pending = ({ children }: { children: ReactNode }) => (
+  <p className="mono dim plain tst__pending">{children}</p>
+);
+
+/** Why a test did not pass, in full, beside what the solution printed where that is the reason. */
+function Report({ test, build, failed }: { test: Test; build: TestBuild | undefined; failed: string }) {
+  if (!failed && testState(build) !== "failed") return null;
+  const said = (failed || build?.fault || build?.message || "").trim();
+  const wrong = !failed && build?.verdict === "WA";
+  const why = !wrong
+    ? said
+      ? ""
+      : `The reference solution got ${verdictLabel(build!.verdict as VerdictCode).toLowerCase()}.`
+    : test.answer === "solution"
+      ? "The checker turned down the reference solution’s own output."
+      : "The reference solution printed something else. Correct whichever is wrong.";
+  const output = wrong && test.answer === "custom" ? build!.output : null;
+  return (
+    <div className="tst__pair tst__report" role="status">
+      <div className="tst__col">
+        {why && <p className="tst__why">{why}</p>}
+        {said && (
+          <pre className="mono acc strip__pre" aria-label="Run report">
+            {said}
+          </pre>
+        )}
+      </div>
+      {output !== null && (
+        <div className="tst__col">
+          <span className="mono dim">Your solution printed</span>
+          <Printed label="What the solution printed instead" text={output || "(nothing)"} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What stopped a test, opening with the word that matters, as a narrow column cuts the rest. */
+const short = (said: string | null | undefined) => firstLine(said).replace(/^the (?:reference|test) (?=solution|script)/, "");
+
+/** How the test stands, in a word or two; `Report` has the rest. */
 function Status({
-  test,
   build,
   building,
   failed,
+  empty,
 }: {
-  test: Test;
   build: TestBuild | undefined;
   building: boolean;
   failed: string;
+  /** there is nothing to run yet */
+  empty: boolean;
 }) {
-  if (building) return <span className="plain case__busy">building…</span>;
-  if (failed) return <span className="acc plain">{firstLine(failed)}</span>;
-  if (!build)
-    return (
-      <span className="dim plain">
-        {test.origin === "script" && !test.code.trim() ? "no script yet" : "not built"}
-      </span>
-    );
-  if (build.stale) return <span className="dim plain">Edited · rebuild</span>;
-  if (build.valid === false) return <span className="acc plain">{firstLine(build.fault) || "Invalid input"}</span>;
-  if (build.verdict)
+  if (building) return <span className="plain case__busy">running…</span>;
+  if (failed) return <span className="acc plain">{short(failed)}</span>;
+  if (testState(build) === "waiting")
+    return <span className="dim plain">{empty ? "empty" : build ? "changed · run again" : "not run"}</span>;
+  if (build!.verdict)
     return (
       <>
-        <VerdictMark code={build.verdict as VerdictCode} />
-        {build.verdict !== "AC" && build.message && <span className="acc plain"> {firstLine(build.message)}</span>}
-        {build.verdict === "AC" && <span className="dim plain"> {build.ms} ms</span>}
+        <VerdictMark code={build!.verdict as VerdictCode} />
+        <span className={build!.verdict === "AC" ? "dim plain" : "acc plain"}>
+          {build!.verdict === "AC"
+            ? `${build!.ms} ms`
+            : short(build!.message) || verdictLabel(build!.verdict as VerdictCode).toLowerCase()}
+        </span>
       </>
     );
-  if (build.message) return <span className="acc plain">{firstLine(build.message)}</span>;
-  return <span className="dim plain">{build.valid ? "valid input, no verdict" : "not validated"}</span>;
+  return <span className="acc plain">{short(build!.fault || build!.message) || "no result"}</span>;
 }
