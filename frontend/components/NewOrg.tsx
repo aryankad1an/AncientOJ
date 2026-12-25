@@ -152,7 +152,7 @@ export function NewOrg() {
           <BarButton onClick={reset} title="empty every field and the saved draft">
             clear
           </BarButton>
-          <BarButton on disabled title="in progress">
+          <BarButton on disabled="filing is not ready yet; the draft is kept">
             file organisation
           </BarButton>
         </FormFoot>

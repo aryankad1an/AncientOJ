@@ -132,7 +132,7 @@ export function FeedMore({
   return (
     <div className="feed__more">
       {more && (
-        <BarButton onClick={onMore} disabled={busy}>
+        <BarButton onClick={onMore} disabled={busy && "more is on its way"}>
           {busy ? "fetching…" : children}
         </BarButton>
       )}

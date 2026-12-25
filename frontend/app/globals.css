@@ -228,30 +228,39 @@ button {
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 
-/* ---------- HINT ---------- */
+/* ---------- TIP ---------- */
 
-.hint { position: relative; display: inline-flex; }
-.hint__tip {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 50;
+/*
+ * What a control does, or why it cannot be used, while it is pointed at or has
+ * the focus: ink on paper inverted, the way a chosen segment is. `Tips` places it.
+ */
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
   width: max-content;
-  max-width: 250px;
-  padding: 8px 10px;
-  border: 1px solid var(--ink-30);
-  background: var(--paper-2);
-  box-shadow: 0 12px 32px -12px var(--shadow);
-  color: var(--ink);
-  font-size: 12px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 7px 10px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px;
   line-height: 1.5;
-  text-align: left;
+  overflow-wrap: anywhere;
   pointer-events: none;
-  visibility: hidden;
   opacity: 0;
-  transition: opacity 140ms var(--ease), visibility 140ms;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--t-1) var(--ease),
+    transform var(--t-2) var(--ease-snap),
+    visibility 0s linear var(--t-1);
 }
-.hint:is(:hover, :focus-visible, :has(:focus-visible)) > .hint__tip { visibility: visible; opacity: 1; }
+.tip::first-letter { text-transform: uppercase; }
+.tip[data-side="above"] { transform: translateY(4px); }
+.tip[data-on] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .tip { transform: none; } }
 
 /* ---------- ICON BUTTON ---------- */
 
@@ -701,7 +710,7 @@ button {
   white-space: nowrap;
 }
 
-/* the hint under a name hangs out of the bar, so the name cuts itself short instead */
+/* the ring of a name that has the focus, and the rule under it, stand outside the type */
 .bar__name:has(.edt, .edt__in) { overflow: visible; }
 
 /* a name changed where it stands: the field is the name's own type, on a rule */
@@ -727,30 +736,12 @@ button {
   outline: none;
   field-sizing: content;
 }
-.edt__tip {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 6;
-  padding: 6px 9px;
-  background: var(--ink);
-  color: var(--paper);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-4px);
-  transition: opacity var(--t-1) var(--ease), transform var(--t-2) var(--ease-snap), visibility 0s linear var(--t-1);
-}
-.edt__name:focus-visible + .edt__tip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 @media (hover: hover) {
   .edt__name:hover { border-bottom-color: var(--ink-30); cursor: text; }
-  .edt__name:hover + .edt__tip { opacity: 1; visibility: visible; transform: none; transition-delay: 120ms; }
 }
 /* a finger never hovers, so the rule under the name is what says it can be changed */
 @media (hover: none) {
   .edt__name { border-bottom-color: var(--ink-30); }
-  .edt__tip { display: none; }
 }
 
 .bar__field {
@@ -5414,7 +5405,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   pointer-events: none;
 }
 .tst__acts > * { pointer-events: auto; }
-.tst__acts > :is(.seg, .hint) { margin-right: 4px; }
+.tst__acts > .seg { margin-right: 4px; }
 .tst .case__line > .result-chevron { grid-column: -2; }
 .tst__in { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tst__in > .case__tag { flex: none; padding-block: 0; }
@@ -5438,7 +5429,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst .case__nums { grid-area: res; max-width: 48vw; }
   .tst .case__line > .result-chevron { grid-area: go; }
   .tst__acts { inset: auto auto 4px calc(var(--gut) + var(--num) + 16px); width: auto; height: 44px; }
-  .tst__acts .hint__tip { right: auto; left: 0; }
 }
 /* what a program prints is set as what is typed beside it is */
 .tst .cpane__body { min-height: 88px; font-size: 13px; }

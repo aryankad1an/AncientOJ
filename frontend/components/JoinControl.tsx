@@ -27,7 +27,7 @@ export function JoinControl({ org, member }: { org: Org; member: boolean }) {
       {org.access === "invite" ? (
         <span className="mono dim">code needed</span>
       ) : (
-        <BarButton disabled title="in progress">
+        <BarButton disabled="joining is not ready yet">
           {JOIN_VERB[org.access]}
         </BarButton>
       )}

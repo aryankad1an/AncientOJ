@@ -53,7 +53,7 @@ export { ChatLog, ChatLine } from "./Chat";
 export { CodePane } from "./CodePane";
 export { DataPane } from "./DataPane";
 export { IconButton } from "./IconButton";
-export { Hint } from "./Hint";
+export { Tips, tip, type Why } from "./Tip";
 export { VerdictMark } from "./Verdict";
 export { SplitPane } from "./SplitPane";
 export { Resizer, clampPct } from "./Resizer";

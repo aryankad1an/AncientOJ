@@ -2,6 +2,7 @@
 
 import { ago, fmt } from "@/lib/content";
 import { useHydrated } from "@/lib/drafts";
+import { tip } from "./Tip";
 
 /**
  * When something happened, as a reader says it: "yesterday", "4 days ago",
@@ -15,7 +16,7 @@ export function When({ iso, precise = false }: { iso: string; precise?: boolean 
     dateStyle: "medium", timeStyle: "medium",
   }) : iso}</time>;
   return (
-    <time dateTime={iso} title={fmt(iso)}>
+    <time dateTime={iso} {...tip(fmt(iso))}>
       {hydrated ? ago(iso) : fmt(iso)}
     </time>
   );

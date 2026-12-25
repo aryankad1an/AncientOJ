@@ -150,6 +150,11 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
     );
   }
 
+  /** why the draft cannot be saved or discarded now */
+  const idle = busy ? "the entry is being sent"
+    : kept.busy ? "wait for the draft to be saved"
+      : (!draft || !hasDraft(draft)) && "nothing is written yet";
+
   const bar = (
     <PageBar back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}>
       <span className="mono dim">{entry ? `editing ${entryNo(entry.code)}` : "new entry"}</span>
@@ -253,16 +258,16 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
                 question="Discard this draft?"
                 detail="The title and body both go. This cannot be undone."
                 confirm="discard"
-                disabled={busy || kept.busy || !hasDraft(draft)}
+                disabled={idle}
               >
                 discard
               </ConfirmButton>
-              <BarButton onClick={keep} disabled={busy || kept.busy || !hasDraft(draft)}>
+              <BarButton onClick={keep} disabled={idle}>
                 {kept.busy ? "saving…" : "save draft"}
               </BarButton>
             </>
           )}
-          <BarButton on onClick={publish} disabled={busy || saved || Boolean(missing)}>
+          <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : missing}>
             {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
           </BarButton>
         </FormFoot>

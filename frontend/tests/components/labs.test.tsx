@@ -102,9 +102,9 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   function Row() {
     const [test, setTest] = useState(newTest({ id: "a", input: "1\n" }));
     return (
-      <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} failed=""
+      <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
         hasSolution open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
-        onRun={nothing} onRemove={nothing} onSolution={nothing} />
+        onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} />
     );
   }
   render(<Row />);

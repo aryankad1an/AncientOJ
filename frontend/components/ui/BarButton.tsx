@@ -2,24 +2,25 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { tip, type Why } from "./Tip";
 
 /** Every bar control is one of these, so they share a height. Use it rather than rolling another button. */
 export function BarButton({
   on = false,
   onClick,
   children,
-  disabled = false,
+  disabled,
   title,
   expanded,
   pressed,
   submit = false,
-  describedBy,
+  focusable = false,
 }: {
   on?: boolean;
   onClick?: () => void;
   children: ReactNode;
-  disabled?: boolean;
-  /** the shortcut, or why the button is unavailable */
+  disabled?: Why;
+  /** what it does, or its shortcut: said when it is pointed at, unless `disabled` says why it cannot be used */
   title?: string;
   /** set when the button opens something, so it reports that state */
   expanded?: boolean;
@@ -27,21 +28,21 @@ export function BarButton({
   pressed?: boolean;
   /** sends the form it is in */
   submit?: boolean;
-  /** the id of a `Hint` that says more about it */
-  describedBy?: string;
+  /** a disabled button takes no focus; this lets the box around it, so a keyboard can ask why too */
+  focusable?: boolean;
 }) {
+  const says = tip(disabled || title);
   return (
-    <div className="seg">
+    <div className="seg" {...(focusable && disabled ? { tabIndex: 0, ...says } : null)}>
       <button
         type={submit ? "submit" : "button"}
         data-on={on}
         data-open={expanded}
         aria-expanded={expanded}
         aria-pressed={pressed}
-        aria-describedby={describedBy}
         onClick={onClick}
-        disabled={disabled}
-        title={title}
+        disabled={Boolean(disabled)}
+        {...says}
       >
         {children}
       </button>

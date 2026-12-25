@@ -82,7 +82,7 @@ export function FilesTab({ project }: { project: Project }) {
         label="Files"
         meta={`${taken ? kb(taken) : "0 kB"} of ${kb(of)}`}
         actions={project.files.length > 0 &&
-          <BarButton on onClick={picker.open} disabled={uploading}>
+          <BarButton on onClick={picker.open} disabled={uploading && "wait for the upload to finish"}>
             {uploading ? "uploading…" : "add a picture"}
           </BarButton>
         }
@@ -115,7 +115,7 @@ export function FilesTab({ project }: { project: Project }) {
         {project.files.length === 0 ? (
           <div className="fls__empty">
             <p>Drop pictures here, then place them in the statement by name.</p>
-            <BarButton onClick={picker.open} disabled={uploading}>
+            <BarButton onClick={picker.open} disabled={uploading && "wait for the upload to finish"}>
               {uploading ? "uploading…" : "choose files"}
             </BarButton>
             <p className="mono dim plain">

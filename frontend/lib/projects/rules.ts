@@ -50,6 +50,10 @@ export function placedFiles(p: Project): { used: Set<string>; missing: Set<strin
 
 /* ------------------------------------------------------------------ tests */
 
+/** Why the tests cannot be run now, or nothing if they can. */
+export const cannotRun = (p: Pick<Project, "tests">, running: boolean) =>
+  running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
+
 /** What the last build made of each test, by id. */
 export type Builds = Record<string, TestBuild>;
 

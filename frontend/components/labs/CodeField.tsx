@@ -83,7 +83,7 @@ export function CodeField({
           <TextButton onClick={() => file.pick()}>upload file</TextButton>
           <ConfirmButton
             quiet
-            disabled={code === starter}
+            disabled={code === starter && "this is the starting point already"}
             onConfirm={() => write({ code: starter })}
             question="Start again?"
             detail="What is written here goes back to the starting point."

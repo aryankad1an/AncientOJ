@@ -6,7 +6,7 @@ import { BarButton, ErrorBox, FormFoot, FormGrid, FormRow, PasswordField, toast 
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
 import { useSend } from "@/lib/session";
-import { useStrength } from "@/lib/strength";
+import { SHORTEST, useStrength } from "@/lib/strength";
 
 /**
  * A new password for your own account, given the one you have. Every other
@@ -38,9 +38,12 @@ export function ChangePassword({ profile: p, onDone }: { profile: Profile; onDon
     mismatch(next, again) && { on: AGAIN, text: "does not match the new password" },
     error && { on: refused ?? undefined, text: error.replace(/^(new|password): /, "") },
   ];
-  /** not wrong, only not finished: the button waits and nothing is said */
-  const unfinished = current === "" || next === "" || strength.state === "short" || again !== next;
-  const blocked = unfinished || passwordProblem(strength) !== null;
+  /** not wrong, only not finished: the button waits, and says for what when it is pointed at */
+  const blocked = current === "" ? "enter the password you have"
+    : next === "" ? "choose a new password"
+      : strength.state === "short" ? `the new password needs ${SHORTEST} characters or more`
+        : passwordProblem(strength)?.text ?? (again !== next &&
+          (again === "" ? "type the new password again" : "the new password and the one typed again differ"));
 
   const save = () => {
     if (blocked) return;
@@ -110,7 +113,7 @@ export function ChangePassword({ profile: p, onDone }: { profile: Profile; onDon
       <ErrorBox problems={problems} />
       <FormFoot note="other browsers will be signed out">
         <BarButton onClick={onDone}>cancel</BarButton>
-        <BarButton on submit disabled={busy || blocked}>
+        <BarButton on submit disabled={busy ? "your password is being changed" : blocked}>
           {busy ? "changing…" : "change password"}
         </BarButton>
       </FormFoot>

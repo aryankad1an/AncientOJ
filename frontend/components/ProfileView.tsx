@@ -64,7 +64,7 @@ export function ProfileView({ profile, writing, page }: Props) {
                 {error && <span className="mono dim plain">{error}</span>}
                 <BarButton onClick={() => setEditing("profile")}>edit profile</BarButton>
                 <BarButton onClick={() => setEditing("password")}>change password</BarButton>
-                <BarButton onClick={signOut} disabled={busy}>
+                <BarButton onClick={signOut} disabled={busy && "signing you out"}>
                   sign out
                 </BarButton>
               </>

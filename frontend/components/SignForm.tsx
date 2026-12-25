@@ -20,7 +20,7 @@ import { ApiError, api } from "@/lib/api";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { signInHref, signUpHref } from "@/lib/nav";
 import { setMe, useSend } from "@/lib/session";
-import { useStrength } from "@/lib/strength";
+import { SHORTEST, useStrength } from "@/lib/strength";
 
 /** Signing in, and then back to wherever that was asked for. */
 export function SignInForm({ next }: { next: string }) {
@@ -36,7 +36,9 @@ export function SignInForm({ next }: { next: string }) {
       foot={
         <>
           <BarLink href={signUpHref(next)}>create an account</BarLink>
-          <BarButton on submit disabled={busy || handle.trim() === "" || password === ""}>
+          <BarButton on submit disabled={busy ? "signing you in"
+            : handle.trim() === "" ? "enter your handle"
+              : password === "" && "enter your password"}>
             {busy ? "signing in…" : "sign in"}
           </BarButton>
         </>
@@ -82,10 +84,12 @@ export function SignUpForm({ next }: { next: string }) {
 
   /** what is wrong, said once in the box; a field it names is edged */
   const problems = [handleProblem(check), passwordProblem(strength), error && { text: error }];
-  /** not wrong, only not finished: the button waits and nothing is said */
-  const unfinished =
-    !form.handle.trim() || !form.firstName.trim() || form.password === "" || strength.state === "short";
-  const blocked = unfinished || handleProblem(check) !== null || passwordProblem(strength) !== null;
+  /** not wrong, only not finished: the button waits, and says for what when it is pointed at */
+  const blocked = !form.handle.trim() ? "choose a handle"
+    : handleProblem(check)?.text ?? (!form.firstName.trim() ? "enter your first name"
+      : form.password === "" ? "choose a password"
+        : strength.state === "short" ? `the password needs ${SHORTEST} characters or more`
+          : passwordProblem(strength)?.text);
 
   /** what the API says of the handle is kept, so the field says it too */
   const signUp = async () => {
@@ -108,7 +112,7 @@ export function SignUpForm({ next }: { next: string }) {
       foot={
         <>
           <BarLink href={signInHref(next)}>sign in instead</BarLink>
-          <BarButton on submit disabled={busy || blocked}>
+          <BarButton on submit disabled={busy ? "your account is being made" : blocked}>
             {busy ? "creating…" : "create account"}
           </BarButton>
         </>

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { findMatches, matchNear, type FindOptions, type Match } from "@/lib/editor";
 import { write } from "@/lib/textarea";
+import { tip } from "./Tip";
 
 const NO_OPTIONS: FindOptions = { caseSensitive: false, wholeWord: false, regex: false };
 
@@ -217,6 +218,9 @@ export function FindBar({
         ? "no matches"
         : `${index + 1} / ${count}`;
 
+  /** why there is nothing to go to or replace */
+  const none = count === 0 && (!query ? "type what to find first" : error ? "the expression is not valid" : "nothing matches");
+
   return (
     <div className="find" role="search">
       <div className="find__row">
@@ -225,7 +229,7 @@ export function FindBar({
           className="find__more"
           aria-expanded={replacing}
           aria-label={replacing ? "Hide replace" : "Show replace"}
-          title={replacing ? "Hide replace" : "Show replace"}
+          {...tip(replacing ? "Hide replace" : "Show replace", true)}
           onClick={() => onReplacing(!replacing)}
         >
           <svg viewBox="0 0 12 12" aria-hidden>
@@ -252,7 +256,7 @@ export function FindBar({
           <button
             type="button"
             data-on={options.caseSensitive}
-            title="Match case"
+            {...tip("Match case")}
             aria-pressed={options.caseSensitive}
             onClick={() => onOption({ caseSensitive: !options.caseSensitive })}
           >
@@ -261,7 +265,7 @@ export function FindBar({
           <button
             type="button"
             data-on={options.wholeWord}
-            title="Whole word"
+            {...tip("Whole word")}
             aria-pressed={options.wholeWord}
             onClick={() => onOption({ wholeWord: !options.wholeWord })}
           >
@@ -270,7 +274,7 @@ export function FindBar({
           <button
             type="button"
             data-on={options.regex}
-            title="Regular expression"
+            {...tip("Regular expression")}
             aria-pressed={options.regex}
             onClick={() => onOption({ regex: !options.regex })}
           >
@@ -279,15 +283,15 @@ export function FindBar({
         </div>
 
         <div className="seg">
-          <button type="button" onClick={onPrev} disabled={count === 0} title="Previous (⇧↵)">
+          <button type="button" onClick={onPrev} disabled={Boolean(none)} {...tip(none || "Previous (⇧↵)")}>
             prev
           </button>
-          <button type="button" onClick={onNext} disabled={count === 0} title="Next (↵)">
+          <button type="button" onClick={onNext} disabled={Boolean(none)} {...tip(none || "Next (↵)")}>
             next
           </button>
         </div>
 
-        <button type="button" className="find__x" onClick={onClose} aria-label="Close find" title="Close (esc)">
+        <button type="button" className="find__x" onClick={onClose} aria-label="Close find" {...tip("Close (esc)")}>
           ✕
         </button>
       </div>
@@ -306,10 +310,10 @@ export function FindBar({
           />
           <span className="find__tally" />
           <div className="seg">
-            <button type="button" onClick={onReplaceOne} disabled={count === 0}>
+            <button type="button" onClick={onReplaceOne} disabled={Boolean(none)} {...tip(none)}>
               replace
             </button>
-            <button type="button" onClick={onReplaceAll} disabled={count === 0}>
+            <button type="button" onClick={onReplaceAll} disabled={Boolean(none)} {...tip(none)}>
               all
             </button>
           </div>

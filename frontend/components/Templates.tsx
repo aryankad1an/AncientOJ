@@ -118,7 +118,9 @@ function Keeping({ me, kept, full, name, source, onName, onSave }: {
         <FormRow label="Template name">
           <TextField value={name} maxLength={60} placeholder="e.g. Graph traversal" onChange={onName} />
         </FormRow>
-        <BarButton submit on disabled={full || !name.trim() || !source.trim()}>save</BarButton>
+        <BarButton submit on disabled={full ? "delete a template to save another"
+          : !name.trim() ? "name the template first"
+            : !source.trim() && "there is no code to save yet"}>save</BarButton>
       </form>
       <p className="res__meta">
         {full

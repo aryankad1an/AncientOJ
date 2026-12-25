@@ -224,7 +224,7 @@ export function ProjectRow({
             {done} of {of} sections
           </span>
           <span className="prj__acts">
-            <BarButton disabled={busy} onClick={onDuplicate} title={`copy ${name} into a new project`}>
+            <BarButton disabled={busy && "wait for the last change to finish"} onClick={onDuplicate} title={`copy ${name} into a new project`}>
               duplicate
             </BarButton>
             {role === "owner" && (
@@ -232,8 +232,8 @@ export function ProjectRow({
                 onConfirm={onRemove}
                 question="Remove this project?"
                 detail={name}
-                disabled={busy || !!live}
-                title={live ? "unpublish the problem before removing its project" : undefined}
+                disabled={live ? "unpublish the problem before removing its project"
+                  : busy && "wait for the last change to finish"}
               />
             )}
           </span>

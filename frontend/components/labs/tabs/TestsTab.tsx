@@ -5,7 +5,7 @@ import { AddRow, BarButton, SectionBar, Segmented, TextButton } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
-import { openTests, patchProject, solutionStopped, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
+import { cannotRun, openTests, patchProject, solutionStopped, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
 const FILTERS = ["all", "samples", "failed", "not run"] as const;
@@ -95,7 +95,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setTests([...tests.slice(0, at), made, ...tests.slice(at)]);
   };
   const add = (origin: Origin) => insert(newTest({ origin, code: starterOf("generator", "cpp20") }));
-  const full = room === 0 ? `a problem holds ${LABS.maxTests} tests` : undefined;
+  const full = room === 0 && `a problem holds ${LABS.maxTests} tests at most`;
 
   return (
     <>
@@ -105,7 +105,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
           <BarButton
             on
             onClick={() => void startBuild(project.id)}
-            disabled={running || tests.length === 0}
+            disabled={cannotRun(project, running)}
           >
             {running && !only ? "running…" : "run all"}
           </BarButton>
@@ -144,7 +144,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
               {filter !== "all" && visible.length > 0 && (
                 <TextButton
                   onClick={() => void startBuild(project.id, visible.map((t) => t.id))}
-                  disabled={running}
+                  disabled={cannotRun(project, running)}
                 >
                   {visible.length === 1 ? "run this one" : `run these ${visible.length}`}
                 </TextButton>
@@ -185,13 +185,14 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 build={built[t.id]}
                 building={running && (!only || only.includes(t.id))}
                 locked={running}
+                full={full}
                 failed={stopped(t)}
                 hasSolution={hasSolution}
                 open={open.has(t.id)}
                 onToggle={() => toggle(t.id)}
                 onChange={(patch) => patchTest(t.id, patch)}
                 onRun={() => void startBuild(project.id, [t.id])}
-                onCopy={room ? () => insert({ ...t, id: newId(), sample: false, note: "", seed: "" }, i + 1) : undefined}
+                onCopy={() => insert({ ...t, id: newId(), sample: false, note: "", seed: "" }, i + 1)}
                 onRemove={() => setTests(tests.filter((x) => x.id !== t.id))}
                 onSolution={() => go({ tab: "solution" })}
               />
@@ -208,10 +209,10 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
         {/* the last row of the list, so it stands where a row stands; always
             shown, because an empty plan needs the way to fill it most */}
         <div className="tst__add">
-          <AddRow onClick={() => add("manual")} disabled={!!full} title={full}>
+          <AddRow onClick={() => add("manual")} disabled={full}>
             type a test
           </AddRow>
-          <AddRow onClick={() => add("script")} disabled={!!full} title={full}>
+          <AddRow onClick={() => add("script")} disabled={full}>
             generate one with a script
           </AddRow>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { StepMeter, TextButton } from "../ui";
+import { StepMeter, TextButton, tip } from "../ui";
 import { TABS } from "@/lib/labs";
 import type { Checks, SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
@@ -48,7 +48,7 @@ export function ProjectNav({
         className="rail__head mono"
         aria-expanded={expanded}
         aria-label={expanded ? "Hide the section list" : "Show the section list"}
-        title={expanded ? "Collapse sidebar" : "Expand sidebar"}
+        {...tip(expanded ? "Collapse sidebar" : "Expand sidebar", true)}
         onClick={onToggle}
       >
         <svg className="rail__chev" viewBox="0 0 12 12" aria-hidden>
@@ -67,7 +67,7 @@ export function ProjectNav({
             data-on={tab === t.id}
             aria-current={tab === t.id ? "page" : undefined}
             aria-label={state ? `${t.label}, ${state}` : t.label}
-            title={issue ? `${t.label} — ${issue.text}` : t.label}
+            {...tip(issue ? `${t.label} — ${issue.text}` : t.label, !issue)}
             onClick={() => onPick(t.id)}
           >
             <span className="rail__n">{String(i + 1).padStart(2, "0")}</span>

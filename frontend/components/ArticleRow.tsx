@@ -8,6 +8,7 @@ import {
   tierName,
   type EduArticle,
 } from "@/lib/content";
+import { tip } from "./ui/Tip";
 
 /** One line of the index: number, title, and how many have worked through it. */
 export function ArticleRow({
@@ -36,7 +37,7 @@ export function ArticleRow({
 
       <span
         className="mono ent__learners"
-        title={`${article.learners.toLocaleString("en-GB")} people — ${tierName(EDU_FREQUENCY, learnerTier(article.learners))}`}
+        {...tip(`${article.learners.toLocaleString("en-GB")} people — ${tierName(EDU_FREQUENCY, learnerTier(article.learners))}`)}
       >
         <span className="dim">{article.learners.toLocaleString("en-GB")}</span>
       </span>

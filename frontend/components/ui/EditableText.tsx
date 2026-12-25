@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { tip } from "./Tip";
 
 /**
  * A name that is changed where it stands. Hovering it says so; a click turns
@@ -20,7 +21,6 @@ export function EditableText({
   maxLength?: number;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const tip = useId();
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /** the keyboard finished it, so the keyboard goes back to the name */
@@ -69,14 +69,11 @@ export function EditableText({
         ref={button}
         type="button"
         className="edt__name"
-        aria-describedby={tip}
         onClick={() => setDraft(value)}
+        {...tip("click to rename")}
       >
         {value}
       </button>
-      <span id={tip} className="mono edt__tip" aria-hidden>
-        click to rename
-      </span>
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
 import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, Segmented, TextButton, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
-import { PublishState } from "./PublishState";
+import { PublishState, UNCHANGED } from "./PublishState";
 import { Overview } from "./tabs/Overview";
 import { focusPiece, StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
@@ -130,8 +130,7 @@ export function ProjectView({ project }: { project: Stored }) {
               asks ? (
                 <ConfirmButton
                   on={!live || behind}
-                  disabled={publishing.busy || (live && !behind)}
-                  title={live && !behind ? "nothing has changed since it was published" : undefined}
+                  disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
                   question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
                   detail={live
                     ? "They replace the public version at once, and the problem goes back to awaiting review."
@@ -145,8 +144,7 @@ export function ProjectView({ project }: { project: Stored }) {
               ) : (
                 <BarButton
                   on={!live || behind}
-                  disabled={publishing.busy || (live && !behind)}
-                  title={live && !behind ? "nothing has changed since it was published" : undefined}
+                  disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
                   onClick={publish}
                 >
                   {publishWord}

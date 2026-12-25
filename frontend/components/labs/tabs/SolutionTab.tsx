@@ -5,7 +5,7 @@ import { BuildNote } from "../BuildNote";
 import { BarButton, Block, SectionBar } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
-import { patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
+import { cannotRun, patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
 
 /**
  * The reference solution: what a correct answer is, written out.
@@ -28,8 +28,8 @@ export function SolutionTab({ project }: { project: Project }) {
           <BarButton
             on
             onClick={() => void startBuild(project.id)}
-            disabled={running || !written || project.tests.length === 0}
-            title={written ? "runs the solution on every test" : "write the solution first"}
+            disabled={!written ? "write the solution first" : cannotRun(project, running)}
+            title="runs the solution on every test"
           >
             {running ? "running…" : "run all tests"}
           </BarButton>

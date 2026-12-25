@@ -67,7 +67,7 @@ export function PictureSize({ value, own, onChange }: {
       <span className="mono dim">px</span>
       <ToggleChip
         on={!free}
-        disabled={!free && !(whole.w && whole.h)}
+        disabled={!free && !(whole.w && whole.h) && "the picture’s own size is not known, so its shape cannot be changed"}
         onChange={(keep) => onChange(keep ? { w: value.w } : whole)}
         title="one side follows the other, so the picture is not stretched"
       >

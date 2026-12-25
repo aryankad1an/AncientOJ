@@ -239,7 +239,7 @@ function PlaceActions({
   const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
   // off from the press until the page is gone
   const [leaving, setLeaving] = useState(false);
-  const off = busy || leaving;
+  const off = (busy || leaving) && "wait for the last change to be saved";
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
       if (reloads) {
@@ -307,7 +307,7 @@ function OwnActions({
     <>
       <BarLink href={`/blog/${entrySlug(code)}/edit`}>edit</BarLink>
       <ConfirmButton
-        disabled={busy}
+        disabled={busy && "it is being deleted"}
         question="Delete this entry?"
         detail="Its comments go with it. This cannot be undone."
         confirm="delete"

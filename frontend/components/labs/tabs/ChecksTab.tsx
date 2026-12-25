@@ -1,6 +1,7 @@
 "use client";
 
 import { BarButton, Block, DefList, Loading, SectionBar } from "../../ui";
+import { UNCHANGED } from "../PublishState";
 import { firstLine } from "@/lib/firstline";
 import { TABS, checkerLabel } from "@/lib/labs";
 import { toChecker, useBuild, type Checks, type Issue, type Publishing, type Stored } from "@/lib/projects";
@@ -61,8 +62,7 @@ export function ChecksTab({
             <BarButton
               on={!current}
               onClick={() => void go()}
-              disabled={blocking > 0 || busy || current}
-              title={current ? "nothing has changed since it was published" : undefined}
+              disabled={busy ? "it is being published" : current ? UNCHANGED : blocking > 0 && "fix what is listed below first"}
             >
               {busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish"}
             </BarButton>

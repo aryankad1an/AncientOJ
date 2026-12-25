@@ -50,7 +50,8 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
     bad && { on: "Picture", text: bad },
     error && { text: error },
   ];
-  const blocked = check.state === "empty" || handleProblem(check) !== null || firstName.trim() === "";
+  const blocked = check.state === "empty" ? "a handle is required"
+    : handleProblem(check)?.text ?? (firstName.trim() === "" && "a first name is required");
 
   const pick = async (chosen: File | undefined) => {
     if (!chosen) return;
@@ -147,7 +148,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
       <ErrorBox problems={problems} />
       <FormFoot note="changes save when you are done">
         <BarButton onClick={onDone}>cancel</BarButton>
-        <BarButton on onClick={save} disabled={busy || blocked}>
+        <BarButton on onClick={save} disabled={busy ? "your profile is being saved" : blocked}>
           {busy ? "saving…" : "save"}
         </BarButton>
       </FormFoot>

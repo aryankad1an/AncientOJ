@@ -71,7 +71,7 @@ export function OrgDirectory() {
           active={[kind, access].filter(Boolean).length + (mine ? 1 : 0)}
           end={
             <>
-              <BarButton disabled title="in progress">
+              <BarButton disabled="joining by code is not ready yet">
                 join by code
               </BarButton>
               <BarLink href="/orgs/new">new organisation</BarLink>

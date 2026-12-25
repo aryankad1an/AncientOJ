@@ -1,5 +1,7 @@
 "use client";
 
+import { tip } from "./Tip";
+
 /** Chevron toggle used anywhere a section folds. Rotates to point at its state. */
 export function CollapseButton({
   open,
@@ -25,7 +27,7 @@ export function CollapseButton({
       aria-expanded={open}
       aria-controls={controls}
       aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
-      title={open ? "Collapse" : "Expand"}
+      {...tip(open ? "Collapse" : "Expand", true)}
     >
       <svg viewBox="0 0 12 12" aria-hidden>
         <path d="M3 4.5 L6 7.5 L9 4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />

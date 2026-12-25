@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { tip, type Why } from "./Tip";
 
 /**
  * The way a list grows: the next row, standing where a row stands, its `+` in
@@ -9,16 +10,13 @@ export function AddRow({
   onClick,
   children,
   disabled,
-  title,
 }: {
   onClick: () => void;
   children: ReactNode;
-  disabled?: boolean;
-  /** why it is disabled, when it is */
-  title?: string;
+  disabled?: Why;
 }) {
   return (
-    <button type="button" className="addrow mono" onClick={onClick} disabled={disabled} title={title}>
+    <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(disabled)} {...tip(disabled)}>
       {children}
     </button>
   );

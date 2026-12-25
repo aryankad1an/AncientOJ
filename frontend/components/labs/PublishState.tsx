@@ -6,6 +6,9 @@ import { reason } from "@/lib/api";
 import { unpublish, type Stored } from "@/lib/projects";
 import type { Published } from "@/lib/projects/api";
 
+/** Why a project whose problem is up to date cannot be published. */
+export const UNCHANGED = "nothing has changed since it was published";
+
 /** How a published problem stands, in the two words every list and bar says it with. */
 export const standing = (p: NonNullable<Published>) =>
   p.withdrawn ? "withdrawn" : p.approved ? "approved" : "awaiting review";

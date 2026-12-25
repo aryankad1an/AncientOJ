@@ -16,7 +16,9 @@ import {
   TextField,
   ToggleChip,
   VerdictMark,
+  tip,
   useModKey,
+  type Why,
 } from "../ui";
 import { CodeField } from "./CodeField";
 import { isStarter, originLabel, randomSeed, seedOf, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
@@ -41,6 +43,7 @@ export function TestRow({
   build,
   building,
   locked,
+  full,
   failed,
   hasSolution,
   open,
@@ -63,6 +66,8 @@ export function TestRow({
   building: boolean;
   /** any build is running, so another cannot start */
   locked: boolean;
+  /** why no more tests fit, once none do */
+  full: Why;
   /** why the last build stopped before this test had a result, where it did */
   failed: string;
   /** false when no reference solution has been written yet */
@@ -73,8 +78,8 @@ export function TestRow({
   onChange: (patch: Partial<Test>) => void;
   /** runs this test alone on the judge */
   onRun: () => void;
-  /** another like it, under it; absent when the plan is full */
-  onCopy?: () => void;
+  /** another like it, under it */
+  onCopy: () => void;
   onRemove: () => void;
   /** opens the section the reference solution is written in */
   onSolution: () => void;
@@ -90,12 +95,13 @@ export function TestRow({
   const stale = !!build?.stale;
   const tooLong = tooLongForSample(test, build);
   const crash = failureOf(test, build, failed);
-  const runnable = !locked && !empty;
+  const idle = locked ? "wait for the run under way to finish"
+    : empty && (scripted ? "write the script first" : "type the input first");
 
   /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
   const run = (
     <span className="tst__run">
-      <BarButton on onClick={onRun} disabled={!runnable} title={`runs this test alone · ${mod} enter`}>
+      <BarButton on onClick={onRun} disabled={idle} title={`runs this test alone · ${mod} enter`}>
         run
       </BarButton>
     </span>
@@ -120,7 +126,7 @@ export function TestRow({
   );
 
   const seed = (
-    <div className="tst__seed" title="rnd gives the same values on every run, until its seed changes">
+    <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
       <label>
         <span className="mono dim">Seed</span>
         <TextField
@@ -150,7 +156,7 @@ export function TestRow({
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
     e.preventDefault();
-    if (runnable) onRun();
+    if (!idle) onRun();
   };
 
   return (
@@ -190,13 +196,12 @@ export function TestRow({
           <ToggleChip
             on={test.sample}
             onChange={(sample) => onChange({ sample })}
-            disabled={tooLong && !test.sample}
-            hint={tooLong ? TOO_LONG : undefined}
-            title="a sample is printed in the statement as a worked example"
+            disabled={tooLong && !test.sample && TOO_LONG}
+            title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
           >
             sample
           </ToggleChip>
-          <IconButton icon="duplicate" label={`Duplicate test ${n}`} onClick={() => onCopy?.()} disabled={!onCopy} />
+          <IconButton icon="duplicate" label={`Duplicate test ${n}`} onClick={onCopy} disabled={full} />
           <ConfirmButton
             icon="delete"
             title={`Delete test ${n}`}
@@ -223,7 +228,7 @@ export function TestRow({
                     slot={`${slot}:${test.id}`}
                     lang={test.lang}
                     code={test.code}
-                    onRun={runnable ? onRun : undefined}
+                    onRun={idle ? undefined : onRun}
                     actions={run}
                     onChange={onChange}
                   />

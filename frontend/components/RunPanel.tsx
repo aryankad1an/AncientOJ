@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { JudgeNotice, RunView } from "./JudgeResults";
-import { BarButton, BarLink, CollapseButton, FormRow, Keys, TextArea, TextButton } from "./ui";
+import { BarButton, BarLink, CollapseButton, FormRow, Keys, TextArea, TextButton, type Why } from "./ui";
 import { problemHref, type FullProblem } from "@/lib/content";
 import { signInHref } from "@/lib/nav";
 import type { Action, RunKind, Runner } from "@/lib/runner";
@@ -42,8 +42,8 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
               icon={PLAY}
               keys={["mod", "Enter"]}
               onClick={() => onSend("custom")}
-              disabled={judge.blocked}
-              offerKeys={judge.judgeable}
+              disabled={judge.refusal("custom")}
+              offerKeys={!judge.unjudged}
             />
           )}
           <CollapseButton open onToggle={onClose} label="run" />
@@ -77,19 +77,18 @@ export function SignInToJudge({ problem }: { problem: FullProblem }) {
 export const PLAY = <path d="M2 1v10l9-5z" fill="currentColor" />;
 
 /** Run or submit, with the keys that do the same shown when the pointer rests on it. */
-export function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, title, primary = false }: {
+export function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, primary = false }: {
   label: string;
   icon: ReactNode;
   keys: string[];
   onClick: () => void;
-  disabled: boolean;
+  disabled: Why;
   offerKeys: boolean;
-  title?: string;
   primary?: boolean;
 }) {
   return (
     <div className="wb__action">
-      <BarButton on={primary} onClick={onClick} disabled={disabled} title={title}>
+      <BarButton on={primary} onClick={onClick} disabled={disabled}>
         <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
         {label}
       </BarButton>

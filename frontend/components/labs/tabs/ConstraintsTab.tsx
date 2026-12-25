@@ -130,12 +130,8 @@ export function ConstraintsTab({ project }: { project: Project }) {
                   <span className="dfn__act">
                     <ConfirmButton
                       onConfirm={() => setBounds(bounds.filter((x) => x.id !== b.id))}
-                      disabled={bounds.length === 1}
-                      title={
-                        bounds.length === 1
-                          ? "a problem declares at least one range"
-                          : `remove ${b.name.trim() || `range ${i + 1}`}`
-                      }
+                      disabled={bounds.length === 1 && "a problem declares at least one range"}
+                      title={`remove ${b.name.trim() || `range ${i + 1}`}`}
                       question="Remove this range?"
                       detail={b.name.trim() || `Range ${i + 1}.`}
                     />

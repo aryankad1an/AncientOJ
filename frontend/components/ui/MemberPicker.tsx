@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Who } from "@/lib/api";
 import { whoCouldBe } from "@/lib/mentions";
 import { BarButton } from "./BarButton";
+import { tip } from "./Tip";
 
 /** How long typing has to pause before anybody is asked for, as a mention waits. */
 const PAUSE = 120;
@@ -99,7 +100,7 @@ export function MemberPicker({
               type="button"
               className="chip chip--sm mono"
               data-on="true"
-              title={`take @${h} off`}
+              {...tip(`take @${h} off`)}
               aria-label={`remove @${h}`}
               onClick={() => onChange(value.filter((x) => x !== h))}
             >
@@ -132,7 +133,7 @@ export function MemberPicker({
           onBlur={() => setOpen(false)}
           onFocus={() => setOpen(true)}
         />
-        <BarButton onClick={() => void take()} disabled={!looking}>
+        <BarButton onClick={() => void take()} disabled={!looking && "type a handle first"}>
           add
         </BarButton>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "./ThemeProvider";
+import { tip } from "./ui/Tip";
 
 /** One icon, two states. Sun and moon share a square and rotate past each other. */
 export function ThemeToggle() {
@@ -13,7 +14,7 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={theme === "dark"}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-      title={theme === "dark" ? "Light" : "Dark"}
+      {...tip(theme === "dark" ? "Light" : "Dark", true)}
       onClick={() => toggle()}
     >
       <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden>

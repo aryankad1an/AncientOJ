@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useCopy } from "@/lib/clipboard";
+import { tip } from "./Tip";
 
 /**
  * Literal text with a label and a copy button. Same frame as `.rt__code`.
@@ -27,7 +28,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   error?: boolean;
 }) {
   const { done, copy: onCopy } = useCopy(copy ?? "");
-  const save = { className: "cpane__save", title: `download ${label}`, "aria-label": `download ${label}` };
+  const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}` };
 
   return (
     <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined} data-error={error || undefined}>

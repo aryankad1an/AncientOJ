@@ -5,6 +5,7 @@ import { BarButton } from "./BarButton";
 import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
 import { Popover } from "./Popover";
+import type { Why } from "./Tip";
 
 /**
  * A destructive action, asked where it was pressed.
@@ -42,7 +43,7 @@ export function ConfirmButton({
   keep?: string;
   /** the filled button of its bar */
   on?: boolean;
-  disabled?: boolean;
+  disabled?: Why;
   /** a word in a line of text rather than a boxed button */
   quiet?: boolean;
   /** a mark in a row rather than a boxed button; `title` is then its name */

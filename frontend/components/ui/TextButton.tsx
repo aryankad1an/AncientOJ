@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { tip, type Why } from "./Tip";
 
 /** A quiet verb in a line of text, where a boxed control would be too loud. */
 export function TextButton({
@@ -16,7 +17,7 @@ export function TextButton({
   expanded?: boolean;
   /** the id of what it opens */
   controls?: string;
-  disabled?: boolean;
+  disabled?: Why;
 }) {
   return (
     <button
@@ -25,7 +26,8 @@ export function TextButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
-      disabled={disabled}
+      disabled={Boolean(disabled)}
+      {...tip(disabled)}
     >
       {children}
     </button>

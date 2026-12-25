@@ -56,6 +56,7 @@ export function EditorToolbar({
             {group.map((t) => {
               const i = tools.indexOf(t);
               return (
+                // eslint-disable-next-line no-restricted-syntax -- its own tip, below, says why
                 <button
                   key={t.tool}
                   type="button"
@@ -75,7 +76,7 @@ export function EditorToolbar({
                   {/* what the tool is, on hover or keyboard focus; the button's label already says it aloud */}
                   <span className="mde__tip" aria-hidden>
                     <span className="mde__tip-name">
-                      {t.label}
+                      {t.tool === "picture" && adding ? "wait for the picture being added" : t.label}
                       {t.key && <Keys keys={["mod", t.key]} />}
                     </span>
                     <code className="mde__tip-md">{t.writes}</code>

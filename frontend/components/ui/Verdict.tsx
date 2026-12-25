@@ -1,4 +1,5 @@
 import { verdictLabel, type VerdictCode } from "@/lib/content";
+import { tip } from "./Tip";
 
 const QUIET: VerdictCode[] = ["EX", "RUN"];
 
@@ -13,7 +14,7 @@ export function VerdictMark({
 }) {
   const tone = code === "AC" ? "ok" : QUIET.includes(code) ? "wait" : "bad";
   return (
-    <span className="vd mono" data-tone={tone} title={verdictLabel(code)}>
+    <span className="vd mono" data-tone={tone} {...tip(!full && verdictLabel(code))}>
       <span className="vd__code">{code}</span>
       {full && <span className="vd__full">{verdictLabel(code)}</span>}
     </span>

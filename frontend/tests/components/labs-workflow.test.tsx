@@ -119,7 +119,7 @@ it("discards a cancelled rename, rejects whitespace and retries the exact failed
     .mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
   const name = await screen.findByRole("button", { name: "Histogram" });
-  expect(name).toHaveAccessibleDescription("click to rename");
+  expect(name).toHaveAttribute("aria-description", "click to rename");
   await user.click(name);
   await user.keyboard("Tries{Escape}");
   await user.click(screen.getByRole("button", { name: "Histogram" }));
@@ -426,7 +426,8 @@ it("offers no test the statement could not print whole as a sample, and lets go 
     .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
   await user.click(screen.getByRole("button", { name: "Expand test 2" }));
   expect(rows()[1].getByRole("button", { name: "sample" })).toBeDisabled();
-  expect(rows()[1].getByRole("button", { name: "sample" })).toHaveAccessibleDescription(/too long to be a sample/);
+  expect(rows()[1].getByRole("button", { name: "sample" }))
+    .toHaveAttribute("aria-description", expect.stringMatching(/^too long to be a sample/));
   await user.click(rows()[0].getByRole("button", { name: "sample" }));
   expect(rows()[0].getByRole("button", { name: "sample" })).toBeDisabled();
   expect(screen.getByText(/These tests are too long to be one/)).toBeVisible();

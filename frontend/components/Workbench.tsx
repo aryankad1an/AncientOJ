@@ -40,12 +40,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
 }) {
   const notice = useId();
   const { language, source } = solution;
-  const { blocked, noSamples, judgeable, send, uncertain } = judge;
-  const why = judgeable
-    ? undefined
-    : problem.withdrawn
-      ? "this problem has been withdrawn"
-      : "this problem's checker is not on the judge yet";
+  const { refusal, noSamples, unjudged, send } = judge;
 
   const file = useFileSource({
     global: true,
@@ -85,10 +80,9 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
               icon={PLAY}
               keys={["mod", "Enter"]}
               onClick={() => act("samples")}
-              disabled={blocked || noSamples}
+              disabled={refusal("samples")}
               // a key that cannot work is not offered; a busy one still is
-              offerKeys={judgeable && !noSamples && runs === "samples"}
-              title={why ?? (noSamples ? "No samples available" : undefined)}
+              offerKeys={!unjudged && !noSamples && runs === "samples"}
             />
             <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
               title="run your code on input of your own">
@@ -100,9 +94,8 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
               icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
               keys={["mod", "Shift", "Enter"]}
               onClick={() => act("submit")}
-              disabled={blocked || !!uncertain}
-              offerKeys={judgeable}
-              title={why}
+              disabled={refusal("submit")}
+              offerKeys={!unjudged}
             />
           </>
         }
@@ -119,7 +112,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
         {solution.filename && <span className="mono dim wb__file bar__name">{solution.filename}</span>}
       </FilterBar>
 
-      {why && <p className="wb__notice" id={notice}>{why}</p>}
+      {unjudged && <p className="wb__notice" id={notice}>{unjudged}</p>}
       {file.input}
 
       {file.error && <p className="res__err" role="alert">{file.error}</p>}
@@ -131,7 +124,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
             language={language}
             onRun={() => act(runs)}
             onSubmit={() => act("submit")}
-            describedBy={why && notice}
+            describedBy={unjudged ? notice : undefined}
             ariaLabel={`Solution to ${problem.title}`}
           />
         </div>
@@ -145,7 +138,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
           hint={language.extensions.slice(0, 3).join("  ")}
           onFile={(f) => void file.take(f, "load")}
         />
-        {!blocked && !uncertain && (
+        {!refusal("submit") && (
           <DropZone
             label="load and submit"
             hint="judged on every test"

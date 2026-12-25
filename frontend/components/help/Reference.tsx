@@ -64,7 +64,7 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
     <>
       <FilterBar
         end={
-          <BarButton onClick={() => setEdits({})} disabled={Object.keys(edits).length === 0}>
+          <BarButton onClick={() => setEdits({})} disabled={Object.keys(edits).length === 0 && "no example has been changed"}>
             reset all
           </BarButton>
         }

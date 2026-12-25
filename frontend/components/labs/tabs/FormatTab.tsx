@@ -186,13 +186,13 @@ export function FormatTab({ project }: { project: Project }) {
                   </span>
 
                   <span className="dfn__act">
-                    <BarButton onClick={() => move(i, -1)} disabled={i === 0} title="move this line up">
+                    <BarButton onClick={() => move(i, -1)} disabled={i === 0 && "this is the first line already"} title="move this line up">
                       <span aria-hidden>↑</span>
                       <span className="sr-only">move line {i + 1} up</span>
                     </BarButton>
                     <BarButton
                       onClick={() => move(i, 1)}
-                      disabled={i === format.length - 1}
+                      disabled={i === format.length - 1 && "this is the last line already"}
                       title="move this line down"
                     >
                       <span aria-hidden>↓</span>

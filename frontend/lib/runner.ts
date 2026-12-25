@@ -23,9 +23,15 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const [error, setError] = useState<{ action: Action; message: string }>();
   const [uncertain, setUncertain] = useState<string>();
   const inFlight = useRef(false);
-  const judgeable = problem.judgeable !== false && !problem.withdrawn;
+  /** why the judge does not take this problem at all */
+  const unjudged = problem.withdrawn ? "this problem has been withdrawn"
+    : problem.judgeable === false && "this problem's checker is not on the judge yet";
   const noSamples = !problem.samples.length;
-  const blocked = !!busy || !judgeable;
+  /** why an action cannot be taken now, or nothing if it can */
+  const refusal = (action: Action) => unjudged
+    || (busy && (busy === "submit" ? "wait for your submission to be judged" : "wait for the run to finish"))
+    || (action === "samples" && noSamples && "this problem has no samples")
+    || (action === "submit" && !!uncertain && "your last submission may have been saved: check history first");
 
   const confirm = async (id: string) => {
     setUncertain(id);
@@ -50,7 +56,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   };
 
   const send = async (action: Action, source: string, language: string) => {
-    if (inFlight.current || blocked || (action === "samples" && noSamples) || (action === "submit" && uncertain)) return;
+    if (inFlight.current || refusal(action)) return;
     show(action);
     setError(undefined);
     if (!handle) return;
@@ -87,7 +93,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   };
 
   return {
-    history, runs, custom, setCustom, send, judgeable, blocked, noSamples,
+    history, runs, custom, setCustom, send, unjudged, refusal, noSamples,
     busy, completed, error, clearError: () => setError(undefined), uncertain,
     check: () => uncertain && confirm(uncertain),
   };

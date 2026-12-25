@@ -22,7 +22,7 @@ import {
   toleranceOk,
 } from "@/lib/labs";
 import { languageById } from "@/lib/content";
-import { patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
+import { cannotRun, patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
 
 /** The last of the choices: a program the setter writes. */
 const OWN = "custom";
@@ -49,7 +49,7 @@ export function CheckerTab({ project }: { project: Project }) {
           <BarButton
             on
             onClick={() => void startBuild(project.id)}
-            disabled={running || project.tests.length === 0}
+            disabled={cannotRun(project, running)}
             title="runs the reference solution on every test and judges it with this checker"
           >
             {running ? "running…" : "run all tests"}

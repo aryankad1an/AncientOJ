@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { tip, type Why } from "./Tip";
 
 /** The marks an `IconButton` can carry, on the editor's 16px grid. */
 const PATHS = {
@@ -16,13 +17,13 @@ export function IconButton({ icon, label, onClick, disabled, expanded }: {
   /** what it does and to what, e.g. "Delete test 2" */
   label: string;
   onClick: () => void;
-  disabled?: boolean;
+  disabled?: Why;
   /** set when the button opens something, so it reports that state */
   expanded?: boolean;
 }) {
   return (
-    <button type="button" className="icnbtn" aria-label={label} title={label} aria-expanded={expanded}
-      onClick={onClick} disabled={disabled}>
+    <button type="button" className="icnbtn" aria-label={label} aria-expanded={expanded}
+      onClick={onClick} disabled={Boolean(disabled)} {...tip(disabled || label, !disabled)}>
       <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3"
         strokeLinejoin="round" aria-hidden>
         {PATHS[icon]}

@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { Tally, Vote } from "@/lib/content";
 import { useGate, useMe } from "@/lib/session";
+import { tip } from "./Tip";
 
 /**
  * What the API last answered, by reader and path, for going back to a page the
@@ -136,7 +137,7 @@ export function Votes({
             aria-pressed={on}
             aria-label={`${dir === 1 ? "Upvote" : "Downvote"} · ${n}`}
             disabled={own}
-            title={own ? "your own" : undefined}
+            {...tip(own && "you wrote this, so you cannot vote on it")}
             onClick={() => onVote(dir)}
           >
             <Chevron up={dir === 1} />

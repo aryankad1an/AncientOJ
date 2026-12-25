@@ -1,3 +1,5 @@
+import { tip } from "./Tip";
+
 /**
  * Says a problem is not as the problemset usually has them: published from
  * Labs and not yet looked over by an operator, or withdrawn by its setter.
@@ -8,7 +10,7 @@ export function ReviewMark({ kind }: { kind: "unreviewed" | "withdrawn" }) {
     ? "published from Labs; an operator has not looked it over yet"
     : "withdrawn by its setter: kept here, no longer judged";
   return (
-    <span className={`reviewmark reviewmark--${kind} mono`} title={said}>
+    <span className={`reviewmark reviewmark--${kind} mono`} {...tip(said)}>
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         {kind === "unreviewed"
           ? <><circle cx="8" cy="8" r="5.75" strokeDasharray="2.4 2" /><path d="M8 5.25V8l1.75 1.25" /></>

@@ -112,13 +112,13 @@ export function Composer({
               question="Discard this draft?"
               detail="What you wrote goes. This cannot be undone."
               confirm="discard"
-              disabled={busy || Boolean(missing)}
+              disabled={busy ? "it is being sent" : missing && "nothing is written yet"}
             >
               discard
             </ConfirmButton>
           )}
           {onClose && <BarButton onClick={onClose}>close</BarButton>}
-          <BarButton on onClick={send} disabled={Boolean(missing) || busy} title="⌘↵">
+          <BarButton on onClick={send} disabled={busy ? "it is being sent" : missing && `write your ${noun} first`} title="⌘↵">
             {busy ? "sending…" : submitLabel}
           </BarButton>
         </span>

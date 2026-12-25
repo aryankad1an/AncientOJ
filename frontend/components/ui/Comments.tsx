@@ -83,7 +83,7 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
             </TextButton>
             <ConfirmButton
               quiet
-              disabled={busy}
+              disabled={busy && "wait for the last change to be saved"}
               question="Delete this comment?"
               detail="Any replies to it stay. This cannot be undone."
               confirm="delete"
