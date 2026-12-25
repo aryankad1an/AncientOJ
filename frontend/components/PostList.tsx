@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { entrySlug, type Post, type PostHead, type PostPage } from "@/lib/content";
 import { PostRow, entryAnchor } from "./PostRow";
 import {
   BarButton,
   BarLink,
+  ConfirmButton,
   Feed,
   FeedEmpty,
   Field,
@@ -13,12 +15,41 @@ import {
   Pagination,
   SelectField,
   Segmented,
+  toast,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
-import { useHasDraft } from "@/lib/posts";
+import { reason } from "@/lib/api";
+import { useKeptDraft } from "@/lib/posts";
 import { useMe } from "@/lib/session";
 
 const SORTS = ["newest", "oldest", "top"] as const;
+
+/**
+ * The way to write. A draft comes first: carrying on with it is the filled
+ * button, and a new entry, which would take its place, asks before it does.
+ */
+function Write() {
+  const { draft, drop } = useKeptDraft(Boolean(useMe()));
+  const router = useRouter();
+  if (!draft) return <BarLink href="/blog/new">write entry</BarLink>;
+  return (
+    <>
+      <ConfirmButton
+        question="Start a new entry?"
+        detail={`${draft.title.trim() ? `“${draft.title.trim()}”` : "Your draft"} will be discarded: one draft is kept at a time.`}
+        confirm="discard and start"
+        keep="keep draft"
+        onConfirm={() => void drop().then(
+          () => router.push("/blog/new"),
+          (e) => toast(`The draft is still there. ${reason(e)}`, { error: true }),
+        )}
+      >
+        new entry
+      </ConfirmButton>
+      <BarLink on href="/blog/new">continue draft</BarLink>
+    </>
+  );
+}
 
 /** The blog. Author, sort and page are in the address, and the server answers for them. */
 export function PostList({
@@ -30,7 +61,6 @@ export function PostList({
   linked: Post[];
 }) {
   const { get, set, all, setAll, clear } = useUrlState();
-  const drafting = useHasDraft(Boolean(useMe()));
 
   const author = get("author");
   const wanted = get("sort") as (typeof SORTS)[number];
@@ -59,9 +89,7 @@ export function PostList({
   return (
     <>
       <FilterBar
-        end={
-          <BarLink href="/blog/new">{drafting ? "continue draft" : "write entry"}</BarLink>
-        }
+        end={<Write />}
         onReset={clear}
         fold
         active={author ? 1 : 0}

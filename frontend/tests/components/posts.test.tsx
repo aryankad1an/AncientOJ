@@ -473,7 +473,21 @@ describe("PostList", () => {
     reader(profile());
     vi.spyOn(api, "draft").mockResolvedValue({ title: "Half", body: "", saved: "2026-01-10T10:00:00Z" });
     render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
-    expect(await screen.findByRole("link", { name: "continue draft" })).toHaveAttribute("href", "/blog/new");
+    const carryOn = await screen.findByRole("link", { name: "continue draft" });
+    expect(carryOn).toHaveAttribute("href", "/blog/new");
+    // it is the filled one; a new entry is beside it, and would cost the draft
+    expect(carryOn).toHaveAttribute("data-on", "true");
+    expect(button("new entry")).not.toHaveAttribute("data-on", "true");
+    const drop = vi.spyOn(api, "dropDraft").mockResolvedValue(true as never);
+    await userEvent.click(button("new entry"));
+    expect(screen.getByText(/“Half” will be discarded/)).toBeVisible();
+    await userEvent.click(button("keep draft"));
+    expect(drop).not.toHaveBeenCalled();
+    await userEvent.click(button("new entry"));
+    await userEvent.click(button("discard and start"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/blog/new"));
+    expect(drop).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "write entry" })).toBeVisible();
   });
 
   it("says so when there is nothing", async () => {

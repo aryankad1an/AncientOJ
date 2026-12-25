@@ -46,10 +46,15 @@ export async function loadDraft(): Promise<Draft> {
   return moved;
 }
 
-/** Whether there is a draft, for a link that offers to carry on with it. */
-export function useHasDraft(signedIn: boolean) {
+/** The draft there is, for a page that offers to carry on with it, and the way to be rid of it. */
+export function useKeptDraft(signedIn: boolean) {
+  const client = useQueryClient();
   const { data } = useQuery({ queryKey: DRAFT, queryFn: loadDraft, enabled: signedIn });
-  return Boolean(data && hasDraft(data));
+  const drop = async () => {
+    await api.dropDraft();
+    client.setQueryData<Draft>(DRAFT, { ...EMPTY_DRAFT, saved: null });
+  };
+  return { draft: data && hasDraft(data) ? data : null, drop };
 }
 
 
