@@ -182,8 +182,8 @@ pub fn verify_sums(sums: &[SumRule], bounds: &[Bound]) -> Vec<Issue> {
 pub fn verify_facts(facts: &[Fact]) -> Vec<Issue> {
     facts
         .iter()
-        .filter(|f| f.text.trim().is_empty())
         .enumerate()
+        .filter(|(_, f)| f.text.trim().is_empty())
         .map(|(i, _)| issue(format!("fact {}", i + 1), "write it out, or remove the row"))
         .collect()
 }
@@ -255,7 +255,9 @@ mod tests {
             &[b("n", "1", "2")],
         );
         assert_eq!(got[0].text, "m is not declared as a range");
-        let got = verify_facts(&[Fact { text: " ".into(), ..Fact::default() }]);
-        assert_eq!(got[0].at, "fact 1");
+        // the one to fix is named by its own row, whatever stands before it
+        let said = |text: &str| Fact { text: text.into(), ..Fact::default() };
+        let got = verify_facts(&[said("a is a permutation"), said(" ")]);
+        assert_eq!((got.len(), got[0].at.as_str()), (1, "fact 2"));
     }
 }
