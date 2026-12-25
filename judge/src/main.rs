@@ -6,12 +6,9 @@ use std::sync::Arc;
 use judge::api::{App, router};
 use judge::config::Config;
 use judge::sandbox::{Cgroups, lock_shared_dirs};
-use judge::store::{Queue, Store};
+use judge::store::{Outputs, Queue, Store};
+use judge::validate::MAX_OUTPUTS;
 use judge::worker::{self, Pool};
-
-/// How many of the last solutions judged still have their whole outputs: the API
-/// takes them as soon as it sees the verdict, and they can be large.
-const OUTPUTS: usize = 32;
 
 fn main() {
     let cfg = Config::from_env();
@@ -40,7 +37,7 @@ fn main() {
     let queue = Arc::new(Queue::new(cfg.queue));
     let solutions = Arc::new(Store::new(cfg.keep));
     let executions = Arc::new(Store::new(cfg.keep));
-    let outputs = Arc::new(Store::new(OUTPUTS.max(cfg.workers)));
+    let outputs = Arc::new(Outputs::new(MAX_OUTPUTS * cfg.workers.max(2)));
     worker::spawn(
         cfg.workers,
         Arc::new(Pool {

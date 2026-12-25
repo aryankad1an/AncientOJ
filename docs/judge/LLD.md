@@ -8,13 +8,15 @@ The crate lives in `judge/`. Its dependencies are `axum`, `tokio`, `serde`,
 | --- | --- |
 | `POST /submissions` `Submit` | 202 `{id, status: "queued"}`. Returns 422 `{detail}` when L1 fails, and 503 `{detail}` when the queue is full |
 | `GET /submissions/{id}` | 200 `Solution`, or 404 `{detail}` |
-| `GET /submissions/{id}/outputs` | 200 `{outputs: string[]}`, all that was kept of what each test printed, for the last 32 solutions; or 404 |
+| `GET /submissions/{id}/outputs/{n}` | 200, all that was kept of what the `n`th test (from 1) printed, as text; or 404 |
+| `DELETE /submissions/{id}/outputs` | 204. Whoever asked for the outputs has taken them |
 | `GET /health` | `{status: "ok", queued, workers}` |
 
 JSON fields are camelCase, like `frontend/lib/judge.ts`.
 
 - `Submit = {language: "cpp20"|"python3", source, timeMs, memoryMb,
-  checker?: {kind: "exact"|"tokens"}, tests: [{id?, input, answer}]}`.
+  checker?: {kind: "exact"|"tokens"}, tests: [{id?, input, answer}],
+  keepOutput?}`.
   The checker defaults to `tokens`. A missing test `id` becomes its 1-based
   position.
 - `Solution = {id, status: "queued"|"running"|"done", language, tests,
@@ -23,8 +25,9 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   compiler's output on CE.
 - `CaseResult = {id, verdict, ms, memoryKb, message?, output?, outputBytes}`.
   `output` is the first 1 KB of stdout and `outputBytes` the length of all of
-  it. Up to 1 MB of each output, and 8 MB of a solution's, is kept apart for
-  `/outputs`, so that polling stays small. `message` explains an RE, ending with the first
+  it. `keepOutput` bytes of each output (16 MB at most, none by default), and
+  128 MB of a solution's, are kept apart for `/outputs`, so that polling stays
+  small. The oldest go once those of all solutions pass 128 MB a worker. `message` explains an RE, ending with the first
   1 KB of stderr.
 - The body limit is 80 MB, which leaves room for JSON escaping on top of L1's
   64 MB.

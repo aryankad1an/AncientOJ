@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::model::{Execute, Submit};
@@ -126,6 +126,63 @@ impl<T: Clone> Store<T> {
     }
 }
 
+#[derive(Default)]
+struct Printed {
+    map: HashMap<String, Vec<Arc<str>>>,
+    order: VecDeque<String>,
+    bytes: usize,
+}
+
+impl Printed {
+    fn drop_one(&mut self, id: &str) {
+        self.order.retain(|x| x != id);
+        for text in self.map.remove(id).unwrap_or_default() {
+            self.bytes -= text.len();
+        }
+    }
+}
+
+/// What solutions printed on each of their tests, in the order they ran, until
+/// whoever asked for it has taken it. They can be large, so it is their size
+/// that is bounded: past `room` the oldest go, never the one being added to.
+pub struct Outputs {
+    kept: Mutex<Printed>,
+    room: usize,
+}
+
+impl Outputs {
+    pub fn new(room: usize) -> Outputs {
+        Outputs { kept: Mutex::default(), room }
+    }
+
+    pub fn open(&self, id: &str) {
+        let mut k = lock(&self.kept);
+        k.order.push_back(id.to_string());
+        k.map.insert(id.to_string(), Vec::new());
+    }
+
+    pub fn push(&self, id: &str, text: Arc<str>) {
+        let mut k = lock(&self.kept);
+        let bytes = text.len();
+        let Some(texts) = k.map.get_mut(id) else { return };
+        texts.push(text);
+        k.bytes += bytes;
+        while k.bytes > self.room {
+            let Some(old) = k.order.iter().find(|x| *x != id).cloned() else { break };
+            k.drop_one(&old);
+        }
+    }
+
+    /// What was printed on the `n`th test, from 1.
+    pub fn get(&self, id: &str, n: usize) -> Option<Arc<str>> {
+        lock(&self.kept).map.get(id)?.get(n.checked_sub(1)?).cloned()
+    }
+
+    pub fn remove(&self, id: &str) {
+        lock(&self.kept).drop_one(id);
+    }
+}
+
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Unique within one judge's life: the time, then a counter.
@@ -153,6 +210,7 @@ mod tests {
                 memory_mb: 64,
                 checker: CheckerSpec::default(),
                 tests: vec![],
+                keep_output: 0,
             }),
         }
     }
@@ -175,6 +233,26 @@ mod tests {
         assert!(q.push(job("c")).is_err());
         q.pop();
         assert!(q.push(job("c")).is_ok());
+    }
+
+    #[test]
+    fn outputs_make_room_by_dropping_the_oldest_but_not_the_one_growing() {
+        let o = Outputs::new(10);
+        for id in ["a", "b"] {
+            o.open(id);
+            o.push(id, "12345".into());
+        }
+        o.push("a", "6".into());
+        assert_eq!(o.get("a", 2).as_deref(), Some("6"));
+        assert!(o.get("b", 1).is_none());
+        o.push("a", "more than there is room for".into());
+        assert!(o.get("a", 3).is_some() && o.get("a", 0).is_none());
+        // once taken, its room is free again
+        o.remove("a");
+        o.open("c");
+        o.open("d");
+        o.push("c", "1234567890".into());
+        assert!(o.get("c", 1).is_some() && o.get("a", 1).is_none());
     }
 
     #[test]

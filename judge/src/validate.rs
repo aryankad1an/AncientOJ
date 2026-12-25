@@ -9,12 +9,19 @@ pub const MAX_SOURCE: usize = 64 * 1024;
 pub const MAX_PROGRAM: usize = 256 * 1024;
 pub const MAX_TEST_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_TESTS: usize = 100;
+/// The most of one test's output that is kept to be read whole, and of all of a
+/// submission's together.
+pub const MAX_OUTPUT: usize = 16 << 20;
+pub const MAX_OUTPUTS: usize = 128 << 20;
 
 pub fn validate(s: &Submit) -> Result<(), String> {
     if s.source.len() > MAX_SOURCE {
         return Err("source: at most 64 KB".into());
     }
     limits(s.time_ms, s.memory_mb)?;
+    if s.keep_output > MAX_OUTPUT {
+        return Err("keepOutput: at most 16 MB".into());
+    }
     if s.tests.is_empty() || s.tests.len() > MAX_TESTS {
         return Err("tests: between 1 and 100".into());
     }
@@ -97,6 +104,7 @@ mod tests {
             memory_mb: 256,
             checker: CheckerSpec::default(),
             tests: vec![test(None, "1 2")],
+            keep_output: 0,
         }
     }
 
@@ -106,7 +114,10 @@ mod tests {
         s.source = "x".repeat(MAX_SOURCE);
         s.time_ms = 10_000;
         s.memory_mb = 16;
+        s.keep_output = MAX_OUTPUT;
         assert_eq!(validate(&s), Ok(()));
+        s.keep_output += 1;
+        assert!(validate(&s).is_err());
     }
 
     #[test]

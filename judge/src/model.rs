@@ -81,6 +81,10 @@ pub struct Submit {
     #[serde(default)]
     pub checker: CheckerSpec,
     pub tests: Vec<TestCase>,
+    /// how many bytes of each test's output to keep for `/outputs`; none unless
+    /// it is asked for, since nobody else would take them away again
+    #[serde(default)]
+    pub keep_output: usize,
 }
 
 impl Submit {
@@ -114,7 +118,7 @@ pub struct CaseResult {
     /// the start of what the program printed
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
-    /// how much it printed; past the start, `/submissions/{id}/outputs` has the rest
+    /// how much it printed; past the start, `/submissions/{id}/outputs/{n}` has the rest
     pub output_bytes: u64,
 }
 
@@ -135,9 +139,6 @@ pub struct Solution {
     pub memory_kb: u64,
     pub cases: Vec<CaseResult>,
 }
-
-/// What a solution printed on each of its tests, in the order they ran.
-pub type Outputs = Vec<Arc<str>>;
 
 /// What a worker reports while it judges a solution.
 #[derive(Debug)]

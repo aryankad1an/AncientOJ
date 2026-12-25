@@ -51,8 +51,8 @@ The generator validates fragments and derives variable types from the schema.
   answer and the output, and the length of each. `downloads` has the URL of
   each whole file. The input and answer are `null` there when the original test
   is unavailable, and the file endpoint checks the test again at download time.
-  The output is the submission's own, so it stays: up to 1 MB of each test's,
-  and 8 MB of a submission's.
+  The output is the submission's own, so it stays: up to 16 MB of each
+  test's, and 128 MB of a submission's.
 
 ## Change the schema
 

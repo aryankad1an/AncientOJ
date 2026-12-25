@@ -17,6 +17,10 @@ CUSTOM = "custom"
 POLL_S = 0.15
 # how much of what a program printed the judge sends with its verdict; the rest is asked for
 EXCERPT = 1024
+# how much of each test's output is kept: of a submission's, to download; of a run's, which goes
+# back to the page with it
+SUBMITTED_OUTPUT = 16 << 20
+RUN_OUTPUT = 1 << 20
 # how much of an error a report keeps
 MESSAGE = 1024
 
@@ -65,16 +69,18 @@ def judge(body: dict) -> dict:
 def _whole_outputs(c: httpx.Client, result: dict) -> None:
     """Puts in each case all the judge kept of what it printed, where that is more than the start.
     Without it a verdict still stands, so a judge that no longer has it is no failure."""
-    if all(case.get("outputBytes", 0) <= EXCERPT for case in result["cases"]):
-        return
+    path = f"/submissions/{result['id']}/outputs"
     try:
-        r = c.get(f"/submissions/{result['id']}/outputs", timeout=30)
-        r.raise_for_status()
-        outputs = r.json()["outputs"]
-        if len(outputs) == len(result["cases"]) and all(isinstance(o, str) for o in outputs):
-            for case, output in zip(result["cases"], outputs):
-                case["output"] = output
-    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        for n, case in enumerate(result["cases"], 1):
+            if case.get("outputBytes", 0) > EXCERPT:
+                r = c.get(f"{path}/{n}", timeout=30)
+                r.raise_for_status()
+                # nothing of it is kept once the submission's others have filled the room: the start is all there is
+                start = (case.get("output") or "").removesuffix(submissions.CUT)
+                case["output"] = max(r.content.decode(), start, key=len)
+        # they can be large, so the judge need not hold them any longer
+        c.delete(path)
+    except (httpx.HTTPError, ValueError):
         pass
 
 
@@ -169,7 +175,7 @@ def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict, dict[int,
     """`source` judged on `tests`: its verdict, the report a submission keeps, and the outputs
     too long for the report, by case from 1."""
     got = judge(
-        {**terms, "source": source,
+        {**terms, "source": source, "keepOutput": SUBMITTED_OUTPUT,
          "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
     )
     return got["verdict"], {
@@ -201,7 +207,7 @@ def run(db, form: RunIn) -> RunOut:
         if not tests:
             raise Unprocessable("this problem has no samples")
     db.commit()
-    got = judge({**terms, "source": form.source, "tests": tests})
+    got = judge({**terms, "source": form.source, "keepOutput": RUN_OUTPUT, "tests": tests})
     cases = []
     for c, test in zip(got["cases"], tests):
         case = _case(c, input=test["input"], expected=None if c["id"] == CUSTOM else test["answer"],

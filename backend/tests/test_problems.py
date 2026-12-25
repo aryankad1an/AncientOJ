@@ -224,8 +224,11 @@ class FakeJudge:
                 return httpx.Response(self.refuse[0], json={"detail": self.refuse[1]})
             self.sent = json.loads(request.content)
             return httpx.Response(202, json={"id": "J1", "status": "queued"})
-        if request.url.path.endswith("/outputs"):
-            return httpx.Response(200, json={"outputs": self.outputs})
+        if "/outputs/" in request.url.path:
+            return httpx.Response(200, text=self.outputs[int(request.url.path.rsplit("/", 1)[1]) - 1])
+        if request.method == "DELETE":
+            self.outputs = []
+            return httpx.Response(204)
         self.polls += 1
         if self.polls < 3:
             return httpx.Response(200, json={"id": "J1", "status": "running", "cases": []})
@@ -276,7 +279,7 @@ def test_a_run_uses_the_stored_samples_even_if_the_client_changes_an_answer(seed
     got = ann.post("/run", json=run_body(("1", "1 2", "3"), ("2", "2 2", "5"), language=language)).json()
     assert judge.sent == {
         "language": language, "timeMs": 1000, "memoryMb": 64, "checker": {"kind": "tokens"},
-        "source": SRC,
+        "source": SRC, "keepOutput": judging.RUN_OUTPUT,
         "tests": [{"id": "1", "input": "1 2", "answer": "3"}, {"id": "2", "input": "2 2", "answer": "4"}],
     }
     assert judge.polls == 3
@@ -388,21 +391,27 @@ def test_a_case_shows_the_first_bytes_of_a_long_file_whatever_its_lines(seed, an
 
 
 def test_a_long_output_is_kept_to_download_until_it_is_judged_again(seed, ann, anon, db, fake):
-    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", "1 2", "3"), ("2", "2 2", "4")))})
+    seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", "1 2", "3"), ("2", "2 2", "4"), ("3", "3 3", "6")))})
     whole = "7" * 3000
     judge = fake(FakeJudge([{"verdict": "WA", "output": whole[:1024] + "\n…", "outputBytes": 3000},
-                            {"verdict": "WA", "output": "8" * 1024 + "\n…", "outputBytes": 9000}], "WA"))
-    judge.outputs = [whole, "8" * 2000]
+                            {"verdict": "WA", "output": "8" * 1024 + "\n…", "outputBytes": 9000},
+                            {"verdict": "WA", "output": "5" * 1024 + "\n…", "outputBytes": 9000}], "WA"))
+    # the last had no room left, so only the start sent with the verdict is there
+    judge.outputs = [whole, "8" * 2000, ""]
     sid = ann.post("/submissions", json=submission()).json()["id"]
     case = anon.get(f"/submissions/{sid}/cases/1").json()
     assert (case["output"], case["outputBytes"]) == ("7" * submissions.SHOWN, 3000)
+    # taken, so the judge holds it no longer
+    assert judge.outputs == []
     assert anon.get(f"/submissions/{sid}/cases/1/output").text == whole
     # longer than the judge keeps: what there is of it, and a name that says so
     cut = anon.get(f"/submissions/{sid}/cases/2/output")
     assert cut.text == "8" * 2000
     assert 'filename="AOJ-P001-sample-2-output-first-2000-bytes.txt"' in cut.headers["content-disposition"]
 
-    fake(FakeJudge([{"verdict": "WA", "output": "9"}, {"verdict": "AC", "output": "4"}], "WA"))
+    assert anon.get(f"/submissions/{sid}/cases/3/output").text == "5" * 1024
+
+    fake(FakeJudge([{"verdict": "WA", "output": "9"}, {"verdict": "AC"}, {"verdict": "AC"}], "WA"))
     judging.rejudge(db, int(sid))
     assert anon.get(f"/submissions/{sid}/cases/1/output").text == "9"
 

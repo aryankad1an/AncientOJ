@@ -122,7 +122,7 @@ def case(db: Session, sid: int, n: int) -> CaseData:
     printed = {
         "output": c.get("output"), "output_bytes": c.get("outputBytes"), "message": c.get("message"),
     }
-    whole = ["output"] if _output(db, sid, n, c) is not None else []
+    whole = ["output"] if _printed(c) is not None or db.scalar(select(_kept(sid, n).exists())) else []
     if test is None:
         # an older submission kept its samples' text; a test since changed has none to show
         return CaseData(input=c.get("input"), expected=c.get("expected"), **printed,
@@ -141,17 +141,18 @@ def _judged_on(db: Session, problem_id: int, c: dict) -> ProblemTest | None:
     return test if test and digest(test.input, test.answer) == c["digest"] else None
 
 
-def _output(db: Session, sid: int, n: int, c: dict) -> str | None:
-    """All that was kept of what the code printed on a case, or None if only its start was."""
+def _kept(sid: int, n: int):
+    return select(SubmissionOutput.text).where(SubmissionOutput.submission_id == sid, SubmissionOutput.n == n)
+
+
+def _printed(c: dict) -> str | None:
+    """What the code printed on a case, where the report has all of it."""
     shown = c.get("output")
     if shown is None:
         return None
     if "outputBytes" not in c:
         return None if shown.endswith(CUT) else shown
-    if len(shown.encode()) >= c["outputBytes"]:
-        return shown
-    return db.scalar(select(SubmissionOutput.text).where(SubmissionOutput.submission_id == sid,
-                                                         SubmissionOutput.n == n))
+    return shown if len(shown.encode()) >= c["outputBytes"] else None
 
 
 def keep_outputs(db: Session, sid: int, outputs: dict[int, str]) -> None:
@@ -176,10 +177,12 @@ def case_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
     k = sum(_sample(x) == kind for x in cases[:n])
     name = f"{code}-{'sample' if kind else 'test'}-{k}-{part}"
     if part == "output":
-        output = _output(db, sid, n, c)
+        output = _printed(c)
+        if output is None:
+            output = db.scalar(_kept(sid, n))
         if output is None:
             raise Conflict("only the start of this output was kept")
-        # the judge keeps the first megabyte or so; the name says when that was not all of it
+        # a very long one is kept up to a limit; the name says when that was not all of it
         kept = len(output.encode())
         return f"{name}{f'-first-{kept}-bytes' if kept < c.get('outputBytes', 0) else ''}.txt", output
     test = _judged_on(db, problem_id, c)

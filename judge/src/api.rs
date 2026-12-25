@@ -6,12 +6,12 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
-use crate::model::{Execute, Execution, Outputs, Solution, Submit};
-use crate::store::{Job, Queue, Store, Work, new_id};
+use crate::model::{Execute, Execution, Solution, Submit};
+use crate::store::{Job, Outputs, Queue, Store, Work, new_id};
 use crate::validate::{validate, validate_execute};
 
 /// L1's 64 MB of tests, with room for the escaping JSON adds.
@@ -22,7 +22,7 @@ pub struct App {
     pub queue: Arc<Queue>,
     pub solutions: Arc<Store<Solution>>,
     pub executions: Arc<Store<Execution>>,
-    pub outputs: Arc<Store<Outputs>>,
+    pub outputs: Arc<Outputs>,
     pub workers: usize,
 }
 
@@ -31,7 +31,8 @@ pub fn router(app: App) -> Router {
         .route("/health", get(health))
         .route("/submissions", post(submit))
         .route("/submissions/{id}", get(fetch))
-        .route("/submissions/{id}/outputs", get(fetch_outputs))
+        .route("/submissions/{id}/outputs", delete(drop_outputs))
+        .route("/submissions/{id}/outputs/{n}", get(fetch_output))
         .route("/executions", post(execute))
         .route("/executions/{id}", get(fetch_execution))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
@@ -85,15 +86,18 @@ async fn fetch(State(app): State<App>, Path(id): Path<String>) -> Response {
     }
 }
 
-/// What the solution printed on each test, for as long as it is among the last few judged.
-async fn fetch_outputs(State(app): State<App>, Path(id): Path<String>) -> Response {
-    match app.outputs.get(&id) {
-        Some(o) => {
-            let texts: Vec<&str> = o.iter().map(|t| &**t).collect();
-            Json(json!({ "outputs": texts })).into_response()
-        }
-        None => detail(StatusCode::NOT_FOUND, "no such submission"),
+/// All that was kept of what the solution printed on its `n`th test, as it was printed.
+async fn fetch_output(State(app): State<App>, Path((id, n)): Path<(String, usize)>) -> Response {
+    match app.outputs.get(&id, n) {
+        Some(text) => text.to_string().into_response(),
+        None => detail(StatusCode::NOT_FOUND, "no such output"),
     }
+}
+
+/// Whoever asked for the outputs has them now.
+async fn drop_outputs(State(app): State<App>, Path(id): Path<String>) -> StatusCode {
+    app.outputs.remove(&id);
+    StatusCode::NO_CONTENT
 }
 
 async fn execute(State(app): State<App>, body: Result<Json<Execute>, JsonRejection>) -> Response {
