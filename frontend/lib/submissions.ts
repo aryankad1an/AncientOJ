@@ -2,9 +2,15 @@
 
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { graph, type Result } from "./graphql/client";
-import type { Submission, SubmissionReport } from "./judge";
+import type { Submission, SubmissionReport, SubmissionSummary } from "./judge";
 
 type Page = Result["mySubmissions"];
+
+/** Saved, and still to be judged. */
+export const isWaiting = (s: Pick<SubmissionSummary, "verdict">) => s.verdict === "RUN";
+/** How soon a list is read again while something in it waits for its verdict. */
+const WAIT_MS = 3000;
+const whileWaiting = (items: SubmissionSummary[] | undefined) => items?.some(isWaiting) ? WAIT_MS : false;
 
 type Part = { source: string; report: SubmissionReport };
 const detailKey = (id: string, part: keyof Part) => ["submission", id, part] as const;
@@ -36,6 +42,7 @@ export function useProfileHistory(handle: string, page: number) {
   return useQuery({
     queryKey: ["submissions", handle, "page", page],
     queryFn: () => graph("profileSubmissions", { handle, page }),
+    refetchInterval: ({ state }) => whileWaiting(state.data?.items),
     placeholderData: keepPreviousData,
     staleTime: 0,
     retry: false,
@@ -52,6 +59,7 @@ export function useHistory(handle: string | undefined, problem: string) {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => graph("mySubmissions", { code: problem, before: pageParam ?? undefined }),
     getNextPageParam: page => page.next,
+    refetchInterval: ({ state }) => whileWaiting(state.data?.pages.flatMap(page => page.items)),
     staleTime: 0,
     retry: false,
   });
@@ -59,11 +67,14 @@ export function useHistory(handle: string | undefined, problem: string) {
   const publish = async (saved: Submission) => {
     await client.cancelQueries({ queryKey: key });
     const { source, cases, failedOn, ms, memoryKb, message, ...summary } = saved;
-    client.setQueryData(detailKey(saved.id, "report"), { cases, failedOn, ms, memoryKb, message });
+    if (!isWaiting(saved)) client.setQueryData(detailKey(saved.id, "report"), { cases, failedOn, ms, memoryKb, message });
     client.setQueryData(detailKey(saved.id, "source"), source);
     client.setQueryData<InfiniteData<Page>>(key, old => {
       const pages = old?.pages ?? [{ items: [], next: null }];
-      if (pages.some(page => page.items.some(row => row.id === saved.id))) return old;
+      // the list can have been read while it was still being judged
+      if (pages.some(page => page.items.some(row => row.id === saved.id))) return old && {
+        ...old, pages: pages.map(page => ({ ...page, items: page.items.map(row => row.id === saved.id ? summary : row) })),
+      };
       return {
         pages: [{ ...pages[0], items: [summary, ...pages[0].items] }, ...pages.slice(1)],
         pageParams: old?.pageParams ?? [null],

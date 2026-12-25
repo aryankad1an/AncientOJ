@@ -28,7 +28,8 @@ Refusals:
   `exact`/`tokens`;
 - 422 when the problem has no tests;
 - the judge's own 422, passed on as it was said;
-- 503 when the judge is unreachable, or still not done after 10 minutes.
+- 503 for a run when the judge is unreachable, or still not done after 10
+  minutes. A submission is kept as `RUN` and judged later instead.
 
 ## Services
 - `problems.setters(db, handles) -> {handle: User}` finds each setter by

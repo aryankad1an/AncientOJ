@@ -9,6 +9,8 @@
 >   **custom input** on an input of the solver's own beside its output. Only the
 >   latest run of each is kept.
 > - The notice that code and verdicts are public is gone from the page.
+> - A submission is saved as it arrives, before it is judged. One whose judging is
+>   held up shows as **Judging**, and gets its verdict by itself later.
 
 The statement and editor share the upper workspace. **Results** stays at the
 bottom of the problem page in both reading and editing modes. A solver can

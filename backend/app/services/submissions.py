@@ -8,10 +8,9 @@ from uuid import UUID
 
 from sqlalchemy import delete, func, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.errors import Conflict, NotFound, Unavailable, Unprocessable
+from app.core.errors import Conflict, NotFound, Unprocessable
 from app.models.schemas import (
     CaseData, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
     SubmitIn,
@@ -23,6 +22,9 @@ PAGE = 20
 LISTED = ("id", "verdict", "ms", "memoryKb")
 # how many bytes of a file a submission shows; the whole of it is a download
 SHOWN = 256
+# the verdict of a submission that has none yet, and its report until then
+WAITING = "RUN"
+UNJUDGED = {"failedOn": None, "ms": 0, "memoryKb": 0, "cases": [], "message": None}
 # how a report from before outputs were kept whole ends one it cut
 CUT = "\n…"
 
@@ -225,22 +227,20 @@ def previous(db: Session, user_id: int, form: SubmitIn, problem: Problem) -> Sub
     return old
 
 
-def save(db: Session, user_id: int, form: SubmitIn,
-         problem: Problem, at: datetime, verdict: str, report: dict, outputs: dict[int, str]) -> SubmissionOut:
-    statement = insert(Submission).values(
+def receive(db: Session, user_id: int, form: SubmitIn, problem: Problem, at: datetime) -> int | None:
+    """Writes a submission down before it is judged, for the caller to commit. None when the same
+    request, delivered twice, is there already."""
+    return db.scalar(insert(Submission).values(
         user_id=user_id, problem_id=problem.id, request_id=form.request_id,
-        language=form.language, source=form.source, at=at, verdict=verdict, report=report,
-    ).on_conflict_do_nothing(index_elements=["user_id", "request_id"]).returning(Submission.id)
-    try:
-        sid = db.scalar(statement)
-        if sid is not None:
-            keep_outputs(db, sid, outputs)
-        # Also handles a concurrent request that committed while this job ran.
-        result = previous(db, user_id, form, problem)
-        if result is None:
-            raise Unavailable("Submission wasn’t saved.")
-        db.commit()
-        return result
-    except SQLAlchemyError:
-        db.rollback()
-        raise Unavailable("Submission wasn’t saved.") from None
+        language=form.language, source=form.source, at=at, verdict=WAITING, report=UNJUDGED,
+    ).on_conflict_do_nothing(index_elements=["user_id", "request_id"]).returning(Submission.id))
+
+
+def is_waiting(db: Session, sid: int) -> bool:
+    return db.scalar(select(Submission.verdict).where(Submission.id == sid)) == WAITING
+
+
+def waiting(db: Session) -> list[int]:
+    """Submissions with no verdict yet, the longest waiting first."""
+    return list(db.scalars(select(Submission.id).where(Submission.verdict == WAITING)
+                           .order_by(Submission.at, Submission.id)))

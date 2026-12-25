@@ -1,5 +1,9 @@
 """AncientOJ GraphQL, file downloads and compatibility routes."""
 
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -8,8 +12,18 @@ from app.api import auth, comments, inbox, labs, posts, problems, profiles, temp
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.graph import endpoint
+from app.services import judging
 
-app = FastAPI(title="AncientOJ API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    stop = threading.Event()
+    threading.Thread(target=judging.keep_up, args=(stop,), daemon=True, name="keep-up").start()
+    yield
+    stop.set()
+
+
+app = FastAPI(title="AncientOJ API", version="0.1.0", lifespan=lifespan)
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 

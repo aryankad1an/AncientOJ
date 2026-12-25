@@ -175,6 +175,7 @@ export type Language = {
   snippets: Snippet[];
 };
 
+/** `RUN` is a submission that is saved and has no verdict yet. */
 export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RUN";
 
 export type Profile = {

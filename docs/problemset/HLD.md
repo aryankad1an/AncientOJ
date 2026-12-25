@@ -26,7 +26,7 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   the browser's call stays one request and one answer.
 - **Judge address.** `JUDGE_URL` is `http://127.0.0.1:8090` for local
   development and `http://judge:8080` in compose. When nothing answers there,
-  the API returns 503.
+  the API returns 503 for a run, and keeps a submission to judge later.
 - **Pages.** The list and the problem page are server-rendered from the API,
   like the blog. The editor and the results are the existing client
   components; only their source of data changes.
@@ -36,8 +36,8 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   request, the shapes already exist, and runs take seconds. Polling from the
   browser can come with a live per-test view later, without changing the
   judge.
-- **Submissions are not stored yet.** The judge's own memory is enough to
-  try it out. Storing them comes with "my submissions".
+- **Submissions are stored** in Postgres before they are judged, with their
+  code, report and long outputs (docs/submission-workspace).
 - **The checker is mapped, not emulated.** `exact` and `tokens` go to the
   judge as they are. `float` and `special` are refused until the judge's
   slice 2 brings those checkers.

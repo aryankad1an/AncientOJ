@@ -1,12 +1,17 @@
 """Runs and submissions, judged by the judge (docs/judge) and told in the site's shapes."""
 
+import logging
 import math
+import threading
 import time
 from datetime import datetime, timezone
 
 import httpx
+from sqlalchemy import delete
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
+from app.core.db import SessionLocal
 from app.core.errors import NotFound, Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.models.tables import Problem, Submission
@@ -33,8 +38,13 @@ class JudgeRefused(Refusal):
         self.status = status
 
 
+class NoVerdict(Unavailable):
+    """The judge took the job and no verdict came of it."""
+
+
 def judge(body: dict) -> dict:
     """Queues `body` on the judge and waits until it is judged."""
+    taken = False
     try:
         with httpx.Client(base_url=settings.judge_url, timeout=10) as c:
             r = c.post("/submissions", json=body)
@@ -44,6 +54,7 @@ def judge(body: dict) -> dict:
                 if r.status_code in (413, 422) and isinstance(detail, str) and detail:
                     raise JudgeRefused(422, detail)
                 raise Unavailable("the judge is busy; try again shortly")
+            taken = True
             sid = r.json()["id"]
             if not isinstance(sid, str) or not sid:
                 raise ValueError
@@ -60,10 +71,10 @@ def judge(body: dict) -> dict:
                     return got
                 time.sleep(POLL_S)
     except (KeyError, TypeError, ValueError):
-        raise Unavailable("Judge unavailable. Try again shortly.") from None
+        raise NoVerdict("Judge unavailable. Try again shortly.") from None
     except (httpx.TransportError, httpx.HTTPStatusError):
-        raise Unavailable("the judge is not running; try again shortly") from None
-    raise Unavailable("the judge took too long; try again shortly")
+        raise (NoVerdict if taken else Unavailable)("the judge is not running; try again shortly") from None
+    raise NoVerdict("the judge took too long; try again shortly")
 
 
 def _whole_outputs(c: httpx.Client, result: dict) -> None:
@@ -87,7 +98,7 @@ def _whole_outputs(c: httpx.Client, result: dict) -> None:
 def _validate(result: dict, tests: list[dict]) -> None:
     """Only complete, matching jobs are eligible for a verdict."""
     cases = result.get("cases")
-    error = Unavailable("Judge unavailable. Try again shortly.")
+    error = NoVerdict("Judge unavailable. Try again shortly.")
 
     def valid_fields(row):
         return (
@@ -223,7 +234,8 @@ def run(db, form: RunIn) -> RunOut:
 
 
 def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
-    """The source on every test the problem has, the samples first."""
+    """The source on every test the problem has, the samples first. It is saved before it is judged,
+    so nothing that stops the judging loses it: it is given back waiting, and `keep_up` finishes it."""
     at = datetime.now(timezone.utc)
     p, terms = _terms(db, form.problem, form.language)
     tests = problems.tests_of(db, p)
@@ -232,9 +244,117 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
     old = submissions.previous(db, user_id, form, p)
     if old is not None:
         return old
+    try:
+        sid = submissions.receive(db, user_id, form, p, at)
+        if sid is not None:
+            # before others can see it, so that `keep_up` leaves it to this request
+            queue.hold(sid)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise Unavailable("Submission wasn’t saved.") from None
+    if sid is None:
+        return submissions.previous(db, user_id, form, p)
+    try:
+        _settle(db, db.get(Submission, sid), terms, tests)
+    except JudgeRefused:
+        # never judged, and never will be: the reason goes back in its place
+        db.execute(delete(Submission).where(Submission.id == sid))
+        db.commit()
+        raise
+    except (NoVerdict, SQLAlchemyError):
+        db.rollback()
+        queue.put_off(sid)
+    except Unavailable:
+        pass
+    finally:
+        queue.release(sid)
+    return submissions.detail(db, Submission.id == sid)
+
+
+def _settle(db, s: Submission, terms: dict, tests: list) -> None:
+    """Judges a saved submission and writes down what came of it."""
+    # the wait can be long, and holds no connection
     db.commit()
-    verdict, report, outputs = _judged(terms, form.source, tests)
-    return submissions.save(db, user_id, form, p, at, verdict, report, outputs)
+    s.verdict, s.report, outputs = _judged(terms, s.source, tests)
+    submissions.keep_outputs(db, s.id, outputs)
+    db.commit()
+
+
+class Queue:
+    """Who is judging which waiting submission, and when one that got no verdict is due again."""
+
+    FIRST_S, MOST_S = 5, 600
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._held: set[int] = set()
+        self._tries: dict[int, int] = {}
+        self._due: dict[int, float] = {}
+
+    def hold(self, sid: int) -> bool:
+        with self._lock:
+            if sid in self._held or time.monotonic() < self._due.get(sid, 0):
+                return False
+            self._held.add(sid)
+            return True
+
+    def release(self, sid: int) -> None:
+        with self._lock:
+            self._held.discard(sid)
+
+    def put_off(self, sid: int) -> None:
+        """Twice as long each time, so one that never gets a verdict does not keep the judge busy."""
+        with self._lock:
+            tries = self._tries[sid] = self._tries.get(sid, 0) + 1
+            self._due[sid] = time.monotonic() + min(self.MOST_S, self.FIRST_S * 2 ** min(tries - 1, 10))
+
+    def forget(self, sid: int) -> None:
+        with self._lock:
+            self._tries.pop(sid, None)
+            self._due.pop(sid, None)
+
+
+queue = Queue()
+log = logging.getLogger(__name__)
+
+
+def judge_waiting(db) -> None:
+    """Judges the saved submissions nobody is judging: ones the judge was not there for, or was
+    stopped in the middle of, or that the API itself was."""
+    ids = submissions.waiting(db)
+    db.commit()
+    for sid in ids:
+        if not queue.hold(sid):
+            continue
+        try:
+            # it may have been judged since the list was read
+            if submissions.is_waiting(db, sid):
+                rejudge(db, sid)
+            queue.forget(sid)
+        except (JudgeRefused, NoVerdict):
+            queue.put_off(sid)
+        except Unavailable:
+            # the judge is down or full: so it is for the rest
+            return
+        except Exception as e:
+            db.rollback()
+            queue.put_off(sid)
+            # not what it says, which can quote somebody's code
+            log.error("submission %s was not judged: %s", sid, type(e).__name__)
+        finally:
+            queue.release(sid)
+
+
+def keep_up(stop: threading.Event, every_s: float = 3) -> None:
+    """Runs for as long as the API does, finishing what was left waiting."""
+    while not stop.is_set():
+        try:
+            with SessionLocal() as db:
+                judge_waiting(db)
+        except Exception as e:
+            log.error("waiting submissions were not read: %s", type(e).__name__)
+        stop.wait(every_s)
 
 
 def rejudge(db, sid: int) -> tuple[str, str]:
@@ -249,7 +369,5 @@ def rejudge(db, sid: int) -> tuple[str, str]:
         raise Unprocessable(f"{p.code} has no tests to judge it on")
     terms = {"language": s.language, "timeMs": p.time_ms, "memoryMb": p.memory_mb, "checker": checker_of(p)}
     was = s.verdict
-    s.verdict, s.report, outputs = _judged(terms, s.source, tests)
-    submissions.keep_outputs(db, sid, outputs)
-    db.commit()
+    _settle(db, s, terms, tests)
     return was, s.verdict

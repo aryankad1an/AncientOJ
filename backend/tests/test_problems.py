@@ -1,6 +1,7 @@
 """The problemset: problems kept and served, and solutions judged through the API."""
 
 import json
+import time
 from uuid import uuid4
 
 import httpx
@@ -532,12 +533,79 @@ def test_a_profile_pages_its_submissions_by_number_the_latest_first(seed, ann, a
     assert anon.get(path, params={"page": 0}).status_code == 422
 
 
-def test_practice_and_failed_jobs_never_publish(seed, ann, fake):
+def test_practice_and_refused_code_are_never_saved(seed, ann, fake):
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     assert ann.post("/run", json=run_body(("1", "", ""))).status_code == 200
-    judge.more["broken"] = True
-    assert ann.post("/submissions", json=submission()).status_code == 503
+    judge.refuse = (422, "source: at most 65536 bytes")
+    r = ann.post("/submissions", json=submission())
+    assert (r.status_code, r.json()["detail"]) == (422, "source: at most 65536 bytes")
     assert ann.get("/profiles/ann/submissions").json()["items"] == []
+
+
+def test_a_submission_outlives_a_judge_that_is_down_and_is_judged_once_it_is_back(seed, ann, anon, db, fake):
+    judge = fake(FakeJudge([{"verdict": "AC"}, {"verdict": "WA", "output": "7" * 3000}], "WA"))
+    judge.refuse = (503, "the queue is full")
+    judge.outputs = ["", "7" * 3000]
+    body = submission()
+    saved = ann.post("/submissions", json=body).json()
+    assert (saved["verdict"], saved["cases"], saved["source"]) == ("RUN", [], body["source"])
+    assert anon.get("/profiles/ann/submissions").json()["items"][0]["verdict"] == "RUN"
+    # still down, it goes on waiting, and asking again does not make another
+    judging.judge_waiting(db)
+    assert ann.post("/submissions", json=body).json() == saved
+
+    judge.refuse = None
+    judging.judge_waiting(db)
+    now = anon.get("/submissions/" + saved["id"]).json()
+    assert (now["verdict"], now["failedOn"], now["at"]) == ("WA", 2, saved["at"])
+    assert anon.get(f"/submissions/{saved['id']}/cases/2/output").text == "7" * 3000
+    assert submissions.waiting(db) == []
+
+
+def test_one_still_waiting_does_not_count_against_acceptance(seed, ann, anon, db, fake):
+    problems.find(db, "p001").source = "labs"
+    db.commit()
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    ann.post("/submissions", json=submission())
+    judge.refuse = (503, "the queue is full")
+    ann.post("/submissions", json=submission())
+    row = next(p for p in anon.get("/problems").json() if p["code"] == "AOJ-P001")
+    assert (row["solved"], row["acceptance"]) == (1, 100)
+
+
+def test_a_submission_left_by_a_stopped_api_is_judged_but_one_in_hand_is_left_alone(seed, ann, db, fake, monkeypatch):
+    fake(FakeJudge([], "CE"))
+    during = []
+
+    def stopped(body):
+        with judging.SessionLocal() as other:
+            # what `keep_up` would do while the request is still at it
+            judging.judge_waiting(other)
+            during.extend(submissions.waiting(other))
+        raise KeyboardInterrupt
+
+    real = judging.judge
+    monkeypatch.setattr(judging, "judge", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        ann.post("/submissions", json=submission())
+    assert len(during) == 1
+    monkeypatch.setattr(judging, "judge", real)
+    judging.judge_waiting(db)
+    assert [r["verdict"] for r in ann.get("/profiles/ann/submissions").json()["items"]] == ["CE"]
+
+
+def test_one_that_gets_no_verdict_is_put_off_and_does_not_hold_up_the_rest(seed, ann, db, fake, monkeypatch):
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC", broken=True))
+    stuck = ann.post("/submissions", json=submission()).json()["id"]
+    judge.refuse = (503, "the queue is full")
+    after = ann.post("/submissions", json=submission()).json()["id"]
+    judge.refuse, judge.more = None, {}
+    judging.judge_waiting(db)
+    assert submissions.waiting(db) == [int(stuck)]
+    assert ann.get("/submissions/" + after).json()["verdict"] == "AC"
+    monkeypatch.setattr(judging.queue, "_due", {})
+    judging.judge_waiting(db)
+    assert submissions.waiting(db) == []
 
 
 def test_failed_commit_never_confirms_a_save(seed, ann, fake, monkeypatch):
@@ -571,21 +639,21 @@ def test_retiring_a_seed_with_history_keeps_only_the_submission(seed, ann, anon,
     {"id": "wrong-job"}, {"ms": -1}, {"memoryKb": None}, {"message": {}},
     {"cases": [{}]}, {"cases": [None, None]}, {"verdict": "WA"},
 ])
-def test_malformed_judgements_are_unavailable_and_never_saved(seed, ann, fake, bad):
+def test_a_malformed_judgement_is_no_verdict(seed, ann, fake, bad):
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     judge.more.update(bad)
-    assert ann.post("/submissions", json=submission()).status_code == 503
-    assert ann.get("/profiles/ann/submissions").json()["items"] == []
+    saved = ann.post("/submissions", json=submission()).json()
+    assert (saved["verdict"], saved["cases"], saved["message"]) == ("RUN", [], None)
 
 
 def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-    from threading import Barrier
 
-    wait = Barrier(6, timeout=10)
+    judged = []
 
     def judge(body):
-        wait.wait()
+        judged.append(body)
+        time.sleep(0.1)
         return {"id": "J1", "verdict": "CE", "ms": 0, "memoryKb": 0, "cases": []}
 
     monkeypatch.setattr(judging, "judge", judge)
@@ -595,6 +663,7 @@ def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monk
     assert all(r.status_code == 200 for r in responses)
     assert len({r.json()["id"] for r in responses}) == 1
     assert db.scalar(select(func.count()).select_from(Submission)) == 1
+    assert len(judged) == 1
 
 
 def test_graphql_judging(seed, ann, bob, gql, fake):

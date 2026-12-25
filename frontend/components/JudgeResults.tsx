@@ -1,6 +1,6 @@
 "use client";
 
-import { useCase, useSubmission } from "@/lib/submissions";
+import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useRef, useState, type ReactNode } from "react";
 import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, VerdictMark, When } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
@@ -227,13 +227,34 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
   );
 }
 
+/** What a report opens with: `children` on one side, and the way to the problem and the code. */
+function ReportTools({ row, profile, children }: { row: SubmissionSummary; profile: boolean; children: ReactNode }) {
+  const [code, setCode] = useState(false);
+  return (
+    <>
+      <div className="report-tools">
+        {children}
+        <div className="report-actions">
+          {profile && <BarLink href={problemHref(row.problem)}>View problem</BarLink>}
+          <BarButton expanded={code} onClick={() => setCode(!code)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+              <path d="m5 4-4 4 4 4m6-8 4 4-4 4M10 2 6 14" />
+            </svg>
+            {code ? "Hide code" : "View code"}
+          </BarButton>
+        </div>
+      </div>
+      {code && <div className="report-code"><Source id={row.id} /></div>}
+    </>
+  );
+}
+
 function SubmissionCases({ row, s, profile }: {
   row: SubmissionSummary;
   s: SubmissionReport;
   profile: boolean;
 }) {
   const [failedOnly, setFailedOnly] = useState(false);
-  const [code, setCode] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const n = s.cases.length;
   const ok = passed(s.cases);
@@ -246,7 +267,7 @@ function SubmissionCases({ row, s, profile }: {
   });
   return (
     <>
-      <div className="report-tools">
+      <ReportTools row={row} profile={profile}>
         {n > 0 && (
           <>
             <div className="sub__counts">
@@ -261,17 +282,7 @@ function SubmissionCases({ row, s, profile }: {
             <Peaks result={s} />
           </>
         )}
-        <div className="report-actions">
-          {profile && <BarLink href={problemHref(row.problem)}>View problem</BarLink>}
-          <BarButton expanded={code} onClick={() => setCode(!code)}>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
-              <path d="m5 4-4 4 4 4m6-8 4 4-4 4M10 2 6 14" />
-            </svg>
-            {code ? "Hide code" : "View code"}
-          </BarButton>
-        </div>
-      </div>
-      {code && <div className="report-code"><Source id={row.id} /></div>}
+      </ReportTools>
       {s.message && <pre className="res__msg">{s.message}</pre>}
       {n > 0 && (
         <>
@@ -287,6 +298,14 @@ function SubmissionCases({ row, s, profile }: {
 }
 
 function SavedDetail({ row, profile }: { row: SubmissionSummary; profile: boolean }) {
+  return isWaiting(row) ? (
+    <ReportTools row={row} profile={profile}>
+      <span className="sub__counts">Saved. The verdict shows here once it has been judged.</span>
+    </ReportTools>
+  ) : <Judged row={row} profile={profile} />;
+}
+
+function Judged({ row, profile }: { row: SubmissionSummary; profile: boolean }) {
   const detail = useSubmission(row.id, "report");
   if (detail.data) return <SubmissionCases row={row} s={detail.data} profile={profile} />;
   if (detail.isPending) return <Loading label="Loading submission…" />;
@@ -309,7 +328,9 @@ export type HistoryList = {
  * has the whole sheet to itself; the ones before it are a scroll below.
  */
 export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible: boolean }) {
-  const { query, items } = judge.history;
+  const { query } = judge.history;
+  // the one being sent is saved already, and has the notice in its place
+  const items = judge.history.items.slice(judge.busy === "submit" && judge.history.items[0]?.verdict === "RUN" ? 1 : 0);
   const past = useRef<HTMLElement>(null);
   // its report is asked for once the sheet is first opened
   const [seen, setSeen] = useState(visible);

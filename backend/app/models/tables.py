@@ -354,4 +354,5 @@ class Submission(Base):
         Index("uq_submission_request", "user_id", "request_id", unique=True),
         Index("ix_submission_profile", "user_id", "at", "id"),
         Index("ix_submission_problem", "user_id", "problem_id", "at", "id"),
+        Index("ix_submission_waiting", "at", "id", postgresql_where=text("verdict = 'RUN'")),
     )

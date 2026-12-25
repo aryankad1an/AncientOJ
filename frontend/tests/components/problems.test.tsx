@@ -515,3 +515,29 @@ it("retries history, test report and source independently without losing results
   const source = "submissionSource";
   expect(calls).toEqual([list, list, detail, detail, source, source]);
 });
+
+it("shows a submission whose judging was held up as saved, and its verdict once there is one", async () => {
+  reader(profile());
+  let row = sub("1", { verdict: "RUN", cases: [], failedOn: null });
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+    asked.push(name);
+    if (name === "submissionSource") return Response.json(row.source);
+    return Response.json(name === "submit" || name === "submissionReport" ? row : { items: [row], next: null });
+  }));
+  show();
+  await userEvent.click(button("submit"));
+  const current = screen.getByRole("region", { name: "Current submission" });
+  await waitFor(() => expect(current).toHaveTextContent("JudgingC++20"));
+  expect(current).toHaveTextContent("Saved. The verdict shows here once it has been judged.");
+  await userEvent.click(button("View code"));
+  expect(await screen.findByText(row.source)).toBeVisible();
+  expect(asked).not.toContain("submissionReport");
+
+  row = sub("1");
+  await waitFor(() => expect(current).toHaveTextContent("Wrong answer"), { timeout: 5000 });
+  expect(await screen.findByText("1 of 2 passed")).toBeVisible();
+  const reads = asked.length;
+  await new Promise(r => setTimeout(r, 3300));
+  expect(asked).toHaveLength(reads);
+}, 12000);

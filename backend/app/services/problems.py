@@ -78,7 +78,7 @@ def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
         totals = db.execute(
             select(Submission.problem_id, func.count(Submission.user_id.distinct()).filter(accepted),
                    func.count().filter(accepted), func.count())
-            .where(Submission.problem_id.in_(ids))
+            .where(Submission.problem_id.in_(ids), Submission.verdict != "RUN")
             .group_by(Submission.problem_id)
         )
         stats = {pid: (solved, (100 * ac + total // 2) // total) for pid, solved, ac, total in totals}
