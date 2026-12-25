@@ -47,10 +47,11 @@ def find(db: Session, code: str, *, judging: bool = False) -> Problem:
 
 
 def tests_of(db: Session, problem: Problem, *, samples: bool = False) -> list[ProblemTest]:
+    """The samples first, as the page numbers them, wherever their setter put them; then the rest."""
     query = select(ProblemTest).where(ProblemTest.problem_id == problem.id)
     if samples:
         query = query.where(ProblemTest.sample)
-    return list(db.scalars(query.order_by(ProblemTest.position)))
+    return list(db.scalars(query.order_by(ProblemTest.sample.desc(), ProblemTest.position)))
 
 
 def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:

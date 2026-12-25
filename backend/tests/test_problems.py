@@ -332,6 +332,19 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
     assert answer.headers["content-disposition"] == 'attachment; filename="AOJ-P001-test-1-answer.txt"'
 
 
+def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(seed, ann, anon, db, fake):
+    problem = problems.find(db, "p001")
+    db.add_all(ProblemTest(problem_id=problem.id, position=n, sample=sample, name=f"x{n}", input=text, answer="1", note=None)
+               for n, sample, text in ((3, False, "hidden"), (4, True, "last")))
+    db.commit()
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 4, "AC"))
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    assert [t["input"] for t in judge.sent["tests"]] == ["1 2", "2 2", "last", "hidden"]
+    assert [c["sample"] for c in anon.get(f"/submissions/{sid}/report").json()["cases"]] == [True, True, True, False]
+    # and each still opens onto the test it was judged on
+    assert [anon.get(f"/submissions/{sid}/cases/{n}").json()["input"] for n in (3, 4)] == ["last", "hidden"]
+
+
 def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake, gql):
     big = "1 2\n" * submissions.SHOWN
     seed(**{"AOJ-P001": doc("AOJ-P001", samples=(("1", big, "3"),))})
