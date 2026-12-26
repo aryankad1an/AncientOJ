@@ -12,7 +12,8 @@ import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
-import { profile, reader } from "../things";
+import { graphFetch } from "../graph";
+import { cached, profile, reader } from "../things";
 
 function draft(): Stored {
   return {
@@ -298,6 +299,40 @@ it("shows an operator all of somebody's project, with nothing that changes it", 
   expect(screen.getByRole("group", { name: "solution" })).toHaveTextContent("print(input())");
   only();
   expect(save).not.toHaveBeenCalled();
+});
+
+it("shows an operator the tests of a problem that came with the site, and a member their projects", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const page = {
+    code: "AOJ-P002", title: "Three Piles", author: "ann", coauthors: [], difficulty: "easy", tags: [], org: null, added: "2026-01-01",
+    solved: 0, acceptance: 0, limits: { timeMs: 1000, memoryMb: 256 }, checker: { kind: "tokens" }, origin: [], statement: [],
+    input: [], output: [], constraints: [], samples: [], notes: null,
+  };
+  const tests = [
+    { n: 1, sample: true, note: null, input: "1", inputBytes: 1, answer: "2", answerBytes: 1 },
+    { n: 2, sample: false, note: null, input: "7 7", inputBytes: 90_000, answer: "9", answerBytes: 1 },
+  ];
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", graphFetch(({ operationName }) => {
+    asked.push(operationName);
+    return Response.json(operationName === "problemTests" ? tests : operationName === "problem" ? page : []);
+  }));
+  visit("/labs?problem=AOJ-P002&tab=tests");
+  reader(profile({ username: "opal", operator: true }));
+  const seen = render(<Labs />, { wrapper: cached() });
+  const hidden = within(await screen.findByRole("region", { name: "Test 2" }));
+  expect(hidden.getByText("hidden")).toBeVisible();
+  expect(hidden.getByRole("link", { name: "download input" })).toHaveAttribute("href", "/api/problems/AOJ-P002/tests/2/input");
+  expect(screen.queryAllByRole("textbox")).toEqual([]);
+  seen.unmount();
+
+  asked.length = 0;
+  // an empty shelf has a drawing that moves, unless it is asked not to
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  reader(profile({ operator: false }));
+  render(<Labs />, { wrapper: cached() });
+  expect(await screen.findByRole("heading", { name: "Set a problem" })).toBeVisible();
+  expect(asked).not.toContain("problemTests");
 });
 
 it("folds the section list and leaves it folded for the next visit", async () => {

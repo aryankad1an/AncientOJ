@@ -49,6 +49,17 @@ def picture(code: str, name: str, db: Db) -> Response:
     )
 
 
+@router.get("/problems/{code}/tests/{n}/{part}")
+def test_file(code: str, n: CaseNumber, part: Literal["input", "answer"], db: Db, me: Member) -> Response:
+    """A test's whole file, hidden ones too: an operator's to see."""
+    name, text = problems.test_file(db, me, code, n, part)
+    return Response(text, media_type="text/plain; charset=utf-8", headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'attachment; filename="{name}"',
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @router.post("/run")
 def run(form: RunIn, db: Db, me: Member, response: Response) -> RunOut:
     response.headers["Cache-Control"] = "no-store"

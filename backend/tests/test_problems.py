@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
@@ -343,6 +343,25 @@ def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(see
     assert [c["sample"] for c in anon.get(f"/submissions/{sid}/report").json()["cases"]] == [True, True, True, False]
     # and each still opens onto the test it was judged on
     assert [anon.get(f"/submissions/{sid}/cases/{n}").json()["input"] for n in (3, 4)] == ["last", "hidden"]
+
+
+def test_an_operator_sees_every_test_of_a_problem_and_nobody_else_does(seed, ann, bob, anon, db, gql):
+    big = "7 " * problems.TEST_START
+    problem = problems.find(db, "p001")
+    db.add(ProblemTest(problem_id=problem.id, position=3, name="x", input=big, answer="é", note=None))
+    db.execute(update(User).where(User.handle == "bob").values(operator=True))
+    db.commit()
+    gql(ann, "problemTests", code="p001", error=403)
+    gql(anon, "problemTests", code="p001", error=401)
+    path = "/problems/p001/tests/3/input"
+    assert [c.get(path).status_code for c in (anon, ann)] == [401, 403]
+
+    got = gql(bob, "problemTests", code="p001")
+    assert [(t["n"], t["sample"]) for t in got] == [(1, True), (2, True), (3, False)]
+    assert (got[2]["input"], got[2]["inputBytes"], got[2]["answerBytes"]) == (big[:problems.TEST_START], len(big), 2)
+    whole = bob.get(path)
+    assert whole.text == big and 'filename="AOJ-P001-test-3-input.txt"' in whole.headers["content-disposition"]
+    assert bob.get("/problems/p001/tests/4/input").status_code == 404
 
 
 def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake, gql):

@@ -62,6 +62,7 @@ export type Result = {
   saveDraft: Draft;
   dropDraft: boolean;
   problemProject: string | null;
+  problemTests: { n: number; sample: boolean; note: string | null; input: string; inputBytes: number; answer: string; answerBytes: number }[];
   addComment: Comment;
   editComment: Comment;
   deleteComment: boolean;

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProblemReading } from "./ProblemReading";
 import { ProjectList } from "./ProjectList";
 import { ProjectReading } from "./ProjectReading";
 import { ProjectView } from "./ProjectView";
@@ -22,6 +23,8 @@ export function Labs() {
 
   if (me === undefined) return <Loading label="Loading Labs" />;
   if (me === null) return <Start next={params.size ? `/labs?${params}` : "/labs"} />;
+  const problem = get("problem");
+  if (!id && problem && me.operator) return <ProblemReading key={problem} code={problem} />;
   return id ? <OpenProject key={me.username + ":" + id} id={id} /> : <ProjectList key={me.username} />;
 }
 

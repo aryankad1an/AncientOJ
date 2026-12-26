@@ -121,11 +121,48 @@ def approve(db: Session, me: User, code: str, approved: bool) -> FullProblemOut:
     return full(db, p.code)
 
 
-def project_of(db: Session, me: User, code: str) -> str | None:
-    """The Labs project a problem was published from, for an operator to look over; none for a seeded one."""
+def _overseen(db: Session, me: User, code: str) -> Problem:
+    """A problem for an operator to look over: hidden tests are nobody else's to see."""
     if not me.operator:
-        raise Forbidden("only an operator can look over a problem’s project")
-    return find(db, code).project_id
+        raise Forbidden("only an operator can look over a problem")
+    return find(db, code)
+
+
+def project_of(db: Session, me: User, code: str) -> str | None:
+    """The Labs project a problem was published from; none for a seeded one."""
+    return _overseen(db, me, code).project_id
+
+
+# how much of a test's file is sent to be shown; the whole of it is a download
+TEST_START = 1024
+
+
+def inside(db: Session, me: User, code: str) -> list[dict]:
+    """Every test a problem is judged on, the samples first: the start of each file, and how long it is."""
+    p = _overseen(db, me, code)
+    t = ProblemTest
+    rows = db.execute(
+        select(t.sample, t.note, func.left(t.input, TEST_START), func.octet_length(t.input),
+               func.left(t.answer, TEST_START), func.octet_length(t.answer))
+        .where(t.problem_id == p.id).order_by(t.sample.desc(), t.position)
+    )
+    return [
+        {"n": n, "sample": sample, "note": note, "input": given, "inputBytes": given_bytes,
+         "answer": answer, "answerBytes": answer_bytes}
+        for n, (sample, note, given, given_bytes, answer, answer_bytes) in enumerate(rows, 1)
+    ]
+
+
+def test_file(db: Session, me: User, code: str, n: int, part: str) -> tuple[str, str]:
+    """The whole input or answer of the `n`th test, as `inside` counts them, and a name to save it as."""
+    p = _overseen(db, me, code)
+    test = db.scalar(
+        select(ProblemTest).where(ProblemTest.problem_id == p.id)
+        .order_by(ProblemTest.sample.desc(), ProblemTest.position).offset(n - 1).limit(1)
+    )
+    if test is None:
+        raise NotFound("the problem has no such test")
+    return f"{p.code}-test-{n}-{part}.txt", test.input if part == "input" else test.answer
 
 
 def file(db: Session, code: str, name: str) -> ProblemFile:

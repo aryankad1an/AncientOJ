@@ -149,6 +149,7 @@ QUERIES = {
     "problems": lambda c: problems.listing(c.db),
     "problem": lambda c, code: problems.read(code, c.db),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
+    "problemTests": lambda c, code: archive.inside(c.db, c.member, code),
     "templates": lambda c: templates.listing(c.db, c.member),
     "profileSubmissions": history,
     "mySubmissions": lambda c, code, before=None: problems.mine(code, c.db, c.member, c.response, cursor(before)),
