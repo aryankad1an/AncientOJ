@@ -33,6 +33,7 @@ export { When } from "./When";
 export { Popover } from "./Popover";
 export { Loading } from "./Loading";
 export { BuildingSite } from "./BuildingSite";
+export { LiveHistogram } from "./LiveHistogram";
 export { Going } from "./Going";
 export { MemberPicker } from "./MemberPicker";
 export { TextButton } from "./TextButton";

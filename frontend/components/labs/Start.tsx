@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Art, TextLink } from "../ui";
+import { LiveHistogram, TextLink } from "../ui";
 import { SignInFirst } from "../SignInFirst";
 
 /** The same introduction before sign-in and on an empty shelf. */
@@ -19,9 +19,7 @@ export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: s
           <SignInFirst next={next}>Sign in to create a project or open a shared draft.</SignInFirst>
         )}
       </div>
-      <div aria-hidden="true">
-        <Art name="histogram" caption="Largest rectangle in a histogram" />
-      </div>
+      <LiveHistogram />
     </main>
   );
 }
