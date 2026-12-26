@@ -243,6 +243,8 @@ function send(id: string, keepalive = false): Promise<void> {
 /** An edit: shown at once, sent once typing pauses. */
 export function patchProject(id: string, patch: Patch) {
   const o = entry(id);
+  // an operator's look at somebody else's: nothing offers this, and nothing should slip through
+  if (o.project?.role === "viewer") return;
   if (o.timer) clearTimeout(o.timer);
   const timer = setTimeout(() => void send(id).catch(() => {}), SAVE_AFTER);
   put(id, {

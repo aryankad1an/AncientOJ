@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AddRow, BarButton, SectionBar, Segmented, TextButton, TextLink } from "../../ui";
+import { AddRow, BarButton, SectionBar, Segmented, TextButton, TextLink, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
@@ -18,6 +18,7 @@ type Filter = (typeof FILTERS)[number];
  */
 export function TestsTab({ project, target }: { project: Project; target?: { id: string } | null }) {
   const { tests, solution } = project;
+  const locked = useReadOnly();
   const room = Math.max(0, LABS.maxTests - tests.length);
   const hasSolution = !isStarter("solution", solution.code);
   const { build, tests: built, running, only, error } = useBuild(project.id);
@@ -95,7 +96,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setTests([...tests.slice(0, at), made, ...tests.slice(at)]);
   };
   const add = (origin: Origin) => insert(newTest({ origin, code: starterOf("generator", "cpp20") }));
-  const full = room === 0 && `a problem holds ${LABS.maxTests} tests at most`;
+  const full = locked || (room === 0 && `a problem holds ${LABS.maxTests} tests at most`);
 
   return (
     <>
@@ -129,7 +130,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
           {fit < 0 ? (
             "These tests are too long to be one, so add a small test."
           ) : (
-            <TextButton onClick={() => patchTest(tests[fit].id, { sample: true })}>show test {fit + 1} as one</TextButton>
+            <TextButton disabled={locked} onClick={() => patchTest(tests[fit].id, { sample: true })}>show test {fit + 1} as one</TextButton>
           )}
         </p>
       )}
@@ -204,7 +205,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
 
         {tests.length === 0 && (
           <p className="mono dim plain tst__empty">
-            Each test is an input and the output it should give. Your reference solution works the
+            {locked && "This project has no tests. "}Each test is an input and the output it should give. Your reference solution works the
             output out, so you only write the input, or a script that prints a large one.
           </p>
         )}

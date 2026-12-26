@@ -84,7 +84,7 @@ function Panel({ published, behind, own, onClose, onUnpublish }: {
       </p>
       {!withdrawn && (
         <p className={behind ? "acc" : undefined}>
-          {behind ? "Your latest edits are not public yet." : "The public page is up to date."}
+          {behind ? "The latest edits are not public yet." : "The public page is up to date."}
         </p>
       )}
       <div className="cfm__acts">

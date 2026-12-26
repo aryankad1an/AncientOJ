@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { findMatches, matchNear, type FindOptions, type Match } from "@/lib/editor";
 import { write } from "@/lib/textarea";
+import { useReadOnly } from "./ReadOnly";
 import { tip } from "./Tip";
 
 const NO_OPTIONS: FindOptions = { caseSensitive: false, wholeWord: false, regex: false };
@@ -218,6 +219,7 @@ export function FindBar({
         ? "no matches"
         : `${index + 1} / ${count}`;
 
+  const locked = useReadOnly();
   /** why there is nothing to go to or replace */
   const none = count === 0 && (!query ? "type what to find first" : error ? "the expression is not valid" : "nothing matches");
 
@@ -310,10 +312,10 @@ export function FindBar({
           />
           <span className="find__tally" />
           <div className="seg">
-            <button type="button" onClick={onReplaceOne} disabled={Boolean(none)} {...tip(none)}>
+            <button type="button" onClick={onReplaceOne} disabled={Boolean(locked || none)} {...tip(locked || none)}>
               replace
             </button>
-            <button type="button" onClick={onReplaceAll} disabled={Boolean(none)} {...tip(none)}>
+            <button type="button" onClick={onReplaceAll} disabled={Boolean(locked || none)} {...tip(locked || none)}>
               all
             </button>
           </div>

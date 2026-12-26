@@ -1,0 +1,190 @@
+"""A problem that came with the site, in the shape of the Labs project it never
+had, so that an operator looks it over in the same view as any other. It goes by
+its code where a project goes by its id. What a project would keep and this
+problem does not, its solution and its test scripts, is said to be missing."""
+
+import re
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.errors import Forbidden, NotFound
+from app.models.tables import Problem, ProblemFile, ProblemTest, User
+from app.services import problems
+
+# no project's id has a capital or a dash in it
+CODE = re.compile(r"AOJ-P\d{1,9}")
+FILE = re.compile(r"/?projects/(AOJ-P\d{1,9})/build/(\w[\w-]*)/(input|answer)")
+# as much of a test's file as Labs shows; the whole of it is a download
+START = 1024
+MADE = "# The site's own generator made this test: backend/app/services/testgen.py."
+LONG = "# This test was added by hand, and is too long to be set out here."
+UNSOLVED = "none is kept: this problem came with the site, not from Labs"
+
+NAME = re.compile(r"[A-Za-z]\w*(\[\w+\])*")
+RANGE = re.compile(r"(\S+) ≤ (.+?) ≤ (\S+)")
+NUMBER = re.compile(r"(-?)(?:(\d+)|(?:(\d+)[·×*])?10\^(\d+))")
+
+
+def _find(db: Session, me: User, code: str) -> Problem:
+    if not me.operator:
+        raise Forbidden("only an operator can look over a problem")
+    return problems.find(db, code)
+
+
+# ---------------------------------------------------------------- the statement
+
+
+def _span(s: dict) -> str:
+    text = s["t"]
+    if s.get("x"):
+        return f"${text}$"
+    if s.get("c"):
+        return f"`` {text} ``" if "`" in text else f"`{text}`"
+    if s.get("i"):
+        text = f"*{text}*"
+    if s.get("b"):
+        text = f"**{text}**"
+    return f"[{text}]({s['a']})" if s.get("a") else text
+
+
+def _line(spans: list[dict]) -> str:
+    return "".join(map(_span, spans))
+
+
+def _block(b: dict) -> str:
+    match b["k"]:
+        case "p":
+            return _line(b["s"])
+        case "quote":
+            return "\n".join(f"> {row}" for row in _line(b["s"]).split("\n"))
+        case "h":
+            return f"{'#' * max(1, b.get('lvl', 3) - 1)} {b['t']}"
+        case "code":
+            return f"```\n{b['t']}\n```"
+        case "math":
+            return f"$$\n{b['t']}\n$$"
+        case "list":
+            return "\n".join(f"{f'{i}.' if b.get('n') else '-'} {_line(row)}" for i, row in enumerate(b["items"], 1))
+        case "table":
+            rows = [b.get("head", []), *b["rows"]]
+            lines = ["| " + " | ".join(map(_line, row)) + " |" for row in rows]
+            rule = {"l": ":--", "c": ":-:", "r": "--:"}
+            return "\n".join([lines[0], "| " + " | ".join(rule[a] for a in b["align"]) + " |", *lines[1:]])
+        case "img":
+            size = f" ={b.get('w') or ''}x{b.get('h') or ''}" if b.get("sized") else ""
+            caption = f' "{b["cap"]}"' if b.get("cap") else ""
+            return f"![{b.get('alt', '')}]({b['name']}{caption}{size})"
+    return ""
+
+
+def markdown(blocks: list[dict] | None) -> str:
+    """The blocks a page is made of, as the Markdown that makes them."""
+    return "\n\n".join(filter(None, map(_block, blocks or [])))
+
+
+# -------------------------------------------------------------- the constraints
+
+
+def _number(raw: str) -> str | None:
+    m = NUMBER.fullmatch(raw)
+    if not m:
+        return None
+    sign, plain, times, power = m.groups()
+    return sign + (plain or str(int(times or 1) * 10 ** int(power)))
+
+
+def constraints(lines: list[str]) -> tuple[list[dict], list[dict]]:
+    """The lines a page prints, as ranges where they are ranges, and as facts where they are not."""
+    bounds, facts = [], []
+    for line in lines:
+        m = RANGE.fullmatch(line.strip())
+        lo, hi = (_number(m[1]), _number(m[3])) if m else (None, None)
+        names = re.split(r",\s*", m[2]) if m else []
+        if lo is None or hi is None or not all(NAME.fullmatch(n) for n in names):
+            facts.append({"id": f"f{len(facts) + 1}", "text": line})
+            continue
+        bounds += [{"id": f"b{len(bounds) + i}", "name": n, "lo": lo, "hi": hi, "note": ""}
+                   for i, n in enumerate(names, 1)]
+    return bounds, facts
+
+
+# ------------------------------------------------------------------ the project
+
+
+def _tests(db: Session, p: Problem) -> list:
+    t = ProblemTest
+    return db.execute(
+        select(t.id, t.sample, t.name, t.note,
+               func.left(t.input, START).label("input"), func.octet_length(t.input).label("input_bytes"),
+               func.left(t.answer, START).label("answer"), func.octet_length(t.answer).label("answer_bytes"))
+        .where(t.problem_id == p.id).order_by(t.sample.desc(), t.position)
+    ).all()
+
+
+def _test(t) -> dict:
+    made = problems.MADE.fullmatch(t.name) is not None
+    typed = not made and max(t.input_bytes, t.answer_bytes) <= START
+    return {
+        "id": f"t{t.id}", "sample": t.sample, "note": t.note or "", "seed": "",
+        "origin": "manual" if typed else "script", "input": t.input if typed else "",
+        "answer": "custom" if typed else "solution", "expected": t.answer if typed else "",
+        "lang": "python3", "code": "" if typed else MADE if made else LONG,
+    }
+
+
+def project(db: Session, me: User, code: str) -> dict:
+    p = _find(db, me, code)
+    owner = db.scalar(select(User.handle).where(User.id == p.author_id))
+    bounds, facts = constraints(p.doc.get("constraints", []))
+    kind = p.checker.get("kind")
+    added = f"{p.added.isoformat()}T12:00:00+00:00"
+    files = db.execute(select(ProblemFile.name, ProblemFile.type, func.octet_length(ProblemFile.data))
+                       .where(ProblemFile.problem_id == p.id).order_by(ProblemFile.name))
+    blank = {"lang": "cpp20", "code": ""}
+    return {
+        "id": p.code, "name": p.title, "kind": "problem", "created": added, "updated": added,
+        "title": p.title, "owner": owner, "role": "viewer", "done": 6, "of": 7, "revision": 1,
+        "published": {"code": p.code, "approved": p.approved, "withdrawn": p.withdrawn, "edited": False},
+        "meta": {"title": p.title, "origin": _line(p.doc.get("origin", [])), "timeMs": p.time_ms,
+                 "memoryMb": p.memory_mb, "coauthors": problems._coauthors(db, [p.id]).get(p.id, [])},
+        "doc": {key: markdown(p.doc.get(key)) for key in ("statement", "input", "output", "notes")},
+        "files": [{"id": name, "name": name, "type": type_, "bytes": size, "w": 0, "h": 0,
+                   "added": p.added.isoformat(), "url": f"/api/problems/{p.code}/files/{name}"}
+                  for name, type_, size in files],
+        "bounds": bounds, "facts": facts, "sums": [], "format": [],
+        "validator": {**blank, "on": False}, "solution": blank,
+        "tests": [_test(t) for t in _tests(db, p)],
+        "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
+                    "eps": str(p.checker.get("eps", "1e-6")), "reads": "answer"},
+    }
+
+
+def build(db: Session, me: User, code: str) -> dict:
+    """The stored tests as a build would have left them. Their answers are the right ones by definition,
+    so each stands as accepted, with no time: nothing was run."""
+    rows = _tests(db, _find(db, me, code))
+    return {
+        "state": "done", "step": "judge", "done": len(rows), "of": len(rows), "message": None,
+        "tests": [{
+            "id": f"t{t.id}", "stale": False, "input": t.input, "inputBytes": t.input_bytes,
+            "answer": t.answer, "answerBytes": t.answer_bytes, "output": None, "outputBytes": 0,
+            "valid": True, "fault": None, "verdict": "AC", "message": None, "ms": 0, "memoryKb": 0,
+        } for t in rows],
+    }
+
+
+def readiness(db: Session, me: User, code: str) -> dict:
+    _find(db, me, code)
+    return {"ready": False, "issues": [{"section": "solution", "where": "Solution", "text": UNSOLVED}]}
+
+
+def test_file(db: Session, me: User, code: str, test: str, part: str) -> tuple[str, str]:
+    """The whole input or answer of a test, and a name to save it as."""
+    p = _find(db, me, code)
+    column = ProblemTest.input if part == "input" else ProblemTest.answer
+    text = db.scalar(select(column).where(ProblemTest.problem_id == p.id, ProblemTest.id == int(test[1:]))) \
+        if re.fullmatch(r"t\d{1,9}", test) else None
+    if text is None:
+        raise NotFound("the problem has no such test")
+    return f"{p.code}-{test}-{part}.txt", text

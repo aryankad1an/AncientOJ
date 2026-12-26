@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type DragEvent, type KeyboardEvent } from "react";
+import { useReadOnly } from "./ReadOnly";
+import { tip } from "./Tip";
 
 /**
  * Putting a list in the order you want it.
@@ -75,8 +77,9 @@ export function useReorder(count: number, onMove: (from: number, to: number) => 
 
 /** The handle itself: a grab area that is also a button. */
 export function Grip(props: React.ComponentProps<"button">) {
+  const locked = useReadOnly();
   return (
-    <button type="button" className="grip" {...props}>
+    <button type="button" className="grip" {...props} {...tip(locked)} draggable={!locked} disabled={!!locked}>
       <span aria-hidden>⣿</span>
     </button>
   );

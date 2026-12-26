@@ -15,10 +15,8 @@ type Query {
   chats(before: ID): [Chat!]!
   problems: [ProblemSummary!]!
   problem(code: String!): Problem!
-  """The Labs project behind a problem, for an operator, who may read it but not change it."""
-  problemProject(code: String!): ID
-  """Every test a problem is judged on, hidden ones too, for an operator."""
-  problemTests(code: String!): [StoredTest!]!
+  """What an operator opens to look a problem over: its Labs project, or its own code where it came with the site."""
+  problemProject(code: String!): ID!
   templates: [Template!]!
   profileSubmissions(handle: String!, page: Int = 1): SubmissionPages!
   mySubmissions(code: String!, before: ID): SubmissionPage!
@@ -132,8 +130,6 @@ type Problem {
   constraints: [String!]!, samples: [Sample!]!, notes: [JSON!]
 }
 type Sample { id: ID!, input: String!, output: String!, note: String }
-"""A test's files as their starts, and how many bytes the whole of each has."""
-type StoredTest { n: Int!, sample: Boolean!, note: String, input: String!, inputBytes: Int!, answer: String!, answerBytes: Int! }
 type Limits { timeMs: Int!, memoryMb: Int! }
 input TemplateInput { name: String!, language: String!, source: String! }
 type Template { id: ID!, name: String!, language: String!, source: String!, made: String! }

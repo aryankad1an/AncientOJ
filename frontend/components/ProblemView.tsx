@@ -154,16 +154,15 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
   );
 }
 
-/** An operator's way into any problem: the Labs project it came from, or, where it has none, its tests and checker. */
+/** An operator's way into any problem: the project behind it, to look at. */
 function ProjectLink({ code }: { code: string }) {
   const operator = !!useMe()?.operator;
-  const { data, isSuccess } = useQuery({
+  const { data } = useQuery({
     queryKey: ["problem-project", code],
     queryFn: () => graph("problemProject", { code }),
     enabled: operator,
   });
-  if (!operator || !isSuccess) return null;
-  return <BarLink href={data ? `/labs?project=${data}` : `/labs?problem=${code}`}>project</BarLink>;
+  return operator && data ? <BarLink href={`/labs?project=${data}`}>project</BarLink> : null;
 }
 
 /** An operator's word on a problem: whether the problemset vouches for it. Nobody else sees it. */

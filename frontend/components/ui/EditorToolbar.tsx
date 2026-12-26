@@ -6,6 +6,7 @@ import { ToolIcon } from "./EditorIcons";
 import { PICTURE, TOOL_GROUPS, type Tool, type ToolDef } from "@/lib/mdedit";
 import { helpHref } from "@/lib/help";
 import { Keys, useModKey } from "./Keys";
+import { useReadOnly } from "./ReadOnly";
 
 /** The tools, with the picture among the inserts where there is somewhere to keep one. */
 const PLAIN: ToolDef[][] = TOOL_GROUPS;
@@ -37,6 +38,7 @@ export function EditorToolbar({
   const [cur, setCur] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const mod = useModKey();
+  const locked = useReadOnly();
 
   const rove = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -69,14 +71,14 @@ export function EditorToolbar({
                   // the caret stays in the text; a click that took focus would lose the selection
                   onMouseDown={(e) => e.preventDefault()}
                   onFocus={() => setCur(i)}
-                  disabled={t.tool === "picture" && adding}
+                  disabled={!!locked || (t.tool === "picture" && adding)}
                   onClick={() => (t.tool === "picture" ? onPicture?.() : onTool(t.tool))}
                 >
                   <ToolIcon tool={t.tool} />
                   {/* what the tool is, on hover or keyboard focus; the button's label already says it aloud */}
                   <span className="mde__tip" aria-hidden>
                     <span className="mde__tip-name">
-                      {t.tool === "picture" && adding ? "wait for the picture being added" : t.label}
+                      {locked || (t.tool === "picture" && adding) ? locked || "wait for the picture being added" : t.label}
                       {t.key && <Keys keys={["mod", t.key]} />}
                     </span>
                     <code className="mde__tip-md">{t.writes}</code>

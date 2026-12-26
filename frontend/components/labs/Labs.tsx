@@ -1,8 +1,6 @@
 "use client";
 
-import { ProblemReading } from "./ProblemReading";
 import { ProjectList } from "./ProjectList";
-import { ProjectReading } from "./ProjectReading";
 import { ProjectView } from "./ProjectView";
 import { Start } from "./Start";
 import { useSearchParams } from "next/navigation";
@@ -23,8 +21,6 @@ export function Labs() {
 
   if (me === undefined) return <Loading label="Loading Labs" />;
   if (me === null) return <Start next={params.size ? `/labs?${params}` : "/labs"} />;
-  const problem = get("problem");
-  if (!id && problem && me.operator) return <ProblemReading key={problem} code={problem} />;
   return id ? <OpenProject key={me.username + ":" + id} id={id} /> : <ProjectList key={me.username} />;
 }
 
@@ -33,7 +29,7 @@ function OpenProject({ id }: { id: string }) {
   const { project, state, reason, reload } = useProject(id);
   const back = <BarButton onClick={() => set({ project: null, tab: null, view: null })}>back to projects</BarButton>;
 
-  if (project) return project.role === "viewer" ? <ProjectReading project={project} /> : <ProjectView project={project} />;
+  if (project) return <ProjectView project={project} />;
   if (state === "loading") return <Loading label="Opening the project" />;
   if (reason === "No project with that id.") return <FeedEmpty action={back}>{reason}</FeedEmpty>;
   return (

@@ -263,10 +263,10 @@ An operator may read any project that became a problem, and change nothing:
 the reads marked `operator` answer with `role: "viewer"`, and every other call
 is a 404, as it is for a stranger. A project never published is its writers'
 alone. `problemProject(code)` gives an operator the project behind a problem,
-which the problem page links to; `ProjectReading` shows it. A problem that came
-with the site has none: `/labs?problem={code}` shows an operator its tests and
-checker instead (`ProblemReading`, `problemTests`, and `GET
-/problems/{code}/tests/{n}/{input|answer}` for a whole file).
+which the problem page links to. It opens in `ProjectView` like any other, inside
+`ReadOnly`, which every field and every control that edits minds. A problem that
+came with the site has no project: `services/seeded.py` answers for one under its
+code, in the same shape, with the solution said to be missing.
 
 ### Publishing (`app/services/publishing.py`)
 `publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:

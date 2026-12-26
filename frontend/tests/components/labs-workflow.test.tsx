@@ -12,8 +12,7 @@ import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
-import { graphFetch } from "../graph";
-import { cached, profile, reader } from "../things";
+import { profile, reader } from "../things";
 
 function draft(): Stored {
   return {
@@ -263,77 +262,60 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   expect(screen.queryByRole("button", { name: "unpublish" })).toBeNull();
 });
 
-it("shows an operator all of somebody's project, with nothing that changes it", async () => {
+it("opens somebody's project to an operator in the same view, where nothing typed or pressed changes it", async () => {
   const user = userEvent.setup();
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const tests = [
-    newTest({ id: "a", sample: true, input: "3", note: "Three is three." }),
+    newTest({ id: "a", sample: true, input: "3", note: "Three is three.", answer: "custom", expected: "3" }),
     newTest({ id: "b", origin: "script", code: "print(rnd.next(9))", lang: "python3", seed: "7" }),
   ];
-  vi.spyOn(labs, "read").mockResolvedValue({
+  const project: Stored = {
     ...draft(), role: "viewer", tests, solution: { lang: "python3", code: "print(input())" },
+    doc: { statement: "Print **it**.", input: "One number.", output: "It.", notes: "" },
+    facts: [{ id: "f", text: "it is odd" }], sums: [{ id: "s", over: "n", limit: "9" }],
+    files: [{ id: "p", name: "a.png", type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "/a" }],
+    checker: { ...draft().checker, mode: "custom", code: "def check(inp, ans): return True" },
     published: { code: "AOJ-P003", approved: false, withdrawn: false, edited: true },
-  });
+  };
+  vi.spyOn(labs, "read").mockResolvedValue(project);
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null,
     tests: [madeOf("a", "3"), { ...madeOf("b", "5"), input: "5", inputBytes: 1 }],
   });
-  const save = vi.spyOn(labs, "patch");
+  const writes = (["patch", "build", "publish", "unpublish", "upload", "dropFile", "duplicate", "remove"] as const)
+    .map((name) => vi.spyOn(labs, name).mockRejectedValue(new Error(name)));
   visit("/labs?project=h");
   reader(profile({ username: "opal", operator: true }));
   render(<Labs />);
-  expect(await screen.findByText("read only")).toBeVisible();
-  expect(screen.getByText(/has edits that are not public/)).toBeVisible();
-  const only = () => {
-    expect(screen.queryAllByRole("textbox")).toEqual([]);
-    expect(screen.queryByRole("button", { name: /publish|run|remove|delete|duplicate|add|edit/i })).toBeNull();
-  };
-  only();
-  await user.click(screen.getByRole("button", { name: "tests · 2" }));
-  const second = within(screen.getByRole("region", { name: "Test 2" }));
-  await waitFor(() => expect(second.getByRole("group", { name: "expected output" })).toHaveTextContent("5"));
-  expect(second.getByRole("group", { name: /script · .* · seed 7/ })).toHaveTextContent("print(rnd.next(9))");
-  expect(within(screen.getByRole("region", { name: "Test 1" })).getByText("Three is three.")).toBeVisible();
-  only();
-  await user.click(screen.getByRole("button", { name: "solution" }));
-  expect(screen.getByRole("group", { name: "solution" })).toHaveTextContent("print(input())");
-  only();
-  expect(save).not.toHaveBeenCalled();
-});
+  expect(await screen.findByText("Read only")).toBeVisible();
+  expect(screen.getByRole("link", { name: "← P003" })).toHaveAttribute("href", "/problemset/AOJ-P003");
+  expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
 
-it("shows an operator the tests of a problem that came with the site, and a member their projects", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  const page = {
-    code: "AOJ-P002", title: "Three Piles", author: "ann", coauthors: [], difficulty: "easy", tags: [], org: null, added: "2026-01-01",
-    solved: 0, acceptance: 0, limits: { timeMs: 1000, memoryMb: 256 }, checker: { kind: "tokens" }, origin: [], statement: [],
-    input: [], output: [], constraints: [], samples: [], notes: null,
-  };
-  const tests = [
-    { n: 1, sample: true, note: null, input: "1", inputBytes: 1, answer: "2", answerBytes: 1 },
-    { n: 2, sample: false, note: null, input: "7 7", inputBytes: 90_000, answer: "9", answerBytes: 1 },
-  ];
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", graphFetch(({ operationName }) => {
-    asked.push(operationName);
-    return Response.json(operationName === "problemTests" ? tests : operationName === "problem" ? page : []);
-  }));
-  visit("/labs?problem=AOJ-P002&tab=tests");
-  reader(profile({ username: "opal", operator: true }));
-  const seen = render(<Labs />, { wrapper: cached() });
-  const hidden = within(await screen.findByRole("region", { name: "Test 2" }));
-  expect(hidden.getByText("hidden")).toBeVisible();
-  expect(hidden.getByRole("link", { name: "download input" })).toHaveAttribute("href", "/api/problems/AOJ-P002/tests/2/input");
-  expect(screen.queryAllByRole("textbox")).toEqual([]);
-  seen.unmount();
-
-  asked.length = 0;
-  // an empty shelf has a drawing that moves, unless it is asked not to
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
-  reader(profile({ operator: false }));
-  render(<Labs />, { wrapper: cached() });
-  expect(await screen.findByRole("heading", { name: "Set a problem" })).toBeVisible();
-  expect(asked).not.toContain("problemTests");
-});
+  for (const section of ["Overview", "Statement", "Constraints", "Solution", "Tests", "Checker", "Files"]) {
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${section}, `) }));
+    const panel = document.querySelector<HTMLElement>(".tabs__panel")!;
+    expect(panel).toHaveAccessibleName(section);
+    for (const box of within(panel).queryAllByRole<HTMLInputElement>("textbox")) {
+      const was = box.value;
+      await user.click(box);
+      await user.keyboard("x{Tab}{Backspace}");
+      expect(box.value).toBe(was);
+      // an example of what to type would pass for what is there
+      expect(box.placeholder).toBe("");
+    }
+    // whatever is not greyed out is only a way to look
+    const live = within(panel).queryAllByRole<HTMLButtonElement>("button").filter((b) => !b.disabled && !b.closest(".lab-foot"));
+    for (const b of live) if (b.isConnected) await user.click(b);
+    for (const b of within(panel).queryAllByRole("button", { name: /^(add|remove|run|delete|duplicate|upload|reset|random)/i })) {
+      expect(b).toBeDisabled();
+      expect(b).toHaveAttribute("data-tip", expect.stringMatching(/^read only/));
+    }
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${section}, `) }));
+  }
+  // long enough for an edit to have been saved, had one been made
+  await new Promise((r) => setTimeout(r, 500));
+  writes.forEach((w) => expect(w).not.toHaveBeenCalled());
+}, 20_000);
 
 it("folds the section list and leaves it folded for the next visit", async () => {
   const first = render(<ProjectView project={draft()} />);

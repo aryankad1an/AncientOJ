@@ -87,12 +87,14 @@ export function ChecksTab({
                 <p>
                   {current
                     ? "The public page is up to date."
+                    : project.role === "viewer"
+                      ? "Its writers have edits that are not public yet."
                     : !live
                       ? "The problem is public at once, marked unreviewed until an operator approves it."
                       : published.approved
                         ? "Your edits replace the public version at once, and the problem goes back to awaiting review."
                         : "Your edits replace the public version at once."}
-                  {left > 0 && " Tests that have changed are run first."}
+                  {left > 0 && project.role !== "viewer" && " Tests that have changed are run first."}
                 </p>
                 <DefList
                   termWidth={96}
@@ -131,7 +133,7 @@ export function ChecksTab({
                             {firstLine(i.text)}
                           </span>
                           <span className="mono plain chk__fix" aria-hidden>
-                            fix →
+                            {project.role === "viewer" ? "open →" : "fix →"}
                           </span>
                         </button>
                       ))}

@@ -13,6 +13,7 @@ import {
   type MouseEvent,
 } from "react";
 import { PictureSize } from "./PictureSize";
+import { useReadOnly } from "./ReadOnly";
 import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
 import { useFilePicker } from "./FilePicker";
@@ -148,6 +149,7 @@ export function MarkdownEditor({
   const [adding, setAdding] = useState(false);
   const [refused, setRefused] = useState("");
   const [hot, setHot] = useState(false);
+  const locked = useReadOnly();
   const live = useRef<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const want = useRef<Want | null>(start[1] === null ? null : { at: start[0][start[1]].length });
@@ -564,6 +566,19 @@ export function MarkdownEditor({
   const picture = active !== null && resolve ? pictureIn(blocks[active] ?? "") : null;
   const file = picture && resolve?.(picture.name);
   const empty = blocks.every((b) => b.trim() === "");
+
+  // the page it makes, in the editor's own box, with nowhere for a caret to go
+  if (locked)
+    return (
+      <div className="mde" data-variant={variant}>
+        <EditorToolbar label={label} onTool={() => {}} onPicture={pictures && (() => {})} />
+        <div className="mde__doc" role="group" aria-label={label} data-locked>
+          {empty ? <p className="mde__ph">Nothing is written here.</p> : blocks.map((src, i) => src.trim() !== "" && (
+            <div key={i} className="mde__blk" data-kind={kindOf(src)}><View src={src} resolve={resolve} /></div>
+          ))}
+        </div>
+      </div>
+    );
 
   return (
     <div className="mde" data-variant={variant} ref={root} onBlur={blurred}>

@@ -56,6 +56,7 @@ export { CodePane } from "./CodePane";
 export { DataPane } from "./DataPane";
 export { IconButton } from "./IconButton";
 export { Tips, tip, type Why } from "./Tip";
+export { ReadOnly, useReadOnly } from "./ReadOnly";
 export { VerdictMark } from "./Verdict";
 export { SplitPane } from "./SplitPane";
 export { Resizer, clampPct } from "./Resizer";

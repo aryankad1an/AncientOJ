@@ -2,7 +2,7 @@
 
 import { CodeField } from "../CodeField";
 import { BuildNote } from "../BuildNote";
-import { BarButton, Block, SectionBar } from "../../ui";
+import { BarButton, Block, SectionBar, useReadOnly } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
 import { cannotRun, patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
@@ -18,6 +18,7 @@ export function SolutionTab({ project }: { project: Project }) {
   const set = (patch: Partial<Project["solution"]>) =>
     patchProject(project.id, { solution: { ...solution, ...patch } });
   const { running } = useBuild(project.id);
+  const locked = useReadOnly();
   const written = !isStarter("solution", solution.code);
 
   return (
@@ -28,7 +29,7 @@ export function SolutionTab({ project }: { project: Project }) {
           <BarButton
             on
             onClick={() => void startBuild(project.id)}
-            disabled={!written ? "write the solution first" : cannotRun(project, running)}
+            disabled={locked ? cannotRun(project, running) : !written ? "write the solution first" : cannotRun(project, running)}
             title="runs the solution on every test"
           >
             {running ? "running…" : "run all tests"}
@@ -36,17 +37,19 @@ export function SolutionTab({ project }: { project: Project }) {
         }
         meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
       />
-      <BuildNote id={project.id} tally />
+      {(written || !locked) && <BuildNote id={project.id} tally />}
       <Block>
         <CodeField
           label="Reference solution"
           hint={
-            project.tests.length === 0
+            locked && !written
+              ? "No solution is kept with this problem."
+              : project.tests.length === 0
               ? "Add a test in Tests to run your solution."
               : "Your solution generates expected answers unless a test supplies its own."
           }
           onRun={() => {
-            if (written && project.tests.length && !running) void startBuild(project.id);
+            if (written && !cannotRun(project, running)) void startBuild(project.id);
           }}
           kind="solution"
           slot={`${project.id}:solution`}

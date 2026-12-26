@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import Db, Member
 from app.models.schemas import FullProblemOut
-from app.services import labs, publishing
+from app.services import labs, publishing, seeded
 
 router = APIRouter(tags=["labs"])
 
@@ -26,7 +26,14 @@ def unpublish(project_id: str, db: Db, me: Member) -> None:
 
 
 @router.api_route("/labs/{path:path}", methods=["GET", "POST", "PATCH", "PUT", "DELETE"])
-async def gateway(path: str, request: Request, me: Member) -> Response:
+async def gateway(path: str, request: Request, db: Db, me: Member) -> Response:
+    if request.method == "GET" and (of := seeded.FILE.fullmatch(path)):
+        name, text = await run_in_threadpool(seeded.test_file, db, me, *of.groups())
+        return Response(text, media_type="text/plain; charset=utf-8", headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Content-Type-Options": "nosniff",
+        })
     body = await request.body()
     # labs is asked as the judge is, without holding up every other request
     status, content, headers = await run_in_threadpool(

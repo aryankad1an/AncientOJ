@@ -79,6 +79,7 @@ export function Segmented<T extends string>({
   onChange,
   href,
   label = (o) => o,
+  disabled,
 }: {
   options: readonly T[];
   value: T;
@@ -86,6 +87,8 @@ export function Segmented<T extends string>({
   href?: (v: T) => string;
   /** what a choice says, when it says more than its name */
   label?: (v: T) => ReactNode;
+  /** why the choice cannot be changed; the one that stands is still marked */
+  disabled?: Why;
 }) {
   // a link's page takes a moment to come; the fill moves to it at once, as a button's does
   const [picked, setPicked] = useState<T | null>(null);
@@ -112,7 +115,8 @@ export function Segmented<T extends string>({
             {label(o)}
           </Link>
         ) : (
-          <button key={o} type="button" data-on={value === o} aria-pressed={value === o} onClick={() => onChange?.(o)}>
+          <button key={o} type="button" data-on={value === o} aria-pressed={value === o} onClick={() => onChange?.(o)}
+            disabled={Boolean(disabled)} {...tip(disabled)}>
             {label(o)}
           </button>
         ),

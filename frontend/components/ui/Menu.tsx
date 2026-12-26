@@ -3,6 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BarButton } from "./BarButton";
 import { Popover } from "./Popover";
+import type { Why } from "./Tip";
 
 export type MenuOption = {
   value: string;
@@ -33,6 +34,8 @@ export type MenuProps = {
   width?: number;
   /** stored values, not words: the mono label style would uppercase `a[i]` into something the project does not hold */
   verbatim?: boolean;
+  /** why the choice cannot be changed */
+  disabled?: Why;
 };
 
 export function Menu({
@@ -45,6 +48,7 @@ export function Menu({
   searchLabel = "search",
   width = 240,
   verbatim = false,
+  disabled,
 }: MenuProps) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -118,6 +122,7 @@ export function Menu({
         <BarButton
           on={value !== ""}
           expanded={open}
+          disabled={disabled}
           onClick={() => {
             // opening clears the filter, so the highlight is found in the full
             // list — `shown` still reflects the previous query at this point

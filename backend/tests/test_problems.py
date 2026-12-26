@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.models.tables import ProblemTest, Submission, User
-from app.services import judging, problems, submissions, testgen
+from app.services import judging, problems, seeded, submissions, testgen
 
 PEOPLE = {
     "items": [
@@ -345,23 +345,51 @@ def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(see
     assert [anon.get(f"/submissions/{sid}/cases/{n}").json()["input"] for n in (3, 4)] == ["last", "hidden"]
 
 
-def test_an_operator_sees_every_test_of_a_problem_and_nobody_else_does(seed, ann, bob, anon, db, gql):
-    big = "7 " * problems.TEST_START
+def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(seed, ann, bob, anon, db, gql):
+    big = "7 " * seeded.START
     problem = problems.find(db, "p001")
-    db.add(ProblemTest(problem_id=problem.id, position=3, name="x", input=big, answer="é", note=None))
+    problem.doc = {**problem.doc, "constraints": ["1 ≤ n ≤ 2·10^5", "0 ≤ a, b ≤ 10^9", "a is a permutation"]}
+    db.add(ProblemTest(problem_id=problem.id, position=3, name="g1-01", input=big, answer="é", note=None))
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
-    gql(ann, "problemTests", code="p001", error=403)
-    gql(anon, "problemTests", code="p001", error=401)
-    path = "/problems/p001/tests/3/input"
-    assert [c.get(path).status_code for c in (anon, ann)] == [401, 403]
+    code = gql(bob, "problemProject", code="p001")
+    assert code == "AOJ-P001"
+    for ask in ("project", "projectBuild", "projectReadiness"):
+        gql(ann, ask, id=code, error=403)
+        gql(anon, ask, id=code, error=401)
 
-    got = gql(bob, "problemTests", code="p001")
-    assert [(t["n"], t["sample"]) for t in got] == [(1, True), (2, True), (3, False)]
-    assert (got[2]["input"], got[2]["inputBytes"], got[2]["answerBytes"]) == (big[:problems.TEST_START], len(big), 2)
-    whole = bob.get(path)
-    assert whole.text == big and 'filename="AOJ-P001-test-3-input.txt"' in whole.headers["content-disposition"]
-    assert bob.get("/problems/p001/tests/4/input").status_code == 404
+    got = gql(bob, "project", id=code)
+    assert (got["role"], got["published"]["code"], got["solution"]["code"]) == ("viewer", code, "")
+    assert [(b["name"], b["lo"], b["hi"]) for b in got["bounds"]] == [
+        ("n", "1", "200000"), ("a", "0", "1000000000"), ("b", "0", "1000000000")]
+    assert [f["text"] for f in got["facts"]] == ["a is a permutation"]
+    # a sample is typed out; a made test says who made it, and is as long as it is only in the build
+    first, _, made = got["tests"]
+    assert (first["origin"], first["input"], first["expected"], first["sample"]) == ("manual", "1 2", "3", True)
+    assert (made["origin"], made["code"], made["sample"]) == ("script", seeded.MADE, False)
+    built = gql(bob, "projectBuild", id=code)["tests"][2]
+    assert (built["input"], built["inputBytes"], built["answerBytes"]) == (big[:seeded.START], len(big), 2)
+    assert [i["section"] for i in gql(bob, "projectReadiness", id=code)["issues"]] == ["solution"]
+
+    path = f"/labs/projects/{code}/build/{made['id']}/input"
+    assert [c.get(path).status_code for c in (anon, ann)] == [401, 403]
+    assert bob.get(path).text == big
+    assert bob.get(f"/labs/projects/{code}/build/t0/input").status_code == 404
+
+
+def test_a_statement_goes_back_to_the_markdown_that_made_it():
+    x = {"t": "n", "x": True}
+    assert seeded.markdown([
+        {"k": "p", "s": [{"t": "Given "}, x, {"t": ", "}, {"t": "all", "b": True}, {"t": " of "}, {"t": "it", "c": True}]},
+        {"k": "h", "t": "Then", "lvl": 3},
+        {"k": "list", "items": [[{"t": "one"}], [{"t": "two", "a": "/x"}]], "n": True},
+        {"k": "table", "align": ["l", "r"], "head": [[x], [{"t": "t"}]], "rows": [[[{"t": "1"}], [{"t": "2"}]]]},
+        {"k": "math", "t": "a+b"}, {"k": "code", "t": "x;"},
+        {"k": "img", "name": "a.png", "alt": "a", "cap": "c", "w": 30, "h": 20, "sized": True},
+    ]) == (
+        "Given $n$, **all** of `it`\n\n## Then\n\n1. one\n2. [two](/x)\n\n| $n$ | t |\n| :-- | --: |\n| 1 | 2 |"
+        "\n\n$$\na+b\n$$\n\n```\nx;\n```\n\n![a](a.png \"c\" =30x20)"
+    )
 
 
 def test_a_case_shows_and_downloads_its_test_only_while_the_problem_still_has_it(seed, ann, anon, db, fake, gql):

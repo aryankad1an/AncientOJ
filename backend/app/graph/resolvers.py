@@ -17,7 +17,7 @@ from app.api import auth, comments, deps, inbox, posts, problems, profiles, temp
 from app.core.errors import Refusal, Unavailable, Unprocessable
 from app.models import schemas as s
 from app.models.tables import User
-from app.services import blog, labs, publishing
+from app.services import blog, labs, publishing, seeded
 from app.services import problems as archive
 
 
@@ -113,6 +113,8 @@ def project(c, method, id=None, suffix="", body=None, *, query=""):
 
 
 def project_build(c, id, *, info):
+    if seeded.CODE.fullmatch(id):
+        return seeded.build(c.db, c.member, id)
     # Resolve aliases, fragments and @skip/@include before deciding whether Labs needs test files.
     selected = collect_sub_fields(
         info.schema, info.fragments, info.variable_values, get_named_type(info.return_type), info.field_nodes
@@ -149,7 +151,6 @@ QUERIES = {
     "problems": lambda c: problems.listing(c.db),
     "problem": lambda c, code: problems.read(code, c.db),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
-    "problemTests": lambda c, code: archive.inside(c.db, c.member, code),
     "templates": lambda c: templates.listing(c.db, c.member),
     "profileSubmissions": history,
     "mySubmissions": lambda c, code, before=None: problems.mine(code, c.db, c.member, c.response, cursor(before)),
@@ -161,9 +162,13 @@ QUERIES = {
     "submissionSource": lambda c, id: problems.source(positive(id), c.db),
     "submissionCase": case,
     "projects": lambda c: project(c, "GET"),
-    "project": lambda c, id: project(c, "GET", id),
+    "project": lambda c, id: (
+        seeded.project(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id)
+    ),
     "projectBuild": project_build,
-    "projectReadiness": lambda c, id: project(c, "GET", id, "/readiness"),
+    "projectReadiness": lambda c, id: (
+        seeded.readiness(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id, "/readiness")
+    ),
 }
 
 MUTATIONS = {

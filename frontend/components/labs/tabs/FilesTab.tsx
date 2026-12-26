@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarButton, ConfirmButton, SectionBar, TextButton, toast, useFilePicker } from "../../ui";
+import { BarButton, ConfirmButton, SectionBar, TextButton, toast, useFilePicker, useReadOnly } from "../../ui";
 import {
   attachPictures,
   detachFile,
@@ -17,6 +17,7 @@ import { FILES, type ProjectFile } from "@/lib/files";
 /** The pictures a project carries. A statement places one by name. */
 export function FilesTab({ project }: { project: Project }) {
   const { set } = useUrlState();
+  const locked = useReadOnly();
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [hot, setHot] = useState(false);
@@ -28,7 +29,7 @@ export function FilesTab({ project }: { project: Project }) {
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
-    if (!list || list.length === 0 || uploading) return;
+    if (!list || list.length === 0 || uploading || locked) return;
     setUploading(true);
     setError(null);
     const { saved, error: stopped } = await attachPictures(project, Array.from(list));
@@ -82,7 +83,7 @@ export function FilesTab({ project }: { project: Project }) {
         label="Files"
         meta={`${taken ? kb(taken) : "0 kB"} of ${kb(of)}`}
         actions={project.files.length > 0 &&
-          <BarButton on onClick={picker.open} disabled={uploading && "wait for the upload to finish"}>
+          <BarButton on onClick={picker.open} disabled={locked || (uploading && "wait for the upload to finish")}>
             {uploading ? "uploading…" : "add a picture"}
           </BarButton>
         }
@@ -99,7 +100,7 @@ export function FilesTab({ project }: { project: Project }) {
         data-hot={hot || undefined}
         onDragOver={(e) => {
           e.preventDefault();
-          setHot(true);
+          setHot(!locked);
         }}
         onDragLeave={(e) => {
           // over a picture in it is still over it
@@ -114,8 +115,8 @@ export function FilesTab({ project }: { project: Project }) {
 
         {project.files.length === 0 ? (
           <div className="fls__empty">
-            <p>Drop pictures here, then place them in the statement by name.</p>
-            <BarButton onClick={picker.open} disabled={uploading && "wait for the upload to finish"}>
+            <p>{locked ? "This project has no pictures." : "Drop pictures here, then place them in the statement by name."}</p>
+            <BarButton onClick={picker.open} disabled={locked || (uploading && "wait for the upload to finish")}>
               {uploading ? "uploading…" : "choose files"}
             </BarButton>
             <p className="mono dim plain">

@@ -9,6 +9,7 @@ import {
   SectionBar,
   SelectField,
   TextField,
+  useReadOnly,
   useReorder,
 } from "../../ui";
 import { Group } from "../Group";
@@ -31,6 +32,7 @@ import {
 /** The constraint builder, beside the lines it prints. Ranges are numbers, not notation. */
 export function ConstraintsTab({ project }: { project: Project }) {
   const { bounds, sums, facts } = project;
+  const locked = useReadOnly();
   const names = Array.from(boundMap(bounds).keys());
   const ranges = verifyBounds(bounds);
   const sumIssues = verifySums(sums, bounds);
@@ -201,6 +203,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
                       <SelectField
                         value={s.over}
                         options={names}
+                        disabled={locked}
                         onChange={(v) => editSum(s.id, { over: v })}
                         noneLabel="choose a quantity"
                         searchLabel="find a quantity"

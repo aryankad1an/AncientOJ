@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useReadOnly } from "./ReadOnly";
 import { tip } from "./Tip";
 
 /**
@@ -26,6 +27,7 @@ export function EditableText({
   /** the keyboard finished it, so the keyboard goes back to the name */
   const back = useRef(false);
   const editing = draft !== null;
+  const locked = useReadOnly();
 
   useEffect(() => {
     if (editing) field.current?.select();
@@ -41,6 +43,7 @@ export function EditableText({
     if (name && name !== value) onChange(name);
   };
 
+  if (locked) return <span className="edt"><span className="edt__name">{value}</span></span>;
   if (editing)
     return (
       <input

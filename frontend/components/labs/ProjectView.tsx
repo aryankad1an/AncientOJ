@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, Segmented, TextButton, toast } from "../ui";
+import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, TextButton, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState, UNCHANGED } from "./PublishState";
 import { Overview } from "./tabs/Overview";
@@ -48,8 +48,19 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   checker: CheckerTab,
 };
 
-/** One project, open. The section and the view live in the URL. */
+/**
+ * One project, open. The section and the view live in the URL. An operator
+ * looking over somebody else's has the same view, with every entry locked.
+ */
 export function ProjectView({ project }: { project: Stored }) {
+  return (
+    <ReadOnly why={project.role === "viewer" ? "read only: only its owner and co-authors can change it" : ""}>
+      <Open project={project} />
+    </ReadOnly>
+  );
+}
+
+function Open({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
   const save = useSaveState(project.id);
   const { tests: builds, running } = useBuild(project.id, project.revision);
@@ -65,6 +76,7 @@ export function ProjectView({ project }: { project: Stored }) {
     [id, tests],
   );
   const own = project.role === "owner";
+  const viewing = project.role === "viewer";
   const published = project.published;
   const live = !!published && !published.withdrawn;
   const behind = live && (published.edited || save !== "saved");
@@ -111,13 +123,15 @@ export function ProjectView({ project }: { project: Stored }) {
   return (
     <main className="lab-project">
       <PageBar
-        back={{ onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
+        back={viewing && published
+          ? { href: `/problemset/${published.code}`, label: published.code.replace("AOJ-", "") }
+          : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
             <Segmented
               options={VIEWS}
               value={view}
-              label={(v) => (v === "build" ? "edit" : "preview")}
+              label={(v) => (v === "build" ? (viewing ? "project" : "edit") : "preview")}
               onChange={(v) => {
                 if (view === v) return;
                 setPiece(undefined);
@@ -167,7 +181,9 @@ export function ProjectView({ project }: { project: Stored }) {
           role="status"
           data-error={typeof save === "object" || undefined}
         >
-          {save === "saved" ? (
+          {viewing ? (
+            "Read only"
+          ) : save === "saved" ? (
             "Saved"
           ) : save === "saving" ? (
             "Saving…"
@@ -187,7 +203,7 @@ export function ProjectView({ project }: { project: Stored }) {
         <div ref={panel} tabIndex={-1} className="lab-preview" role="region" aria-label="Problem preview">
           <ProblemStatement
             problem={toProblem(project, published?.code ?? PREVIEW_CODE, project.owner, builds)}
-            onEdit={(section, field) => pick(section, undefined, field)}
+            onEdit={viewing ? undefined : (section, field) => pick(section, undefined, field)}
           />
         </div>
       ) : (

@@ -13,6 +13,7 @@ import {
 import { flushSync } from "react-dom";
 import { CompletionMenu, useCompletion } from "./Completions";
 import { FindBar, useFind } from "./FindBar";
+import { useReadOnly } from "./ReadOnly";
 import type { Language } from "@/lib/content";
 import {
   bracketAt,
@@ -70,6 +71,7 @@ export function CodeEditor({
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const typed = useRef<string | null>(null);
+  const locked = useReadOnly();
   const scroll = useRef<HTMLDivElement>(null);
   const rule = useRef<HTMLSpanElement>(null);
 
@@ -361,10 +363,11 @@ export function CodeEditor({
     const text = lineText(v, s);
     e.clipboardData.setData("text/plain", text);
     lineClip.current = text;
-    if (cut) edit(el, deleteLines(v, s, t));
+    if (cut && !locked) edit(el, deleteLines(v, s, t));
   };
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (locked) return;
     const el = e.currentTarget;
     const { selectionStart: s, selectionEnd: t, value: v } = el;
     const text = e.clipboardData.getData("text/plain");
@@ -394,9 +397,8 @@ export function CodeEditor({
       return;
     }
 
-    if (lineCommand(e)) return;
-
-    if (completion.onKeyDown(e)) return;
+    // the rest type something, but for the keys that leave
+    if (!locked && (lineCommand(e) || completion.onKeyDown(e))) return;
 
     if (e.key === "Escape" && find.isOpen) {
       e.preventDefault();
@@ -408,7 +410,7 @@ export function CodeEditor({
       e.currentTarget.blur();
       return;
     }
-    handleEditingKey(e, e.currentTarget, language.indent);
+    if (!locked) handleEditingKey(e, e.currentTarget, language.indent);
   };
 
   // plain ASCII, the usual case, is one byte a character; only other text needs encoding
@@ -472,6 +474,7 @@ export function CodeEditor({
               <textarea
                 ref={ta}
                 className="ed__ta"
+                readOnly={!!locked}
                 value={value}
                 aria-label={ariaLabel}
                 aria-describedby={describedBy}

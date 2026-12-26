@@ -3800,6 +3800,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   transition: border-color 160ms var(--ease);
 }
 
+.mde__doc[data-locked] { cursor: auto; background: var(--paper-2); }
+.mde__tool:disabled { opacity: 0.4; background: none; color: var(--ink-50); cursor: default; }
+.grip:disabled { opacity: 0.4; cursor: default; }
+
 .mde__doc:focus-within {
   outline: none;
   border-color: var(--accent);
@@ -4053,6 +4057,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* exactly the control height, not at least it: a sans field's line box ran
    1.7px past a menu's, which is the stagger this rule exists to prevent */
 .frm__in:not(.frm__in--area) { height: var(--ctl); padding-block: 0; }
+/* what can be read but not typed in stands on the recessed ground */
+.lab-project .frm__in:read-only { background: var(--paper-2); }
 
 /*
  * A field with a button of its own: the button butts against its edge at the

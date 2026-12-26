@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
+import { useReadOnly } from "./ReadOnly";
 import { cx } from "@/lib/cx";
 import { useCopy } from "@/lib/clipboard";
 
@@ -85,6 +86,9 @@ type TextProps = {
   maxLength?: number;
 };
 
+/** An example of what to type would read as what was typed, where nobody can type. */
+const EMPTY = { placeholder: "" };
+
 export function TextField({
   value,
   onChange,
@@ -103,8 +107,10 @@ export function TextField({
   /** what Enter does in a field that is finished by it, like a rename */
   onEnter?: () => void;
 }) {
+  const locked = useReadOnly();
   return (
     <input
+      readOnly={!!locked}
       className={cx("frm__in", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
       autoCorrect="off"
@@ -114,6 +120,7 @@ export function TextField({
         if (onEnter && e.key === "Enter" && !e.nativeEvent.isComposing) onEnter();
       }}
       {...rest}
+      {...(locked && EMPTY)}
     />
   );
 }
@@ -164,8 +171,10 @@ export function TextArea({
   onChange,
   ...rest
 }: TextProps & { rows?: number }) {
+  const locked = useReadOnly();
   return (
     <textarea
+      readOnly={!!locked}
       className={cx("frm__in frm__in--area", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
       // underlined, never changed: autocorrect would make a lone "i" an "I"
@@ -174,6 +183,7 @@ export function TextArea({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       {...rest}
+      {...(locked && EMPTY)}
     />
   );
 }
@@ -216,9 +226,11 @@ export function NumberField({
   unit?: string;
   min?: number;
 }) {
+  const locked = useReadOnly();
   return (
     <span className="frm__num">
       <input
+        readOnly={!!locked}
         className="frm__in frm__in--mono"
         inputMode="numeric"
         value={Number.isFinite(value) ? String(value) : ""}

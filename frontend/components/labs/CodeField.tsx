@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { CodeEditor, ConfirmButton, SelectField, TextButton, useFileSource } from "../ui";
+import { CodeEditor, ConfirmButton, SelectField, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
 import { readStored, writeStored } from "@/lib/drafts";
@@ -48,6 +48,7 @@ export function CodeField({
 }) {
   const starter = starterOf(kind, lang, frame);
   const untouched = isStarter(kind, code);
+  const locked = useReadOnly();
 
   const write = (next: CodePatch) => {
     if (next.code !== undefined) writeStored(cacheKey(slot, next.lang ?? lang), next.code);
@@ -58,8 +59,8 @@ export function CodeField({
      function is still the starter it follows what the format says. Nothing
      written is ever rewritten, and an emptied field stays empty. */
   useEffect(() => {
-    if (frame && untouched && code.trim() !== "" && code !== starter) onChange({ code: starter });
-  }, [frame, untouched, code, starter, onChange]);
+    if (!locked && frame && untouched && code.trim() !== "" && code !== starter) onChange({ code: starter });
+  }, [locked, frame, untouched, code, starter, onChange]);
 
   /* each language keeps its own draft, so switching is not a decision about
      what to keep — what was written in C++ is still there on the way back */
@@ -80,7 +81,7 @@ export function CodeField({
         {lead}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
         <span className="fnc__acts">
-          <TextButton onClick={() => file.pick()}>upload file</TextButton>
+          <TextButton disabled={locked} onClick={() => file.pick()}>upload file</TextButton>
           <ConfirmButton
             quiet
             disabled={code === starter && "this is the starting point already"}
@@ -96,6 +97,7 @@ export function CodeField({
             options={LANG_IDS}
             labels={LANG_LABELS}
             allowNone={false}
+            disabled={locked}
             onChange={switchTo}
           />
           {actions}

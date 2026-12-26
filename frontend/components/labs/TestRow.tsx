@@ -18,6 +18,7 @@ import {
   VerdictMark,
   tip,
   useModKey,
+  useReadOnly,
   type Why,
 } from "../ui";
 import { CodeField } from "./CodeField";
@@ -95,8 +96,9 @@ export function TestRow({
   const stale = !!build?.stale;
   const tooLong = tooLongForSample(test, build);
   const crash = failureOf(test, build, failed);
-  const idle = locked ? "wait for the run under way to finish"
-    : empty && (scripted ? "write the script first" : "type the input first");
+  const readOnly = useReadOnly();
+  const idle = readOnly || (locked ? "wait for the run under way to finish"
+    : empty && (scripted ? "write the script first" : "type the input first"));
 
   /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
   const run = (
@@ -112,6 +114,7 @@ export function TestRow({
       <Segmented
         options={ORIGINS}
         value={scripted ? "script" : "manual"}
+        disabled={readOnly}
         label={originLabel}
         onChange={(origin: Origin) =>
           onChange(
@@ -137,7 +140,7 @@ export function TestRow({
           placeholder="auto"
         />
       </label>
-      <TextButton onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
+      <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
     </div>
   );
 
@@ -196,7 +199,7 @@ export function TestRow({
           <ToggleChip
             on={test.sample}
             onChange={(sample) => onChange({ sample })}
-            disabled={tooLong && !test.sample && TOO_LONG}
+            disabled={readOnly || (tooLong && !test.sample && TOO_LONG)}
             title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
           >
             sample
@@ -263,6 +266,7 @@ export function TestRow({
                   <Segmented
                     options={ANSWERS}
                     value={test.answer}
+                    disabled={readOnly}
                     label={(v) => (v === "solution" ? "from solution" : "typed")}
                     onChange={(v) => onChange({ answer: v })}
                   />
@@ -281,7 +285,7 @@ export function TestRow({
                   <Crashed who="your solution" said={crash.solution} stale={stale} />
                 ) : answer !== null ? (
                   <Printed
-                    by="your solution"
+                    by={readOnly ? "the solution" : "your solution"}
                     text={answer}
                     bytes={build!.answerBytes}
                     href={`${files}/answer`}
@@ -429,7 +433,8 @@ function Status({
         <VerdictMark code={build!.verdict as VerdictCode} />
         <span className={build!.verdict === "AC" ? "dim plain" : "acc plain"}>
           {build!.verdict === "AC"
-            ? `${build!.ms} ms`
+            // one that came with the site was never timed here
+            ? build!.ms || build!.memoryKb ? `${build!.ms} ms` : ""
             : short(build!.message) || verdictLabel(build!.verdict as VerdictCode).toLowerCase()}
         </span>
       </>

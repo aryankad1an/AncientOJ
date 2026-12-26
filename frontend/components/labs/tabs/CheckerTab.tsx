@@ -10,6 +10,7 @@ import {
   Segmented,
   TextField,
   TextLink,
+  useReadOnly,
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
@@ -40,6 +41,7 @@ export function CheckerTab({ project }: { project: Project }) {
   const builtin = builtinById(c.builtin);
   const shown = toChecker(project);
   const { running } = useBuild(project.id);
+  const locked = useReadOnly();
 
   return (
     <>
@@ -57,7 +59,7 @@ export function CheckerTab({ project }: { project: Project }) {
           </BarButton>
         }
       />
-      <BuildNote id={project.id} tally />
+      {!(locked && isStarter("solution", project.solution.code)) && <BuildNote id={project.id} tally />}
       <Block>
         <FormGrid>
           <FormRow
@@ -67,6 +69,7 @@ export function CheckerTab({ project }: { project: Project }) {
           >
             <Segmented
               options={CHOICES}
+              disabled={locked}
               label={(v) => (v === OWN ? "your own checker" : builtinById(v).label)}
               value={c.mode === "custom" ? OWN : c.builtin}
               onChange={(v) =>
@@ -134,7 +137,7 @@ export function CheckerTab({ project }: { project: Project }) {
               code={c.code}
               frame={checkerFrame(c.reads, c.lang)}
               onRun={() => {
-                if (project.tests.length && !running) void startBuild(project.id);
+                if (!cannotRun(project, running)) void startBuild(project.id);
               }}
               onChange={set}
             />

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useReadOnly } from "./ReadOnly";
 import { tip, type Why } from "./Tip";
 
 /**
@@ -15,8 +16,9 @@ export function AddRow({
   children: ReactNode;
   disabled?: Why;
 }) {
+  const why = useReadOnly() || disabled;
   return (
-    <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(disabled)} {...tip(disabled)}>
+    <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(why)} {...tip(why)}>
       {children}
     </button>
   );

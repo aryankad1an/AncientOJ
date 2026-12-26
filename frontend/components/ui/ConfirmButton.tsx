@@ -5,6 +5,7 @@ import { BarButton } from "./BarButton";
 import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
 import { Popover } from "./Popover";
+import { useReadOnly } from "./ReadOnly";
 import type { Why } from "./Tip";
 
 /**
@@ -24,7 +25,7 @@ export function ConfirmButton({
   confirm = "remove",
   keep,
   on,
-  disabled,
+  disabled: unready,
   quiet = false,
   icon,
   align = "end",
@@ -51,6 +52,7 @@ export function ConfirmButton({
   /** which edge of the button the question hangs from */
   align?: "start" | "end";
 }) {
+  const disabled = useReadOnly() || unready;
   return (
     <Popover
       arrow
