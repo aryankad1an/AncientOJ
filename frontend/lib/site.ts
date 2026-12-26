@@ -7,9 +7,13 @@
  * end is its beginning.
  */
 
+import { clamp, ease, mix, settle, through } from "./clock";
+
 export const GROUND = 372;
 export const JIB = 40;
 export const MAST = 92;
+/** the far end of the jib */
+export const TIP = 604;
 /** where the pieces are picked up */
 const SUPPLY = 545;
 /** from the cable's end to the top of what hangs on it */
@@ -46,14 +50,6 @@ export const VERDICTS = [
   "runtime error on test 4",
   "wrong answer on test 31",
 ];
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-/** How far through `[from, from + long]` a time is, 0 to 1. */
-const through = (t: number, from: number, long: number) => clamp((t - from) / long);
-/** Starts and stops with no jolt: what hangs from the trolley would show one. */
-const ease = (u: number) => u * u * u * (u * (6 * u - 15) + 10);
-const settle = (u: number) => 1 - (1 - u) ** 3;
-const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
 /* ------------------------------------------------------------- the plan */
 
@@ -155,6 +151,24 @@ const angleAt = (t: number) => {
   return mix(swing[i], swing[i + 1], at - i) * steady(t);
 };
 
+/* -------------------------------------------------------------- the jib */
+
+/** How far down the end of the jib goes with the heaviest piece out at the end of it. */
+const GIVE = 7;
+const HEAVIEST = TREE[ROOT].r;
+
+/** How far the end of the jib is down: it takes a load up gently, and springs once it is let go. */
+function bend(t: number) {
+  const i = grabbed.findLastIndex((g) => t >= g);
+  if (i < 0) return 0;
+  const since = t - landed[i];
+  const pull = since < 0 ? ease(through(t, grabbed[i], 0.4)) : Math.exp(-5 * since) * Math.cos(15 * since);
+  const heft = (TREE[i].r / HEAVIEST) * (LEGS[i].length ? 1 : 0.6);
+  return GIVE * heft * pull * ((trolleyAt(t) - MAST) / (TIP - MAST));
+}
+/** How far down the jib is at `x`, when its end is down by `end`: straight at the mast, and bending more and more. */
+export const sag = (x: number, end: number) => end * (Math.max(0, x - MAST) / (TIP - MAST)) ** 2;
+
 /* ------------------------------------------------------------- the fall */
 
 const FALL = 1500;
@@ -190,7 +204,10 @@ type Point = { x: number; y: number };
 export type Piece = Point & { r: number; legs: Point[]; lit: number; shown: number };
 export type Scene = {
   trolley: number;
-  hook: Point;
+  /** how far down the end of the jib is */
+  end: number;
+  /** where the cable ends, and how it leans, in radians */
+  hook: Point & { angle: number };
   pieces: Piece[];
   phase: "building" | "judging" | "failed";
 };
@@ -201,7 +218,7 @@ export function scene(t: number): Scene {
   const angle = angleAt(t);
   const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
   const long = cableAt(t);
-  const hook = { x: at + long * sin, y: JIB + long * cos };
+  const hook = { x: at + long * sin, y: JIB + long * cos, angle };
   const load = carried(t);
   // it trembles once the verdict is in, and more and more until it goes
   const shake = t > verdict && t < fell ? Math.sin(t * 74) * 3.2 * through(t, verdict + 0.25, fell - verdict - 0.25) : 0;
@@ -235,14 +252,14 @@ export function scene(t: number): Scene {
     return { r, lit: 0, shown: come, x, y: STANDS[i], legs: upright(x, STANDS[i]) };
   });
 
-  return { trolley: at, hook, pieces, phase: t < judged ? "building" : t < verdict ? "judging" : "failed" };
+  return { trolley: at, end: bend(t), hook, pieces, phase: t < judged ? "building" : t < verdict ? "judging" : "failed" };
 }
 
 /* ------------------------------------------------------------- the blur */
 
 /** How long the shutter is open, in seconds, and how many times it looks. */
 const SHUTTER = 0.045;
-const LOOKS = 9;
+const LOOKS = 16;
 /** What moves less than this while it is open is drawn once, sharp. */
 const STILL = 0.4;
 
@@ -261,7 +278,7 @@ const moved = (a: Piece, b: Piece) => Math.max(apart(a, b), ...a.legs.map((l, k)
 export function smear<T>(looks: T[], far: (a: T, b: T) => number): { at: T; solid: number }[] {
   const now = looks[looks.length - 1];
   if (looks.every((l) => far(l, now) < STILL)) return [{ at: now, solid: 1 }];
-  return looks.map((at) => ({ at, solid: 0.42 }));
+  return looks.map((at) => ({ at, solid: 0.26 }));
 }
 export const smearPiece = (shots: Scene[], i: number) => smear(shots.map((s) => s.pieces[i]), moved);
 export const smearRig = (shots: Scene[]) =>

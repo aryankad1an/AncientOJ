@@ -4471,11 +4471,29 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .bsite { min-width: 0; max-width: 760px; }
 .bsite svg { display: block; width: 100%; height: auto; overflow: visible; }
 .bsite__line { fill: none; stroke: var(--ink-30); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.bsite__weight { fill: var(--ink-50); }
+/* the crane is one quiet shape, so that what it builds is what is looked at */
+.bsite__crane { fill: var(--ink); opacity: 0.42; }
+.bsite__window { fill: var(--accent); }
+.bsite__cable { fill: none; stroke: var(--ink-50); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.bsite__rig { fill: var(--ink-70); }
+.bsite__hook { fill: none; stroke: var(--ink-70); stroke-width: 2; stroke-linecap: round; }
 .bsite__leg { fill: none; stroke: var(--ink); stroke-width: 16.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .bsite__say { margin-top: 14px; text-align: center; }
 .bsite__say[data-bad] { color: var(--accent); }
+
+/* ---------- LIVE HISTOGRAM ---------- */
+
+/* the frames come from `lib/histogram` */
+.hist { min-width: 0; margin: 0; }
+.hist svg { display: block; width: 100%; height: auto; }
+.hist__bar { fill: var(--ink); opacity: 0.16; }
+.hist__floor { fill: none; stroke: var(--ink-50); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.hist__try, .hist__best { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.hist__try { fill: var(--ink); fill-opacity: 0.1; stroke: var(--ink-70); }
+.hist__best { fill: var(--accent); fill-opacity: 0.18; stroke: var(--accent); }
+.hist__say { fill: var(--ink); font-variant-numeric: tabular-nums; }
+.hist figcaption { margin-top: 12px; text-align: center; }
 
 
 /* ==========================================================
@@ -4549,9 +4567,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-start__intro p { max-width: 48ch; font-size: clamp(16px, 1.5vw, 20px); color: var(--ink-70); }
 .lab-start .empty { padding: 6px 0 0; gap: 12px; }
 .lab-start .empty > .mono { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-size: 12px; }
-.lab-start .art { margin: 0; }
-.lab-start .art__svg { max-width: 500px; }
-.lab-start .art figcaption { margin-top: 12px; }
 .shelf__head {
   display: flex;
   justify-content: space-between;

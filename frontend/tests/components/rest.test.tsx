@@ -101,7 +101,7 @@ it("says a section is being built, and shows nothing else of it", () => {
   // nothing moves for a reader who asked for that: the tree stands finished
   expect(frame).not.toHaveBeenCalled();
   expect(container.querySelector(".bsite__say")).toHaveTextContent("attempt 1");
-  expect(container.querySelectorAll(".bsite svg circle")).toHaveLength(8);
+  expect(container.querySelectorAll(".bsite__node")).toHaveLength(7);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Under construction");
   expect(screen.getByText("Labs")).toBeInTheDocument();
   expect(screen.queryAllByRole("link")).toEqual([]);

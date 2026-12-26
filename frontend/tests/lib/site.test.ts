@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { FINISHED, GROUND, HALF, LOOP, TREE, bounce, exposure, scene, smearPiece } from "@/lib/site";
+import { FINISHED, GROUND, HALF, LOOP, TREE, bounce, exposure, sag, scene, smearPiece, TIP, MAST } from "@/lib/site";
 
 const FRAME = 1 / 60;
 const frames = Array.from({ length: Math.floor(LOOP / FRAME) }, (_, i) => scene(i * FRAME));
@@ -64,4 +64,12 @@ it("blurs what moves by how far it goes, and leaves what stands sharp", () => {
     });
   expect(widest).toBeGreaterThan(15);
   expect(widest).toBeLessThan(45);
+});
+
+it("dips the jib under a load and lets it spring back, never with a jolt", () => {
+  const ends = frames.map((f) => f.end);
+  expect(Math.max(...ends)).toBeGreaterThan(3);
+  expect(Math.min(...ends)).toBeLessThan(0);
+  ends.forEach((end, i) => i && expect(Math.abs(end - ends[i - 1])).toBeLessThan(0.8));
+  expect([sag(MAST, 6), sag(TIP, 6)]).toEqual([0, 6]);
 });
