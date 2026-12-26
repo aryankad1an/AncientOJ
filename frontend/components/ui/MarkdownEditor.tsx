@@ -14,6 +14,7 @@ import {
 } from "react";
 import { PictureSize } from "./PictureSize";
 import { useReadOnly } from "./ReadOnly";
+import { tip } from "./Tip";
 import { RichText } from "./RichText";
 import { EditorToolbar } from "./EditorToolbar";
 import { useFilePicker } from "./FilePicker";
@@ -572,7 +573,7 @@ export function MarkdownEditor({
     return (
       <div className="mde" data-variant={variant}>
         <EditorToolbar label={label} onTool={() => {}} onPicture={pictures && (() => {})} />
-        <div className="mde__doc" role="group" aria-label={label} data-locked>
+        <div className="mde__doc" role="group" aria-label={label} data-locked {...tip(locked)}>
           {empty ? <p className="mde__ph">Nothing is written here.</p> : blocks.map((src, i) => src.trim() !== "" && (
             <div key={i} className="mde__blk" data-kind={kindOf(src)}><View src={src} resolve={resolve} /></div>
           ))}

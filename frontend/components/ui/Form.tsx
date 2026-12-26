@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
 import { useReadOnly } from "./ReadOnly";
+import { tip } from "./Tip";
 import { cx } from "@/lib/cx";
 import { useCopy } from "@/lib/clipboard";
 
@@ -111,6 +112,7 @@ export function TextField({
   return (
     <input
       readOnly={!!locked}
+      {...tip(locked)}
       className={cx("frm__in", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
       autoCorrect="off"
@@ -175,6 +177,7 @@ export function TextArea({
   return (
     <textarea
       readOnly={!!locked}
+      {...tip(locked)}
       className={cx("frm__in frm__in--area", variant === "mono" && "frm__in--mono")}
       spellCheck={variant !== "mono"}
       // underlined, never changed: autocorrect would make a lone "i" an "I"
@@ -231,6 +234,7 @@ export function NumberField({
     <span className="frm__num">
       <input
         readOnly={!!locked}
+      {...tip(locked)}
         className="frm__in frm__in--mono"
         inputMode="numeric"
         value={Number.isFinite(value) ? String(value) : ""}

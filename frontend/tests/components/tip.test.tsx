@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { BarButton, IconButton, Tips, ToggleChip } from "@/components/ui";
+import { BarButton, IconButton, ReadOnly, TextField, Tips, ToggleChip } from "@/components/ui";
 
 /** What is being said, or nothing. */
 const saying = () => document.querySelector(".tip[data-on]")?.textContent ?? "";
@@ -54,9 +54,27 @@ it("does not go off as the pointer crosses a bar, and is there at once after one
   expect(saying()).toBe("Delete");
 });
 
+it("stands by the pointer in something tall, whose far edge may be out of sight", () => {
+  render(<><IconButton icon="duplicate" label="Duplicate" onClick={() => {}} /><Tips /></>);
+  const box = screen.getByRole("button");
+  const top = (height: number) => {
+    vi.spyOn(box, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 600, height));
+    point(document.body);
+    wait(1000);
+    fireEvent.pointerMove(box, { pointerType: "mouse", clientX: 300, clientY: 140 });
+    wait(300);
+    return document.querySelector<HTMLElement>(".tip")!.style.top;
+  };
+  expect(top(40)).toBe("148px");
+  expect(top(500)).toBe("158px");
+});
+
 it("answers a tap on what cannot be used, and a keyboard that comes to it", async () => {
   render(<><BarButton disabled="nothing has changed">publish</BarButton>
-    <ToggleChip on={false} onChange={() => {}} disabled="too long">sample</ToggleChip><Tips /></>);
+    <ToggleChip on={false} onChange={() => {}} disabled="too long">sample</ToggleChip>
+    <ReadOnly why="read only: ann’s"><TextField value="Sum" onChange={() => {}} /></ReadOnly><Tips /></>);
+  fireEvent.pointerDown(screen.getByRole("textbox"), { pointerType: "touch" });
+  expect(saying()).toBe("read only: ann’s");
   fireEvent.pointerDown(screen.getByRole("button", { name: "publish" }), { pointerType: "touch" });
   expect(saying()).toBe("nothing has changed");
   wait(4000);

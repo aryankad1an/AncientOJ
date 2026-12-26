@@ -287,7 +287,7 @@ it("opens somebody's project to an operator in the same view, where nothing type
   visit("/labs?project=h");
   reader(profile({ username: "opal", operator: true }));
   render(<Labs />);
-  expect(await screen.findByText("Read only")).toBeVisible();
+  expect(await screen.findByText("Read only")).toHaveAttribute("data-tip", "read only: only ann, the author, can change it");
   expect(screen.getByRole("link", { name: "← P003" })).toHaveAttribute("href", "/problemset/AOJ-P003");
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
 
@@ -302,7 +302,11 @@ it("opens somebody's project to an operator in the same view, where nothing type
       expect(box.value).toBe(was);
       // an example of what to type would pass for what is there
       expect(box.placeholder).toBe("");
+      expect(box.closest("[data-tip]")).toHaveAttribute("data-tip", expect.stringMatching(/^read only: only ann/));
     }
+    if (section === "Statement")
+      for (const text of ["Statement", "Input format", "Output format", "Notes"])
+        expect(within(panel).getByRole("group", { name: text })).toHaveAttribute("data-tip", expect.stringMatching(/^read only/));
     // whatever is not greyed out is only a way to look
     const live = within(panel).queryAllByRole<HTMLButtonElement>("button").filter((b) => !b.disabled && !b.closest(".lab-foot"));
     for (const b of live) if (b.isConnected) await user.click(b);

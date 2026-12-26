@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, TextButton, toast } from "../ui";
+import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, TextButton, tip, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState, UNCHANGED } from "./PublishState";
 import { Overview } from "./tabs/Overview";
@@ -21,6 +21,7 @@ import {
   flush,
   onBuildEnd,
   patchProject,
+  readOnlyWhy,
   toProblem,
   useBuild,
   usePublish,
@@ -54,7 +55,7 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
  */
 export function ProjectView({ project }: { project: Stored }) {
   return (
-    <ReadOnly why={project.role === "viewer" ? "read only: only its owner and co-authors can change it" : ""}>
+    <ReadOnly why={readOnlyWhy(project)}>
       <Open project={project} />
     </ReadOnly>
   );
@@ -180,6 +181,8 @@ function Open({ project }: { project: Stored }) {
           className="mono dim plain lab-save"
           role="status"
           data-error={typeof save === "object" || undefined}
+          data-locked={viewing || undefined}
+          {...tip(readOnlyWhy(project))}
         >
           {viewing ? (
             "Read only"

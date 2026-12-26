@@ -43,7 +43,7 @@ export function EditableText({
     if (name && name !== value) onChange(name);
   };
 
-  if (locked) return <span className="edt"><span className="edt__name">{value}</span></span>;
+  if (locked) return <span className="edt"><span className="edt__name" {...tip(locked)}>{value}</span></span>;
   if (editing)
     return (
       <input

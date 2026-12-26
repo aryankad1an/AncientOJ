@@ -19,7 +19,7 @@ import {
 } from "../content";
 import { builtinById, constraintLines, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
-import type { Build, TestBuild } from "./api";
+import type { Build, Stored, TestBuild } from "./api";
 
 /* ------------------------------------------------------------------ files */
 
@@ -50,9 +50,18 @@ export function placedFiles(p: Project): { used: Set<string>; missing: Set<strin
 
 /* ------------------------------------------------------------------ tests */
 
+/** Why nothing of a project can be changed by whoever has it open, or nothing if it can. */
+export function readOnlyWhy(p: Project & Partial<Pick<Stored, "role" | "owner">>): string {
+  if (p.role !== "viewer") return "";
+  // one that goes by a problem's code came with the site, and has no project to change
+  if (/^AOJ-/.test(p.id)) return "read only: this problem came with the site, so it is not edited here";
+  const others = p.meta.coauthors.some((h) => h !== p.owner) ? " and the co-authors" : "";
+  return `read only: only ${p.owner}, the author,${others} can change it`;
+}
+
 /** Why the tests cannot be run now, or nothing if they can. */
-export const cannotRun = (p: Pick<Project, "tests"> & { role?: string }, running: boolean) =>
-  p.role === "viewer" ? "read only: only its owner and co-authors can run its tests" : running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
+export const cannotRun = (p: Project, running: boolean) =>
+  readOnlyWhy(p) ? readOnlyWhy(p) : running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
 
 /** What the last build made of each test, by id. */
 export type Builds = Record<string, TestBuild>;

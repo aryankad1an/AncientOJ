@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import { CompletionMenu, useCompletion } from "./Completions";
 import { FindBar, useFind } from "./FindBar";
 import { useReadOnly } from "./ReadOnly";
+import { tip } from "./Tip";
 import type { Language } from "@/lib/content";
 import {
   bracketAt,
@@ -431,7 +432,7 @@ export function CodeEditor({
         </div>
       )}
 
-      <div className="ed__body">
+      <div className="ed__body" data-locked={locked ? "" : undefined} {...tip(locked)}>
         {/* one scroller for everything: the browser moves the gutter, the marks,
             the highlighting and the caret together, so nothing can lag behind */}
         <div className="ed__scroll" ref={scroll}>

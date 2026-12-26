@@ -24,7 +24,13 @@ const TAP_MS = 3500;
 /** between a tip and its control, and between a tip and the window's edge */
 const AIR = 8;
 
-type Shown = { of: Element; text: string; x: number | null; on: boolean };
+/** something taller than this is pointed at somewhere in it, and its tip stands by the pointer */
+const TALL = 90;
+/** clear of the pointer itself */
+const BELOW = 18;
+
+type Point = { x: number; y: number };
+type Shown = { of: Element; text: string; at: Point | null; on: boolean };
 
 const said = (of: Element | null) => of?.getAttribute("data-tip") ?? "";
 const holder = (e: Event) => (e.target instanceof Element ? e.target.closest("[data-tip]") : null);
@@ -38,18 +44,18 @@ export function Tips() {
     /* what is pointed at, and what it said: a press puts its tip away until either is another */
     let of: Element | null = null;
     let text = "";
-    let x = 0;
+    let point: Point = { x: 0, y: 0 };
     let up = false;
     let last = 0;
     // the focus is a keyboard's only if a key moved it: a click into a field is not asking
     let keys = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const show = (el: Element, at: number | null) => {
+    const show = (el: Element, at: Point | null) => {
       clearTimeout(timer);
       if (!el.isConnected || !said(el)) return;
       up = true;
-      setShown({ of: el, text: said(el), x: at, on: true });
+      setShown({ of: el, text: said(el), at, on: true });
     };
     const hide = () => {
       clearTimeout(timer);
@@ -66,7 +72,7 @@ export function Tips() {
 
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      x = e.clientX;
+      point = { x: e.clientX, y: e.clientY };
       const next = holder(e);
       const says = said(next);
       if (next === of && says === text) return;
@@ -74,8 +80,8 @@ export function Tips() {
       of = next;
       text = says;
       if (!next || !says) return;
-      if (Date.now() - last < WARM_MS) show(next, x);
-      else timer = setTimeout(() => show(next, x), WAIT_MS);
+      if (Date.now() - last < WARM_MS) show(next, point);
+      else timer = setTimeout(() => show(next, point), WAIT_MS);
     };
     const press = (e: PointerEvent) => {
       keys = false;
@@ -83,7 +89,8 @@ export function Tips() {
       of = holder(e);
       text = said(of);
       const el = e.pointerType === "touch" ? of : null;
-      if (!el?.matches(":disabled, :has(:disabled)")) return;
+      // a field has a tip only while it cannot be typed in
+      if (!el?.matches(":disabled, :has(:disabled), [data-locked], input, textarea")) return;
       show(el, null);
       timer = setTimeout(hide, TAP_MS);
     };
@@ -104,6 +111,7 @@ export function Tips() {
     document.addEventListener("focusout", hide);
     document.addEventListener("scroll", forget, { capture: true, passive: true });
     page.addEventListener("pointerleave", forget);
+    window.addEventListener("resize", forget);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointermove", move);
@@ -113,6 +121,7 @@ export function Tips() {
       document.removeEventListener("focusout", hide);
       document.removeEventListener("scroll", forget, true);
       page.removeEventListener("pointerleave", forget);
+      window.removeEventListener("resize", forget);
     };
   }, []);
 
@@ -133,10 +142,13 @@ export function Tips() {
     const r = shown.of.getBoundingClientRect();
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const centre = shown.x !== null && r.width > w ? shown.x : r.left + r.width / 2;
-    const above = r.bottom + AIR + h > window.innerHeight && r.top - AIR - h > 0;
+    const centre = shown.at && r.width > w ? shown.at.x : r.left + r.width / 2;
+    const tall = shown.at && r.height > TALL;
+    const top = tall ? shown.at!.y - AIR : r.top;
+    const bottom = tall ? shown.at!.y + BELOW - AIR : r.bottom;
+    const above = bottom + AIR + h > window.innerHeight && top - AIR - h > 0;
     el.style.left = `${Math.max(AIR, Math.min(centre - w / 2, document.documentElement.clientWidth - w - AIR))}px`;
-    el.style.top = `${above ? r.top - AIR - h : r.bottom + AIR}px`;
+    el.style.top = `${above ? top - AIR - h : bottom + AIR}px`;
     el.dataset.side = above ? "above" : "below";
   }, [shown]);
 
