@@ -6,8 +6,10 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import update
 
-from app.services import problems
+from app.models.tables import User
+from app.services import problems, setters
 
 FRAMES = json.loads((Path(__file__).parents[2] / "frontend/data/labs.json").read_text())["frames"]
 
@@ -72,6 +74,27 @@ def test_piles_on_all_generated_cases(db, ann, anon, gql):
     assert len(result["cases"]) > len(problem["samples"])
     sample_only = submit(gql, ann, "p002", f"print({problem['samples'][0]['output']!r})")
     assert (sample_only["verdict"], sample_only["failedOn"]) == ("WA", 2)
+
+
+def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, ann, gql):
+    problems.load_seed(db)
+    code = "AOJ-P002"
+    result = submit(gql, ann, code, setters.solution(code), "cpp20")
+    assert result["verdict"] == "AC", result
+
+    db.execute(update(User).where(User.handle == "ann").values(operator=True))
+    db.commit()
+    shown, kept = gql(ann, "project", id=code), gql(ann, "projectBuild", id=code)["tests"]
+    mine = gql(ann, "createProject", name="Again")["id"]
+    gql(ann, "patchProject", id=mine, patch={key: shown[key] for key in ("solution", "tests", "bounds")})
+    made = {t["id"]: t for t in built(gql, ann, mine)["tests"]}
+    assert len(made) == len(kept)
+    for t in kept:
+        again = made[t["id"]]
+        assert again["verdict"] == "AC", again
+        for part in ("input", "answer"):
+            whole = [ann.get(f"/labs/projects/{of}/build/{t['id']}/{part}").text.split() for of in (mine, code)]
+            assert whole[0] == whole[1], (t["id"], part)
 
 
 def test_labs_to_public_history(ann, anon, bob, gql):

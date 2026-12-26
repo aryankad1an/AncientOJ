@@ -181,7 +181,8 @@ carries each entry's opening words. The page fetches the entry when you open it,
 and its comments when you open those.
 
 `backend/seed/` holds the problemset that the API loads. Today that is AOJ-P002,
-with its statement and the tests `backend/app/services/testgen.py` makes for it.
+with its statement. Its solution, and the inputs and scripts its hidden tests are
+made from, are in `backend/app/setters/`.
 The seed also holds the organisations, the curriculum and the people that the
 sections still to come will need. `npm run data:check` checks that every
 reference between those files resolves.

@@ -266,7 +266,8 @@ alone. `problemProject(code)` gives an operator the project behind a problem,
 which the problem page links to. It opens in `ProjectView` like any other, inside
 `ReadOnly`, which every field and every control that edits minds. A problem that
 came with the site has no project: `services/seeded.py` answers for one under its
-code, in the same shape, with the solution said to be missing.
+code, in the same shape, with the solution and the test scripts its setter wrote
+(`app/setters/{code}/`), which are what its stored tests are made from.
 
 ### Publishing (`app/services/publishing.py`)
 `publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:

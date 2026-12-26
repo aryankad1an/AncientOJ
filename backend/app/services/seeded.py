@@ -1,7 +1,7 @@
 """A problem that came with the site, in the shape of the Labs project it never
 had, so that an operator looks it over in the same view as any other. It goes by
-its code where a project goes by its id. What a project would keep and this
-problem does not, its solution and its test scripts, is said to be missing."""
+its code where a project goes by its id. Its solution and its test scripts are its
+setter's own (`setters`); where a problem has none, that is said."""
 
 import re
 
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import Forbidden, NotFound
 from app.models.tables import Problem, ProblemFile, ProblemTest, User
-from app.services import problems
+from app.services import problems, setters, testgen
 
 # no project's id has a capital or a dash in it
 CODE = re.compile(r"AOJ-P\d{1,9}")
@@ -122,14 +122,27 @@ def _tests(db: Session, p: Problem) -> list:
     ).all()
 
 
-def _test(t) -> dict:
-    made = problems.MADE.fullmatch(t.name) is not None
-    typed = not made and max(t.input_bytes, t.answer_bytes) <= START
+def _written(code: str, name: str) -> setters.Written | None:
+    """The test as its setter wrote it, where this one was made from it."""
+    written = setters.tests(code)
+    return next((w for i, w in enumerate(written, 1) if name == testgen.name(i)), None)
+
+
+def _test(code: str, t) -> dict:
+    written = _written(code, t.name)
+    typed = not (written and written.code) and max(t.input_bytes, t.answer_bytes) <= START
+    solved = bool(setters.solution(code))
+    if typed:
+        script = ""
+    elif written and written.code:
+        script = written.code
+    else:
+        script = MADE if problems.MADE.fullmatch(t.name) else LONG
     return {
-        "id": f"t{t.id}", "sample": t.sample, "note": t.note or "", "seed": "",
+        "id": f"t{t.id}", "sample": t.sample, "note": t.note or "", "seed": written.seed if written else "",
         "origin": "manual" if typed else "script", "input": t.input if typed else "",
-        "answer": "custom" if typed else "solution", "expected": t.answer if typed else "",
-        "lang": "python3", "code": "" if typed else MADE if made else LONG,
+        "answer": "custom" if typed and not solved else "solution", "expected": t.answer if typed and not solved else "",
+        "lang": "python3", "code": script,
     }
 
 
@@ -142,9 +155,10 @@ def project(db: Session, me: User, code: str) -> dict:
     files = db.execute(select(ProblemFile.name, ProblemFile.type, func.octet_length(ProblemFile.data))
                        .where(ProblemFile.problem_id == p.id).order_by(ProblemFile.name))
     blank = {"lang": "cpp20", "code": ""}
+    solution = setters.solution(p.code)
     return {
         "id": p.code, "name": p.title, "kind": "problem", "created": added, "updated": added,
-        "title": p.title, "owner": owner, "role": "viewer", "done": 6, "of": 7, "revision": 1,
+        "title": p.title, "owner": owner, "role": "viewer", "done": 7 if solution else 6, "of": 7, "revision": 1,
         "published": {"code": p.code, "approved": p.approved, "withdrawn": p.withdrawn, "edited": False},
         "meta": {"title": p.title, "origin": _line(p.doc.get("origin", [])), "timeMs": p.time_ms,
                  "memoryMb": p.memory_mb, "coauthors": problems._coauthors(db, [p.id]).get(p.id, [])},
@@ -153,8 +167,8 @@ def project(db: Session, me: User, code: str) -> dict:
                    "added": p.added.isoformat(), "url": f"/api/problems/{p.code}/files/{name}"}
                   for name, type_, size in files],
         "bounds": bounds, "facts": facts, "sums": [], "format": [],
-        "validator": {**blank, "on": False}, "solution": blank,
-        "tests": [_test(t) for t in _tests(db, p)],
+        "validator": {**blank, "on": False}, "solution": {"lang": "cpp20", "code": solution},
+        "tests": [_test(p.code, t) for t in _tests(db, p)],
         "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
                     "eps": str(p.checker.get("eps", "1e-6")), "reads": "answer"},
     }
@@ -175,7 +189,8 @@ def build(db: Session, me: User, code: str) -> dict:
 
 
 def readiness(db: Session, me: User, code: str) -> dict:
-    _find(db, me, code)
+    if setters.solution(_find(db, me, code).code):
+        return {"ready": True, "issues": []}
     return {"ready": False, "issues": [{"section": "solution", "where": "Solution", "text": UNSOLVED}]}
 
 

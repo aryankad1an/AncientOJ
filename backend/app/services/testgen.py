@@ -1,7 +1,8 @@
 """The sample problems' tests, made rather than stored: each problem's edge cases,
 random cases of growing size, and full-size cases that a slow or overflowing
 solution fails. Drawn from a fixed seed, so every run makes the same files, and
-answered by a reference solution written out here beside its generator.
+answered by a reference solution written out here beside its generator. A problem
+with a setter's own files (`setters`) has its tests made from those.
 
 Bump `VERSION` whenever a generator or a reference changes: the loader keys the
 stored tests on it, and makes them again when it moves."""
@@ -9,7 +10,9 @@ stored tests on it, and makes them again when it moves."""
 import random
 from collections.abc import Callable, Iterator
 
-VERSION = 1
+from app.services import setters
+
+VERSION = 2
 
 Test = tuple[str, str]  # input, answer
 
@@ -74,25 +77,10 @@ def _piles(a: int, b: int, c: int) -> int:
     return sum(x - m for x in (a, b, c) if x > m)
 
 
-def _p002(cases: list[tuple[int, int, int]]) -> Test:
-    return _lines(len(cases), *cases), _lines(*(_piles(*c) for c in cases))
-
-
-def p002(rng: random.Random) -> Iterator[Test]:
-    big = 10**9
-    yield _p002([(0, 0, 0), (0, 0, 3), (3, 0, 0), (1, 1, 1), (0, 0, 1), (2, 2, 0), (5, 5, 5)])
-    # sums past 2^31: an int answer or an int sum goes wrong here
-    yield _p002([(big, big, big), (big, big, big - 3), (big, 0, 2), (big, big, 1), (0, big, big - 1),
-                 (big - 1, big - 1, big - 1), (big, 0, 0), (999999999, 999999999, 0)])
-    for hi, t in ((3, 64), (10, 100), (100, 1000), (1000, 1000), (10**6, 5000), (big, 10_000), (big, 10_000)):
-        yield _p002([(rng.randint(0, hi), rng.randint(0, hi), rng.randint(0, hi)) for _ in range(t)])
-    # every case solvable, so the answers are large and nothing hides behind -1
-    fair = []
-    for _ in range(10_000):
-        a, b = rng.randint(0, big), rng.randint(0, big)
-        c = rng.choice([x for x in range(big - 2, big + 1) if (a + b + x) % 3 == 0])
-        fair.append((a, b, c))
-    yield _p002(fair)
+def p002(_: random.Random) -> Iterator[Test]:
+    for test in setters.tests("AOJ-P002"):
+        given = test.input()
+        yield given, _lines(*(_piles(*map(int, row.split())) for row in given.splitlines()[1:]))
 
 
 # ------------------------------------------------------------- P003: tiles

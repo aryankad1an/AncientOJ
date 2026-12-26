@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.models.tables import ProblemTest, Submission, User
-from app.services import judging, problems, seeded, submissions, testgen
+from app.services import judging, problems, seeded, setters, submissions, testgen
 
 PEOPLE = {
     "items": [
@@ -115,15 +115,15 @@ def test_made_tests_follow_the_samples_and_are_made_again_only_for_a_new_version
     again = {"AOJ-P001": doc("AOJ-P001")}
     seed(**again)
     assert stored(db, "AOJ-P001") == [
-        (1, True, "1", "1 2"), (2, False, "g1-01", "4 4"), (3, False, "g1-02", "6 1"), (4, False, "h", "0 0"),
+        (1, True, "1", "1 2"), (2, False, testgen.name(1), "4 4"), (3, False, testgen.name(2), "6 1"), (4, False, "h", "0 0"),
     ]
     seed(**again)
     assert len(calls) == 1 and len(stored(db, "AOJ-P001")) == 4
 
-    monkeypatch.setattr(testgen, "VERSION", 2)
+    monkeypatch.setattr(testgen, "VERSION", 99)
     seed(**again)
     assert len(calls) == 2
-    assert [name for _, _, name, _ in stored(db, "AOJ-P001")] == ["1", "g2-01", "g2-02", "h"]
+    assert [name for _, _, name, _ in stored(db, "AOJ-P001")] == ["1", "g99-01", "g99-02", "h"]
 
 
 def test_a_problem_the_seed_no_longer_has_goes_with_its_tests(seed, db, anon):
@@ -375,6 +375,22 @@ def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(see
     assert [c.get(path).status_code for c in (anon, ann)] == [401, 403]
     assert bob.get(path).text == big
     assert bob.get(f"/labs/projects/{code}/build/t0/input").status_code == 404
+
+
+def test_three_piles_is_shown_with_the_solution_and_the_scripts_its_tests_were_made_by():
+    code = "AOJ-P002"
+    made = testgen.tests(code)
+    written = setters.tests(code)
+    assert len(made) == len(written) and "int main()" in setters.solution(code)
+    assert {bool(w.code) for w in written} == {True, False}
+    for (_, given, answer), w in zip(made, written):
+        rows = [list(map(int, row.split())) for row in given.splitlines()]
+        # as the statement has it: t, then t lines of three piles, each within its range
+        assert rows[0] == [len(rows) - 1] and 1 <= rows[0][0] <= 10**4
+        assert all(len(r) == 3 and 0 <= min(r) and max(r) <= 10**9 for r in rows[1:])
+        assert len(answer.splitlines()) == rows[0][0]
+        # the same every time, from what is shown
+        assert w.input() == given
 
 
 def test_a_statement_goes_back_to_the_markdown_that_made_it():
