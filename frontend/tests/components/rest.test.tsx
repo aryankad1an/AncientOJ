@@ -100,8 +100,9 @@ it("says a section is being built, and shows nothing else of it", () => {
   const { container } = render(<UnderConstruction section="Labs" />);
   // nothing moves for a reader who asked for that: the tree stands finished
   expect(frame).not.toHaveBeenCalled();
-  expect(container.querySelector(".bsite__say")).toHaveTextContent("7 of 7 nodes");
+  expect(container.querySelector(".bsite__say")).toHaveTextContent("attempt 1");
+  expect(container.querySelectorAll(".bsite svg circle")).toHaveLength(8);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Under construction");
   expect(screen.getByText("Labs")).toBeInTheDocument();
-  expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/", "/blog", "/help"]);
+  expect(screen.queryAllByRole("link")).toEqual([]);
 });

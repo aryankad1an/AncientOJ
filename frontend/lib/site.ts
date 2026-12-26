@@ -1,35 +1,43 @@
 /**
  * The building site a section shows until it is built: a crane puts up the
- * mark's own tree, leaves first, the tree is judged, and falls down. Where
- * everything stands is worked out from the time alone, so the scene is one
- * function to draw and to test, and its end is its beginning.
+ * mark's own tree, leaves first, the tree is judged, and falls down. A parent
+ * comes with the two legs it stands on, as one piece, so no edge is ever there
+ * without the node it hangs from. Where everything stands is worked out from
+ * the time alone, so the scene is one function to draw and to test, and its
+ * end is its beginning.
  */
 
 export const GROUND = 372;
-export const JIB = 58;
+export const JIB = 40;
 export const MAST = 92;
 /** where the pieces are picked up */
-export const PALLET = { x: 545, y: GROUND - 8 };
-/** from the hook's end to the top of what hangs on it */
-const SLING = 9;
+const SUPPLY = 545;
+/** from the cable's end to the top of what hangs on it */
+const SLING = 6;
 
 /* the mark, as `Logo` draws it, stood on the ground */
 const SCALE = 2.7;
 const CENTRE = 312;
-const spot = (x: number, y: number, r: number) =>
-  ({ x: CENTRE + (x - 50) * SCALE, y: GROUND - (98 - y) * SCALE, r: r * SCALE });
+/** half the width of an edge: how high off the ground the end of one lies */
+export const HALF = 3 * SCALE;
+const spot = (x: number, y: number, r: number, under: number[] = []) =>
+  ({ x: CENTRE + (x - 50) * SCALE, y: GROUND - (98 - y) * SCALE, r: r * SCALE, under });
 
-/** The tree in the order it goes up; `up` is the node above, which a beam reaches for once one has landed. */
+/** The tree in the order it goes up; `under` are the nodes a parent stands on. */
 export const TREE = [
-  { ...spot(8, 90, 8), up: 4 },
-  { ...spot(40, 90, 8), up: 4 },
-  { ...spot(60, 90, 8), up: 5 },
-  { ...spot(92, 90, 8), up: 5 },
-  { ...spot(24, 54, 9), up: 6 },
-  { ...spot(76, 54, 9), up: 6 },
-  { ...spot(50, 14, 11), up: null },
+  spot(8, 90, 8),
+  spot(40, 90, 8),
+  spot(60, 90, 8),
+  spot(92, 90, 8),
+  spot(24, 54, 9, [0, 1]),
+  spot(76, 54, 9, [2, 3]),
+  spot(50, 14, 11, [4, 5]),
 ];
 const ROOT = TREE.length - 1;
+/** From each node to the ends of its legs, while it is whole and upright. */
+const LEGS = TREE.map((n) => n.under.map((k) => ({ x: TREE[k].x - n.x, y: TREE[k].y - n.y })));
+/** How high a piece stands on the ground: on its legs, if it has them. */
+const STANDS = TREE.map((n, i) => (LEGS[i].length ? GROUND - HALF - LEGS[i][0].y : GROUND - n.r));
 
 /** What the judge says of each attempt, in turn. */
 export const VERDICTS = [
@@ -40,7 +48,7 @@ export const VERDICTS = [
 ];
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-/** How far through `[from, from + for]` a time is, 0 to 1. */
+/** How far through `[from, from + long]` a time is, 0 to 1. */
 const through = (t: number, from: number, long: number) => clamp((t - from) / long);
 /** Starts and stops with no jolt: what hangs from the trolley would show one. */
 const ease = (u: number) => u * u * u * (u * (6 * u - 15) + 10);
@@ -64,12 +72,12 @@ function plan() {
   const travel = (to: number) => 0.5 + Math.abs(to - x) / 640;
   const reach = (y: number, r: number) => y - r - SLING - JIB;
 
-  for (const n of TREE) {
-    // back to the pallet, the cable let down on the way
-    let long = travel(PALLET.x);
-    trolley.push({ from: t, long, to: PALLET.x });
-    cable.push({ from: t + long - 0.45, long: 0.6, to: reach(PALLET.y - n.r, n.r) });
-    x = PALLET.x;
+  TREE.forEach((n, i) => {
+    // back to the supply, the cable let down on the way
+    let long = travel(SUPPLY);
+    trolley.push({ from: t, long, to: SUPPLY });
+    cable.push({ from: t + long - 0.45, long: 0.6, to: reach(STANDS[i], n.r) });
+    x = SUPPLY;
     t += long + 0.2;
     grabbed.push(t);
     // up, across, and down onto its place
@@ -84,7 +92,7 @@ function plan() {
     landed.push(t);
     cable.push({ from: t + 0.12, long: 0.45, to: RAISED });
     t += 0.35;
-  }
+  });
   trolley.push({ from: t, long: travel(PARK), to: PARK });
 
   const judged = landed[ROOT] + 0.7;
@@ -110,7 +118,7 @@ const along = (moves: Move[], start: number, t: number) => {
 const trolleyAt = (t: number) => along(trolley, PARK, t);
 const cableAt = (t: number) => along(cable, RAISED, t);
 
-/** The piece on the hook at a time, or -1. */
+/** The piece on the cable at a time, or -1. */
 const carried = (t: number) => grabbed.findIndex((g, i) => t >= g && t < landed[i]);
 
 /* ------------------------------------------------------------ the swing */
@@ -128,7 +136,8 @@ const swing = (() => {
     const t = i * STEP;
     out[i] = angle;
     const load = carried(t);
-    const long = cableAt(t) + SLING + (load < 0 ? 0 : TREE[load].r) + 14;
+    // what stands on legs hangs from lower down
+    const long = cableAt(t) + SLING + 14 + (load < 0 ? 0 : TREE[load].r + (LEGS[load][0]?.y ?? 0) / 3);
     const push = (trolleyAt(t + STEP) - 2 * trolleyAt(t) + trolleyAt(t - STEP)) / STEP ** 2;
     speed += ((-GRAVITY * Math.sin(angle) - push * Math.cos(angle)) / long - DRAG * speed) * STEP;
     angle += speed * STEP;
@@ -164,23 +173,25 @@ export function bounce(up: number, v: number, t: number) {
 }
 
 /** Nothing here is random: each piece goes its own way, and the same way each time. */
-const SIDE = [-150, -60, 70, 160, -110, 120, 45];
-const HOP = [210, 260, 230, 190, 120, 90, 60];
+const SIDE = [-150, -60, 70, 160, -50, 50, 12];
+const HOP = [210, 260, 230, 190, 0, 0, 0];
+
+/** The end of a leg whose node is at `x`, `y`: once it meets the ground it slides out, as long as it ever was. */
+function splayed(x: number, y: number, leg: Point): Point {
+  const above = GROUND - HALF - y;
+  if (above >= leg.y) return { x: x + leg.x, y: y + leg.y };
+  return { x: x + Math.sign(leg.x) * Math.sqrt(leg.x ** 2 + leg.y ** 2 - above ** 2), y: GROUND - HALF };
+}
 
 /* ------------------------------------------------------------ the scene */
 
-export type Node = { x: number; y: number; r: number; size: number; lit: number; shown: number };
-export type Beam = { x1: number; y1: number; x2: number; y2: number; shown: number; spark: boolean };
+type Point = { x: number; y: number };
+/** A node, and where the legs it stands on end. */
+export type Piece = Point & { r: number; legs: Point[]; lit: number; shown: number };
 export type Scene = {
   trolley: number;
-  hook: { x: number; y: number; angle: number };
-  nodes: Node[];
-  beams: Beam[];
-  /** a ring going out from each landing */
-  rings: { x: number; y: number; r: number; shown: number }[];
-  /** the test case, running down the finished tree */
-  signals: { x: number; y: number }[];
-  placed: number;
+  hook: Point;
+  pieces: Piece[];
   phase: "building" | "judging" | "failed";
 };
 
@@ -188,77 +199,70 @@ export type Scene = {
 export function scene(t: number): Scene {
   const at = trolleyAt(t);
   const angle = angleAt(t);
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
   const long = cableAt(t);
-  const hook = { x: at + long * Math.sin(angle), y: JIB + long * Math.cos(angle), angle };
+  const hook = { x: at + long * sin, y: JIB + long * cos };
   const load = carried(t);
   // it trembles once the verdict is in, and more and more until it goes
   const shake = t > verdict && t < fell ? Math.sin(t * 74) * 3.2 * through(t, verdict + 0.25, fell - verdict - 0.25) : 0;
   const down = Math.max(0, t - fell);
-  const gone = 1 - through(t, fell + 1.3, 0.7);
 
-  const nodes = TREE.map((n, i): Node => {
+  const pieces = TREE.map((n, i): Piece => {
     const { r } = n;
-    // the walk of the judge: the root, then each level under it
-    const depth = i === ROOT ? 0 : i >= 4 ? 1 : 2;
-    const walked = t >= judged && t < verdict
-      ? [0, 0.85].reduce((lit, turn) => Math.max(lit, 1 - Math.abs(t - judged - turn - depth * 0.28 - 0.1) / 0.22), 0)
-      : 0;
+    const upright = (x: number, y: number) => LEGS[i].map((leg) => ({ x: x + leg.x, y: y + leg.y }));
     if (t >= landed[i]) {
-      const late = Math.max(0, down - depth * 0.05);
-      return {
-        r, size: 1, shown: gone,
-        x: n.x + shake + SIDE[i] * settle(clamp(late / 1.7)) * 0.9,
-        y: down ? GROUND - r - bounce(GROUND - r - n.y, HOP[i], late) : n.y,
-        lit: Math.max(1 - through(t, landed[i], 0.5), walked, through(t, verdict, 0.12)),
-      };
+      // the walk of the judge: the root, then each level under it
+      const depth = i === ROOT ? 0 : i >= 4 ? 1 : 2;
+      const walked = t >= judged && t < verdict
+        ? [0, 0.85].reduce((lit, turn) => Math.max(lit, 1 - Math.abs(t - judged - turn - depth * 0.28 - 0.1) / 0.22), 0)
+        : 0;
+      const lit = Math.max(1 - through(t, landed[i], 0.5), walked, through(t, verdict, 0.12));
+      const x = n.x + shake + SIDE[i] * settle(clamp(down / 1.7)) * 0.9;
+      if (!down) return { r, lit, shown: 1, x, y: n.y, legs: upright(x, n.y) };
+      const y = GROUND - r - bounce(GROUND - r - n.y, HOP[i], down);
+      return { r, lit, shown: 1 - through(t, fell + 1.3, 0.7), x, y, legs: LEGS[i].map((leg) => splayed(x, y, leg)) };
     }
     if (i === load) {
       const hang = SLING + r;
-      return { r, size: 1, shown: 1, lit: 1, x: hook.x + hang * Math.sin(angle), y: hook.y + hang * Math.cos(angle) };
+      const [x, y] = [hook.x + hang * sin, hook.y + hang * cos];
+      // node and legs are one piece, and turn as one
+      const legs = LEGS[i].map((leg) => ({ x: x + leg.x * cos + leg.y * sin, y: y - leg.x * sin + leg.y * cos }));
+      return { r, lit: 1, shown: 1, x, y, legs };
     }
-    // the next one is put out once the last is on its way
-    const out = i === 0 ? 0.1 : grabbed[i - 1] + 0.6;
-    const size = settle(through(t, out, 0.35));
-    return { r, size, shown: size && 1, lit: 0, x: PALLET.x, y: PALLET.y - r * size };
+    // the next one is brought in once the last is on its way
+    const come = through(t, i === 0 ? 0.1 : grabbed[i - 1] + 0.6, 0.55);
+    const x = SUPPLY + 80 * (1 - settle(come));
+    return { r, lit: 0, shown: come, x, y: STANDS[i], legs: upright(x, STANDS[i]) };
   });
 
-  const beams = TREE.flatMap((n, i): Beam[] => {
-    if (n.up === null || t < landed[i]) return [];
-    const to = TREE[n.up];
-    const grown = through(t, landed[i] + 0.1, 0.55);
-    const reach = ease(grown);
-    const x2 = mix(n.x, to.x, reach);
-    const y2 = mix(n.y, to.y, reach);
-    if (!down) return [{ x1: n.x + shake, y1: n.y, x2: x2 + shake, y2, shown: 1, spark: grown > 0 && grown < 1 }];
-    // it lies down as it falls, whichever way it leaned
-    const half = Math.hypot(to.x - n.x, to.y - n.y) / 2;
-    const lean = Math.atan2(to.y - n.y, to.x - n.x);
-    const flat = lean < -Math.PI / 2 ? -Math.PI : 0;
-    const turn = mix(lean, flat, settle(clamp(down / 0.55)));
-    const cx = (n.x + to.x) / 2 + SIDE[i] * 0.45 * settle(clamp(down / 1.7));
-    const rest = half * Math.abs(Math.sin(turn)) + 8;
-    const cy = GROUND - Math.max(rest, bounce(GROUND - (n.y + to.y) / 2 - 8, 0, down) + 8);
-    const [dx, dy] = [half * Math.cos(turn), half * Math.sin(turn)];
-    return [{ x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, shown: gone, spark: false }];
-  });
-
-  const rings = TREE.flatMap((n, i) => {
-    const u = (t - landed[i]) / 0.55;
-    return u > 0 && u < 1 ? [{ x: n.x, y: n.y, r: n.r + 22 * settle(u), shown: 1 - u }] : [];
-  });
-
-  const signals = TREE.flatMap((n, i) => {
-    if (n.up === null || t < judged) return [];
-    const from = TREE[n.up];
-    return [0, 0.85].flatMap((turn) => {
-      const u = (t - judged - turn - 0.1 - (i >= 4 ? 0 : 0.28)) / 0.28;
-      return u > 0 && u < 1 ? [{ x: mix(from.x, n.x, u), y: mix(from.y, n.y, u) }] : [];
-    });
-  });
-
-  return {
-    trolley: at, hook, nodes, beams, rings, signals,
-    placed: landed.filter((l) => t >= l).length,
-    phase: t < judged ? "building" : t < verdict ? "judging" : "failed",
-  };
+  return { trolley: at, hook, pieces, phase: t < judged ? "building" : t < verdict ? "judging" : "failed" };
 }
+
+/* ------------------------------------------------------------- the blur */
+
+/** How long the shutter is open, in seconds, and how many times it looks. */
+const SHUTTER = 0.045;
+const LOOKS = 9;
+/** What moves less than this while it is open is drawn once, sharp. */
+const STILL = 0.4;
+
+/** The scene as a camera has it: `t` last, and the moments just before it while the shutter was open. */
+export const exposure = (t: number): Scene[] =>
+  Array.from({ length: LOOKS }, (_, k) => scene(Math.max(0, t - SHUTTER * (1 - k / (LOOKS - 1)))));
+
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const moved = (a: Piece, b: Piece) => Math.max(apart(a, b), ...a.legs.map((l, k) => apart(l, b.legs[k])));
+
+/**
+ * Each look at one thing in a scene, and how solid to draw it. Laid over one
+ * another they are solid where the thing was all along, and thin out towards
+ * where it was only for a moment.
+ */
+export function smear<T>(looks: T[], far: (a: T, b: T) => number): { at: T; solid: number }[] {
+  const now = looks[looks.length - 1];
+  if (looks.every((l) => far(l, now) < STILL)) return [{ at: now, solid: 1 }];
+  return looks.map((at) => ({ at, solid: 0.42 }));
+}
+export const smearPiece = (shots: Scene[], i: number) => smear(shots.map((s) => s.pieces[i]), moved);
+export const smearRig = (shots: Scene[]) =>
+  smear(shots, (a, b) => Math.max(Math.abs(a.trolley - b.trolley), apart(a.hook, b.hook)));
