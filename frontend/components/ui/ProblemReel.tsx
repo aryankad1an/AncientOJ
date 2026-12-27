@@ -6,22 +6,21 @@ import { HEIGHT, WIDTH, type Shape } from "@/lib/reel/shape";
 
 const colour = (hot: number) => `color-mix(in srgb, var(--accent) ${Math.round(hot * 100)}%, var(--ink))`;
 
-function Drawn({ s: { k, n, o, hot, t } }: { s: Shape }) {
-  if (o <= 0.004) return null;
-  const fill = { fill: colour(hot), opacity: o };
+function Drawn({ s }: { s: Shape }) {
+  if (s.o <= 0.004) return null;
+  // the page first, over what is behind it
+  return s.solid ? <><Mark s={s} paper /><Mark s={s} /></> : <Mark s={s} />;
+}
+
+function Mark({ s: { k, n, o, hot, t }, paper }: { s: Shape; paper?: boolean }) {
+  const fill = paper ? { fill: "var(--paper)", opacity: Math.min(1, o * 3) } : { fill: colour(hot), opacity: o };
   switch (k) {
     case "rect":
       return <rect x={n[0]} y={n[1]} width={Math.max(0, n[2])} height={Math.max(0, n[3])} {...fill} />;
     case "box":
       return <rect className="reel__box" x={n[0]} y={n[1]} width={Math.max(0, n[2])} height={Math.max(0, n[3])} stroke={colour(hot)} opacity={o} />;
     case "dot":
-      // the page first, so that the lines to it are not seen through it
-      return (
-        <>
-          <circle cx={n[0]} cy={n[1]} r={n[2]} fill="var(--paper)" opacity={Math.min(1, o * 3)} />
-          <circle cx={n[0]} cy={n[1]} r={n[2]} {...fill} />
-        </>
-      );
+      return <circle cx={n[0]} cy={n[1]} r={n[2]} {...fill} />;
     case "ring":
       return <circle className="reel__box" cx={n[0]} cy={n[1]} r={n[2]} stroke={colour(hot)} opacity={o} />;
     case "poly":

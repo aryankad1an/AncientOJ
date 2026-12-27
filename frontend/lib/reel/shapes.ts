@@ -39,11 +39,11 @@ export const maze: Step[] = (() => {
       const [x, y] = [left + c * cell, top + r * cell];
       if (wall[i]) return [rect(x + 1, y + 1, cell - 2, cell - 2, 0.55)];
       const way = done && path.includes(i);
-      const how = done ? { after: way ? (far[to] - far[i]) * 0.08 : 0, hop: way ? 4 : 0 } : { after: far[i] * 0.14, glow: 1, show: 0.6 };
+      const how = done ? { after: way ? (far[to] - far[i]) * 0.08 : 0 } : { after: far[i] * 0.14, glow: 1, show: 0.6 };
       return [
         { ...rect(x + 1, y + 1, cell - 2, cell - 2, way ? 0.85 : seen ? 0.14 : 0.05, way ? 1 : 0), ...how },
-        { ...text(x + cell / 2, y + cell / 2 + 4, far[i], way ? 1 : seen ? 0.55 : 0, 0, 11), after: how.after, hop: how.hop ?? 0 },
-        ...(i === from || i === to ? [{ ...box(x + 2, y + 2, cell - 4, cell - 4, 1, 1), after: how.after, hop: how.hop ?? 0 }] : []),
+        { ...text(x + cell / 2, y + cell / 2 + 4, far[i], way ? 1 : seen ? 0.55 : 0, 0, 11), after: how.after },
+        ...(i === from || i === to ? [box(x + 2, y + 2, cell - 4, cell - 4, 1, 1)] : []),
       ];
     }),
   });
@@ -59,6 +59,12 @@ export const spanning: Step[] = (() => {
     .toSorted((e, f) => e.long - f.long);
   const part = at.map((_, i) => i);
   const kept: (boolean | null)[] = edges.map(() => null);
+  // the roads that would only join towns already joined
+  const loops = new Set<number>();
+  edges.reduce((towns, { a, b }, e) => {
+    if (towns[a] === towns[b]) loops.add(e);
+    return towns.map((p) => (p === towns[b] ? towns[a] : p));
+  }, part);
   const joined = (i: number) => part.filter((p) => p === part[i]).length > 1;
   const draw = (takes: number, now = -1, done = false): Step => ({
     takes,
@@ -67,7 +73,8 @@ export const spanning: Step[] = (() => {
       // the road being tried is drawn along it, and drawn back if it is refused
       ...edges.map(({ a, b }, e): Shape => {
         const end = kept[e] || e === now ? b : a;
-        return line(at[a][0], at[a][1], at[end][0], at[end][1], kept[e] || e === now ? 1 : 0, kept[e] ? 1 : 0, 4);
+        // until then it is out of sight, under the town it starts from
+        return line(at[a][0], at[a][1], at[end][0], at[end][1], 1, loops.has(e) ? 0 : 1, 4);
       }),
       ...edges.map(({ a, b, long }, e) => {
         // beside the middle of its road, on the upper side
@@ -77,14 +84,14 @@ export const spanning: Step[] = (() => {
       }),
       ...at.map(([x, y], i) => ({
         ...dot(x, y, done ? 12 : 9, 1, joined(i) ? 1 : 0),
-        after: done ? (x / WIDTH) * 0.6 : now >= 0 && kept[now] ? 0.2 : 0,
+        after: now >= 0 && kept[now] ? 0.2 : 0,
       })),
     ],
   });
   const steps = [draw(0)];
   for (const [e, { a, b }] of edges.entries()) {
     if (kept.filter(Boolean).length === at.length - 1) break;
-    kept[e] = part[a] !== part[b];
+    kept[e] = !loops.has(e);
     const [old, now] = [part[b], part[a]];
     part.forEach((p, i) => p === old && (part[i] = now));
     steps.push(draw(0.8, e));
@@ -110,7 +117,7 @@ export const ancestor: Step[] = (() => {
           const i = j + 1;
           const climbed = look !== "gone" && from.some((s, w) => above(s).includes(i) && !above(now[w]).includes(i));
           const end = climbed ? at[up[i]] : [x, y];
-          return line(x, y, end[0], end[1], climbed ? 1 : 0, 1, 3.5);
+          return line(x, y, end[0], end[1], 1, 1, 3.5);
         }),
         ...at.map(([x, y], i) => {
           const on = look !== "gone" && (from.includes(i) || (met && i === now[0]));
@@ -156,7 +163,7 @@ export const queens: Step[] = (() => {
       box(left, top, n * cell, n * cell, 0.5),
       ...squares.map(([r, c]) => {
         const here = cols[r] === c;
-        return { ...poly(crown(left + (c + 0.5) * cell, top + (r + 0.5) * cell - (here ? 0 : 18)), here ? 1 : 0, how === "done" ? 1 : 0), hop: how === "done" && here ? 8 : 0, after: how === "done" ? r * 0.12 : 0 };
+        return { ...poly(crown(left + (c + 0.5) * cell, top + (r + 0.5) * cell - (here ? 0 : 18)), here ? 1 : 0, how === "done" ? 1 : 0), after: how === "done" ? r * 0.12 : 0 };
       }),
     ],
   });
@@ -201,14 +208,11 @@ export const hull: Step[] = (() => {
         ...band.map((i, e) => {
           const [a, b] = [p[i], p[band[(e + 1) % band.length]]];
           const end = e < n ? b : a;
-          return line(a[0], a[1], end[0], end[1], e < n ? 1 : 0, 1, 3);
+          return line(a[0], a[1], end[0], end[1], 1, 1, 3);
         }),
         ...p.map(([x, y], i) => {
           const held = band.includes(i);
-          return {
-            ...dot(x, y, held && done ? 9 : 5.5, done && !held ? 0.35 : 0.9, held && band.indexOf(i) <= n && takes ? 1 : 0),
-            after: held && done ? band.indexOf(i) * 0.08 : 0,
-          };
+          return dot(x, y, held && done ? 9 : 5.5, done && !held ? 0.35 : 0.9, held && band.indexOf(i) <= n && takes ? 1 : 0);
         }),
       ],
     };
@@ -229,10 +233,10 @@ export const sieve: Step[] = (() => {
         const [x, y] = [15.5 + ((v - 1) % 10) * 32, 10 + Math.floor((v - 1) / 10) * 48];
         const prime = found.includes(v) || (done && !out(v));
         const struck = !done && v > now && v % now === 0;
-        const how = struck ? { after: 0.25 + (v / now - 2) * 0.07, glow: 1, show: 0.6, hop: 7 } : done && prime ? { after: primes.indexOf(v) * 0.07, hop: 7 } : {};
+        const how = struck ? { after: 0.25 + (v / now - 2) * 0.07, glow: 1, show: 0.6 } : done && prime ? { after: primes.indexOf(v) * 0.07 } : {};
         return [
           { ...rect(x, y, 29, 42, prime ? 0.85 : out(v) ? 0.04 : 0.18, prime ? 1 : 0), ...how },
-          { ...text(x + 14.5, y + 26, v, out(v) ? 0.2 : 1, 0, 14), after: how.after ?? 0, hop: how.hop ?? 0 },
+          { ...text(x + 14.5, y + 26, v, out(v) ? 0.2 : 1, 0, 14), after: how.after ?? 0 },
         ];
       }),
     };

@@ -11,36 +11,54 @@ export const widest = (heights: number[]) => heights.map((high, i) => {
   return { from, to, high, area: (to - from + 1) * high };
 });
 
-/** The largest rectangle under the bars: each bar's is stretched as far as it goes, and the best is kept. */
+/**
+ * The largest rectangle under the bars. An outline goes up each bar and out to
+ * both sides until a lower one stops it; the best so far is filled in, and at
+ * the end what it holds is counted.
+ */
 export const histogram: Step[] = (() => {
-  const h = [2, 1, 5, 6, 4, 3, 2, 1];
-  const [w, gap, unit] = [32, 8, 28];
-  const x = (i: number) => across(i, h.length, w, gap);
-  type Rect = ReturnType<typeof widest>[number];
-  const none: Rect = { from: 0, to: 0, high: 0, area: 0 };
-  const place = (r: Rect) => [x(r.from), FLOOR - r.high * unit, x(r.to) + w - x(r.from), r.high * unit] as const;
-  const at = (takes: number, now: Rect, best: Rect, done = false): Step => {
-    const [left, top, wide, high] = place(now);
-    const seen = now.high && !done ? 1 : 0;
-    return {
-      takes,
-      shapes: [
-        ...h.map((v, i) => rect(x(i), FLOOR - v * unit, w, v * unit, done ? 0.12 : 0.2)),
-        { ...rect(...place(best), done ? 0.85 : best.high ? 0.3 : 0, 1), after: done ? 0 : 0.2 },
-        rect(left, top, wide, high, 0.12 * seen), box(left, top, wide, high, 0.9 * seen),
-        text(left + wide / 2, top + high / 2 + 6, now.area, now.high ? 1 : 0, 0, done ? 30 : 16),
-      ],
-    };
-  };
-  let best = none;
-  const steps = [at(0, none, none)];
-  for (const [i, r] of widest(h).entries()) {
-    // up its own bar first, then out to both sides
-    if (r.from !== r.to) steps.push(at(0.45, { from: i, to: i, high: r.high, area: r.high }, best));
-    if (r.area > best.area) best = r;
-    steps.push(at(0.7, r, best));
+  const h = [2, 1, 5, 6, 2, 3];
+  const [w, unit] = [54, 30];
+  const x = (i: number) => across(i, h.length, w, 0);
+  const all = widest(h);
+  const top = all.reduce((a, b) => (b.area > a.area ? b : a));
+  const units = range(top.high).flatMap((k) => range(top.to - top.from + 1).map((c) => ({ i: top.from + c, k })));
+  /** `now` is the bar being tried, `wide` once it is stretched, `best` the one filled in, and `fresh` a first look at a bar. */
+  const at = (takes: number, now: number, wide: boolean, best: number, { fresh = false, done = false } = {}): Step => ({
+    takes,
+    shapes: [
+      ...h.map((v, i) => {
+        const stops = !done && wide && now >= 0 && (i === all[now].from - 1 || i === all[now].to + 1);
+        return { ...rect(x(i), FLOOR - v * unit, w, v * unit, stops ? 0.45 : 0.18), after: fresh ? 0.3 : 0 };
+      }),
+      ...all.map(({ from, to, high }, i) => rect(x(from), FLOOR - high * unit, (to - from + 1) * w, high * unit, i === best ? 1 : 0, 1)),
+      line(x(0) - 8, FLOOR, x(h.length - 1) + w + 8, FLOOR, 0.6),
+      // every bar has an outline of its own, so that none is dragged across the drawing
+      ...all.flatMap(({ from, to, high, area }, i) => {
+        const full = i < now || (i === now && wide);
+        const [left, right] = full ? [x(from), x(to) + w] : [x(i), x(i) + w];
+        const [on, how] = [i === now && !done ? 1 : 0, { after: i === now && fresh ? 0.3 : 0 }];
+        return [
+          { ...box(left, FLOOR - high * unit, right - left, high * unit, on), ...how },
+          { ...text((left + right) / 2, FLOOR - (high * unit) / 2 + 6, full ? area : high, on, 0, 18), ...how },
+        ];
+      }),
+      ...units.flatMap(({ i, k }, c) => {
+        const how = { after: done ? 0.2 + c * 0.09 : 0 };
+        const y = FLOOR - (k + 1) * unit;
+        return [{ ...box(x(i) + 3, y + 3, w - 6, unit - 6, done ? 0.55 : 0), ...how }, { ...text(x(i) + w / 2, y + unit / 2 + 5, c + 1, done ? 1 : 0, 0, 14), ...how }];
+      }),
+    ],
+  });
+  let best = -1;
+  const steps = [at(0, -1, false, best)];
+  for (const [i, r] of all.entries()) {
+    const alone = r.from === r.to;
+    if (!alone) steps.push(at(0.65, i, false, best, { fresh: true }));
+    steps.push(at(0.75, i, true, best, { fresh: alone }));
+    if (r.area > (all[best]?.area ?? 0)) steps.push(at(0.45, i, true, (best = i)));
   }
-  return [...steps, at(0.8, best, best, true)];
+  return [...steps, at(1.8, h.length, true, best, { done: true })];
 })();
 
 /** Binary search: the bars are in order, and the one looked at is short of the line or past it. */
@@ -92,9 +110,9 @@ export const sorting: Step[] = (() => {
     shapes: start.flatMap((v) => {
       const i = order.indexOf(v);
       const on = pair.includes(v) || done;
-      const how = { hop: done ? 8 : swap && v === pair[1] ? 26 : 0, after: done ? i * 0.07 : 0 };
+      const how = { hop: swap && v === pair[1] ? 26 : 0, after: done ? i * 0.07 : 0 };
       return [
-        { ...rect(x(i), FLOOR - v * unit, w, v * unit, on ? 0.8 : i === v - 1 ? 0.45 : 0.18, on ? 1 : 0), ...how },
+        { ...rect(x(i), FLOOR - v * unit, w, v * unit, on ? 0.9 : i === v - 1 ? 0.45 : 0.18, on ? 1 : 0), solid: true, ...how },
         { ...text(x(i) + w / 2, FLOOR - 7, v, 1, 0, 12), ...how },
       ];
     }),
@@ -119,7 +137,7 @@ export const pair: Step[] = (() => {
   const [w, gap, y, unit, left, rail] = [36, 8, 22, 20, 24, 126];
   const x = (i: number) => across(i, a.length, w, gap);
   const mark = left + want * unit;
-  const at = (takes: number, l: number, r: number, seen = 1, found = false): Step => ({
+  const at = (takes: number, l: number, r: number, seen = 1, found = false, first = false): Step => ({
     takes,
     shapes: [
       ...a.flatMap((v, i) => {
@@ -131,10 +149,12 @@ export const pair: Step[] = (() => {
       }),
       ...[l, r].map((i, k) => {
         // each comes down from its place in the row
-        const from = seen ? left + (k ? a[l] * unit : 0) : x(i);
-        const [wide, top] = seen ? [a[i] * unit - 2, rail] : [w, y];
+        const rest = left + (k ? a[l] * unit : 0);
+        const long = a[i] * unit - 2;
+        const [from, wide, top] = seen ? [rest, long, rail] : [x(i), w, y];
         return [
-          line(x(i) + w / 2, y + w + 4, seen ? from + wide / 2 : x(i) + w / 2, seen ? rail - 4 : y + w + 4, 0.45 * seen, found ? 1 : 0),
+          // and is tied to it once it is there
+          { ...line(x(i) + w / 2, y + w + 4, rest + long / 2, rail - 4, 0.45 * seen, found ? 1 : 0), after: first ? 0.45 : 0 },
           rect(from, top, wide, 36, seen * (found ? 0.85 : k ? 0.35 : 0.6), found ? 1 : 0),
           text(from + wide / 2, top + 23, a[i], seen, 0, 14),
         ];
@@ -145,7 +165,7 @@ export const pair: Step[] = (() => {
     ],
   });
   let [l, r] = [0, a.length - 1];
-  const steps = [at(0, l, r, 0), at(1, l, r)];
+  const steps = [at(0, l, r, 0), at(1.1, l, r, 1, false, true)];
   while (a[l] + a[r] !== want) {
     if (a[l] + a[r] > want) r--;
     else l++;
@@ -166,15 +186,12 @@ export const subarray: Step[] = (() => {
       shapes: [
         ...a.map((v, i) => {
           const on = i >= from && i <= to && takes > 0;
-          return {
-            ...rect(x(i), v > 0 ? mid - v * unit : mid, w, Math.abs(v) * unit, done && on ? 0.85 : on ? 0.5 : 0.16, done && on ? 1 : 0),
-            after: done ? Math.max(0, i - from) * 0.1 : 0,
-          };
+          return rect(x(i), v > 0 ? mid - v * unit : mid, w, Math.abs(v) * unit, done && on ? 0.85 : on ? 0.5 : 0.16, done && on ? 1 : 0);
         }),
         line(x(0) - 6, mid, x(a.length - 1) + w + 6, mid, 0.5),
         box(left, 28, wide, 152, takes ? 0.9 : 0, done ? 1 : 0),
         text(left + wide / 2, 19, sum(a.slice(from, to + 1)), takes ? 1 : 0, done ? 1 : 0, done ? 20 : 15),
-        { ...line(x(best[0]), 192, x(best[1]) + w, 192, takes ? 1 : 0, 1, 4), after: 0.2 },
+        line(x(best[0]), 192, x(best[1]) + w, 192, takes ? 1 : 0, 1, 4),
       ],
     };
   };
@@ -201,16 +218,15 @@ export const distinct: Step[] = (() => {
       ...s.flatMap((c, i) => {
         const on = i >= l && i <= r && takes > 0;
         const hit = clash >= 0 && (i === clash || i === twice[clash]);
-        const how = done ? { after: Math.max(0, i - l) * 0.08, hop: on ? 9 : 0 } : {};
         return [
-          { ...rect(x(i), y, w, w, hit || (done && on) ? 0.85 : on ? 0.3 : 0.07, hit || (done && on) ? 1 : 0), ...how },
-          { ...text(x(i) + w / 2, y + 23, c, on ? 1 : 0.35, 0, 16), ...how },
+          rect(x(i), y, w, w, hit || (done && on) ? 0.85 : on ? 0.3 : 0.07, hit || (done && on) ? 1 : 0),
+          text(x(i) + w / 2, y + 23, c, on ? 1 : 0.35, 0, 16),
         ];
       }),
       ...twice.flatMap((was, i) => (was < 0 ? [] : [arch(x(was) + w / 2, x(i) + w / 2, y - 8, i === clash ? 9 * (i - was) : 0, i === clash ? 1 : 0, 1)])),
       box(x(l) - 4, y - 5, x(r) + w - x(l) + 8, w + 10, takes ? 1 : 0, done ? 1 : 0),
       text((x(l) + x(r) + w) / 2, y + w + 32, r - l + 1, takes ? 1 : 0, done ? 1 : 0, done ? 24 : 16),
-      { ...line(x(best[0]), y + w + 48, x(best[1]) + w, y + w + 48, takes ? 1 : 0, 1, 4), after: 0.2 },
+      line(x(best[0]), y + w + 48, x(best[1]) + w, y + w + 48, takes ? 1 : 0, 1, 4),
     ],
   });
   let l = 0;
@@ -279,14 +295,14 @@ export const water: Step[] = (() => {
     takes,
     shapes: [
       ...drops.map(({ shower, i, late, off }) => {
-        const y = shower <= n ? FLOOR - full(i, shower) * unit - 14 : 0;
-        return { ...line(x(i) + off, y, x(i) + off, y + 12, 0, 1, 2), show: shower === n && !counted ? 0.8 : 0, after: shower === n && !counted ? late : 0 };
+        const y = shower <= n ? FLOOR - full(i, shower) * unit - 12 : 0;
+        return { ...line(x(i) + off, y, x(i) + off, y + 12, 0, 1, 2), show: shower === n && !counted ? 0.8 : 0, after: shower === n && !counted ? late : 0, falls: true };
       }),
-      ...h.map((v, i) => ({ ...rect(x(i), FLOOR - full(i, n) * unit, w, (full(i, n) - v) * unit, 0.5, 1), after: counted ? 0 : 0.45 })),
+      ...h.map((v, i) => ({ ...rect(x(i), FLOOR - full(i, n) * unit, w, (full(i, n) - v) * unit, 0.5, 1), after: counted ? 0 : 0.6 })),
       ...h.map((v, i) => rect(x(i), FLOOR - v * unit, w, v * unit, 0.5)),
       line(x(0) - 8, FLOOR, x(h.length - 1) + w + 8, FLOOR, 0.6),
       ...units.flatMap(({ i, k }, c) => {
-        const how = { after: c * 0.12, hop: 5 };
+        const how = { after: c * 0.12 };
         const y = FLOOR - (k + 1) * unit;
         return [{ ...box(x(i) + 3, y + 3, w - 6, unit - 6, counted ? 0.55 : 0), ...how }, { ...text(x(i) + w / 2, y + unit / 2 + 5, c + 1, counted ? 1 : 0, 0, 14), ...how }];
       }),
@@ -310,13 +326,11 @@ export const brackets: Step[] = (() => {
   const at = (takes: number, n: number, done = false): Step => ({
     takes,
     shapes: [
-      ...pairs.map(({ open, shut }) => ({
-        ...arch(x(open), x(shut), 76, shut < n ? 9 * (shut - open) : 0, shut < n ? (done ? 1 : 0.45) : 0, done ? 1 : 0), after: done ? open * 0.07 : 0.15,
-      })),
+      ...pairs.map(({ open, shut }) => arch(x(open), x(shut), 76, shut < n ? 9 * (shut - open) : 0, shut < n ? (done ? 1 : 0.45) : 0, done ? 1 : 0)),
       ...range(Math.max(...pairs.map((p) => p.deep)) + 1).map((d) => box(154, FLOOR - (d + 1) * tall, 40, tall, done ? 0.1 : 0.3)),
       ...s.map((c, i) => {
         const waits = pairs.some((p) => p.open === i && p.shut >= n);
-        return { ...text(x(i), y, c, done || i === n - 1 ? 1 : i >= n ? 0.45 : waits ? 0.25 : 0.8, done || i === n - 1 ? 1 : 0, 27), after: done ? i * 0.07 : 0, hop: done ? 8 : 0 };
+        return text(x(i), y, c, done || i === n - 1 ? 1 : i >= n ? 0.45 : waits ? 0.25 : 0.8, done || i === n - 1 ? 1 : 0, 27);
       }),
       ...pairs.map(({ open, shut, deep }) => {
         const waits = open < n && shut >= n;

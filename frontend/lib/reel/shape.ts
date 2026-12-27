@@ -15,6 +15,8 @@ export type Shape = {
   /** 0 is ink, 1 the accent */
   hot: number;
   t?: string;
+  /** what is behind it is not seen through it */
+  solid?: boolean;
 } & Manner;
 
 /** How a shape gets to a step, where that is not straight there with the others. */
@@ -23,6 +25,8 @@ export type Manner = {
   after?: number;
   /** how high it jumps on the way */
   hop?: number;
+  /** faster and faster, as rain does, and not easing to a stop */
+  falls?: boolean;
   /** how much hotter, and how much plainer, it is half-way */
   glow?: number;
   show?: number;
@@ -30,7 +34,7 @@ export type Manner = {
 
 export const rect = (x: number, y: number, w: number, h: number, o = 0.18, hot = 0): Shape => ({ k: "rect", n: [x, y, w, h], o, hot });
 export const box = (x: number, y: number, w: number, h: number, o = 0.6, hot = 0): Shape => ({ k: "box", n: [x, y, w, h], o, hot });
-export const dot = (x: number, y: number, r: number, o = 1, hot = 0): Shape => ({ k: "dot", n: [x, y, r], o, hot });
+export const dot = (x: number, y: number, r: number, o = 1, hot = 0): Shape => ({ k: "dot", n: [x, y, r], o, hot, solid: true });
 export const ring = (x: number, y: number, r: number, o = 0, hot = 1): Shape => ({ k: "ring", n: [x, y, r], o, hot });
 export const line = (x1: number, y1: number, x2: number, y2: number, o = 0.3, hot = 0, w = 1.5): Shape => ({ k: "line", n: [x1, y1, x2, y2, w], o, hot });
 /** An arch from one place to another on the same level, `high` at its top. */
