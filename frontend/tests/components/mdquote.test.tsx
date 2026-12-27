@@ -83,7 +83,7 @@ it("leaves the text as written, with nothing corrected or marked", () => {
 });
 
 describe("a key that does nothing", () => {
-  const said = () => document.querySelector(".sf__why[data-on]")?.textContent ?? null;
+  const said = () => document.querySelector(".sf[data-told] > .sf__why")?.textContent ?? null;
 
   it("says why after the line, until the next key or a moment has passed", () => {
     vi.useFakeTimers();
@@ -91,7 +91,7 @@ describe("a key that does nothing", () => {
       const ed = open("- a\n    - b");
       expect(said()).toBeNull();
       ed.key("Tab");
-      expect(said()).toBe("already one level under the item above");
+      expect(said()).toBe("already under the item above");
       ed.type("c");
       expect(said()).toBeNull();
       ed.key("Tab");

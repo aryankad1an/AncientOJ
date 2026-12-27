@@ -85,7 +85,7 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
   const why = first <= last ? undefined
     : by < 0 ? "already at the outermost level"
       : levels[from] === DEEPEST - 1 ? `lists go ${DEEPEST} levels deep`
-        : from === 0 ? "no item above to go under" : "already one level under the item above";
+        : from === 0 ? "no item above to go under" : "already under the item above";
 
   const head = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
   const text = next.join("\n");
@@ -143,9 +143,9 @@ const INDENT = "    ";
 const SOFT = new Set(["p", "code", "math"]);
 /** Why each other kind of line takes none. */
 const HARD: Partial<Record<string, string>> = {
-  quote: "an indent would turn this quote into plain text",
+  quote: "an indent would undo the quote",
   table: "a table takes no indent",
-  fence: "the lines a block opens and closes on take no indent",
+  fence: "a block's edges take no indent",
 };
 
 /**
@@ -163,7 +163,7 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
   const hard = kinds.find((k) => !SOFT.has(k));
   const soft = !hard;
   const why = by < 0 ? "no indent to take off"
-    : hard ? (HARD[hard] ?? "an indent would turn this heading into plain text") : "a blank line takes no indent";
+    : hard ? (HARD[hard] ?? "an indent would undo the heading") : "a blank line takes no indent";
   const still: Edit = { from: start, to: start, text: "", select: [start, end], why };
   if (by > 0 && start === end) {
     const opened = src.slice(src.lastIndexOf("\n", start - 1) + 1, start).trim() !== "";

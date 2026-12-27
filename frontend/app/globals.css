@@ -2378,7 +2378,7 @@ button {
   font-size: 13px;
   border-bottom: 1px solid var(--line);
 }
-.wb .sf__caret { background: var(--ink); }
+.wb .ed { --caret: var(--ink); }
 .wb .ed__gut span[data-on] { color: var(--ink); }
 /* beside another window: the language, the file's buttons and the runs on one line */
 @container bench (min-width: 450.02px) and (max-width: 600px) {
@@ -2462,6 +2462,8 @@ button {
 /* ---------- EDITOR ---------- */
 
 .ed {
+  --caret: var(--accent);
+  --ground: var(--paper-2);
   --edfs: 12.5px;
   --edlh: 21px;
   --edpad: 12px;
@@ -2588,7 +2590,7 @@ button {
   cursor: text;
 }
 .ed__ln { height: var(--edlh); contain: layout style; }
-.ed .sf__caret { background: var(--accent); scroll-margin: 12px 32px 12px 68px; }
+.ed .sf__caret { scroll-margin: 12px 32px 12px 68px; }
 
 /* marks are drawn on the monospace grid rather than woven into the token
    markup — nothing can break the highlighting, and a match spanning several
@@ -3928,7 +3930,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   width: 2px;
   margin-left: -1px;
   border-radius: 1px;
-  background: var(--ink);
+  background: var(--caret, var(--ink));
   visibility: hidden;
   pointer-events: none;
   scroll-margin: 96px 24px 32px;
@@ -3936,25 +3938,55 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .sf__caret[data-on] { visibility: visible; }
 .sf__caret[data-beat="a"] { animation: beat-a 1.1s steps(1) infinite; }
 .sf__caret[data-beat="b"] { animation: beat-b 1.1s steps(1) infinite; }
-/* why a key did nothing: a few grey words after the line, gone with the next key */
+/*
+ * Why a key did nothing. The caret leaves its place, runs on past the end of
+ * the line and leaves the words behind it, greying into them; then it comes
+ * back over them. The two move as one: the words are clipped to where it has got
+ * from `--at`, which is where it stood, measured from the first of them.
+ */
 .sf__why {
   position: absolute;
   z-index: 1;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: center;
   width: max-content;
   max-width: 100%;
-  color: var(--ink-50);
-  line-height: 1.5;
-  opacity: 0;
+  min-height: var(--h);
   visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--t-3) var(--ease), visibility 0s linear var(--t-3);
 }
-.sf__why[data-on] { opacity: 1; visibility: visible; transition-delay: 0s; }
-/* with no room after the line it lies over what is under it, low enough for the box's own edge to clear it */
-.sf__why[data-under] { padding-left: 8px; line-height: 12px; background: var(--paper); }
-.ed .sf__why[data-under] { background: var(--paper-2); }
+.sf__why > span {
+  color: var(--ink-50);
+  line-height: 1.5;
+  clip-path: inset(0 calc(100% - var(--at)) 0 max(0px, var(--at)));
+}
+.sf__why > i {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 3px);
+  width: 2px;
+  height: var(--h);
+  border-radius: 1px;
+  background: var(--caret, var(--ink));
+  transform: translate(var(--dx), var(--dy));
+}
+.sf__why:not([data-caret]) > i { display: none; }
+/* with no room after the line it lies over the end of it, and opens both ways from the caret */
+.sf__why[data-over] > span {
+  padding-left: 28px;
+  background: linear-gradient(90deg, transparent, var(--ground, var(--paper)) 24px);
+}
+.sf[data-told] > .sf__why { visibility: visible; }
+.sf[data-told] > .sf__why > span { transition: clip-path var(--t-3) var(--ease); }
+.sf[data-told] > .sf__why > i { transition: transform var(--t-3) var(--ease), background var(--t-3) var(--ease); }
+.sf[data-told="out"] > .sf__why > span { clip-path: inset(0); }
+.sf[data-told="out"] > .sf__why > i { background: var(--ink-30); transform: none; }
+.sf[data-told] > .sf__caret { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .sf[data-told] > .sf__why > * { transition: none; }
+}
 @keyframes beat-a { 55% { opacity: 0; } }
 @keyframes beat-b { 55% { opacity: 0; } }
 
