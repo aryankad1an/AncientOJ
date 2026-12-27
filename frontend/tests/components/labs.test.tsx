@@ -7,6 +7,7 @@ import { TestRow } from "@/components/labs/TestRow";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { MemberPicker } from "@/components/ui";
 import { api } from "@/lib/api";
+import { FRAMES } from "@/lib/labs/vocab";
 import { test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import { labs, type Summary } from "@/lib/projects/api";
@@ -99,8 +100,10 @@ it("opens every sample when the tests are opened, and any other test when asked"
 it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const nothing = () => {};
+  // a typed test made before today's starting script carries the one it had then
+  const old = FRAMES.generatorOne.cpp20;
   function Row() {
-    const [test, setTest] = useState(newTest({ id: "a", input: "1\n" }));
+    const [test, setTest] = useState(newTest({ id: "a", input: "1\n", code: `${old.head}\n${old.body}\n${old.tail}` }));
     return (
       <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
         hasSolution open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
@@ -111,7 +114,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   const script = screen.getByRole("button", { name: "script" });
   const solution = screen.getByRole("button", { name: "from solution" });
   await userEvent.click(script);
-  expect(screen.getByRole("textbox", { name: "Test script" })).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveTextContent("rnd.next(1, 100000 - used - t)");
   expect(screen.getByRole("button", { name: "script" })).toBe(script);
   expect(script).toHaveAttribute("data-on", "true");
   expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);

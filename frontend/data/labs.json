@@ -410,22 +410,22 @@
     "generator": {
       "cpp20": {
         "head": "void generate(Rng& rnd) {",
-        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) cout << rnd.next(1, 1000000000) << \" \\n\"[i == n - 1];",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int t = rnd.next(1, 10000);\n    cout << t << \"\\n\";\n    int used = 0;\n    while (t--) {\n        // the sum of n over all cases is at most 100000,\n        // and the t cases still to come need at least 1 each\n        int n = rnd.next(1, 100000 - used - t);\n        used += n;\n        cout << n << \"\\n\";\n        for (int i = 0; i < n; i++) cout << rnd.next(1, 1000000000) << \" \\n\"[i == n - 1];\n    }",
         "tail": "}"
       },
       "python3": {
         "head": "def generate(rnd):",
-        "body": "    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n    n = rnd.randint(1, 1000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
+        "body": "    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n    t = rnd.randint(1, 10000)\n    print(t)\n    used = 0\n    for left in range(t - 1, -1, -1):\n        # the sum of n over all cases is at most 100000,\n        # and the cases left after this one need at least 1 each\n        n = rnd.randint(1, 100000 - used - left)\n        used += n\n        print(n)\n        print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
         "tail": ""
       },
       "java17": {
         "head": "void generate(Rng rnd) {",
-        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(1, 1000000000));\n    System.out.println(sb);",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int t = rnd.next(1, 10000);\n    StringBuilder sb = new StringBuilder().append(t).append('\\n');\n    int used = 0;\n    while (t-- > 0) {\n        // the sum of n over all cases is at most 100000,\n        // and the t cases still to come need at least 1 each\n        int n = rnd.next(1, 100000 - used - t);\n        used += n;\n        sb.append(n).append('\\n');\n        for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(1, 1000000000));\n        sb.append('\\n');\n    }\n    System.out.print(sb);",
         "tail": "}"
       },
       "rust": {
         "head": "fn generate(rnd: &mut Rng) {",
-        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n    let n = rnd.next(1, 1000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n    let t = rnd.next(1, 10_000);\n    println!(\"{}\", t);\n    let mut used = 0;\n    for left in (0..t).rev() {\n        // the sum of n over all cases is at most 100000,\n        // and the cases left after this one need at least 1 each\n        let n = rnd.next(1, 100_000 - used - left);\n        used += n;\n        println!(\"{}\", n);\n        let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n        println!(\"{}\", a.join(\" \"));\n    }",
         "tail": "}"
       }
     },
@@ -514,6 +514,28 @@
       "rust": {
         "head": "fn generate(rnd: &mut Rng) {",
         "body": "    // print one whole test file; the same seed always prints the same one\n    let n = rnd.next(1, 200_000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
+        "tail": "}"
+      }
+    },
+    "generatorOne": {
+      "cpp20": {
+        "head": "void generate(Rng& rnd) {",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) cout << rnd.next(1, 1000000000) << \" \\n\"[i == n - 1];",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def generate(rnd):",
+        "body": "    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n    n = rnd.randint(1, 1000)\n    print(n)\n    print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])",
+        "tail": ""
+      },
+      "java17": {
+        "head": "void generate(Rng rnd) {",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n    int n = rnd.next(1, 1000);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(1, 1000000000));\n    System.out.println(sb);",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn generate(rnd: &mut Rng) {",
+        "body": "    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n    let n = rnd.next(1, 1000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(1, 1_000_000_000).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));",
         "tail": "}"
       }
     },
