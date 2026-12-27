@@ -159,6 +159,20 @@ export async function loadProject(id: string) {
   }
 }
 
+/**
+ * How the problem stands is also decided away from here: an operator approves it
+ * on its own page, and another tab may publish it. So it is asked for again, by
+ * itself: what is typed, and what a save or a publish has just changed, is newer.
+ */
+async function refreshStanding(id: string) {
+  const start = generation;
+  const was = open.get(id)?.project?.published;
+  const got = await labs.read(id).catch(() => null);
+  const now = open.get(id)?.project;
+  if (!got || !now || start !== generation || now.published !== was) return;
+  if (JSON.stringify(got.published) !== JSON.stringify(was)) markPublished(id, got.published);
+}
+
 const NONE: Open = blank();
 
 /** The project as it is saved, or nothing while an edit has still to be. */
@@ -179,12 +193,19 @@ export function useProject(id: string | null) {
   );
   useEffect(() => {
     if (!id) return;
-    if (!open.get(id)?.project && open.get(id)?.state !== "failed") void loadProject(id);
+    const kept = open.get(id);
+    if (kept?.project?.published) void refreshStanding(id);
+    else if (!kept?.project && kept?.state !== "failed") void loadProject(id);
+    const back = () => {
+      if (document.visibilityState === "visible" && open.get(id)?.project) void refreshStanding(id);
+    };
+    document.addEventListener("visibilitychange", back);
     const save = () => {
       if (open.get(id)?.pending) void send(id, true).catch(() => {});
     };
     window.addEventListener("pagehide", save);
     return () => {
+      document.removeEventListener("visibilitychange", back);
       window.removeEventListener("pagehide", save);
       shelfAsked = false;
       if (open.get(id)?.pending) void send(id).catch(() => {});

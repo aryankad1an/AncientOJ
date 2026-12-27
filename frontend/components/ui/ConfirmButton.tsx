@@ -5,6 +5,7 @@ import { BarButton } from "./BarButton";
 import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
 import { Popover } from "./Popover";
+import { SlideToConfirm } from "./SlideToConfirm";
 import { useReadOnly } from "./ReadOnly";
 import type { Why } from "./Tip";
 
@@ -24,6 +25,7 @@ export function ConfirmButton({
   detail,
   confirm = "remove",
   keep,
+  slide,
   on,
   disabled: unready,
   quiet = false,
@@ -42,6 +44,8 @@ export function ConfirmButton({
   confirm?: string;
   /** what the button that leaves things as they are says */
   keep?: string;
+  /** answered by a slide, for what other people see at once; `confirm` is then what it slides to */
+  slide?: boolean;
   /** the filled button of its bar */
   on?: boolean;
   disabled?: Why;
@@ -78,6 +82,7 @@ export function ConfirmButton({
           detail={detail}
           confirm={confirm}
           keep={keep}
+          slide={slide}
           onKeep={close}
           onConfirm={() => {
             close();
@@ -95,6 +100,7 @@ export function Confirm({
   detail,
   confirm,
   keep: stay = "keep it",
+  slide = false,
   onKeep,
   onConfirm,
 }: {
@@ -102,6 +108,7 @@ export function Confirm({
   detail?: ReactNode;
   confirm: string;
   keep?: string;
+  slide?: boolean;
   onKeep: () => void;
   onConfirm: () => void;
 }) {
@@ -116,14 +123,18 @@ export function Confirm({
     <div className="cfm">
       <p className="mono cfm__q">{question}</p>
       {detail && <p className="mono dim plain cfm__what">{detail}</p>}
-      <div className="cfm__acts">
-        <span ref={keep}>
-          <BarButton onClick={onKeep}>{stay}</BarButton>
-        </span>
-        <BarButton on onClick={onConfirm}>
-          {confirm}
-        </BarButton>
-      </div>
+      {slide ? (
+        <SlideToConfirm focus onConfirm={onConfirm}>{confirm}</SlideToConfirm>
+      ) : (
+        <div className="cfm__acts">
+          <span ref={keep}>
+            <BarButton onClick={onKeep}>{stay}</BarButton>
+          </span>
+          <BarButton on onClick={onConfirm}>
+            {confirm}
+          </BarButton>
+        </div>
+      )}
     </div>
   );
 }

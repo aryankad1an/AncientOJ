@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement, type Piece } from "../ProblemStatement";
-import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
+import { BackLink, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
 import { CODE } from "./CodeField";
 import { CHECKS, ProjectNav } from "./ProjectNav";
-import { PublishState, UNCHANGED } from "./PublishState";
+import { PublishButton } from "./PublishButton";
+import { PublishState } from "./PublishState";
 import { Overview } from "./tabs/Overview";
 import { focusPiece, StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
@@ -114,9 +115,6 @@ function Open({ project }: { project: Stored }) {
       checks.retry();
       setWarned(true);
     });
-  /* new edits to a problem nobody has approved go straight out; what changes how it stands is asked first */
-  const asks = !publishing.blocking && (!live || published.approved);
-  const publishWord = publishing.busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish";
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<Piece>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
@@ -163,29 +161,7 @@ function Open({ project }: { project: Stored }) {
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && !(checking && view === "build") && (
               <Spot name="publish">
-                {asks ? (
-                  <ConfirmButton
-                    on={!live || behind}
-                    disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
-                    question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
-                    detail={live
-                      ? "They replace the public version at once, and the problem goes back to awaiting review."
-                      : "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."}
-                    confirm={live ? "publish edits" : "publish"}
-                    keep="not yet"
-                    onConfirm={publish}
-                  >
-                    {publishWord}
-                  </ConfirmButton>
-                ) : (
-                  <BarButton
-                    on={!live || behind}
-                    disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
-                    onClick={publish}
-                  >
-                    {publishWord}
-                  </BarButton>
-                )}
+                <PublishButton published={published} publishing={publishing} behind={behind} onPublish={publish} />
               </Spot>
             )}
           </>

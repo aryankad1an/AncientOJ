@@ -161,7 +161,7 @@ it("offers to publish only once a published project is edited, and warns that it
   render(<LiveProject />);
   const publish = await screen.findByRole("button", { name: "publish edits" });
   expect(publish).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "P003 · approved" }));
+  await user.click(screen.getByRole("button", { name: "P003 · public · approved" }));
   expect(screen.getByText("The public page is up to date.")).toBeVisible();
   await user.keyboard("{Escape}");
 
@@ -169,11 +169,11 @@ it("offers to publish only once a published project is edited, and warns that it
   await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(publish).toBeEnabled();
   await user.click(publish);
-  expect(screen.getByText(/goes back to awaiting review/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "not yet" }));
+  expect(screen.getByText(/goes back to unreviewed/)).toBeVisible();
+  await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   const checks = screen.getByRole("region", { name: "Checks" });
-  await waitFor(() => expect(within(checks).getByText(/goes back to awaiting review/)).toBeVisible());
+  await waitFor(() => expect(within(checks).getByText(/goes back to unreviewed/)).toBeVisible());
   expect(within(checks).getByRole("button", { name: "publish edits" })).toBeEnabled();
 });
 
@@ -199,6 +199,8 @@ it("publishes edits from the bar: runs the test that changed, then sends the sta
   const publish = await screen.findByRole("button", { name: "publish edits" });
   await waitFor(() => expect(labs.readiness).toHaveBeenCalled());
   await user.click(publish);
+  expect(run).not.toHaveBeenCalled();
+  await user.keyboard("{End}");
   expect(await screen.findByText("Published as AOJ-P003")).toBeVisible();
   expect(run.mock.calls).toEqual([["h", ["b"]]]);
   expect(send.mock.calls[0][1].statement).toEqual([{ k: "p", s: [{ t: "Newer." }] }]);
@@ -228,9 +230,10 @@ it("opens the warnings when they stand in the way of publishing, known or found 
   render(<><LiveProject /><Toaster /></>);
   await screen.findByRole("button", { name: "Statement, ready" });
   await user.click(screen.getByRole("button", { name: "publish edits" }));
+  await user.keyboard("{End}");
   expect(await screen.findByText("Not published: fix the warnings first")).toBeVisible();
   // the report it had said there was nothing, so another is asked for
-  expect(await within(screen.getByRole("region", { name: "Warnings" })).findByRole("button", { name: /write it/ })).toBeVisible();
+  expect(within(await screen.findByRole("region", { name: "Warnings" })).getByRole("button", { name: /write it/ })).toBeVisible();
 });
 
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
@@ -239,18 +242,35 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: false };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
   const owner = render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "P003 · awaiting review" }));
-  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  await user.click(await screen.findByRole("button", { name: "P003 · public · unreviewed" }));
+  const slide = screen.getByRole("slider", { name: "slide to unpublish" });
+  await user.click(slide);
   expect(out).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  await user.keyboard("{End}");
   expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
   expect(screen.getByRole("button", { name: "publish again" })).toBeEnabled();
   owner.unmount();
 
   render(<ProjectView project={{ ...draft(), role: "coauthor", published }} />);
-  await user.click(screen.getByRole("button", { name: "P003 · awaiting review" }));
+  await user.click(screen.getByRole("button", { name: "P003 · public · unreviewed" }));
   expect(screen.getByRole("link", { name: "view problem page" })).toHaveAttribute("href", "/problemset/AOJ-P003");
-  expect(screen.queryByRole("button", { name: "unpublish" })).toBeNull();
+  expect(screen.queryByRole("slider")).toBeNull();
+});
+
+it("learns that its problem was approved elsewhere, on coming back to the project or to the tab", async () => {
+  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: false };
+  const read = vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
+  const page = render(<LiveProject />);
+  expect(await screen.findByRole("button", { name: "P003 · public · unreviewed" })).toBeVisible();
+  page.unmount();
+
+  read.mockResolvedValue({ ...draft(), published: { ...published, approved: true } });
+  render(<LiveProject />);
+  expect(await screen.findByRole("button", { name: "P003 · public · approved" })).toBeVisible();
+
+  read.mockResolvedValue({ ...draft(), published: { ...published, withdrawn: true } });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
 });
 
 it("lets an operator take anybody's problem out, saying who can bring it back", async () => {
@@ -260,12 +280,12 @@ it("lets an operator take anybody's problem out, saying who can bring it back", 
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), role: "viewer", published });
   reader(profile({ username: "opal", operator: true }));
   render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "P003 · approved" }));
-  await user.click(screen.getByRole("button", { name: "unpublish" }));
-  expect(screen.getByText("Its page and submissions stay. Only ann can publish it again.")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "unpublish" }));
-  expect(out).toHaveBeenCalledOnce();
+  await user.click(await screen.findByRole("button", { name: "P003 · public · approved" }));
+  expect(screen.getByText(/Its page and submissions stay. Only ann can publish it again./)).toBeVisible();
+  await user.click(screen.getByRole("slider", { name: "slide to unpublish" }));
+  await user.keyboard("{End}");
   expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
+  expect(out).toHaveBeenCalledOnce();
 });
 
 it("opens somebody's project to an operator in the same view, where nothing typed or pressed changes it", async () => {

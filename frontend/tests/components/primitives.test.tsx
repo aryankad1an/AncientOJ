@@ -1,8 +1,8 @@
 /** The primitives the inbox brought: a count, a marked row, paging by "before", a conversation, a choice of pages. */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLine, ChatLog, CodePane, Count, DataPane, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented } from "@/components/ui";
+import { ChatLine, ChatLog, CodePane, Count, DataPane, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented, SlideToConfirm } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -158,5 +158,45 @@ describe("a labelled section", () => {
     const heading = screen.getByRole("heading", { level: 2 });
     expect(heading).toHaveTextContent(/^Samples0$/);
     expect(heading.closest("section")).toContainElement(screen.getByText("body"));
+  });
+});
+
+describe("SlideToConfirm", () => {
+  it("says yes only when the handle is let go at the far end", () => {
+    vi.useFakeTimers();
+    const yes = vi.fn();
+    render(<SlideToConfirm onConfirm={yes}>publish</SlideToConfirm>);
+    const handle = screen.getByRole("slider", { name: "slide to publish" });
+    vi.spyOn(handle.closest(".slc")!, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(handle, "offsetWidth", "get").mockReturnValue(50);
+    const drag = (to: number) => {
+      fireEvent.pointerDown(handle, { clientX: 10, button: 0 });
+      fireEvent.pointerMove(handle, { clientX: to });
+      const reached = handle.getAttribute("aria-valuenow");
+      fireEvent.pointerUp(handle, { clientX: to });
+      act(() => void vi.advanceTimersByTime(1000));
+      return reached;
+    };
+    expect(drag(210)).toBe("80");
+    expect(handle).toHaveAttribute("aria-valuenow", "0");
+    expect(yes).not.toHaveBeenCalled();
+    expect(drag(400)).toBe("100");
+    expect(yes).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("moves by the arrow keys, goes back when left, and stays put while it cannot be used", async () => {
+    const user = userEvent.setup();
+    const yes = vi.fn();
+    const { rerender } = render(<SlideToConfirm onConfirm={yes}>publish</SlideToConfirm>);
+    await user.tab();
+    await user.keyboard("{ArrowRight>3/}");
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "75");
+    await user.tab();
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
+    rerender(<SlideToConfirm onConfirm={yes} disabled="not yet">publish</SlideToConfirm>);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
+    expect(yes).not.toHaveBeenCalled();
   });
 });

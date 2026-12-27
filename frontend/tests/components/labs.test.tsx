@@ -42,7 +42,7 @@ it("a withdrawn project names its code, says it is out of the problemset, and ma
 
 it("a project in the problemset is unpublished before it is removed", () => {
   row({ code: "AOJ-P003", approved: false, withdrawn: false, edited: true });
-  expect(screen.getByText(/awaiting review/)).toHaveTextContent("edits not public yet");
+  expect(screen.getByText(/public · unreviewed/)).toHaveTextContent("edits not public yet");
   expect(screen.getByRole("button", { name: "remove" })).toBeDisabled();
 });
 

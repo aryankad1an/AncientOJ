@@ -40,6 +40,7 @@ export { MemberPicker } from "./MemberPicker";
 export { TextButton } from "./TextButton";
 export { BarButton, BarLink, Segmented } from "./BarButton";
 export { Confirm, ConfirmButton } from "./ConfirmButton";
+export { SlideToConfirm } from "./SlideToConfirm";
 export { Menu, MenuPanel, toOptions } from "./Menu";
 export type { MenuOption, MenuProps } from "./Menu";
 export { Comments } from "./Comments";

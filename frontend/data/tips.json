@@ -202,7 +202,7 @@
     {
       "id": "unpublish",
       "at": "status",
-      "text": "Click here to see whether the problem is public. This is also where you unpublish it."
+      "text": "Click here to see whether the problem is public. To take it out, slide the handle at the bottom."
     },
     {
       "id": "lab-preview",
@@ -222,7 +222,7 @@
     {
       "id": "publish-checks",
       "at": "publish",
-      "text": "Publishing checks the whole project first, so nothing half finished goes out."
+      "text": "Click, then slide the handle all the way to publish. The project is checked first, so nothing half finished goes out."
     },
     {
       "id": "rename",

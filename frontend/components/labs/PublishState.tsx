@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { BarButton, BarLink, Confirm, Popover, Spot, toast, type Why } from "../ui";
+import { BarButton, BarLink, Popover, SlideToConfirm, Spot, toast, type Why } from "../ui";
 import { reason } from "@/lib/api";
 import { unpublish, type Stored } from "@/lib/projects";
 import { useMe } from "@/lib/session";
@@ -10,9 +9,9 @@ import type { Published } from "@/lib/projects/api";
 /** Why a project whose problem is up to date cannot be published. */
 export const UNCHANGED = "nothing has changed since it was published";
 
-/** How a published problem stands, in the two words every list and bar says it with. */
+/** How a published problem stands, as every list and bar says it: one that waits for an operator is public already. */
 export const standing = (p: NonNullable<Published>) =>
-  p.withdrawn ? "withdrawn" : p.approved ? "approved" : "awaiting review";
+  p.withdrawn ? "withdrawn" : p.approved ? "public · approved" : "public · unreviewed";
 
 /**
  * Where the project's problem stands, on the bar beside the button that
@@ -44,7 +43,7 @@ export function PublishState({ project, behind }: {
         )}
       >
         {(close) => (
-          <Panel published={published} behind={behind} onClose={close}
+          <Panel published={published} behind={behind}
             may={own || operator}
             // one that goes by a problem's code has no project: the seed would bring it back
             unable={project.id === code && "this problem came with the site, and goes when it is taken out of the seed"}
@@ -62,7 +61,7 @@ export function PublishState({ project, behind }: {
   );
 }
 
-function Panel({ published, behind, may, unable, back, onClose, onUnpublish }: {
+function Panel({ published, behind, may, unable, back, onUnpublish }: {
   published: NonNullable<Published>;
   behind: boolean;
   /** whether taking it out is this reader's to do: its owner's, or an operator's */
@@ -70,21 +69,9 @@ function Panel({ published, behind, may, unable, back, onClose, onUnpublish }: {
   unable: Why;
   /** how it comes back once it is out */
   back: string;
-  onClose: () => void;
   onUnpublish: () => void;
 }) {
-  const [asking, setAsking] = useState(false);
   const { code, approved, withdrawn } = published;
-  if (asking)
-    return (
-      <Confirm
-        question={`Take ${code} out of the problemset?`}
-        detail={`Its page and submissions stay. ${back}`}
-        confirm="unpublish"
-        onKeep={onClose}
-        onConfirm={onUnpublish}
-      />
-    );
   return (
     <div className="pubst__panel">
       <p className="mono">{code} · {standing(published)}</p>
@@ -93,17 +80,20 @@ function Panel({ published, behind, may, unable, back, onClose, onUnpublish }: {
           ? `It is out of the problemset. ${back}`
           : approved
             ? "It is in the problemset."
-            : "Anyone can open and solve it. It is marked unreviewed until an operator approves it."}
+            : "Anyone can open and solve it already. It is marked unreviewed until an operator approves it on its page."}
       </p>
       {!withdrawn && (
         <p className={behind ? "acc" : undefined}>
           {behind ? "The latest edits are not public yet." : "The public page is up to date."}
         </p>
       )}
-      <div className="cfm__acts">
-        <BarLink href={`/problemset/${code}`}>view problem page</BarLink>
-        {may && !withdrawn && <BarButton disabled={unable} onClick={() => setAsking(true)}>unpublish</BarButton>}
-      </div>
+      <BarLink href={`/problemset/${code}`}>view problem page</BarLink>
+      {may && !withdrawn && (
+        <div className="pubst__out">
+          <p>Taken out, it leaves the problemset. Its page and submissions stay. {back}</p>
+          <SlideToConfirm disabled={unable} onConfirm={onUnpublish}>unpublish</SlideToConfirm>
+        </div>
+      )}
     </div>
   );
 }

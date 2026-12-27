@@ -4797,6 +4797,62 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .cfm__acts > :last-child { margin-left: auto; }
 
+/* a slide that says yes: the run is as wide as its track, and is pulled across it with the handle at its end */
+.slc {
+  --grip: 48px;
+  position: relative;
+  height: 42px;
+  margin-top: 6px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slc__says {
+  position: absolute;
+  inset: 0 12px 0 var(--grip);
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  color: var(--ink-70);
+  opacity: calc(1 - 1.7 * var(--at));
+}
+.slc__run {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  transform: translateX(calc((var(--at) - 1) * (100% - var(--grip))));
+  transition: transform var(--t-3) var(--ease-snap), background var(--t-2) var(--ease);
+  pointer-events: none;
+}
+.slc__grip {
+  display: grid;
+  place-items: center;
+  width: var(--grip);
+  background: var(--ink);
+  color: var(--paper);
+  cursor: grab;
+  pointer-events: auto;
+  /* a finger on it slides it, not the page */
+  touch-action: none;
+  transition: background var(--t-1) var(--ease), color var(--t-1) var(--ease);
+}
+.slc__grip:is(:hover, :focus-visible), .slc[data-held] .slc__grip { background: var(--accent); color: var(--accent-ink); }
+.slc__grip:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+/* under the hand it goes where the hand is */
+.slc[data-held] .slc__run { transition: none; }
+.slc[data-held] .slc__grip { cursor: grabbing; }
+/* a press beside the handle shows which way it goes */
+.slc:not([data-off], [data-held], [data-done]):active .slc__run { transform: translateX(calc((var(--at) - 1) * (100% - var(--grip)) + 10px)); }
+.slc[data-done] .slc__run { background: var(--accent); }
+.slc[data-done] .slc__grip { background: var(--accent); color: var(--accent-ink); cursor: default; }
+.slc[data-done] svg { animation: stamp var(--t-2) var(--ease-over) both; }
+.slc[data-off] { opacity: 0.45; }
+.slc[data-off] .slc__grip { background: var(--ink-50); color: var(--paper); cursor: default; }
+
 /* ---------- PROJECT ---------- */
 
 /* one height for the section list's head and the section's own, so their rules meet */
@@ -4921,6 +4977,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .pubst__panel { display: grid; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--ink-70); }
 .pubst__panel > .mono { color: var(--ink); }
 .pubst__panel > .acc { color: var(--accent); }
+.pubst__out { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .bld { color: var(--ink-70); }
 .bld[data-ok="true"] { color: var(--accepted); }
 .bld[data-ok="false"] { color: var(--accent); }

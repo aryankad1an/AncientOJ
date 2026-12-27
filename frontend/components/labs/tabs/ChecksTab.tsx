@@ -1,7 +1,7 @@
 "use client";
 
 import { BarButton, Block, DefList, Loading, SectionBar, TextButton } from "../../ui";
-import { UNCHANGED } from "../PublishState";
+import { PublishButton } from "../PublishButton";
 import { TABS, checkerLabel } from "@/lib/labs";
 import { toChecker, useBuild, warningsOf, type Checks, type Publishing, type Stored } from "@/lib/projects";
 
@@ -29,7 +29,7 @@ export function ChecksTab({
   onWarnings: () => void;
 }) {
   const { running } = useBuild(project.id);
-  const { busy, blocking } = publishing;
+  const { blocking } = publishing;
   const { report, fresh, failed, retry } = checks;
   const { published } = project;
   const live = !!published && !published.withdrawn;
@@ -57,13 +57,7 @@ export function ChecksTab({
         }
         actions={
           project.role === "owner" && (
-            <BarButton
-              on={!current}
-              onClick={onPublish}
-              disabled={busy ? "it is being published" : current ? UNCHANGED : blocking > 0 && "fix the warnings first"}
-            >
-              {busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish"}
-            </BarButton>
+            <PublishButton published={published} publishing={publishing} behind={behind} onPublish={onPublish} />
           )
         }
       />
@@ -90,7 +84,7 @@ export function ChecksTab({
                     : !live
                       ? "The problem is public at once, marked unreviewed until an operator approves it."
                       : published.approved
-                        ? "Your edits replace the public version at once, and the problem goes back to awaiting review."
+                        ? "Your edits replace the public version at once, and the problem goes back to unreviewed."
                         : "Your edits replace the public version at once."}
                   {left > 0 && project.role !== "viewer" && " Tests that have changed are run first."}
                 </p>

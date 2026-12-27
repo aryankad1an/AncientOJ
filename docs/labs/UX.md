@@ -71,7 +71,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Warnings | `Warnings`: an `IconButton` in the bar with a `Count`, there only while there is something to fix, opening a `Popover` with every warning of every section, and "fix" opening its place |
 | Checks, not ready | `ChecksTab`: a row per section with how many warnings it has, which opens them |
 | Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and the bar's publish button |
-| Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `ConfirmButton` "unpublish" |
+| Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `SlideToConfirm` "unpublish" |
 | Section rail, panels | unchanged |
 
 ### Overview
