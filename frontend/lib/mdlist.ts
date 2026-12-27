@@ -139,6 +139,9 @@ function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
 
 const INDENT = "    ";
 
+/** A line of nothing but an item's marker, before the space that makes it one. */
+const BARE = /^\s*([-*+]|\d+[.)])$/;
+
 /** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
 const SOFT = new Set(["p", "code", "math"]);
 /** Why each other kind of line takes none. */
@@ -166,7 +169,10 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
     : hard ? (HARD[hard] ?? "an indent would undo the heading") : "a blank line takes no indent";
   const still: Edit = { from: start, to: start, text: "", select: [start, end], why };
   if (by > 0 && start === end) {
-    const opened = src.slice(src.lastIndexOf("\n", start - 1) + 1, start).trim() !== "";
+    const before = src.slice(src.lastIndexOf("\n", start - 1) + 1, start);
+    // a marker with nothing after it yet is made an item, as a space would make it
+    if (kinds[0] === "p" && BARE.test(before)) return { from: start, to: start, text: " ", select: [start + 1, start + 1] };
+    const opened = before.trim() !== "";
     return soft || opened ? { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
   }
   const e = soft ? shiftLines(src, start, end, INDENT, by) : null;

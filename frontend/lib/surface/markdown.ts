@@ -229,6 +229,14 @@ export class MarkdownSurface extends Surface {
   }
 
   protected typing(text: string) {
+    const { head } = this.sel;
+    // one space after an item's marker is all it takes: more would be there and not be seen
+    if (text === " ") {
+      const line = this.lineOf(head);
+      const kind = this.now.kinds[line];
+      const before = this.text.slice(lineStart(this.text, head), head);
+      if ((kind === "li" || kind === "ol") && before === markerOf(this.now.lines[line], kind)) return { from: head, to: head, text: "", select: [head, head] as const, why: "one space is enough after the marker" };
+    }
     const e = text === "$" ? typeDollar(this.text, this.sel.head) : null;
     if (e?.text === "$$") this.pair = e.select[0];
     return e;
@@ -401,7 +409,14 @@ function draw(line: string, kind: LineKind, depth: number, shown: boolean, over:
     if (mk) {
       el.dataset.mk = mk.trim();
       const sign = mark(mk.slice(pad), shown);
-      if (shown && (kind === "li" || kind === "ol")) sign.classList.add("lv-n");
+      if (shown && (kind === "li" || kind === "ol")) {
+        // the spaces after it share the one gap, so however many there are it stays where it is
+        const air = mk.length - mk.trimEnd().length;
+        const gap = make("span", undefined, " ".repeat(air));
+        gap.style.setProperty("--s", String(air));
+        sign.classList.add("lv-n");
+        sign.replaceChildren(mk.slice(pad, -air), gap);
+      }
       el.append(sign);
     }
     inline(el, line.slice(mk.length), shown);

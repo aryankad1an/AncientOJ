@@ -101,6 +101,17 @@ describe("a key that does nothing", () => {
     expect([ed.source(), nudge(), said()]).toEqual(["- a\n- bc", second, ""]);
   });
 
+  it("is a second space after a marker, but not one among the words", () => {
+    const ed = open("1.");
+    ed.type(" ");
+    ed.type(" ");
+    expect([ed.source(), said()]).toEqual(["1. ", "one space is enough after the marker"]);
+    ed.type("a");
+    ed.type(" ");
+    ed.type(" ");
+    expect([ed.source(), said()]).toEqual(["1. a  ", ""]);
+  });
+
   it("says why Backspace leaves text off the end of a block", () => {
     const ed = open("$$\nx\n$$\nwords");
     ed.key("Home");

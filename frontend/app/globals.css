@@ -1414,12 +1414,11 @@ button {
   position: absolute;
   top: 0;
   right: calc(100% - 26px - var(--in, 0px));
+  padding-right: 0.34em;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
-  word-spacing: 2px;
-  white-space: pre;
 }
-.lv[data-k="ol"]:not([data-on])::before { content: attr(data-mk) " "; }
+.lv[data-k="ol"]:not([data-on])::before { content: attr(data-mk); }
 
 /* a list inside an item: as close under it as the next item would be */
 .rt__list[data-in] { padding-left: 26px; }
@@ -1429,7 +1428,7 @@ button {
 /* the count is the list's own, so one after a paragraph starts at one */
 .rt__list[data-n] { counter-reset: rt-n; }
 .rt__list[data-n] > li { counter-increment: rt-n; }
-.rt__list[data-n] > li::before { content: counter(rt-n) ". "; }
+.rt__list[data-n] > li::before { content: counter(rt-n) "."; }
 
 /* A table scrolls inside its own frame rather than widening the page. */
 .rt__tw { margin: 0 0 16px; overflow-x: auto; border: 1px solid var(--line); }
@@ -4023,12 +4022,20 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lv[data-on]:is([data-k="li"], [data-k="ol"]) { text-indent: -26px; }
 .lv[data-on] > .lv-n {
   display: inline-flex;
+  align-items: center;
   justify-content: flex-end;
   width: 26px;
   text-indent: 0;
   font-variant-numeric: tabular-nums;
-  word-spacing: 2px;
   white-space: pre;
+}
+/* its spaces make up the page's 0.34em gap between them: in the mono, whose space is as
+   wide as its nought, and at the size that stands as tall as the text, since a caret with
+   no words after it takes its height from them */
+.lv-n > span {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.733em;
+  word-spacing: calc(0.464em / var(--s) - 1ch);
 }
 /* and is the page's dot or numeral still; the help's boxes (.ref__src) are there to show the marks */
 .mde__doc:not(.ref__src) .lv[data-k="li"] > .lv-n { color: transparent; }

@@ -116,6 +116,20 @@ it("brings an empty nested item out a level on Enter", () => {
   expect(act.k === "edit" && made(src, act.edit)).toBe("- a\n  - b\n- |");
 });
 
+describe("Tab after a marker with no space yet", () => {
+  it.each([
+    ["words\n1.|", "words\n1. |"],
+    ["-|", "- |"],
+    // the end of a sentence is not a marker, and code is only code
+    ["take 1.|", "take 1.    |"],
+    ["```\n-|\n```", "```\n-    |\n```"],
+  ])("%j becomes %j", (shown, want) => {
+    const at = shown.indexOf("|");
+    const src = shown.replace("|", "");
+    expect(made(src, tabAt(src, at, at, 1)!)).toBe(want);
+  });
+});
+
 describe("Backspace in a list", () => {
   const erase = (shown: string) => {
     const at = shown.indexOf("|");
