@@ -135,17 +135,16 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
     problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
         problem = Problem(
-            code=_next_code(db), project_id=project_id, source="labs", added=date.today()
+            code=_next_code(db), project_id=project_id, source="labs", added=date.today(),
+            # what the problemset says of it is not its setter's to change by publishing again
+            difficulty=pkg["difficulty"], tags=pkg["tags"], org=pkg["org"] or None,
         )
         db.add(problem)
 
     files = {f["name"]: f for f in pkg["files"]}
     page = _page(doc, problem.code, set(files))
     problem.title = pkg["title"][:120]
-    problem.difficulty = pkg["difficulty"]
-    problem.tags = pkg["tags"]
     problem.author_id = pkg["owner"]
-    problem.org = pkg["org"] or None
     problem.time_ms = pkg["limits"]["timeMs"]
     problem.memory_mb = pkg["limits"]["memoryMb"]
     problem.checker = pkg["checker"]

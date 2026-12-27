@@ -9,6 +9,7 @@
                                              make tester_001 … (300 unless told), accounts to
                                              mention while trying things out; --off removes them
     python -m app.cli problems [-q]          load the problemset from seed/, again if it is there
+    python -m app.cli adopt CODE             make a problem from seed/ its author's own project in Labs
     python -m app.cli tests CODE DIR         add DIR's name.in and name.ans pairs to a problem's tests
     python -m app.cli rejudge [ID ...]       judge submissions again on their problems' tests as they
                                              are now; with no IDs, those judged before their cases
@@ -26,7 +27,7 @@ from app.core.db import SessionLocal
 from app.core.errors import Refusal
 from app.core.security import weakness
 from app.models.schemas import Password
-from app.services import accounts, blog, judging, problems, profiles, submissions, testers
+from app.services import accounts, blog, judging, problems, profiles, seeded, submissions, testers
 
 
 def ask_password(about: list[str]) -> str:
@@ -59,6 +60,7 @@ def main() -> int:
     made.add_argument("count", nargs="?", type=int, default=300)
     made.add_argument("--off", action="store_true")
     sub.add_parser("problems").add_argument("-q", "--quiet", action="store_true")
+    sub.add_parser("adopt").add_argument("code")
     tests = sub.add_parser("tests")
     tests.add_argument("code")
     tests.add_argument("dir", type=Path)
@@ -81,6 +83,9 @@ def main() -> int:
                 loaded = problems.load_seed(db)
                 if not args.quiet:
                     print(f"{loaded} problems loaded")
+            elif args.what == "adopt":
+                pid = seeded.adopt(db, args.code)
+                print(f"{problems.code_of(args.code)} is project {pid} in Labs, and its author can edit it")
             elif args.what == "rejudge":
                 ids = args.ids or submissions.unkept(db)
                 for sid in ids:

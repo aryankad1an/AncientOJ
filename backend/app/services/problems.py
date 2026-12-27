@@ -216,14 +216,18 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
     who = setters(db, {h for r in rows for h in [r["author"], *r.get("coauthors", [])]}, seed)
     codes = [r["code"] for r in rows]
     # Labs' problems are the setters', whatever the seed says
-    held = db.scalars(select(Problem.code).where(Problem.code.in_(codes), Problem.source != "seed")).all()
+    held = db.scalars(select(Problem.code).where(Problem.code.in_(codes), Problem.source == "labs")).all()
     if held:
         raise Conflict(f"{', '.join(sorted(held))} in seed/ is a problem published from Labs")
     retired = (Problem.source == "seed") & Problem.code.not_in(codes)
     db.execute(update(Problem).where(retired).values(withdrawn=True))
     referenced = select(Submission.id).where(Submission.problem_id == Problem.id).exists()
     db.execute(delete(Problem).where(retired, ~referenced))
+    # one that has become its author's project (`seeded.adopt`) is changed there, not here
+    adopted = set(db.scalars(select(Problem.code).where(Problem.source == "adopted")))
     for r in rows:
+        if r["code"] in adopted:
+            continue
         d = docs[r["code"]]
         p = db.scalar(select(Problem).where(Problem.code == r["code"]))
         if p is None:

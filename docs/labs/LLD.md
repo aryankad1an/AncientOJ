@@ -268,6 +268,9 @@ which the problem page links to. It opens in `ProjectView` like any other, insid
 came with the site has no project: `services/seeded.py` answers for one under its
 code, in the same shape, with the solution and the test scripts its setter wrote
 (`app/setters/{code}/`), which are what its stored tests are made from.
+`python -m app.cli adopt CODE` makes such a problem its author's own project: it is
+built in Labs, taken only if the tests come out the same, and marked
+`source='adopted'`, which `load_seed` leaves alone.
 
 ### Publishing (`app/services/publishing.py`)
 `publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:

@@ -3,14 +3,16 @@ had, so that an operator looks it over in the same view as any other. It goes by
 its code where a project goes by its id. Its solution and its test scripts are its
 setter's own (`setters`); where a problem has none, that is said."""
 
+import base64
 import re
+import time
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import Forbidden, NotFound
+from app.core.errors import Conflict, Forbidden, NotFound, Unavailable, Unprocessable
 from app.models.tables import Problem, ProblemFile, ProblemTest, User
-from app.services import problems, setters, testgen
+from app.services import labs, problems, setters, testgen
 
 # no project's id has a capital or a dash in it
 CODE = re.compile(r"AOJ-P\d{1,9}")
@@ -147,7 +149,10 @@ def _test(code: str, t) -> dict:
 
 
 def project(db: Session, me: User, code: str) -> dict:
-    p = _find(db, me, code)
+    return _shape(db, _find(db, me, code))
+
+
+def _shape(db: Session, p: Problem) -> dict:
     owner = db.scalar(select(User.handle).where(User.id == p.author_id))
     bounds, facts = constraints(p.doc.get("constraints", []))
     kind = p.checker.get("kind")
@@ -203,3 +208,52 @@ def test_file(db: Session, me: User, code: str, test: str, part: str) -> tuple[s
     if text is None:
         raise NotFound("the problem has no such test")
     return f"{p.code}-{test}-{part}.txt", text
+
+
+# ------------------------------------------------------------- into Labs for good
+
+# what a project keeps that its setter writes
+KEYS = ("meta", "doc", "bounds", "sums", "facts", "format", "validator", "solution", "tests", "checker")
+# far longer than any build of it takes
+PATIENCE_S = 180
+
+
+def adopt(db: Session, code: str) -> str:
+    """Makes a seeded problem its author's own project in Labs, and answers the project's id. It is
+    built there, and only taken if that comes to the very tests the problem has. From then on it is
+    the project's to change: the seed no longer writes over it."""
+    p = problems.find(db, code)
+    if p.source != "seed":
+        raise Conflict(f"{p.code} is a project in Labs already")
+    if not setters.solution(p.code):
+        raise Unprocessable(f"no solution is kept for {p.code}, and a project needs one")
+    owner = p.author_id
+    shape = _shape(db, p)
+    stored = [(t.input.split(), t.answer.split()) for t in problems.tests_of(db, p)]
+    pictures = db.scalars(select(ProblemFile).where(ProblemFile.problem_id == p.id)).all()
+
+    pid = labs.internal("POST", "/projects", owner, {"name": p.title})["id"]
+    at = f"/projects/{pid}"
+    try:
+        labs.internal("PATCH", at, owner, {key: shape[key] for key in KEYS})
+        for f in pictures:
+            data = base64.b64encode(f.data).decode()
+            labs.internal("POST", f"{at}/files", owner, {"name": f.name, "type": f.type, "data": data})
+        labs.internal("POST", f"{at}/build", owner, {})
+        until = time.monotonic() + PATIENCE_S
+        while labs.internal("GET", f"{at}/build?progress=true", owner)["state"] == "running":
+            if time.monotonic() > until:
+                raise Unavailable("its tests are still being run; try again later")
+            time.sleep(0.3)
+        package = labs.internal("GET", f"{at}/package", owner)
+        if [(t["input"].split(), t["answer"].split()) for t in package["tests"]] != stored:
+            raise Conflict("Labs makes other tests of it than it has, so it was left as it is")
+        p.project_id, p.source = pid, "adopted"
+        db.flush()
+        labs.internal("PUT", f"{at}/published", owner, {"code": p.code, "at": package["at"]})
+        db.commit()
+    except Exception:
+        db.rollback()
+        labs.internal("DELETE", at, owner)
+        raise
+    return pid

@@ -6,10 +6,11 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
+from app.core.errors import Conflict
 from app.models.tables import User
-from app.services import problems, setters
+from app.services import problems, seeded, setters
 
 FRAMES = json.loads((Path(__file__).parents[2] / "frontend/data/labs.json").read_text())["frames"]
 
@@ -95,6 +96,32 @@ def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, a
         for part in ("input", "answer"):
             whole = [ann.get(f"/labs/projects/{of}/build/{t['id']}/{part}").text.split() for of in (mine, code)]
             assert whole[0] == whole[1], (t["id"], part)
+
+
+def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann, gql):
+    problems.load_seed(db)
+    code = "AOJ-P002"
+    before = gql(ann, "problem", code=code)
+    # its author, who signs in as ann here
+    problem = problems.find(db, code)
+    problem.author_id = db.scalar(select(User.id).where(User.handle == "ann"))
+    db.commit()
+    pid = seeded.adopt(db, code)
+    mine = next(p for p in gql(ann, "projects") if p["id"] == pid)
+    assert (mine["role"], mine["published"]["code"]) == ("owner", code)
+    assert (mine["done"], mine["published"]["edited"], mine["published"]["approved"]) == (mine["of"], False, True)
+    with pytest.raises(Conflict, match="already"):
+        seeded.adopt(db, code)
+
+    meta = gql(ann, "project", id=pid)["meta"]
+    gql(ann, "patchProject", id=pid, patch={"meta": {**meta, "title": "Three Heaps"}})
+    page = {k: before[k] for k in ("origin", "statement", "input", "output", "constraints", "notes")}
+    gql(ann, "publishProject", id=pid, doc=page)
+    db.expire_all()
+    problems.load_seed(db)
+    after = gql(ann, "problem", code=code)
+    assert (after["title"], after["tags"], after["org"]) == ("Three Heaps", before["tags"], before["org"])
+    assert submit(gql, ann, code, setters.solution(code), "cpp20")["verdict"] == "AC"
 
 
 def test_labs_to_public_history(ann, anon, bob, gql):

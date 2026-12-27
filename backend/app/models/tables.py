@@ -246,7 +246,8 @@ class Problem(Base):
     checker: Mapped[dict] = mapped_column(JSONB)
     # origin, statement, input, output, constraints, notes
     doc: Mapped[dict] = mapped_column(JSONB)
-    # "seed", loaded from seed/; or "labs", published from the project it names
+    # "seed", loaded from seed/; "labs", published from the project it names; or
+    # "adopted", loaded from seed/ once and its project's since
     source: Mapped[str] = mapped_column(String(8), server_default="seed")
     project_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     # a Labs problem is in the problemset at once, and shown as unreviewed until
