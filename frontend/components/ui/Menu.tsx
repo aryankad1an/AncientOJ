@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { BarButton } from "./BarButton";
 import { Popover } from "./Popover";
 import type { Why } from "./Tip";
@@ -110,6 +110,14 @@ export function MenuPanel({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(() => Math.max(all.findIndex((o) => o.value === value), 0));
   const listRef = useRef<HTMLDivElement>(null);
+  /* a row that scrolls in under a pointer at rest was not pointed at: the highlight stays, and nothing is redrawn */
+  const pointer = useRef("");
+  const pointAt = (e: MouseEvent, i: number) => {
+    const at = `${e.clientX},${e.clientY}`;
+    if (at === pointer.current) return;
+    pointer.current = at;
+    setActive(i);
+  };
   const listId = useId();
 
   /* the panel takes focus when there is no search field to take it */
@@ -204,7 +212,8 @@ export function MenuPanel({
             className="menu__opt mono"
             data-on={o.value === value}
             data-active={i === active}
-            onMouseEnter={() => setActive(i)}
+            data-told={!!o.desc || undefined}
+            onMouseMove={(e) => pointAt(e, i)}
             onClick={() => onChoose(o.value)}
           >
             <span className="menu__label" data-verbatim={verbatim || undefined}>

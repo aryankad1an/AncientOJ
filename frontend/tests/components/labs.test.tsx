@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { CodeField } from "@/components/labs/CodeField";
 import { ProjectRow } from "@/components/labs/ProjectList";
 import { TestRow } from "@/components/labs/TestRow";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
-import { MemberPicker } from "@/components/ui";
+import { MemberPicker, MenuPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { FRAMES } from "@/lib/labs/vocab";
 import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
@@ -169,6 +169,17 @@ it("puts a default template in at once, keeps it across languages, and asks befo
   await pick("maze");
   await slide("replace");
   expect(now().code).toBe(code("grid", "python3"));
+});
+
+it("highlights what the pointer moves to, and not what scrolls in under it", async () => {
+  render(<MenuPanel value="" options={["one", "two", "three"].map((v) => ({ value: v, label: v }))} onChoose={() => {}} />);
+  const [, two, three] = screen.getAllByRole("option");
+  fireEvent.mouseMove(two, { clientX: 5, clientY: 40 });
+  expect(two).toHaveAttribute("data-active", "true");
+  fireEvent.mouseMove(three, { clientX: 5, clientY: 40 });
+  expect(two).toHaveAttribute("data-active", "true");
+  fireEvent.mouseMove(three, { clientX: 6, clientY: 40 });
+  expect(three).toHaveAttribute("data-active", "true");
 });
 
 it("keeps the setter's own code as a template, and asks before one takes the place of a draft in its language", async () => {

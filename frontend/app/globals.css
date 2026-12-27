@@ -2366,7 +2366,7 @@ button {
 .wb__file { flex: 1; }
 .wb .pop__panel { max-width: calc(100cqi - 2 * var(--gut)); }
 .templates { display: grid; gap: 12px; font-size: 14px; overflow-wrap: anywhere; }
-.templates ul { max-height: min(30dvh, 240px); overflow: auto; }
+.templates ul { max-height: min(30dvh, 240px); overflow: auto; overscroll-behavior: contain; }
 .templates li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
 .templates li > :first-child {
   flex: 1;
@@ -2377,7 +2377,7 @@ button {
 }
 .templates li > button:focus-visible { outline-offset: -2px; }
 .templates li > button:hover { color: var(--accent); }
-.templates li .menu__desc { display: block; margin-top: 2px; }
+.templates li .menu__desc { display: block; margin-top: 4px; }
 .templates form { display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: end; }
 .templates form > label { min-width: 0; flex: 1; }
 /* a name and what it is for, one over the other */
@@ -3556,6 +3556,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   flex-direction: column;
   max-height: min(56dvh, 340px);
   overflow-y: auto;
+  /* its end is not the page's beginning */
+  overscroll-behavior: contain;
 }
 
 .menu__opt {
@@ -3577,8 +3579,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   gap: 2px;
 }
 
-/* the sentence under a choice: same family, none of the shouting */
-.menu__desc { color: var(--ink-50); line-height: 1.45; }
+/* a choice with a sentence under it: the name stands out, the sentence reads as text, and a rule parts it from the next */
+.menu__desc {
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  letter-spacing: 0;
+  line-height: 1.45;
+  color: var(--ink-50);
+}
+.menu__opt[data-told] { padding-block: 10px; color: var(--ink); }
+.menu__opt[data-told] + .menu__opt { border-top: 1px solid var(--line); }
+.menu__opt[data-told] .menu__label { gap: 5px; font-weight: 600; }
+.menu__opt[data-told] .menu__desc { font-weight: 400; }
 
 .menu__meta { flex: none; font-variant-numeric: tabular-nums; }
 
@@ -3948,8 +3960,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   background: var(--caret, var(--ink));
 }
 .sf__caret[data-on] { visibility: visible; }
-.sf__caret[data-beat="a"] { animation: beat-a 1.1s steps(1) infinite; }
-.sf__caret[data-beat="b"] { animation: beat-b 1.1s steps(1) infinite; }
+.sf__caret[data-on][data-beat="a"] { animation: beat-a 1.1s steps(1) infinite; }
+.sf__caret[data-on][data-beat="b"] { animation: beat-b 1.1s steps(1) infinite; }
 /* a key that does nothing here: the caret thickens and springs back to its width */
 .sf__caret[data-nudge="a"]::before { animation: nudge-a 480ms var(--ease); }
 .sf__caret[data-nudge="b"]::before { animation: nudge-b 480ms var(--ease); }
@@ -6650,7 +6662,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .pop__panel {
   transform-origin: top center;
-  animation: unroll var(--t-2) var(--ease-snap) both;
+  animation: unroll var(--t-2) var(--ease-snap) backwards;
 }
 
 .pop__panel[data-align="end"] { transform-origin: top right; }
@@ -6670,7 +6682,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * that much overflow put a scrollbar on a short list until the last one landed.
  * Overflow above a box never scrolls.
  */
-.menu__list > .menu__opt { animation: ink-fall 200ms var(--ease) both; }
+/* backwards, not both: once a row has landed there is nothing to hold it to */
+.menu__list > .menu__opt { animation: ink-fall 200ms var(--ease) backwards; }
 .menu__list > .menu__opt:nth-child(1) { animation-delay: 0ms; }
 .menu__list > .menu__opt:nth-child(2) { animation-delay: calc(var(--step) * 0.5); }
 .menu__list > .menu__opt:nth-child(3) { animation-delay: calc(var(--step) * 1); }
