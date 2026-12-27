@@ -14,6 +14,7 @@ import { forgetMentions } from "@/lib/mentions";
 import { labs, type Summary } from "@/lib/projects/api";
 import { resetBuilds } from "@/lib/projects/build";
 import { blankProject } from "@/lib/projects/model";
+import { slide } from "../things";
 
 const summary = (published: Summary["published"]): Summary => ({
   id: "p1",
@@ -160,9 +161,9 @@ it("puts a ready-made script in at once, keeps it across languages, and asks bef
   await waitFor(() => expect(now().code).toBe(mine));
   await pick("maze");
   expect(now().code).toBe(mine);
-  await user.click(screen.getByRole("button", { name: "keep it" }));
+  await user.keyboard("{Escape}");
   expect(now().code).toBe(mine);
   await pick("maze");
-  await user.click(screen.getByRole("button", { name: "replace" }));
+  await slide("replace");
   expect(now().code).toBe(code("grid", "python3"));
 });

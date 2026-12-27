@@ -5,7 +5,7 @@ import { Comments } from "@/components/ui/Comments";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
 import type { Comment } from "@/lib/content";
-import { comment, later, profile, reader } from "../things";
+import { comment, later, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -247,10 +247,10 @@ describe("adding one", () => {
     expect(kept()).toHaveTextContent("draft saved");
 
     await press("discard");
-    await press("keep it");
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByLabelText("Comment")).toHaveValue("Half a");
     await press("discard");
-    await userEvent.click(screen.getAllByRole("button", { name: "discard" }).at(-1)!);
+    await slide("discard");
     expect(screen.getByLabelText("Comment")).toHaveValue("");
     expect(kept()).toBeEmptyDOMElement();
     expect(screen.getByText("comment missing")).toBeInTheDocument();
@@ -355,10 +355,10 @@ describe("your own", () => {
     const drop = vi.spyOn(api, "deleteComment").mockResolvedValue();
     await userEvent.click(row("Mine.").getByRole("button", { name: "delete" }));
     expect(drop).not.toHaveBeenCalled();
-    await press("keep it");
+    await userEvent.keyboard("{Escape}");
     expect(said()).toHaveLength(2);
     await userEvent.click(row("Mine.").getByRole("button", { name: "delete" }));
-    await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+    await slide("delete");
     await waitFor(() => expect(said()).toEqual(["A remark."]));
     expect(drop).toHaveBeenCalledExactlyOnceWith("1");
     expect(toasts()).toEqual(["Comment deleted"]);
@@ -369,7 +369,7 @@ describe("your own", () => {
     await show(mine());
     vi.spyOn(api, "deleteComment").mockRejectedValue(new ApiError(0, "could not reach the server"));
     await userEvent.click(row("Mine.").getByRole("button", { name: "delete" }));
-    await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+    await slide("delete");
     await screen.findByText("could not reach the server");
     expect(said()).toHaveLength(2);
   });

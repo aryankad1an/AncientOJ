@@ -12,7 +12,7 @@ Nothing new is drawn where a primitive exists.
 | An operator's "put on home", "pin to home" / "unpin", "take off home" | `BarButton` in the open entry's actions, after the author's own; a `toast` says what was done |
 | "pinned" on the home page | the row's byline, in the accent |
 | Edit / delete a comment | the comment's action line (`cmt__reply`), `Composer` in place |
-| Destructive questions | `ConfirmButton` |
+| Destructive questions | `ConfirmButton`, answered by `SlideToConfirm` |
 | API unreachable | `FeedEmpty` with a retry `BarButton` |
 | Loading a thread | `Loading` |
 | **New: `UnderConstruction`** | the whole of a section not built yet |

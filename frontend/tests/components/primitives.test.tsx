@@ -185,6 +185,13 @@ describe("SlideToConfirm", () => {
     vi.useRealTimers();
   });
 
+  it("takes the focus when pressed, and leaves the page's text unselected", () => {
+    render(<SlideToConfirm onConfirm={() => {}}>publish</SlideToConfirm>);
+    const allowed = fireEvent.mouseDown(screen.getByText("slide to publish"));
+    expect(allowed).toBe(false);
+    expect(screen.getByRole("slider")).toHaveFocus();
+  });
+
   it("moves by the arrow keys, goes back when left, and stays put while it cannot be used", async () => {
     const user = userEvent.setup();
     const yes = vi.fn();

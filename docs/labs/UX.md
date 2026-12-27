@@ -19,8 +19,7 @@
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - The bar's button publishes: it saves, runs the tests that have changed,
->   then publishes. It asks first where that changes how the problem stands
->   (a first publication, one taken out, or one already approved). Where
+>   then publishes. It asks first, and is answered by a slide. Where
 >   something has to be put right it opens the warnings: one list, behind a
 >   mark on the bar that counts them, with a link from each to its place. The
 >   Checks page (`tab=checks`) says which sections are ready, and has the same

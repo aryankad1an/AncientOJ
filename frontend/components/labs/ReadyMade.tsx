@@ -48,7 +48,6 @@ export function ReadyMade({ kind, lang, code, onPick }: {
             question="Replace your code?"
             detail={`“${asked.title}” takes the place of what is written here.`}
             confirm="replace"
-            onKeep={() => show(false)}
             onConfirm={() => put(asked)}
           />
         ) : (

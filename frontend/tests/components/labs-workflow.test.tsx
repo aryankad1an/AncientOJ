@@ -12,7 +12,7 @@ import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
-import { profile, reader } from "../things";
+import { profile, reader, slide } from "../things";
 
 function draft(): Stored {
   return {
@@ -547,7 +547,7 @@ it("marks, copies and deletes a test from its row, without opening it", async ()
   await user.click((await row(2)).getByRole("button", { name: "sample" }));
   expect((await row(2)).getByRole("button", { name: "sample" })).toHaveAttribute("aria-pressed", "true");
   await user.click((await row(1)).getByRole("button", { name: "Delete test 1" }));
-  await user.click(screen.getByRole("button", { name: "delete" }));
+  await slide("delete");
   expect(screen.getByRole("button", { name: "Expand test 1" })).toHaveTextContent("011");
   expect(screen.queryByRole("button", { name: /test 2$/ })).toBeNull();
 });

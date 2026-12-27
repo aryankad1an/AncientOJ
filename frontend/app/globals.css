@@ -4788,15 +4788,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* what a confirmation is about to remove */
 .cfm__what { margin: 0; }
 
-.cfm__acts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.cfm__acts > :last-child { margin-left: auto; }
-
 /* a slide that says yes: the run is as wide as its track, and is pulled across it with the handle at its end */
 .slc {
   --grip: 48px;

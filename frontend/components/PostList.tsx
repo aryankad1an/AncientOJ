@@ -39,7 +39,6 @@ function Write() {
         question="Start a new entry?"
         detail={`${draft.title.trim() ? `“${draft.title.trim()}”` : "Your draft"} will be discarded: one draft is kept at a time.`}
         confirm="discard and start"
-        keep="keep draft"
         onConfirm={() => void drop().then(
           () => router.push("/blog/new"),
           (e) => toast(`The draft is still there. ${reason(e)}`, { error: true }),

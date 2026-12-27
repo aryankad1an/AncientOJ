@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
-import { BarButton, PageBar, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
+import { BarButton, ConfirmButton, PageBar, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
@@ -198,9 +198,19 @@ function Approval({ problem }: { problem: FullProblem }) {
     });
   return (
     <Spot name="staff-approve">
-      <ToggleChip on={approved} onChange={(on) => !busy && turn(on)} title={approved ? "take the approval back" : "approve it for the problemset"}>
+      <ConfirmButton
+        on={approved}
+        title={approved ? "take the approval back" : "approve it for the problemset"}
+        disabled={busy && "it is being saved"}
+        question={approved ? "Take the approval back?" : "Approve this problem?"}
+        detail={approved
+          ? "It goes back to unreviewed. Anyone can still open and solve it."
+          : "The problemset shows it to everyone, no longer marked unreviewed."}
+        confirm={approved ? "unapprove" : "approve"}
+        onConfirm={() => void turn(!approved)}
+      >
         {approved ? "approved" : "approve"}
-      </ToggleChip>
+      </ConfirmButton>
     </Spot>
   );
 }

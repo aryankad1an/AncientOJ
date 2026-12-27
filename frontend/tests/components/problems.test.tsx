@@ -9,9 +9,10 @@ import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { CaseData, RunResult, Submission } from "@/lib/judge";
+import { api } from "@/lib/api";
 import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
-import { cached, later, profile, reader } from "../things";
+import { cached, later, profile, reader, slide } from "../things";
 import { fill, textIn } from "../typing";
 
 /** The account's templates, as the API keeps them: `kept` is what it holds now. */
@@ -138,11 +139,11 @@ describe("the workbench", () => {
     await userEvent.click(button("templates"));
     await userEvent.click(await screen.findByRole("button", { name: "Graph" }));
     expect(textIn(editor)).toBe("int m;");
-    await userEvent.click(button("replace"));
+    await slide("replace");
     expect(textIn(editor)).toBe("int n;");
     await userEvent.click(button("templates"));
     await userEvent.click(await screen.findByRole("button", { name: "delete" }));
-    await userEvent.click(button("delete"));
+    await slide("delete");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Graph" })).toBeNull());
     expect(server.kept).toEqual([]);
     expect(textIn(editor)).toBe("int n;");
@@ -542,3 +543,20 @@ it("shows a submission whose judging was held up as saved, and its verdict once 
   await new Promise(r => setTimeout(r, 3300));
   expect(asked).toHaveLength(reads);
 }, 12000);
+
+it("is approved by an operator's slide, and not by a press, and put back when that fails", async () => {
+  vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));
+  reader(profile({ operator: true }));
+  const send = vi.spyOn(api, "approveProblem").mockResolvedValue(problem({ approved: true }));
+  show(problem({ approved: false }));
+  await userEvent.click(button("approve"));
+  expect(send).not.toHaveBeenCalled();
+  await slide("approve");
+  expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-P001", true);
+
+  send.mockRejectedValue(new Error("no"));
+  await userEvent.click(await screen.findByRole("button", { name: "approved" }));
+  await slide("unapprove");
+  expect(send).toHaveBeenLastCalledWith("AOJ-P001", false);
+  expect(await screen.findByRole("button", { name: "approved" })).toBeEnabled();
+});

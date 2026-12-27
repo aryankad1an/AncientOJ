@@ -298,7 +298,7 @@
     {
       "id": "staff-approve",
       "at": "staff-approve",
-      "text": "The problemset shows approved problems first. This is where you approve one, or take it back."
+      "text": "The problemset shows approved problems first. Click here and slide to approve one, or to take it back."
     },
     {
       "id": "staff-pin",

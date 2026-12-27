@@ -25,7 +25,6 @@ export function PublishButton({ published, publishing, behind, onPublish }: {
   return (
     <ConfirmButton
       {...same}
-      slide
       question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
       detail={!live
         ? "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."

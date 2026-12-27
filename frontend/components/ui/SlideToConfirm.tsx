@@ -11,8 +11,8 @@ const STEP = 0.25;
 const TICK_MS = 260;
 
 /**
- * A yes that takes a movement rather than a press, for what other people see at
- * once. The handle is dragged the whole way and let go there; let go sooner, it
+ * A yes that takes a movement rather than a press, so that none is given by
+ * accident. The handle is dragged the whole way and let go there; let go sooner, it
  * goes back. On a keyboard the arrows move it, and End takes it all the way.
  */
 export function SlideToConfirm({ children, onConfirm, disabled, focus = false }: {
@@ -81,6 +81,12 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
       data-off={disabled ? "" : undefined}
       style={{ "--at": at } as CSSProperties}
       {...tip(disabled)}
+      /* Safari selects the page's text under a drag that leaves the track, even
+         one begun on what cannot be selected. The focus a press gives goes with it. */
+      onMouseDown={(e) => {
+        e.preventDefault();
+        if (!disabled) handle.current?.focus({ preventScroll: true });
+      }}
     >
       <span className="slc__says mono" aria-hidden>slide to {children}</span>
       <span className="slc__run">

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { BarButton, FormRow, Popover, TextButton, TextField, TextLink } from "./ui";
+import { BarButton, Confirm, FormRow, Popover, TextButton, TextField, TextLink } from "./ui";
 import { useMe } from "@/lib/session";
 import { signInHref } from "@/lib/nav";
 import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
@@ -59,15 +59,14 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
     <div className="templates">
       <div className="mono">{language.label} · templates</div>
       {pending ? (
-        <>
-          <p>{pending.action === "delete"
-            ? `Delete “${pending.item.name}” from your account?`
-            : `Replace your code with “${pending.item.name}”?`}</p>
-          <div className="bar__slot">
-            <BarButton onClick={() => setPending(null)}>cancel</BarButton>
-            <BarButton on onClick={confirm}>{pending.action === "delete" ? "delete" : "replace"}</BarButton>
-          </div>
-        </>
+        <Confirm
+          question={pending.action === "delete" ? "Delete this template?" : "Replace your code?"}
+          detail={pending.action === "delete"
+            ? `“${pending.item.name}” goes from your account.`
+            : `“${pending.item.name}” takes the place of what is written here.`}
+          confirm={pending.action === "delete" ? "delete" : "replace"}
+          onConfirm={() => void confirm()}
+        />
       ) : (
         <>
           <ul>

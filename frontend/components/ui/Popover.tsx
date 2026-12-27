@@ -102,17 +102,23 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      }
+      if (e.key === "Escape" && !e.defaultPrevented) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, close]);
 
   return (
-    <div className="pop" ref={root}>
+    <div
+      className="pop"
+      ref={root}
+      /* one Escape puts away one thing: the panel, not also the box or the sheet it is in */
+      onKeyDown={(e) => {
+        if (!open || e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        close();
+      }}
+    >
       {trigger({ open, toggle: () => (open ? close() : setOpen(true)) })}
 
       {open && (

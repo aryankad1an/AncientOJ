@@ -11,7 +11,7 @@ import type { PostPage } from "@/lib/content";
 import { makeQueryClient } from "@/lib/query";
 import { wholePage } from "@/lib/refresh";
 import { refreshes, router, visit } from "../navigation";
-import { cached, comment, head, later, pageOf, post, profile, reader } from "../things";
+import { cached, comment, head, later, pageOf, post, profile, reader, slide } from "../things";
 
 beforeEach(() => {
   reader(profile());
@@ -206,8 +206,7 @@ describe("PostRow", () => {
       );
       await userEvent.click(button("delete"));
       expect(drop).not.toHaveBeenCalled();
-      const asked = screen.getByText("Delete this entry?").closest<HTMLElement>(".cfm")!;
-      await userEvent.click(within(asked).getByRole("button", { name: "delete" }));
+      await slide("delete");
       expect(drop).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
       expect(button("delete")).toBeDisabled();
       expect(refreshes()).toBe(0);
@@ -227,7 +226,7 @@ describe("PostRow", () => {
         </>,
       );
       await userEvent.click(button("delete"));
-      await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+      await slide("delete");
       // a slow server: still on its way, so still there to see
       expect(screen.getByText(mine.title)).toBeInTheDocument();
       gone.answer();
@@ -242,20 +241,20 @@ describe("PostRow", () => {
       vi.spyOn(api, "deletePost").mockRejectedValue(new ApiError(500, "the server fell over"));
       render(<PostRow post={mine} collapsible={false} />);
       await userEvent.click(button("delete"));
-      await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+      await slide("delete");
       await screen.findByText("the server fell over");
       expect(screen.getByText(mine.title)).toBeInTheDocument();
       expect(button("delete")).toBeEnabled();
     });
 
-    it.each(["{Escape}", "keep it", "scrim"])("is kept by %s", async (how) => {
+    it.each(["{Escape}", "scrim"])("is kept by %s", async (how) => {
       const drop = vi.spyOn(api, "deletePost");
       render(<PostRow post={mine} collapsible={false} />);
       await userEvent.click(button("delete"));
-      // the answer that keeps it is the one a stray Enter would press
-      expect(button("keep it")).toHaveFocus();
+      // a stray press of a key answers nothing
+      expect(screen.getByRole("slider", { name: "slide to delete" })).toHaveFocus();
+      await userEvent.keyboard("{Enter} ");
       if (how === "scrim") await userEvent.click(document.querySelector(".pop__scrim")!);
-      else if (how === "keep it") await userEvent.click(button(how));
       else await userEvent.keyboard(how);
       expect(screen.queryByText("Delete this entry?")).toBeNull();
       expect(drop).not.toHaveBeenCalled();
@@ -265,7 +264,7 @@ describe("PostRow", () => {
       vi.spyOn(api, "deletePost").mockRejectedValue(new ApiError(0, "could not reach the server"));
       render(<PostRow post={mine} collapsible={false} />);
       await userEvent.click(button("delete"));
-      await userEvent.click(screen.getAllByRole("button", { name: "delete" }).at(-1)!);
+      await slide("delete");
       await screen.findByText("could not reach the server");
       expect(refreshes()).toBe(0);
     });
@@ -481,10 +480,10 @@ describe("PostList", () => {
     const drop = vi.spyOn(api, "dropDraft").mockResolvedValue(true as never);
     await userEvent.click(button("new entry"));
     expect(screen.getByText(/“Half” will be discarded/)).toBeVisible();
-    await userEvent.click(button("keep draft"));
+    await userEvent.keyboard("{Escape}");
     expect(drop).not.toHaveBeenCalled();
     await userEvent.click(button("new entry"));
-    await userEvent.click(button("discard and start"));
+    await slide("discard and start");
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/blog/new"));
     expect(drop).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "write entry" })).toBeVisible();
@@ -600,7 +599,8 @@ describe("FeaturedFeed", () => {
       feed(pageOf([a, b]));
       await press("First", "delete");
       const first = document.querySelectorAll<HTMLElement>(".row")[0];
-      await userEvent.click(within(first).getAllByRole("button", { name: "delete" }).at(-1)!);
+      expect(within(first).getByRole("slider")).toBeVisible();
+      await slide("delete");
       await waitFor(() => expect(fetched).toHaveBeenCalled());
       expect(rows()).toEqual(["Second"]);
       expect(refreshes()).toBe(0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { BarButton } from "./BarButton";
 import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
@@ -10,12 +10,12 @@ import { useReadOnly } from "./ReadOnly";
 import type { Why } from "./Tip";
 
 /**
- * A destructive action, asked where it was pressed.
+ * An action that wants a second thought, asked where it was pressed.
  *
  * The question opens against the button with an arrow pointing back at it, so
- * what is about to go is never in doubt and the answer is one press away. A
- * modal for this stopped the whole page to ask about one row. Escape, a click
- * outside and `keep it` all keep the thing.
+ * what is about to go is never in doubt, and the answer is a slide away. A
+ * modal for this stopped the whole page to ask about one row. Escape and a
+ * click outside leave things as they are.
  */
 export function ConfirmButton({
   onConfirm,
@@ -24,8 +24,6 @@ export function ConfirmButton({
   question,
   detail,
   confirm = "remove",
-  keep,
-  slide,
   on,
   disabled: unready,
   quiet = false,
@@ -36,16 +34,12 @@ export function ConfirmButton({
   /** what the button says */
   children?: string;
   title?: string;
-  /** the question, above the two answers, as a sentence; defaults to the button's words, asked */
+  /** the question, above the slide, as a sentence; defaults to the button's words, asked */
   question?: string;
   /** one line naming what is about to go */
   detail?: ReactNode;
-  /** what the confirming button says */
+  /** what sliding does, after "slide to" */
   confirm?: string;
-  /** what the button that leaves things as they are says */
-  keep?: string;
-  /** answered by a slide, for what other people see at once; `confirm` is then what it slides to */
-  slide?: boolean;
   /** the filled button of its bar */
   on?: boolean;
   disabled?: Why;
@@ -81,9 +75,6 @@ export function ConfirmButton({
           question={question ?? `${children}?`}
           detail={detail}
           confirm={confirm}
-          keep={keep}
-          slide={slide}
-          onKeep={close}
           onConfirm={() => {
             close();
             onConfirm();
@@ -94,47 +85,25 @@ export function ConfirmButton({
   );
 }
 
-/** The question and its two answers, for a panel that is open already. */
+/** The question and the slide that answers it, for a panel that is open already. */
 export function Confirm({
   question,
   detail,
   confirm,
-  keep: stay = "keep it",
-  slide = false,
-  onKeep,
   onConfirm,
 }: {
   question: string;
   detail?: ReactNode;
+  /** what sliding does, after "slide to" */
   confirm: string;
-  keep?: string;
-  slide?: boolean;
-  onKeep: () => void;
   onConfirm: () => void;
 }) {
-  const keep = useRef<HTMLDivElement>(null);
-
-  /* the answer that keeps the thing takes the focus, so a stray Enter is safe */
-  useEffect(() => {
-    keep.current?.querySelector("button")?.focus({ preventScroll: true });
-  }, []);
-
   return (
     <div className="cfm">
       <p className="mono cfm__q">{question}</p>
       {detail && <p className="mono dim plain cfm__what">{detail}</p>}
-      {slide ? (
-        <SlideToConfirm focus onConfirm={onConfirm}>{confirm}</SlideToConfirm>
-      ) : (
-        <div className="cfm__acts">
-          <span ref={keep}>
-            <BarButton onClick={onKeep}>{stay}</BarButton>
-          </span>
-          <BarButton on onClick={onConfirm}>
-            {confirm}
-          </BarButton>
-        </div>
-      )}
+      {/* it takes the focus: a stray Enter or Space on it does nothing */}
+      <SlideToConfirm focus onConfirm={onConfirm}>{confirm}</SlideToConfirm>
     </div>
   );
 }

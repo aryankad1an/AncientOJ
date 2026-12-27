@@ -1,5 +1,7 @@
 /** The things the tests pass around, and how they stand up a page. */
 import { act } from "react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import type { Comment, Post, PostHead, PostPage, Profile } from "@/lib/content";
 import { setMe } from "@/lib/session";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -111,4 +113,11 @@ export function cached() {
   return function Cached({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };
+}
+
+/** Answers the question that is open, "slide to …", and waits for the slide to be over. */
+export async function slide(to: string) {
+  const handle = screen.getByRole("slider", { name: `slide to ${to}` });
+  fireEvent.keyDown(handle, { key: "End" });
+  await waitFor(() => expect(handle).not.toBeInTheDocument());
 }

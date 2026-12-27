@@ -5,7 +5,7 @@ import { PostEditor } from "@/components/PostEditor";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api, type Draft } from "@/lib/api";
 import { router, visit } from "../navigation";
-import { cached, later, post, profile, reader } from "../things";
+import { cached, later, post, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -160,7 +160,7 @@ describe("a new entry", () => {
     expect(says()).toBe("draft saved");
     await userEvent.click(button("discard"));
     expect(title()).toHaveValue("Kept");
-    await userEvent.click(screen.getAllByRole("button", { name: "discard" }).at(-1)!);
+    await slide("discard");
     expect(title()).toHaveValue("");
     expect(body()).toHaveValue("");
     expect(drop).toHaveBeenCalledTimes(1);
