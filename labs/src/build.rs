@@ -363,8 +363,6 @@ mod tests {
         let before = fingerprint(&d, &d.tests[0]);
         d.tests[0].note = "explains the sample".into();
         d.tests[0].sample = false;
-        // the ranges are the statement's while nothing reads a file against them
-        d.bounds.push(crate::model::Bound { name: "n".into(), hi: "10".into(), ..Default::default() });
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);

@@ -127,7 +127,7 @@ type Problem {
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
   approved: Boolean!, withdrawn: Boolean!, judgeable: Boolean!, limits: Limits!
   checker: JSON!, origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!
-  constraints: [String!]!, samples: [Sample!]!, notes: [JSON!]
+  samples: [Sample!]!, notes: [JSON!]
 }
 type Sample { id: ID!, input: String!, output: String!, note: String }
 type Limits { timeMs: Int!, memoryMb: Int! }
@@ -168,20 +168,20 @@ type ProjectSummary {
 type Project {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!
-  meta: Meta!, doc: Prose!, files: [ProjectFile!]!, bounds: [Bound!]!, sums: [SumRule!]!
-  facts: [Fact!]!, format: [FormatField!]!, validator: Validator!, solution: Program!
+  meta: Meta!, doc: Prose!, files: [ProjectFile!]!
+  format: [FormatField!]!, validator: Validator!, solution: Program!
   tests: [ProjectTest!]!, checker: Checker!
 }
 type Revision { revision: Int!, updated: String! }
 type ProjectFile { id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
 input FileInput { name: String!, type: String!, w: Int!, h: Int!, data: String! }
 input ProjectPatch {
-  name: String, meta: MetaInput, doc: ProseInput, bounds: [BoundInput!], sums: [SumRuleInput!]
-  facts: [FactInput!], format: [FormatFieldInput!], validator: ValidatorInput, solution: ProgramInput
+  name: String, meta: MetaInput, doc: ProseInput
+  format: [FormatFieldInput!], validator: ValidatorInput, solution: ProgramInput
   tests: [ProjectTestInput!], checker: CheckerInput
 }
 input DocumentInput {
-  origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, constraints: [String!]!, notes: [JSON!]!
+  origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, notes: [JSON!]!
 }
 type Issue { section: String!, where: String!, text: String! }
 type Readiness { ready: Boolean!, issues: [Issue!]! }
@@ -194,12 +194,6 @@ type Meta { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coaut
 input MetaInput { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
 type Prose { statement: String!, input: String!, output: String!, notes: String! }
 input ProseInput { statement: String!, input: String!, output: String!, notes: String! }
-type Bound { id: ID!, name: String!, lo: String!, hi: String!, note: String! }
-input BoundInput { id: ID!, name: String!, lo: String!, hi: String!, note: String! }
-type SumRule { id: ID!, over: String!, limit: String! }
-input SumRuleInput { id: ID!, over: String!, limit: String! }
-type Fact { id: ID!, text: String! }
-input FactInput { id: ID!, text: String! }
 type FormatField { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
 input FormatFieldInput { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
 type Validator { on: Boolean!, lang: String!, code: String! }

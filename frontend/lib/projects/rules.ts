@@ -17,7 +17,7 @@ import {
   verdictLabel,
   type VerdictCode,
 } from "../content";
-import { builtinById, constraintLines, type Test } from "../labs";
+import { builtinById, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
 import type { Build, Stored, TestBuild } from "./api";
 
@@ -192,7 +192,6 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
     statement: parseMarkdown(p.doc.statement, resolve),
     input: parseMarkdown(p.doc.input, resolve),
     output: parseMarkdown(p.doc.output, resolve),
-    constraints: constraintLines(p.bounds, p.sums, p.facts),
     samples,
     notes: p.doc.notes.trim()
       ? parseMarkdown(p.doc.notes, resolve)

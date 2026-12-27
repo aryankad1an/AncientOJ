@@ -314,11 +314,11 @@
       },
       {
         "what": "what belongs here",
-        "how": "the facts a range cannot state — a permutation, a palindrome, a tree"
+        "how": "what a format cannot state — a limit, a permutation, a palindrome, a tree"
       },
       {
         "what": "already done for you",
-        "how": "every declared range is checked before your function runs"
+        "how": "every line is checked against the format before your function runs"
       }
     ],
     "generator": [
@@ -384,22 +384,22 @@
     "validator": {
       "cpp20": {
         "head": "bool valid(vector<string> input) {",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    long long n = stoll(input[0]);\n    return n % 2 == 0;",
+        "body": "    // the format is checked already — state what it cannot\n    long long n = stoll(input[0]);\n    return n % 2 == 0;",
         "tail": "}"
       },
       "python3": {
         "head": "def valid(input):",
-        "body": "    # the declared ranges are checked already — state what they cannot\n    n = int(input[0])\n    return n % 2 == 0",
+        "body": "    # the format is checked already — state what it cannot\n    n = int(input[0])\n    return n % 2 == 0",
         "tail": ""
       },
       "java17": {
         "head": "boolean valid(List<String> input) {",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    long n = Long.parseLong(input.get(0).trim());\n    return n % 2 == 0;",
+        "body": "    // the format is checked already — state what it cannot\n    long n = Long.parseLong(input.get(0).trim());\n    return n % 2 == 0;",
         "tail": "}"
       },
       "rust": {
         "head": "fn valid(input: &[String]) -> bool {",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    let n: i64 = input[0].trim().parse().unwrap();\n    n % 2 == 0",
+        "body": "    // the format is checked already — state what it cannot\n    let n: i64 = input[0].trim().parse().unwrap();\n    n % 2 == 0",
         "tail": "}"
       }
     },
@@ -450,22 +450,22 @@
     "validatorTyped": {
       "cpp20": {
         "head": "",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    return true;",
+        "body": "    // the format is checked already — state what it cannot\n    return true;",
         "tail": "}"
       },
       "python3": {
         "head": "",
-        "body": "    # the declared ranges are checked already — state what they cannot\n    return True",
+        "body": "    # the format is checked already — state what it cannot\n    return True",
         "tail": ""
       },
       "java17": {
         "head": "",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    return true;",
+        "body": "    // the format is checked already — state what it cannot\n    return true;",
         "tail": "}"
       },
       "rust": {
         "head": "",
-        "body": "    // the declared ranges are checked already — state what they cannot\n    true",
+        "body": "    // the format is checked already — state what it cannot\n    true",
         "tail": "}"
       }
     },

@@ -244,7 +244,7 @@ class Problem(Base):
     memory_mb: Mapped[int]
     # how an answer is compared: {"kind": "tokens"}, {"kind": "float", "eps": …}
     checker: Mapped[dict] = mapped_column(JSONB)
-    # origin, statement, input, output, constraints, notes
+    # origin, statement, input, output, notes
     doc: Mapped[dict] = mapped_column(JSONB)
     # "seed", loaded from seed/; "labs", published from the project it names; or
     # "adopted", loaded from seed/ once and its project's since

@@ -87,7 +87,7 @@ def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, a
     db.commit()
     shown, kept = gql(ann, "project", id=code), gql(ann, "projectBuild", id=code)["tests"]
     mine = gql(ann, "createProject", name="Again")["id"]
-    gql(ann, "patchProject", id=mine, patch={key: shown[key] for key in ("solution", "tests", "bounds")})
+    gql(ann, "patchProject", id=mine, patch={key: shown[key] for key in ("solution", "tests")})
     made = {t["id"]: t for t in built(gql, ann, mine)["tests"]}
     assert len(made) == len(kept)
     for t in kept:
@@ -115,7 +115,7 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
 
     meta = gql(ann, "project", id=pid)["meta"]
     gql(ann, "patchProject", id=pid, patch={"meta": {**meta, "title": "Three Heaps"}})
-    page = {k: before[k] for k in ("origin", "statement", "input", "output", "constraints", "notes")}
+    page = {k: before[k] for k in ("origin", "statement", "input", "output", "notes")}
     gql(ann, "publishProject", id=pid, doc=page)
     db.expire_all()
     problems.load_seed(db)
@@ -136,7 +136,6 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     patch = {
         "meta": {**project["meta"], "title": "Double"},
         "doc": {**project["doc"], "statement": "Double n.", "input": "n", "output": "2n"},
-        "bounds": [{**project["bounds"][0], "hi": "100"}],
         "validator": {"on": True, "lang": "python3", "code": "def valid(n):\n    return n > 0"},
         "solution": {"lang": "python3", "code": source},
         "tests": tests,
@@ -147,7 +146,7 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     assert all(t["verdict"] == "AC" for t in result["tests"]), result
     assert gql(ann, "projectReadiness", id=pid)["ready"]
     doc = {key: [{"k": "p", "s": [{"t": patch["doc"][key]}]}] for key in ("statement", "input", "output")}
-    doc.update(origin=[], constraints=[], notes=[])
+    doc.update(origin=[], notes=[])
     public = gql(ann, "publishProject", id=pid, doc=doc)
     assert len(public["samples"]) == 1 and not public["approved"]
     code = public["code"]

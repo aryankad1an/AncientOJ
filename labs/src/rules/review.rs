@@ -326,13 +326,6 @@ mod tests {
     }
 
     #[test]
-    fn ranges_left_half_typed_by_an_older_project_do_not_hold_it_back() {
-        let mut d = ready_doc();
-        d.bounds.push(crate::model::Bound { name: "n".into(), lo: "1".into(), ..Default::default() });
-        assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
-    }
-
-    #[test]
     fn a_sample_the_page_would_cut_short_is_not_ready_and_a_long_test_is() {
         let mut d = ready_doc();
         let mut built = built_ok(&d);

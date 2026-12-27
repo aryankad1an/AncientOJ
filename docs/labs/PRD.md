@@ -61,9 +61,8 @@ they keep everything in one browser and fake every run. This makes them real.
 
 ### Sections
 A project has the sections the screens already have, in this order:
-Overview, Statement, Solution, Tests, Checker, Files. (Constraints had a section
-until 2026-12-27; they are written in the input format now. Input validation is
-off.) Each keeps what it does today, and adds:
+Overview, Statement, Solution, Tests, Checker, Files. (There are no
+constraints: limits are written in the input format. Input validation is off.) Each keeps what it does today, and adds:
 
 - S1. **Overview.** Coauthors are picked from real accounts by handle, as the
   blog's mentions are. The organisation can only be one the author is in.
@@ -81,8 +80,8 @@ off.) Each keeps what it does today, and adds:
   - A test script really runs. The judge compiles it, gives it the test's
     seed, and keeps what it prints as the test's input. The same seed always
     gives the same file.
-  - Each test says whether its input is valid against the declared format and
-    ranges.
+  - Each test says whether its input is valid against the declared
+    format.
   - When the custom validator is on, it runs on the judge too, and a test it
     rejects says so.
   - **Build all** runs every script, then the validator, then the solution, in

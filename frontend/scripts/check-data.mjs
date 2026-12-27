@@ -113,8 +113,6 @@ problems.forEach((p) => {
     fail(`statements/${p.code}`, "a float checker with no tolerance");
   if (s.checker?.kind === "special" && !s.checker.note)
     fail(`statements/${p.code}`, "a special judge with nothing said about it");
-  if (!Array.isArray(s.constraints) || s.constraints.length === 0)
-    fail(`statements/${p.code}`, "no constraints");
   if (!Array.isArray(s.samples) || s.samples.length === 0)
     fail(`statements/${p.code}`, "no samples");
   s.samples.forEach((x) => {

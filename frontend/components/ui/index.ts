@@ -14,7 +14,6 @@ export { DefList } from "./DefList";
 export { Disclosure } from "./Disclosure";
 export { RichText, RichLine } from "./RichText";
 export { Math } from "./Math";
-export { Constraints } from "./Constraints";
 export { Art } from "./Art";
 export { Avatar } from "./Avatar";
 export { ProfileCard } from "./ProfileCard";

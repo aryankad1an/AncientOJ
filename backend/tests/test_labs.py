@@ -119,7 +119,7 @@ def page(*pictures):
         "origin": [{"t": "Labs"}],
         "statement": [{"k": "p", "s": [{"t": "Add them."}]},
                       *({"k": "img", "name": n, "src": "", "alt": n} for n in pictures)],
-        "input": [], "output": [], "constraints": ["1 ≤ a ≤ 9"], "notes": [],
+        "input": [], "output": [], "notes": [],
     }
 
 
@@ -377,7 +377,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
     }
     program = {"lang": "python3", "code": ""}
     project = {
-        **summary, "revision": 1, "files": [], "tests": [], "format": [], "bounds": [], "sums": [], "facts": [],
+        **summary, "revision": 1, "files": [], "tests": [], "format": [],
         "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
         "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
         "validator": {**program, "on": False}, "solution": program,

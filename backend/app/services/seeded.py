@@ -23,10 +23,6 @@ MADE = "# The site's own generator made this test: backend/app/services/testgen.
 LONG = "# This test was added by hand, and is too long to be set out here."
 UNSOLVED = "none is kept: this problem came with the site, not from Labs"
 
-NAME = re.compile(r"[A-Za-z]\w*(\[\w+\])*")
-RANGE = re.compile(r"(\S+) ≤ (.+?) ≤ (\S+)")
-NUMBER = re.compile(r"(-?)(?:(\d+)|(?:(\d+)[·×*])?10\^(\d+))")
-
 
 def _find(db: Session, me: User, code: str) -> Problem:
     if not me.operator:
@@ -85,32 +81,6 @@ def markdown(blocks: list[dict] | None) -> str:
     return "\n\n".join(filter(None, map(_block, blocks or [])))
 
 
-# -------------------------------------------------------------- the constraints
-
-
-def _number(raw: str) -> str | None:
-    m = NUMBER.fullmatch(raw)
-    if not m:
-        return None
-    sign, plain, times, power = m.groups()
-    return sign + (plain or str(int(times or 1) * 10 ** int(power)))
-
-
-def constraints(lines: list[str]) -> tuple[list[dict], list[dict]]:
-    """The lines a page prints, as ranges where they are ranges, and as facts where they are not."""
-    bounds, facts = [], []
-    for line in lines:
-        m = RANGE.fullmatch(line.strip())
-        lo, hi = (_number(m[1]), _number(m[3])) if m else (None, None)
-        names = re.split(r",\s*", m[2]) if m else []
-        if lo is None or hi is None or not all(NAME.fullmatch(n) for n in names):
-            facts.append({"id": f"f{len(facts) + 1}", "text": line})
-            continue
-        bounds += [{"id": f"b{len(bounds) + i}", "name": n, "lo": lo, "hi": hi, "note": ""}
-                   for i, n in enumerate(names, 1)]
-    return bounds, facts
-
-
 # ------------------------------------------------------------------ the project
 
 
@@ -154,7 +124,6 @@ def project(db: Session, me: User, code: str) -> dict:
 
 def _shape(db: Session, p: Problem) -> dict:
     owner = db.scalar(select(User.handle).where(User.id == p.author_id))
-    bounds, facts = constraints(p.doc.get("constraints", []))
     kind = p.checker.get("kind")
     added = f"{p.added.isoformat()}T12:00:00+00:00"
     files = db.execute(select(ProblemFile.name, ProblemFile.type, func.octet_length(ProblemFile.data))
@@ -171,7 +140,7 @@ def _shape(db: Session, p: Problem) -> dict:
         "files": [{"id": name, "name": name, "type": type_, "bytes": size, "w": 0, "h": 0,
                    "added": p.added.isoformat(), "url": f"/api/problems/{p.code}/files/{name}"}
                   for name, type_, size in files],
-        "bounds": bounds, "facts": facts, "sums": [], "format": [],
+        "format": [],
         "validator": {**blank, "on": False}, "solution": {"lang": "cpp20", "code": solution},
         "tests": [_test(p.code, t) for t in _tests(db, p)],
         "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
@@ -213,7 +182,7 @@ def test_file(db: Session, me: User, code: str, test: str, part: str) -> tuple[s
 # ------------------------------------------------------------- into Labs for good
 
 # what a project keeps that its setter writes
-KEYS = ("meta", "doc", "bounds", "sums", "facts", "format", "validator", "solution", "tests", "checker")
+KEYS = ("meta", "doc", "format", "validator", "solution", "tests", "checker")
 # far longer than any build of it takes
 PATIENCE_S = 180
 

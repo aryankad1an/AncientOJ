@@ -24,9 +24,8 @@ export {
   type Frame,
   type Recipe,
 } from "./vocab";
-export { boundMap, fieldNames, repeatAt } from "./quantities";
+export { repeatAt } from "./quantities";
 export * from "./model";
-export * from "./notation";
 export * from "./verify";
 export * from "./programs";
 export * from "./library";

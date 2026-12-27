@@ -278,7 +278,6 @@ it("opens somebody's project to an operator in the same view, where nothing type
   const project: Stored = {
     ...draft(), role: "viewer", tests, solution: { lang: "python3", code: "print(input())" },
     doc: { statement: "Print **it**.", input: "One number.", output: "It.", notes: "" },
-    facts: [{ id: "f", text: "it is odd" }], sums: [{ id: "s", over: "n", limit: "9" }],
     files: [{ id: "p", name: "a.png", type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "/a" }],
     checker: { ...draft().checker, mode: "custom", code: "def check(inp, ans): return True" },
     published: { code: "AOJ-P003", approved: false, withdrawn: false, edited: true },
@@ -652,18 +651,4 @@ it("puts the caret in the program of a section or a script as it is switched to,
   act(() => visit("/labs?project=h&tab=solution"));
   expect(screen.getByRole("textbox", { name: "Reference solution" })).toBeVisible();
   expect(name).toHaveFocus();
-});
-
-it("prints the ranges an older project declared until they are taken out", async () => {
-  const user = userEvent.setup();
-  visit("/labs?project=h&view=preview");
-  const bounds = [{ id: "b", name: "n", lo: "1", hi: "9", note: "" }];
-  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), bounds });
-  const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
-  render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "edit constraints" }));
-  await user.click(screen.getByRole("button", { name: "take out" }));
-  await user.click(screen.getAllByRole("button", { name: "take out" }).at(-1)!);
-  expect(screen.queryByRole("region", { name: "Constraints" })).toBeNull();
-  await waitFor(() => expect(save).toHaveBeenCalledWith("h", { bounds: [], sums: [], facts: [] }, false));
 });

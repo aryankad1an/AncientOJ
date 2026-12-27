@@ -156,7 +156,6 @@ async fn finished(ask: &Ask<'_>, name: &str, tests: Value) -> String {
     let whole = json!({
         "meta": {"title": "Echo", "timeMs": 1000, "memoryMb": 256},
         "doc": {"statement": "Say it.", "input": "n", "output": "n"},
-        "bounds": [{"id": "b", "name": "n", "lo": "1", "hi": "9"}],
         "solution": {"lang": "python3", "code": "echo"},
         "tests": tests,
     });

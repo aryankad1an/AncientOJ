@@ -2214,34 +2214,6 @@ button {
 .phead__limits .deflist > * { padding: 0; border: none; animation: none; }
 .phead__limits .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
 
-.cons {
-  display: grid;
-  gap: 9px;
-  max-width: 74ch;
-  color: var(--ink-70);
-}
-
-.cons li { padding-left: 15px; position: relative; overflow-wrap: anywhere; }
-
-/* a fact is a sentence, and is set as one */
-.cons__said { color: var(--ink-70); }
-
-/* The dash is drawn, not typed, so it keeps its air and never wraps into the notation. */
-.cons__note { color: var(--ink-50); }
-
-.cons__note::before { content: " — "; white-space: pre; }
-
-.cons li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: calc(0.5lh - 2.5px);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
 .samples { display: grid; gap: 26px; }
 
 .sample__io {
@@ -5419,7 +5391,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   grid-row: 1;
 }
 
-/* what this line holds, and the constraint that governs it */
+/* what this line holds */
 .dfn__map {
   grid-column: 2 / -1;
   margin-top: 2px;
@@ -6960,9 +6932,8 @@ html[data-shift]::after {
 /* ---------- DRAW: prose rules itself in as it is reached ---------- */
 
 /*
- * The dash that hangs off a constraint, and the rule beside a pulled quote, are
- * both structure rather than decoration — so both are drawn rather than simply
- * being there when the paragraph arrives.
+ * The rule beside a pulled quote is structure rather than decoration, so it is
+ * drawn rather than simply being there when the paragraph arrives.
  */
 .rt__quote {
   position: relative;

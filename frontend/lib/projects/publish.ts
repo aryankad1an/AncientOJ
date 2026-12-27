@@ -23,7 +23,6 @@ export function publishedDoc(p: Project) {
     statement: page.statement,
     input: page.input,
     output: page.output,
-    constraints: page.constraints,
     notes: page.notes ?? [],
   };
 }

@@ -77,7 +77,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
     test's input and answer from files beside it. It exits 0 to accept.
 - **Builds.** A build is a background task per project:
   1. generate every scripted test;
-  2. validate every test (ranges and format in-process, then the custom
+  2. validate every test (the format in-process, then the custom
      validator on the judge);
   3. run the reference solution on every input, which gives the answers the
      solution is responsible for;

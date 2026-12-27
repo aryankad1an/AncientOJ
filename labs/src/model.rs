@@ -27,31 +27,6 @@ pub struct Prose {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Bound {
-    pub id: String,
-    pub name: String,
-    pub lo: String,
-    pub hi: String,
-    pub note: String,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct SumRule {
-    pub id: String,
-    pub over: String,
-    pub limit: String,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct Fact {
-    pub id: String,
-    pub text: String,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
 pub struct Field {
     pub id: String,
     pub kind: String,
@@ -145,11 +120,6 @@ pub struct Checker {
 pub struct Doc {
     pub meta: Meta,
     pub doc: Prose,
-    /// ranges, sums and facts are written in the input format now: these are
-    /// what older projects declared, kept and printed as they were
-    pub bounds: Vec<Bound>,
-    pub sums: Vec<SumRule>,
-    pub facts: Vec<Fact>,
     pub format: Vec<Field>,
     pub validator: Validator,
     pub solution: Program,
@@ -158,12 +128,9 @@ pub struct Doc {
 }
 
 /// The keys a patch may carry, besides `name`.
-pub const KEYS: [&str; 10] = [
+pub const KEYS: [&str; 7] = [
     "meta",
     "doc",
-    "bounds",
-    "sums",
-    "facts",
     "format",
     "validator",
     "solution",
@@ -248,9 +215,6 @@ pub fn normalize(key: &str, v: &Value) -> Option<Value> {
     match key {
         "meta" => as_::<Meta>(v),
         "doc" => as_::<Prose>(v),
-        "bounds" => as_::<Vec<Bound>>(v),
-        "sums" => as_::<Vec<SumRule>>(v),
-        "facts" => as_::<Vec<Fact>>(v),
         "format" => as_::<Vec<Field>>(v),
         "validator" => as_::<Validator>(v),
         "solution" => as_::<Program>(v),

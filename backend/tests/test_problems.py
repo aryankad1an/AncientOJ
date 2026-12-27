@@ -32,7 +32,6 @@ def doc(code, checker="tokens", samples=(("1", "1 2", "3"),)):
         "statement": [{"k": "p", "s": [{"t": "Add."}]}],
         "input": [],
         "output": [],
-        "constraints": ["1 ≤ a, b ≤ 10^9"],
         "samples": [{"id": i, "input": a, "output": b} for i, a, b in samples],
     }
 
@@ -348,7 +347,6 @@ def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(see
 def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(seed, ann, bob, anon, db, gql):
     big = "7 " * seeded.START
     problem = problems.find(db, "p001")
-    problem.doc = {**problem.doc, "constraints": ["1 ≤ n ≤ 2·10^5", "0 ≤ a, b ≤ 10^9", "a is a permutation"]}
     db.add(ProblemTest(problem_id=problem.id, position=3, name="g1-01", input=big, answer="é", note=None))
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
@@ -360,9 +358,6 @@ def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(see
 
     got = gql(bob, "project", id=code)
     assert (got["role"], got["published"]["code"], got["solution"]["code"]) == ("viewer", code, "")
-    assert [(b["name"], b["lo"], b["hi"]) for b in got["bounds"]] == [
-        ("n", "1", "200000"), ("a", "0", "1000000000"), ("b", "0", "1000000000")]
-    assert [f["text"] for f in got["facts"]] == ["a is a permutation"]
     # a sample is typed out; a made test says who made it, and is as long as it is only in the build
     first, _, made = got["tests"]
     assert (first["origin"], first["input"], first["expected"], first["sample"]) == ("manual", "1 2", "3", True)

@@ -7,11 +7,8 @@ import {
   newId,
   starterOf,
   test,
-  type Bound,
-  type Fact,
   type Field,
   type Reads,
-  type SumRule,
   type Test,
 } from "../labs";
 
@@ -52,13 +49,9 @@ export type Project = {
   };
   /** pictures the statement places, kept with the project and named by it */
   files: ProjectFile[];
-  /** ranges, sums and facts an older project declared: kept, and printed until its setter takes them out */
-  bounds: Bound[];
-  sums: SumRule[];
-  facts: Fact[];
   /** optional — an empty format declares nothing and validates everything */
   format: Field[];
-  /** the program that enforces the facts, run on the judge rather than here */
+  /** the program that enforces what the format cannot say, run on the judge rather than here */
   validator: { on: boolean; lang: string; code: string };
   /** the reference solution: what a correct answer is, in code */
   solution: { lang: string; code: string };
@@ -94,9 +87,6 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
     },
     doc: { statement: "", input: "", output: "", notes: "" },
     files: [],
-    bounds: [],
-    sums: [],
-    facts: [],
     format: [field({ kind: "ints", names: "n" })],
     validator: { on: false, lang: "cpp20", code: starterOf("validator", "cpp20") },
     solution: { lang: "cpp20", code: starterOf("solution", "cpp20") },

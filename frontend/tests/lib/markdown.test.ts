@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { excerpt, minutesFor, parseMarkdown, pictureIn, resizePicture, safeHref, spans, words } from "@/lib/markdown";
-import { latexToText, notation, parseMath } from "@/lib/math";
+import { latexToText, parseMath } from "@/lib/math";
 
 const kinds = (src: string) => parseMarkdown(src).map((b) => b.k);
 
@@ -212,7 +212,7 @@ describe("text written to break it", () => {
 
   it.each(["\\", "^", "_", "{", "}", "\\frac{1}", "\\sqrt", "x^", "\\left(", "\\right)", "&", "~"])(
     "half-written maths, %s",
-    (src) => expect(() => [parseMath(src), latexToText(src), notation(src)]).not.toThrow(),
+    (src) => expect(() => [parseMath(src), latexToText(src)]).not.toThrow(),
   );
 });
 

@@ -7,13 +7,10 @@ import { patchProject, type Project } from "@/lib/projects";
 import {
   ALPHABETS,
   FIELDS,
-  boundMap,
   field,
   formatPreview,
-  notate,
   fieldDesc,
   fieldHint,
-  fieldNames,
   repeatAt,
   validatorFrame,
   validatorGets,
@@ -32,10 +29,8 @@ const SWITCH = ["off", "on"] as const;
 
 /** The shape of an input file, and the validator that enforces what the shape cannot say. All optional. */
 export function FormatTab({ project }: { project: Project }) {
-  const { format, bounds, validator } = project;
-  const declared = boundMap(bounds);
-  const names = Array.from(declared.keys());
-  const issues = verifyFormat(format, bounds);
+  const { format, validator } = project;
+  const issues = verifyFormat(format);
   const at = repeatAt(format);
   const preview = formatPreview(format);
 
@@ -51,17 +46,6 @@ export function FormatTab({ project }: { project: Project }) {
     const next = [...format];
     [next[from], next[to]] = [next[to], next[from]];
     setFormat(next);
-  };
-
-  const applies = (f: Field) => {
-    const used = fieldNames(f).filter((n) => declared.has(n));
-    if (used.length === 0) return "no declared range applies to this line yet";
-    return used
-      .map((n) => {
-        const b = declared.get(n);
-        return b ? `${notate(String(b.lo))} ≤ ${n} ≤ ${notate(String(b.hi))}` : n;
-      })
-      .join("   ·   ");
   };
 
   return (
@@ -120,7 +104,7 @@ export function FormatTab({ project }: { project: Project }) {
                           value={f.count}
                           onChange={(v) => edit(f.id, { count: v })}
                           variant="mono"
-                          placeholder={names[0] ?? "n"}
+                          placeholder="n"
                         />
                       </FormRow>
                     )}
@@ -142,20 +126,18 @@ export function FormatTab({ project }: { project: Project }) {
                           value={f.cols}
                           onChange={(v) => edit(f.id, { cols: v })}
                           variant="mono"
-                          placeholder={names[1] ?? "m"}
+                          placeholder="m"
                         />
                       </FormRow>
                     )}
 
                     {(f.kind === "array" || f.kind === "matrix" || f.kind === "sized") && (
-                      <FormRow label="elements obey" as="group">
-                        <SelectField
+                      <FormRow label="elements called">
+                        <TextField
                           value={f.of}
-                          options={names}
                           onChange={(v) => edit(f.id, { of: v })}
-                          noneLabel="choose a range"
-                          searchLabel="find a range"
-                          verbatim
+                          variant="mono"
+                          placeholder={f.kind === "matrix" ? "a[i][j]" : "a[i]"}
                         />
                       </FormRow>
                     )}
@@ -178,7 +160,7 @@ export function FormatTab({ project }: { project: Project }) {
                           value={f.count}
                           onChange={(v) => edit(f.id, { count: v })}
                           variant="mono"
-                          placeholder={names[0] ?? "t"}
+                          placeholder="t"
                         />
                       </FormRow>
                     )}
@@ -206,12 +188,7 @@ export function FormatTab({ project }: { project: Project }) {
                     />
                   </span>
 
-                  {/* what this line holds, and the constraint that governs it */}
-                  <p className="mono dim plain dfn__map">
-                    {f.kind === "repeat"
-                      ? `${fieldHint(f.kind)}`
-                      : `${fieldHint(f.kind)} · ${applies(f)}`}
-                  </p>
+                  <p className="mono dim plain dfn__map">{fieldHint(f.kind)}</p>
                 </div>
               ))}
             </div>
@@ -276,7 +253,7 @@ export function FormatTab({ project }: { project: Project }) {
           />
         ) : (
           <p className="mono dim plain ck__note">
-            Off. The declared ranges and the format above are still checked.
+            Off. The format above is still checked.
           </p>
         )}
       </Block>

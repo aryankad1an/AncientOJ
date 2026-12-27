@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { Piece } from "../../ProblemStatement";
-import { Block, ConfirmButton, Constraints, MarkdownEditor, SectionBar, TextButton, toast } from "../../ui";
+import { Block, MarkdownEditor, SectionBar, TextButton, toast } from "../../ui";
 import {
   attachPictures,
   figureRef,
@@ -12,7 +12,6 @@ import {
   type Project,
 } from "@/lib/projects";
 import { FILES } from "@/lib/files";
-import { constraintLines } from "@/lib/labs";
 import { words } from "@/lib/markdown";
 
 /** The four pieces, each written as a blog entry is: Markdown, with maths between `$` signs. */
@@ -45,7 +44,7 @@ const PIECES: { field: DocField; label: string; hint?: string; placeholder: stri
 export function focusPiece(piece: Piece) {
   const section = document.getElementById(`doc-${piece}`);
   section?.scrollIntoView({ block: "start" });
-  const box = section?.querySelector<HTMLElement>("[role=textbox]") ?? section?.querySelector("button");
+  const box = section?.querySelector<HTMLElement>("[role=textbox]");
   box?.focus({ preventScroll: true });
 }
 
@@ -65,9 +64,6 @@ export function StatementTab({ project }: { project: Project }) {
       return { refs: names.map(figureRef), error };
     },
   };
-
-  /* an older project declared these on a page of their own: they are printed until its setter takes them out */
-  const declared = constraintLines(project.bounds, project.sums, project.facts);
 
   const total = words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`);
 
@@ -102,23 +98,6 @@ export function StatementTab({ project }: { project: Project }) {
               />
             </section>
           ))}
-          {declared.length > 0 && (
-            <section id="doc-constraints" className="mdw" aria-label="Constraints">
-              <header className="mdw__head">
-                <span className="mono">Constraints</span>
-                <span className="mono dim plain mdw__hint">Printed from before. Limits are now written in the input format.</span>
-                <ConfirmButton
-                  question="Take these lines out?"
-                  detail="The statement stops printing them. Make sure the input format says the same."
-                  confirm="take out"
-                  onConfirm={() => patchProject(project.id, { bounds: [], sums: [], facts: [] })}
-                >
-                  take out
-                </ConfirmButton>
-              </header>
-              <Constraints lines={declared} />
-            </section>
-          )}
         </div>
       </Block>
     </>

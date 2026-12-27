@@ -608,7 +608,7 @@ mod tests {
             field("array", "", "n", "a"),
             field("string", "", "", "s"),
         ];
-        let Validation::Ok { parsed, .. } = validate("2\n3\n1 2 3\nab\n1\n9\nz\n", &format, &[], &[]) else {
+        let Validation::Ok { parsed, .. } = validate("2\n3\n1 2 3\nab\n1\n9\nz\n", &format) else {
             panic!("the file is valid");
         };
         assert_eq!(stream(&parsed, &format), "2\n3\n3 1 2 3\n2 ab\n1\n1 9\n1 z\n");

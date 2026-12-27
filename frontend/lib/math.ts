@@ -366,11 +366,3 @@ function plain(nodes: MathNode[]): string {
 
 /** `1 \le n \le 2 \cdot 10^5` → `1 ≤ n ≤ 2 · 10⁵`, for labels and counting. */
 export const latexToText = (src: string) => plain(parseMath(src));
-
-/**
- * A constraint line as people write one: notation with words in it. Three
- * letters or more is a word and set upright; one or two is a variable and set
- * italic. A line that is already LaTeX is left alone.
- */
-export const notation = (src: string) =>
-  src.includes("\\") ? src : src.replace(/[A-Za-z]{3,}/g, (word) => `\\text{${word}}`);

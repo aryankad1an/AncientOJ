@@ -159,8 +159,6 @@ export type ProblemStatement = {
   statement: Block[];
   input: Block[];
   output: Block[];
-  /** one line each, rendered as mono — they are notation, not prose */
-  constraints: string[];
   samples: Sample[];
   notes?: Block[] | null;
 };

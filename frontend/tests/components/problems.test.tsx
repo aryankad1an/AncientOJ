@@ -39,7 +39,7 @@ const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
   code: "AOJ-P001", title: "Sum", difficulty: "easy", tags: [], author: "ann", org: null,
   added: "2026-01-20", solved: 0, acceptance: 0,
   origin: [], limits: { timeMs: 1000, memoryMb: 64 }, checker: { kind: "tokens" },
-  statement: [], input: [], output: [], constraints: [],
+  statement: [], input: [], output: [],
   samples: [{ id: "1", input: "1 2", output: "3" }],
   ...over,
 });

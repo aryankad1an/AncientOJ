@@ -97,9 +97,6 @@ def _page(doc: dict, code: str, files: set[str]) -> dict:
     origin = doc.get("origin", [])
     if not _spans(origin):
         raise Unprocessable("origin is not a list of spans")
-    constraints = doc.get("constraints", [])
-    if not isinstance(constraints, list) or not all(isinstance(c, str) for c in constraints):
-        raise Unprocessable("constraints are not a list of lines")
 
     for key in PROSE:
         for b in page[key]:
@@ -110,7 +107,6 @@ def _page(doc: dict, code: str, files: set[str]) -> dict:
                 raise Unprocessable(f"the statement places {name}, which is not in Files")
             b["src"] = f"/api/problems/{code}/files/{quote(name, safe='')}"
     page["origin"] = origin
-    page["constraints"] = constraints
     if not page["notes"]:
         page["notes"] = None
     return page

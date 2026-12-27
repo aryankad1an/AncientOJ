@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use super::{is_int, name_list, repeat_at};
-use crate::model::{Bound, Field};
+use crate::model::Field;
 use crate::vocab;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -23,13 +23,8 @@ pub fn issue(at: impl Into<String>, text: impl Into<String>) -> Issue {
     }
 }
 
-pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
+pub fn verify_format(format: &[Field]) -> Vec<Issue> {
     let mut out = Vec::new();
-    let declared: HashSet<String> = bounds
-        .iter()
-        .map(|b| b.name.trim().to_string())
-        .filter(|n| !n.is_empty())
-        .collect();
     let mut known: HashSet<String> = HashSet::new();
     let repeat = repeat_at(format);
 
@@ -48,12 +43,10 @@ pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
             if v.is_empty() {
                 out.push(issue(&at, format!("say which quantity gives the {what}")));
             } else if is_int(v) {
-            } else if !declared.contains(v) {
-                out.push(issue(&at, format!("{v} is not declared in the constraints")));
             } else if defines {
                 known.insert(v.to_string());
             } else if !known.contains(v) {
-                out.push(issue(&at, format!("{v} is read after it is used — move that line up")));
+                out.push(issue(&at, format!("{v} is not read before this line — read it on a line above")));
             }
         };
 
@@ -64,9 +57,7 @@ pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
                     out.push(issue(&at, "name at least one integer on the line"));
                 }
                 for n in names {
-                    if !declared.contains(&n) {
-                        out.push(issue(&at, format!("{n} is not declared in the constraints")));
-                    } else if known.contains(&n) && repeat.is_some_and(|r| i < r) {
+                    if known.contains(&n) && repeat.is_some_and(|r| i < r) {
                         out.push(issue(&at, format!("{n} is read twice")));
                     } else {
                         known.insert(n);
@@ -81,14 +72,7 @@ pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
                 if f.kind == "matrix" {
                     needs(&f.cols, "width", false, &mut known, &mut out);
                 }
-                if f.kind != "string" {
-                    let of = f.of.trim();
-                    if of.is_empty() {
-                        out.push(issue(&at, "say which range the elements obey"));
-                    } else if !declared.contains(of) {
-                        out.push(issue(&at, format!("{of} is not declared in the constraints")));
-                    }
-                } else if !vocab::is_alphabet(&f.alphabet) {
+                if f.kind == "string" && !vocab::is_alphabet(&f.alphabet) {
                     out.push(issue(&at, "choose an alphabet"));
                 }
             }
@@ -102,15 +86,6 @@ pub fn verify_format(format: &[Field], bounds: &[Bound]) -> Vec<Issue> {
 mod tests {
     use super::*;
 
-    fn b(name: &str, lo: &str, hi: &str) -> Bound {
-        Bound {
-            name: name.into(),
-            lo: lo.into(),
-            hi: hi.into(),
-            ..Bound::default()
-        }
-    }
-
     fn f(kind: &str, names: &str, count: &str, of: &str) -> Field {
         Field {
             names: names.into(),
@@ -121,18 +96,15 @@ mod tests {
     }
 
     #[test]
-    fn format_needs_declared_quantities_read_before_they_are_used() {
-        let bounds = [b("n", "1", "10"), b("a[i]", "1", "9")];
-        assert!(verify_format(&[f("ints", "n", "", ""), f("array", "", "n", "a[i]")], &bounds).is_empty());
-        let got = verify_format(&[f("array", "", "n", "a[i]"), f("ints", "n m", "", "")], &bounds);
-        assert_eq!(got[0].text, "n is read after it is used — move that line up");
-        assert_eq!(got[1].text, "m is not declared in the constraints");
+    fn a_length_is_read_before_the_line_that_uses_it() {
+        assert!(verify_format(&[f("ints", "n", "", ""), f("array", "", "n", "a[i]")]).is_empty());
+        let got = verify_format(&[f("array", "", "n", "a[i]"), f("ints", "n m", "", "")]);
+        assert_eq!(got, [issue("line 1", "n is not read before this line — read it on a line above")]);
     }
 
     #[test]
     fn a_repeated_block_needs_lines_and_only_one_start() {
-        let bounds = [b("t", "1", "10")];
-        let got = verify_format(&[f("ints", "t", "", ""), f("repeat", "", "t", "")], &bounds);
+        let got = verify_format(&[f("ints", "t", "", ""), f("repeat", "", "t", "")]);
         assert_eq!(got[0].text, "the repeated block is empty — add the lines it repeats");
     }
 }

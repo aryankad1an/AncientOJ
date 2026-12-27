@@ -1,29 +1,9 @@
-/** What a Labs project is made of — ranges, sums, facts, format lines, tests — and how each starts out. */
+/** What a Labs project is made of — format lines, tests — and how each starts out. */
 
 export type FieldKind = "ints" | "array" | "sized" | "matrix" | "string" | "blank" | "repeat";
 export type Origin = "manual" | "script";
 
 /* ------------------------------------------------------------------ model */
-
-/**
- * One declared range, e.g. `n` from 1 to 200000. Ranges, sums and facts are
- * written in the input format now: these are what older projects declared.
- */
-export type Bound = {
-  id: string;
-  name: string;
-  /** typed, not parsed, so a half-written `-` is not rewritten under the cursor */
-  lo: string;
-  hi: string;
-  /** what the quantity is — the words that go into the statement's line */
-  note: string;
-};
-
-/** `the sum of n over all test cases does not exceed 2·10^5`. */
-export type SumRule = { id: string; over: string; limit: string };
-
-/** A promise no range can make — a permutation, a palindrome, a tree. Enforced by the validator. */
-export type Fact = { id: string; text: string };
 
 /**
  * One line — or block of lines — of the input file. A flat record rather than a
@@ -42,7 +22,7 @@ export type Field = {
   count: string;
   /** `matrix`: the quantity giving the width */
   cols: string;
-  /** `array`, `sized`, `matrix`: the range every element obeys */
+  /** `array`, `sized`, `matrix`: what its elements are called */
   of: string;
   /** `string`: which alphabet the token is drawn from */
   alphabet: string;

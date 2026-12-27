@@ -1,10 +1,10 @@
-import { Block, Constraints, DataPane, LabelledSection, RichLine, RichText, TextButton } from "./ui";
+import { Block, DataPane, LabelledSection, RichLine, RichText, TextButton } from "./ui";
 import { ProblemHead } from "./ProblemHead";
 import { JUDGE, type FullProblem } from "@/lib/content";
 import { spans } from "@/lib/markdown";
 
 /** What of the statement section an edit goes to. */
-export type Piece = "statement" | "input" | "output" | "notes" | "constraints";
+export type Piece = "statement" | "input" | "output" | "notes";
 
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({
@@ -46,20 +46,6 @@ export function ProblemStatement({
       <LabelledSection label="Output" meta={edit("statement", "output")}>
         <RichText blocks={problem.output} />
       </LabelledSection>
-
-      {/* a problem from Labs says them in its input format, unless it is an older one */}
-      {problem.constraints.length > 0 && (
-        <LabelledSection
-          label="Constraints"
-          meta={
-            <>
-              {problem.constraints.length} {edit("statement", "constraints")}
-            </>
-          }
-        >
-          <Constraints lines={problem.constraints} />
-        </LabelledSection>
-      )}
 
       <LabelledSection
         label="Samples"

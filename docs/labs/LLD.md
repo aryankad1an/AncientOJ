@@ -77,7 +77,7 @@ On start, any `runs` row still `running` is set `failed` with "the labs
 service restarted during the build".
 
 ### The document (`model.rs`)
-`Doc { meta, doc, bounds, sums, facts, format, validator, solution, tests,
+`Doc { meta, doc, format, validator, solution, tests,
 checker }`, field for field as `frontend/lib/projects/model.ts`, minus `id,
 name, kind, created, updated, files`, and minus `Test.generated`.
 `meta.coauthors` is not stored in `doc`. It is read from `coauthors`, as
@@ -96,7 +96,7 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects` | member | `Summary[]`, owned or coauthored, by `updated_at` desc |
 | `POST /projects {name, kind}` | member | `Project`, a `blankProject` |
 | `GET /projects/{id}` | owner, coauthor, operator | `Project` |
-| `PATCH /projects/{id} {name?, meta?, doc?, bounds?, sums?, facts?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | merges the keys given; `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
+| `PATCH /projects/{id} {name?, meta?, doc?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | merges the keys given; `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
 | `POST /projects/{id}/duplicate` | owner, coauthor | `Project`, owned by the caller, no coauthors, files copied, not published |
 | `DELETE /projects/{id}` | owner | 204 |
 | `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` (no data). `data` is base64. A taken name gets `-2`, `-3` … |
@@ -129,9 +129,9 @@ tests.
 
 ### Rules (`rules/`)
 Straight ports, same messages:
-`whole`, `bound_map`, `name_list`, `repeat_at`, `base_name`;
-`verify_bounds`, `verify_format`, `verify_sums`, `verify_facts`;
-`validate(input, format, bounds, sums) -> Validation`, which also returns
+`name_list`, `repeat_at`, `base_name`;
+`verify_format`;
+`validate(input, format) -> Validation`, which also returns
 the parsed values field by field (`Parsed`) for the typed validator;
 `is_starter(kind, code)` against the frames in `frontend/data/labs.json`,
 which is copied into the image at build time and read with
@@ -166,7 +166,7 @@ FNV-1a of the id.
 
 ### Fingerprint
 `sha256` over the canonical JSON of: the test (minus `note`, `sample`),
-`format`, `bounds`, `sums`, `validator`, `solution`, `checker`,
+`format`, `validator`, `solution`, `checker`,
 `meta.timeMs`, `meta.memoryMb`. `checker.reads` and the test's `seed` count
 only when set, so builds from before them stay good. Stale when it differs from the build row.
 The page compares the same things (`termsOf` in `lib/projects/build.ts`), so an
@@ -278,7 +278,7 @@ built in Labs, taken only if the tests come out the same, and marked
 1. `labs.internal("GET", f"/projects/{id}/package", member)`; its 404/409
    pass through.
 2. `doc` is checked: each of `statement, input, output, notes` a list of
-   blocks, `origin` a list of spans, `constraints` a list of strings, 2 MB at
+   blocks, `origin` a list of spans, 2 MB at
    most in all. An `img` block whose name is not among the package's files is
    422 "the statement places {name}, which is not in Files". Each `img`'s
    `src` becomes `/api/problems/{code}/files/{name}`.

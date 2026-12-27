@@ -6,7 +6,7 @@
     `author_id` (foreign key to users, `RESTRICT`), `org?`, `added date`,
     `solved`, `acceptance`;
   - `time_ms`, `memory_mb`, `checker jsonb`;
-  - `doc jsonb`: origin, statement, input, output, constraints and notes.
+  - `doc jsonb`: origin, statement, input, output and notes.
 - `problem_coauthors`: `problem_id` (foreign key, cascading), `user_id` (foreign
   key to users, `RESTRICT`), `position`.
 - `problem_tests`: `id`, `problem_id` (foreign key, cascading),

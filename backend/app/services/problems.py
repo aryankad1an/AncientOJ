@@ -160,14 +160,13 @@ def full(db: Session, code: str) -> FullProblemOut:
         statement=p.doc.get("statement", []),
         input=p.doc.get("input", []),
         output=p.doc.get("output", []),
-        constraints=p.doc.get("constraints", []),
         samples=samples,
         notes=p.doc.get("notes"),
         judgeable=not p.withdrawn and bool(p.judged_by or p.checker.get("kind") in CHECKERS),
     )
 
 
-DOC = ("origin", "statement", "input", "output", "constraints", "notes")
+DOC = ("origin", "statement", "input", "output", "notes")
 
 
 def _day(s: str) -> datetime:
