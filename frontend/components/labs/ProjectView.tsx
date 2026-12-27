@@ -27,6 +27,7 @@ import {
   useBuild,
   usePublish,
   useReadiness,
+  warningsOf,
   useSaveState,
   type Stored,
 } from "@/lib/projects";
@@ -98,7 +99,14 @@ function Open({ project }: { project: Stored }) {
   const prev = checking ? undefined : TABS[index - 1];
   const next = checking ? undefined : TABS[index + 1];
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
+  const warnings = warningsOf(checks.report);
   const [warned, setWarned] = useState(false);
+  /* the last one put right takes the list with it: the next to turn up does not open it by itself */
+  const [some, setSome] = useState(false);
+  if (some !== warnings.length > 0) {
+    setSome(!some);
+    if (some) setWarned(false);
+  }
   const publish = () =>
     void publishing.go().then((unready) => {
       if (!unready) return;
@@ -139,7 +147,7 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            <Warnings project={project} checks={checks} open={warned} onOpen={setWarned} onPick={pick} />
+            <Warnings project={project} list={warnings} open={warned} onOpen={setWarned} onPick={pick} />
             <Segmented
               options={VIEWS}
               spots={{ preview: "lab-preview" }}

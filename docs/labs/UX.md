@@ -64,7 +64,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
 | Save state | the existing `mono dim plain` span in the bar: "saved as you type", "saving…", or in accent "not saved: {reason}" |
 | Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the warnings if something is left to fix |
-| Warnings | `Warnings`: an `IconButton` in the bar with a `Count`, opening a `Popover` with every warning of every section, and "fix" opening its place |
+| Warnings | `Warnings`: an `IconButton` in the bar with a `Count`, there only while there is something to fix, opening a `Popover` with every warning of every section, and "fix" opening its place |
 | Checks, not ready | `ChecksTab`: a row per section with how many warnings it has, which opens them |
 | Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and the bar's publish button |
 | Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `ConfirmButton` "unpublish" |

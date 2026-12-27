@@ -197,9 +197,9 @@ project list includes work you own and work you help write. Search by name,
 filter by publication status or sort by recent edits. Your filters stay in the
 address when you open a project and return to the list.
 
-The section list shows which parts are ready. The warning sign on the project's
-bar counts what is left to fix. Open it and select a line to go to the section
-or test that needs work. Switch between **Edit**
+The section list shows which parts are ready. While something is left to
+fix, a warning sign on the project's bar counts it. Open it and select a line to
+go to the section or test that needs work. Switch between **Edit**
 and **Preview** to see the problem as a reader would. Labs saves as you type
 and offers **retry save** if a request fails.
 

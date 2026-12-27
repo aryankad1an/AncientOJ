@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
-import { labs, resetBuilds, resetProjects, useProject, type Stored, type TestBuild } from "@/lib/projects";
+import { labs, resetBuilds, resetProjects, useProject, type Readiness, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
 import { starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
@@ -608,6 +608,22 @@ it("keeps every warning folded behind one mark that counts them, with the same o
   await user.click(lines[0]);
   expect(screen.queryByRole("region", { name: "Warnings" })).toBeNull();
   expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+});
+
+it("has no warning mark while there is nothing to warn of, and does not open its list by itself when there is again", async () => {
+  const user = userEvent.setup();
+  const wrong: Readiness = { ready: false, issues: [{ section: "overview", where: "Overview", text: "give it a title" }] };
+  const ready: Readiness = { ready: true, issues: [] };
+  const asked = vi.spyOn(labs, "readiness").mockResolvedValue(wrong);
+  visit("/labs?project=h&tab=tests");
+  const { rerender } = render(<ProjectView project={draft()} />);
+  await user.click(await screen.findByRole("button", { name: "1 warning" }));
+  asked.mockResolvedValue(ready);
+  rerender(<ProjectView project={{ ...draft(), revision: 90 }} />);
+  await waitFor(() => expect(screen.queryByRole("button", { name: /warning/ })).toBeNull());
+  asked.mockResolvedValue(wrong);
+  rerender(<ProjectView project={{ ...draft(), revision: 91 }} />);
+  expect(await screen.findByRole("button", { name: "1 warning" })).toHaveAttribute("aria-expanded", "false");
 });
 
 it("puts the caret in the program of a section or a script as it is switched to, and leaves a field being typed in", async () => {
