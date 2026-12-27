@@ -83,26 +83,22 @@ it("leaves the text as written, with nothing corrected or marked", () => {
 });
 
 describe("a key that does nothing", () => {
-  const said = () => document.querySelector(".sf[data-told] > .sf__why")?.textContent ?? null;
+  const said = () => document.querySelector(".sf > [aria-live]")!.textContent;
 
-  it("says why after the line, until the next key or a moment has passed", () => {
-    vi.useFakeTimers();
-    try {
-      const ed = open("- a\n    - b");
-      expect(said()).toBeNull();
-      ed.key("Tab");
-      expect(said()).toBe("already under the item above");
-      ed.type("c");
-      expect(said()).toBeNull();
-      ed.key("Tab");
-      act(() => vi.advanceTimersByTime(3000));
-      expect(said()).toBeNull();
-      // one that does something has nothing to explain
-      ed.key("Tab", { shiftKey: true });
-      expect([ed.source(), said()]).toEqual(["- a\n- bc", null]);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("squeezes the caret, each time, and says why until the next one", () => {
+    const nudge = () => document.querySelector<HTMLElement>(".sf__caret")!.dataset.nudge;
+    const ed = open("- a\n    - b");
+    ed.type("c");
+    expect([nudge(), said()]).toEqual([undefined, ""]);
+    ed.key("Tab");
+    const first = nudge();
+    expect([first, said()]).toEqual([expect.any(String), "already under the item above"]);
+    ed.key("Tab");
+    const second = nudge();
+    expect(second).not.toBe(first);
+    // one that does something has nothing to explain
+    ed.key("Tab", { shiftKey: true });
+    expect([ed.source(), nudge(), said()]).toEqual(["- a\n- bc", second, ""]);
   });
 
   it("says why Backspace leaves text off the end of a block", () => {

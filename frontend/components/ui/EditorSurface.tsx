@@ -4,20 +4,12 @@ import { useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEv
 import { cx } from "@/lib/cx";
 import type { Hooks, Surface } from "@/lib/surface/surface";
 
-/** The air between a line's last word and what is said after it. */
-const GAP = 12;
-/** What the caret takes up after that, with its own air. */
-const BAR = 5;
-/** How long that is there to read, and how long the caret takes to go back (`--t-3`), in ms. */
-const STAYS = 2400;
-const GLIDE = 320;
-
 /**
  * An editing surface on the page: what every editor on the site is typed in.
  * `make` says which kind it is, a Markdown one or a code one, and `surfaceRef` is
  * where the editor round it finds it. React draws the box; what is in the box
- * is the surface's own. A key that does nothing where it is pressed says why: the
- * caret runs on past the line, leaves a few quiet words, and comes back over them.
+ * is the surface's own. A key that does nothing where it is pressed gives the caret a
+ * small squeeze, and tells a screen reader why.
  */
 export function EditorSurface<S extends Surface>({
   make,
@@ -54,46 +46,8 @@ export function EditorSurface<S extends Surface>({
   /** the text the server sends, so the box has its size and words before the script draws it */
   const [first] = useState(value);
 
-  /** why the key just pressed did nothing, a new one each press; it goes with the next thing drawn, or in a while */
-  const [why, setWhy] = useState({ text: "", on: false });
-  const told = useRef("");
-  const note = useRef<HTMLSpanElement>(null);
-  const hush = () => setWhy((w) => (w.on ? { ...w, on: false } : w));
-  useLayoutEffect(() => {
-    const [s, el] = [surfaceRef.current, note.current!];
-    const box = el.parentElement!;
-    if (!why.on || !s) {
-      delete box.dataset.told;
-      return;
-    }
-    // the same key again keeps what is said where it is
-    if (!box.dataset.told || told.current !== why.text) {
-      delete box.dataset.told;
-      told.current = why.text;
-      const from = s.caretBox();
-      const { left: end, top, bottom, edge } = s.endBox();
-      const within = box.getBoundingClientRect();
-      // after the line's words, or over the last of them where there is no room
-      el.removeAttribute("data-over");
-      const room = () => el.getBoundingClientRect().width + BAR;
-      const over = end + GAP + room() > edge;
-      el.toggleAttribute("data-over", over);
-      const wide = room();
-      const left = over ? Math.max(within.left, edge - wide) : end + GAP;
-      el.toggleAttribute("data-caret", caret.current!.hasAttribute("data-on"));
-      const px = { left: left - within.left, top: top - within.top, "--h": bottom - top, "--at": from.left - left, "--dx": from.left - left - wide + 1, "--dy": from.top - top };
-      for (const [k, v] of Object.entries(px)) el.style.setProperty(k, `${v}px`);
-      // laid out as it sets off, so it has somewhere to move from
-      void el.offsetWidth;
-    }
-    box.dataset.told = "out";
-    const back = setTimeout(() => (box.dataset.told = "back"), STAYS);
-    const gone = setTimeout(() => {
-      hush();
-      s.paint();
-    }, STAYS + GLIDE);
-    return () => [back, gone].forEach(clearTimeout);
-  }, [surfaceRef, why]);
+  /** why the key just pressed did nothing, for a screen reader; the caret shows that it did */
+  const [why, setWhy] = useState("");
 
   const latest = useRef({ onChange, hooks });
   useLayoutEffect(() => {
@@ -105,10 +59,10 @@ export function EditorSurface<S extends Surface>({
     const s = make(root.current!, caret.current!, {
       changed: (text, how) => (known.current = latest.current.onChange(text, how)),
       drawn: () => {
-        hush();
+        setWhy("");
         latest.current.hooks?.drawn?.();
       },
-      blocked: (text) => setWhy({ text, on: true }),
+      blocked: setWhy,
       paste: (data) => latest.current.hooks?.paste?.(data) ?? false,
     });
     surfaceRef.current = s;
@@ -158,10 +112,7 @@ export function EditorSurface<S extends Surface>({
         {first}
       </div>
       <span ref={caret} className="sf__caret" aria-hidden />
-      <span ref={note} className="sf__why">
-        <span className="mono plain" aria-live="polite">{why.text}</span>
-        <i aria-hidden />
-      </span>
+      <span className="sr-only" aria-live="polite">{why}</span>
     </div>
   );
 }

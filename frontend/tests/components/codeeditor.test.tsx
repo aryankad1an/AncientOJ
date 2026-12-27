@@ -196,7 +196,7 @@ describe("editor suggestions", () => {
 });
 
 describe("a key that does nothing in the code", () => {
-  const said = () => document.querySelector(".sf[data-told] > .sf__why")?.textContent ?? null;
+  const said = () => document.querySelector(".sf > [aria-live]")!.textContent;
   const press = (key: string, more = {}) => fireEvent.keyDown(source(), { key, ...more });
 
   it.each([

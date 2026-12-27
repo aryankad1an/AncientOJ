@@ -178,8 +178,13 @@ export abstract class Surface {
     else if (e.why) this.say(e.why);
   }
 
-  /** Has the reader told why a key did nothing. */
-  say(why: string) { this.hooks.blocked?.(why); }
+  /** Shows that a key was heard and does nothing here: the caret, lit, thickens and springs back. */
+  say(why: string) {
+    this.paint();
+    // begun again by its other name, as the blink is
+    this.caret.dataset.nudge = this.caret.dataset.nudge === "a" ? "b" : "a";
+    this.hooks.blocked?.(why);
+  }
 
   private write(e: Edit, how: How) {
     const { from, to } = e;
@@ -313,13 +318,6 @@ export abstract class Surface {
   caretBox(): Box {
     const row = this.rowAt(this.sel.head);
     return caretIn(row.el, this.sel.head - row.from, this.side);
-  }
-
-  /** Where the caret's line ends on screen, wrapped or not, and how far right there is anything to see. */
-  endBox(): Box & { edge: number } {
-    const row = this.rowAt(this.sel.head);
-    const edge = Math.min(this.root.getBoundingClientRect().right, scrollerOf(this.root)?.getBoundingClientRect().right ?? Infinity);
-    return { ...caretIn(row.el, row.to - row.from, 1), edge };
   }
 
   /** Draws the caret, whole and lit, wherever it has got to. */
