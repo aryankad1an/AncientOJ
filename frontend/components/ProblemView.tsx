@@ -149,7 +149,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
         }
       />
       <span className="sr-only" role="status" aria-atomic="true">{judgeStatus(judge)}</span>
-      <ResultsSheet open={open} height={height} onHeight={setHeight} onClose={close}
+      <ResultsSheet open={open} onHeight={setHeight} onClose={close}
         onOpen={() => { opener.current = null; setOpen(true); }} judge={judge}
         signedIn={!!handle} reveal={revealId} problem={problem} />
     </main>

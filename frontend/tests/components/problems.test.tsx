@@ -1,5 +1,5 @@
 import { graphFetch, type Request } from "../graph";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunView } from "@/components/JudgeResults";
@@ -202,6 +202,7 @@ describe("the workbench", () => {
     }));
     show();
     await userEvent.click(button("submit"));
+    await slide("submit");
     await screen.findByRole("button", { name: "View code" });
     const results = screen.getByRole("region", { name: "Results" });
     await userEvent.click(button("custom input"));
@@ -245,6 +246,7 @@ describe("the workbench", () => {
     show();
     await userEvent.click(button("run samples"));
     await userEvent.click(button("submit"));
+    await slide("submit");
     expect(screen.getByRole("alert")).toHaveTextContent("judge unavailable");
     await userEvent.click(button("Dismiss"));
     expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed");
@@ -405,6 +407,7 @@ it("gives a submission being judged the sheet, with the ones before it below", a
   show();
   await waitFor(() => expect(button(/^Results/)).toHaveTextContent("Runtime error"));
   await userEvent.click(button("submit"));
+  await slide("submit");
   const current = () => screen.getByRole("region", { name: "Current submission" });
   expect(current()).toHaveTextContent("Judging all tests…");
   expect(current()).not.toHaveTextContent("Runtime error");
@@ -434,6 +437,7 @@ it("recovers a lost submit response by checking the same request without resubmi
   }));
   show();
   await userEvent.click(button("submit"));
+  await slide("submit");
   expect(button("submit")).toBeDisabled();
   await userEvent.click(button("Check history"));
   await userEvent.click(await screen.findByRole("button", { name: "View code" }));
@@ -451,12 +455,10 @@ it("keeps results collapsed when a pending submission finishes and restores the 
     name === "submit" ? pending.promise : Response.json({ items: done ? [saved] : [], next: null })));
   show();
   await userEvent.click(button("submit"));
+  await slide("submit");
   const separator = screen.getByRole("separator", { name: "Resize results" });
   fireEvent.keyDown(separator, { key: "ArrowUp" });
   const height = screen.getByRole("main").style.getPropertyValue("--results-height");
-  await userEvent.click(button("Expand results"));
-  expect(screen.getByRole("main").style.getPropertyValue("--results-height")).not.toEqual(height);
-  await userEvent.click(button("Restore results"));
   await userEvent.click(button("Collapse results"));
   done = true;
   pending.answer(Response.json(saved));
@@ -529,6 +531,7 @@ it("shows a submission whose judging was held up as saved, and its verdict once 
   }));
   show();
   await userEvent.click(button("submit"));
+  await slide("submit");
   const current = screen.getByRole("region", { name: "Current submission" });
   await waitFor(() => expect(current).toHaveTextContent("JudgingC++20"));
   expect(current).toHaveTextContent("Saved. The verdict shows here once it has been judged.");
@@ -559,4 +562,26 @@ it("is approved by an operator's slide, and not by a press, and put back when th
   await slide("unapprove");
   expect(send).toHaveBeenLastCalledWith("AOJ-P001", false);
   expect(await screen.findByRole("button", { name: "approved" })).toBeEnabled();
+});
+
+it("submits by a slide, from the button or the editor's keys, and Escape gives the editor back", async () => {
+  reader(profile());
+  let sent = 0;
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+    if (name === "submit") sent++;
+    return Response.json(name === "submit" || name === "submissionReport" ? sub("1") : { items: [], next: null });
+  }));
+  show();
+  const editor = screen.getByLabelText("Solution to Sum");
+  act(() => editor.focus());
+  fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true, shiftKey: true });
+  expect(screen.getByRole("slider", { name: "slide to submit" })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("slider", { name: "slide to submit" })).toBeNull();
+  expect(editor).toHaveFocus();
+  expect(sent).toBe(0);
+
+  await userEvent.click(button("submit"));
+  await slide("submit");
+  await waitFor(() => expect(sent).toBe(1));
 });

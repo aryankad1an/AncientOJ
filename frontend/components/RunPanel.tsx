@@ -77,7 +77,7 @@ export function SignInToJudge({ problem }: { problem: FullProblem }) {
 export const PLAY = <path d="M2 1v10l9-5z" fill="currentColor" />;
 
 /** Run or submit, with the keys that do the same shown when the pointer rests on it. */
-export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKeys, primary = false }: {
+export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKeys, primary = false, expanded }: {
   /** the place a tip knows it by */
   at?: string;
   label: string;
@@ -87,10 +87,12 @@ export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKey
   disabled: Why;
   offerKeys: boolean;
   primary?: boolean;
+  /** whether the question it opens is open */
+  expanded?: boolean;
 }) {
   return (
-    <div className="wb__action" {...spot(at)}>
-      <BarButton on={primary} onClick={onClick} disabled={disabled}>
+    <div className="wb__action" data-primary={primary || undefined} {...spot(at)}>
+      <BarButton on={primary} expanded={expanded} onClick={onClick} disabled={disabled}>
         <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
         {label}
       </BarButton>
@@ -99,7 +101,7 @@ export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKey
   );
 }
 
-/** The reader's own stdin. ⌘↵ runs it and ⇧⌘↵ submits, as in the editor. */
+/** The reader's own stdin. ⌘↵ runs it and ⇧⌘↵ asks to submit, as in the editor. */
 function CustomInput({ value, onChange, sample, onSend }: {
   value: string;
   onChange: (v: string) => void;

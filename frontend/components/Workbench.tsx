@@ -1,15 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { JudgeAction, PLAY, RunPanel } from "./RunPanel";
 import { Templates } from "./Templates";
 import {
   BarButton,
   CodeEditor,
+  Confirm,
   DropZone,
   DropZones,
   Field,
   FilterBar,
+  Popover,
   SelectField,
   Spot,
   ToggleChip,
@@ -62,7 +64,17 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
     judge.clearError();
   };
 
-  const act = (action: Action) => void send(action, source, language.id);
+  const [asking, setAsking] = useState(false);
+  const from = useRef<HTMLElement | null>(null);
+  /** a submission is kept, so it is a slide away; a visitor is told to sign in at once */
+  const ask = () => {
+    if (!signedIn) return void send("submit", source, language.id);
+    if (refusal("submit")) return;
+    const at = document.activeElement;
+    from.current = at instanceof HTMLElement && at !== document.body ? at : null;
+    setAsking(true);
+  };
+  const act = (action: Action) => action === "submit" ? ask() : void send(action, source, language.id);
   // the run key repeats what is open under the code
   const runs = panel ?? "samples";
 
@@ -96,16 +108,41 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
                 {panel === "custom" ? "hide input" : "custom input"}
               </ToggleChip>
             </Spot>
-            <JudgeAction
-              at="submit"
-              label="submit"
-              primary
-              icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
-              keys={["mod", "Shift", "Enter"]}
-              onClick={() => act("submit")}
-              disabled={refusal("submit")}
-              offerKeys={!unjudged}
-            />
+            <Popover
+              arrow
+              align="end"
+              width={300}
+              open={asking}
+              onOpen={setAsking}
+              back={from}
+              trigger={({ open, toggle }) => (
+                <JudgeAction
+                  at="submit"
+                  label="submit"
+                  primary
+                  icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
+                  keys={["mod", "Shift", "Enter"]}
+                  expanded={open}
+                  onClick={open ? toggle : ask}
+                  disabled={refusal("submit")}
+                  offerKeys={!unjudged && !open}
+                />
+              )}
+            >
+              {(close) => (
+                <Confirm
+                  question="Submit your code?"
+                  detail={`It is judged on every test, as ${language.label}.`}
+                  confirm="submit"
+                  onConfirm={() => {
+                    close();
+                    // the results give the focus back to what has it now, and the slide is going
+                    from.current?.focus({ preventScroll: true });
+                    send("submit", source, language.id);
+                  }}
+                />
+              )}
+            </Popover>
           </>
         }
       >

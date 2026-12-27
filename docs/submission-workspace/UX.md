@@ -78,7 +78,8 @@ Statement                      │  1   t = int(input())
   it with Submit and the keyboard shortcut. Repeat it beside the custom input
   shortcuts and on the **Load and submit** drop target before release.
   **Load into editor** and Upload only load code. Keep these actions direct
-  without a confirmation dialog.
+  without a confirmation dialog, all but **Submit**: its button and its
+  shortcut open a question beside the button, answered by a slide.
 - The full-width Results strip remains in view below the statement and code.
   First open shows **Runs** with **Samples** selected. Later opens restore
   the last view, height, open attempt and scroll position. The strip shows
@@ -86,8 +87,8 @@ Statement                      │  1   t = int(input())
   or “Submission · WA · Wrong answer”. Initially it says “Results” alone.
 - Opening Results gives it roughly half the available height. The upper
   workspace gives up that space so the panel never covers the last code
-  line. Keep the divider, **Expand results**, **Restore results** and
-  **Collapse results** reachable above the scrolling content. The panel
+  line. Keep the divider and **Collapse results** reachable above the
+  scrolling content. The panel
   header replaces the collapsed strip. Never show two result bars.
 - Run opens Runs. Submit opens Submissions. Show progress immediately above
   previous attempts. While busy, prevent duplicate actions across buttons,

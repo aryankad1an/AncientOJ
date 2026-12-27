@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 /** The one popover: a bar button that opens a panel beneath itself. Escape and a click outside close it. */
@@ -21,6 +22,7 @@ export function Popover({
   arrow = false,
   open: shown,
   onOpen,
+  back,
 }: {
   /** rendered with the open state so the trigger can show it */
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
@@ -32,6 +34,8 @@ export function Popover({
   /** whether it is open, where something besides its own button opens it; `onOpen` is then told of every change */
   open?: boolean;
   onOpen?: (open: boolean) => void;
+  /** what the focus goes back to, where a key pressed there opened it; its own button otherwise */
+  back?: RefObject<HTMLElement | null>;
 }) {
   const [own, setOwn] = useState(false);
   const open = shown ?? own;
@@ -96,8 +100,9 @@ export function Popover({
     }
     if (!wasOpen.current) return;
     wasOpen.current = false;
-    root.current?.querySelector<HTMLElement>("button, a[href]")?.focus({ preventScroll: true });
-  }, [open]);
+    const from = back?.current;
+    (from?.isConnected ? from : root.current?.querySelector<HTMLElement>("button, a[href]"))?.focus({ preventScroll: true });
+  }, [open, back]);
 
   useEffect(() => {
     if (!open) return;

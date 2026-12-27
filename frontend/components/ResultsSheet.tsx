@@ -7,13 +7,11 @@ import { CollapseButton, Resizer, clampPct, spot } from "./ui";
 import type { FullProblem } from "@/lib/content";
 import type { Runner } from "@/lib/runner";
 
-const MAX = 85;
-const clamp = (height: number) => clampPct(height, 24, MAX);
+const clamp = (height: number) => clampPct(height, 24, 85);
 
 /** The foot of the problem page: the member's submissions to it. Runs stay beside the code. */
-export function ResultsSheet({ open, height, onHeight, onClose, onOpen, judge, signedIn, reveal, problem }: {
+export function ResultsSheet({ open, onHeight, onClose, onOpen, judge, signedIn, reveal, problem }: {
   open: boolean;
-  height: number;
   onHeight: Dispatch<SetStateAction<number>>;
   onClose: () => void;
   onOpen: () => void;
@@ -24,7 +22,6 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, judge, s
   problem: FullProblem;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const previous = useRef(48);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0;
@@ -57,16 +54,6 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, judge, s
         <div className="sheet__head">
           <span className="mono">Submissions</span>
           <span className="sheet__context">{problem.title}</span>
-          <button className="sheet__x sheet__size" type="button"
-            aria-label={height === MAX ? "Restore results" : "Expand results"}
-            onClick={() => {
-              if (height !== MAX) previous.current = height;
-              onHeight(height === MAX ? previous.current : MAX);
-            }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden>
-              <path d={height === MAX ? "M1 6h5V1m4 14v-5h5" : "M2 7V2h5m2 12h5V9"} />
-            </svg>
-          </button>
           <CollapseButton open onToggle={onClose} label="results" />
         </div>
         <div ref={body} className="res__body subs" tabIndex={-1}>

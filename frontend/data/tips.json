@@ -29,7 +29,7 @@
     {
       "id": "submit-key",
       "at": "submit",
-      "text": "{mod} Shift Enter submits from the editor. Your code is judged on every test, not only the samples.",
+      "text": "Press {mod} Shift Enter in the editor, then hold the right arrow to submit. Your code is judged on every test, not only the samples.",
       "keys": true
     },
     {

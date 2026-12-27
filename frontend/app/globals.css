@@ -1122,7 +1122,6 @@ button {
   .cpane__save,
   .find__x,
   .find__more,
-  .sheet__x,
   .tglr {
     position: relative;
   }
@@ -1134,7 +1133,6 @@ button {
   .cpane__save::after,
   .find__x::after,
   .find__more::after,
-  .sheet__x::after,
   .tglr::after {
     content: "";
     position: absolute;
@@ -3308,10 +3306,10 @@ button:hover > .result-chevron { color: var(--ink); }
 .wb__action:has(button:focus-visible) .wb__shortcut { transition-delay: 0s; }
 @media (hover: none) { .wb__shortcut { display: none; } }
 .wb__action .seg > button { gap: 6px; }
-.wb__action:last-child .seg button[data-on="true"] { color: var(--accent-ink); border-color: var(--accent); }
-.wb__action:last-child .seg button::before { background: var(--accent); }
-.wb__action:last-child .seg button[data-on="true"]:hover:not(:disabled)::before { background: var(--ink); }
-.wb__action:last-child .seg button[data-on="true"]:hover:not(:disabled) { color: var(--paper); border-color: var(--ink); }
+.wb__action[data-primary] .seg button[data-on="true"] { color: var(--accent-ink); border-color: var(--accent); }
+.wb__action[data-primary] .seg button::before { background: var(--accent); }
+.wb__action[data-primary] .seg button[data-on="true"]:hover:not(:disabled)::before { background: var(--ink); }
+.wb__action[data-primary] .seg button[data-on="true"]:hover:not(:disabled) { color: var(--paper); border-color: var(--ink); }
 @container bench (max-width: 450px) {
   .wb__action .seg svg { display: none; }
   .wb > .bar .bar__end { display: contents; }
@@ -3355,8 +3353,7 @@ button:hover > .result-chevron { color: var(--ink); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sheet__size { margin-left: auto; }
-.sheet .clps, .sheet .sheet__x { color: var(--ink-70); }
+.sheet .clps { margin-left: auto; color: var(--ink-70); }
 
 /* The current submission fills the sheet; a scroll settles on the ones before it. */
 .subs {
@@ -3448,24 +3445,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .res__body .case__io { grid-template-columns: minmax(0, 1fr); }
 }
 
-.sheet__x {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  color: var(--ink-50);
-  font-size: 12px;
-  line-height: 1;
-}
-
-
-@media (hover: hover) {
-  .sheet__x:hover { color: var(--accent); }
-}
-
-.sheet__x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }
 
@@ -3478,7 +3457,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .wb__hint .txtbtn { margin-left: auto; }
 @media (pointer: coarse) {
   .wb .seg > button, .wb__status, .res__body button.case__line { min-height: 44px; }
-  .sheet .sheet__x, .sheet .clps { width: 44px; height: 44px; }
+  .sheet .clps { width: 44px; height: 44px; }
 }
 
 
@@ -6392,12 +6371,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * A cross is its own quarter-turn, so the spin is the whole of the motion and
  * the scale is what is left when it settles.
  */
-.find__x,
-.sheet__x { transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease-over); }
+.find__x { transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease-over); }
 
 @media (hover: hover) {
-  .find__x:hover,
-  .sheet__x:not(.sheet__size):hover { transform: rotate(90deg) scale(1.12); }
+  .find__x:hover { transform: rotate(90deg) scale(1.12); }
 }
 
 .tglr { transition: color 200ms var(--ease), transform var(--t-tap) var(--ease); }
@@ -6913,7 +6890,6 @@ html[data-shift]::after {
   .backlink:hover,
   .backlink[data-dir="on"]:hover,
   .find__x:hover,
-  .sheet__x:hover,
   .addrow:hover:not(:disabled)::before { transform: none; }
 
   .logo__n { animation: none; }
