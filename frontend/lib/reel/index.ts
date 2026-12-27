@@ -1,74 +1,78 @@
 /**
  * The problems on the way into Labs, each being solved, one after another and
- * round again. Worked out from the time alone, as `site` is.
+ * round again. Nothing is said of them, so each has to be plain from the
+ * drawing. Worked out from the time alone, as `site` is.
  */
-import { clamp, ease, mix, through } from "../clock";
+import { clamp, ease, mix, settle, through } from "../clock";
 import { brackets, distinct, histogram, increasing, pair, search, sorting, subarray, water } from "./arrays";
-import type { Problem, Shape } from "./shape";
+import { MOVE, WIDTH, type Shape } from "./shape";
 import { ancestor, hull, maze, queens, sieve, spanning } from "./shapes";
 
 /** In an order that puts unlike ones next to each other. */
-export const REEL: Problem[] = [
+export const REEL = {
   histogram, maze, search, spanning, water, queens, pair, hull, sorting, brackets, sieve, subarray, ancestor, distinct, increasing,
-];
+};
+const ALL = Object.values(REEL);
 
-/** Coming in, being looked at once it is solved, and going. */
-const COME = 0.5;
-const HOLD = 1.9;
-const GO = 0.45;
-/** The most of a step that is spent moving; the rest is there to read it. */
-const MOVE = 0.62;
+/** Coming in from the left, being looked at once it is solved, and going the same way. */
+const COME = 0.9;
+const HOLD = 1.6;
+const GO = 0.6;
+/** How long one shape takes to come or go. */
+const PASS = 0.4;
 
 const STARTS: number[] = [];
 /** How long all of them take, in seconds. */
-export const ROUND = REEL.reduce((at, p) => {
+export const ROUND = ALL.reduce((at, steps) => {
   STARTS.push(at);
-  return at + COME + (p.steps.length - 1) * p.pace + HOLD + GO;
+  return at + COME + steps.reduce((sum, s) => sum + s.takes, 0) + HOLD + GO;
 }, 0);
 /** The first of them, solved: what somebody who asked for no motion is shown. */
 export const SOLVED = STARTS[1] - GO - 0.1;
 
-/** Words change where they cannot be seen to. */
-const swap = (was: string, now: string, u: number) => (was === now ? { t: now, o: 1 } : { t: u < 0.5 ? was : now, o: Math.abs(2 * u - 1) });
+/** The numbers of a shape that say how far down it is. */
+const DOWN: Record<Shape["k"], (i: number) => boolean> = {
+  rect: (i) => i === 1, box: (i) => i === 1, dot: (i) => i === 1, ring: (i) => i === 1, text: (i) => i === 1,
+  line: (i) => i === 1 || i === 3, curve: (i) => i % 2 === 1, poly: (i) => i % 2 === 1,
+};
+const lower = (s: Shape, by: number) => (by ? s.n.map((v, i) => (DOWN[s.k](i) ? v + by : v)) : s.n);
 
-const between = (a: Shape, b: Shape, u: number): Shape => {
-  const words = swap(a.t ?? "", b.t ?? "", u);
-  return {
-    k: b.k, t: b.t === undefined ? undefined : words.t, n: a.n.map((v, i) => mix(v, b.n[i], u)),
-    o: mix(a.o, b.o, u) * words.o, hot: mix(a.hot, b.hot, u),
+/** How far across the drawing a shape is, 0 to 1. */
+const along = ({ k, n }: Shape) => clamp((k === "line" ? (n[0] + n[2]) / 2 : k === "curve" ? n[2] : k === "rect" || k === "box" ? n[0] + n[2] / 2 : n[0]) / WIDTH);
+
+/** `a` on its way to `b`, `now` seconds into a step that takes `takes`. */
+function between(a: Shape, b: Shape, now: number, takes: number): Shape {
+  const after = b.after ?? 0;
+  const u = ease(through(now, after, Math.min(MOVE, takes - after)));
+  const half = Math.sin(Math.PI * u);
+  // words change where they cannot be seen to
+  const words = a.t === b.t ? 1 : Math.abs(2 * u - 1);
+  const s: Shape = {
+    k: b.k, t: u < 0.5 ? a.t : b.t, n: a.n.map((v, i) => mix(v, b.n[i], u)),
+    o: clamp(mix(a.o, b.o, u) + (b.show ?? 0) * half) * words,
+    hot: clamp(mix(a.hot, b.hot, u) + (b.glow ?? 0) * half),
   };
-};
+  return { ...s, n: lower(s, -(b.hop ?? 0) * half) };
+}
 
-export type Frame = {
-  /** which of them, from 0 */
-  n: number;
-  shapes: Shape[];
-  /** what is said of the step, and how plainly while it changes */
-  says: string;
-  said: number;
-  /** how much of the whole can be seen, as one goes and the next comes */
-  shown: number;
-  /** how far through this one it is, 0 to 1 */
-  along: number;
-};
-
-/** The reel `t` seconds in. */
-export function reel(t: number): Frame {
+/** The reel `t` seconds in: which of them it is, and what is drawn. */
+export function reel(t: number): { n: number; shapes: Shape[] } {
   const time = ((t % ROUND) + ROUND) % ROUND;
   const n = STARTS.findLastIndex((s) => time >= s);
-  const { steps, pace } = REEL[n];
+  const steps = ALL[n];
   const now = time - STARTS[n];
-  const long = (STARTS[n + 1] ?? ROUND) - STARTS[n];
+  const left = (STARTS[n + 1] ?? ROUND) - time;
 
-  const at = clamp((now - COME) / pace, 0, steps.length - 1);
-  const k = Math.min(Math.floor(at), steps.length - 2);
-  const u = ease(through((at - k) * pace, 0, Math.min(MOVE, pace)));
-  const [a, b] = [steps[k], steps[k + 1]];
-  const words = swap(a.says, b.says, u);
+  let k = 1;
+  let into = now - COME;
+  while (k < steps.length - 1 && into >= steps[k].takes) into -= steps[k++].takes;
   return {
-    n, says: words.t, said: words.o,
-    shapes: b.shapes.map((s, i) => between(a.shapes[i], s, u)),
-    shown: Math.min(ease(through(now, 0, COME)), 1 - ease(through(now, long - GO, GO))),
-    along: now / long,
+    n,
+    shapes: steps[k].shapes.map((b, i) => {
+      const s = between(steps[k - 1].shapes[i], b, into, steps[k].takes);
+      const come = settle(through(now, along(s) * (COME - PASS), PASS));
+      const go = ease(through(GO - left, along(s) * (GO - PASS), PASS));
+      return { ...s, n: lower(s, 14 * (1 - come) - 10 * go), o: s.o * come * (1 - go) };
+    }),
   };
 }

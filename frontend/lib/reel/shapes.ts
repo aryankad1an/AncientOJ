@@ -1,7 +1,8 @@
 /** Problems on grids, graphs, trees and points. */
-import { box, dot, line, range, rect, text, type Problem, type Shape, type Step } from "./shape";
+import { WIDTH, box, dot, line, poly, range, rect, ring, text, type Shape, type Step } from "./shape";
 
-export const maze: Problem = (() => {
+/** The shortest way through: every open square learns how far it is, and the way back counts down. */
+export const maze: Step[] = (() => {
   const map = [
     "S...#.......",
     ".##.#.####..",
@@ -10,7 +11,7 @@ export const maze: Problem = (() => {
     ".#......#.#.",
     "...##.#.#..E",
   ];
-  const [cols, rows, cell] = [map[0].length, map.length, 26];
+  const [cols, rows, cell] = [map[0].length, map.length, 28];
   const cells = range(rows * cols).map((i) => ({ r: Math.floor(i / cols), c: i % cols }));
   const wall = cells.map(({ r, c }) => map[r][c] === "#");
   const from = map.join("").indexOf("S");
@@ -31,187 +32,212 @@ export const maze: Problem = (() => {
   }
   const path = [to];
   while (path[0] !== from) path.unshift(back[path[0]]);
-  const [left, top] = [(348 - cols * cell) / 2, 18];
-  const at = (seen: number, done: boolean, says: string): Step => ({
-    says,
-    shapes: [
-      ...cells.map(({ r, c }, i) => rect(left + c * cell + 1, top + r * cell + 1, cell - 2, cell - 2,
-        wall[i] ? 0.5 : done && path.includes(i) ? 0.9 : far[i] <= seen ? 0.2 : 0.05, done && path.includes(i) ? 1 : 0)),
-      ...[from, to].map((i) => dot(left + cells[i].c * cell + cell / 2, top + cells[i].r * cell + cell / 2, 5, 1, done ? 0 : 1)),
-    ],
+  const [left, top] = [(WIDTH - cols * cell) / 2, 20];
+  const at = (takes: number, seen: boolean, done = false): Step => ({
+    takes,
+    shapes: cells.flatMap(({ r, c }, i) => {
+      const [x, y] = [left + c * cell, top + r * cell];
+      if (wall[i]) return [rect(x + 1, y + 1, cell - 2, cell - 2, 0.55)];
+      const way = done && path.includes(i);
+      const how = done ? { after: way ? (far[to] - far[i]) * 0.08 : 0, hop: way ? 4 : 0 } : { after: far[i] * 0.14, glow: 1, show: 0.6 };
+      return [
+        { ...rect(x + 1, y + 1, cell - 2, cell - 2, way ? 0.85 : seen ? 0.14 : 0.05, way ? 1 : 0), ...how },
+        { ...text(x + cell / 2, y + cell / 2 + 4, far[i], way ? 1 : seen ? 0.55 : 0, 0, 11), after: how.after, hop: how.hop ?? 0 },
+        ...(i === from || i === to ? [{ ...box(x + 2, y + 2, cell - 4, cell - 4, 1, 1), after: how.after, hop: how.hop ?? 0 }] : []),
+      ];
+    }),
   });
-  return {
-    title: "Shortest path in a maze", asks: "Get from one corner to the other in the fewest steps.", pace: 0.3,
-    steps: [
-      ...range(far[to] + 1).map((d) => at(d, false, d ? `${d} ${d === 1 ? "step" : "steps"} away` : "spread out one step at a time")),
-      at(far[to], true, `the way back is the shortest: ${far[to]} steps`),
-    ],
-  };
+  return [at(0, false), at(Math.max(...far) * 0.14 + 0.7, true), at(far[to] * 0.08 + 0.7, true, true)];
 })();
 
-export const spanning: Problem = (() => {
-  const at = [[40, 60], [120, 24], [214, 34], [306, 70], [88, 146], [176, 104], [262, 154]];
-  const edges = ([[0, 1, 4], [1, 2, 6], [2, 3, 5], [0, 4, 3], [1, 5, 2], [4, 5, 7], [2, 5, 1], [5, 6, 8], [3, 6, 9], [3, 5, 10]] as const)
-    .toSorted((a, b) => a[2] - b[2]);
+/** The least road that joins every town: the shortest first, unless it only makes a loop. */
+export const spanning: Step[] = (() => {
+  const at = [[36, 71], [118, 45], [199, 57], [324, 58], [70, 165], [163, 104], [282, 188]];
+  // a road costs what it is long, so the cheapest can be seen to be
+  const edges = [[0, 1], [1, 2], [2, 3], [0, 4], [1, 5], [4, 5], [2, 5], [5, 6], [3, 6], [3, 5]]
+    .map(([a, b]) => ({ a, b, long: Math.round(Math.hypot(at[a][0] - at[b][0], at[a][1] - at[b][1]) / 10) }))
+    .toSorted((e, f) => e.long - f.long);
   const part = at.map((_, i) => i);
   const kept: (boolean | null)[] = edges.map(() => null);
-  let total = 0;
-  const draw = (now: number, done: boolean): Shape[] => [
-    ...edges.map(([a, b], e) => line(at[a][0], at[a][1], at[b][0], at[b][1],
-      kept[e] === null ? 0.25 : kept[e] ? 1 : 0.06, kept[e] || e === now ? 1 : 0, kept[e] ? 3.5 : 1.5)),
-    ...edges.map(([a, b, w], e) => text((at[a][0] + at[b][0]) / 2 + 8, (at[a][1] + at[b][1]) / 2 - 5, w, kept[e] === false ? 0.15 : 0.85, 0, 11)),
-    ...at.map(([x, y], i) => dot(x, y, 8, 1, done || part.filter((p) => p === part[i]).length > 1 ? 1 : 0)),
-  ];
-  const steps: Step[] = [{ shapes: draw(-1, false), says: "take the cheapest road first" }];
-  edges.forEach(([a, b, w], e) => {
-    if (kept.filter(Boolean).length === at.length - 1) return;
-    kept[e] = part[a] !== part[b];
-    if (kept[e]) {
-      total += w;
-      const [from, to] = [part[b], part[a]];
-      part.forEach((p, i) => p === from && (part[i] = to));
-    }
-    steps.push({ shapes: draw(e, false), says: kept[e] ? `the road of ${w} joins two parts` : `the road of ${w} would only make a loop` });
+  const joined = (i: number) => part.filter((p) => p === part[i]).length > 1;
+  const draw = (takes: number, now = -1, done = false): Step => ({
+    takes,
+    shapes: [
+      ...edges.map(({ a, b }, e) => line(at[a][0], at[a][1], at[b][0], at[b][1], kept[e] === false && e !== now ? 0.06 : 0.25)),
+      // the road being tried is drawn along it, and drawn back if it is refused
+      ...edges.map(({ a, b }, e): Shape => {
+        const end = kept[e] || e === now ? b : a;
+        return line(at[a][0], at[a][1], at[end][0], at[end][1], kept[e] || e === now ? 1 : 0, kept[e] ? 1 : 0, 4);
+      }),
+      ...edges.map(({ a, b, long }, e) => {
+        // beside the middle of its road, on the upper side
+        const [dx, dy] = [at[b][0] - at[a][0], at[b][1] - at[a][1]];
+        const side = (dx > 0 ? 1 : -1) * 11 / Math.hypot(dx, dy);
+        return text((at[a][0] + at[b][0]) / 2 + dy * side, (at[a][1] + at[b][1]) / 2 - dx * side + 4, long, kept[e] === false && e !== now ? 0.12 : e === now ? 1 : 0.7, 0, 12);
+      }),
+      ...at.map(([x, y], i) => ({
+        ...dot(x, y, done ? 12 : 9, 1, joined(i) ? 1 : 0),
+        after: done ? (x / WIDTH) * 0.6 : now >= 0 && kept[now] ? 0.2 : 0,
+      })),
+    ],
   });
+  const steps = [draw(0)];
+  for (const [e, { a, b }] of edges.entries()) {
+    if (kept.filter(Boolean).length === at.length - 1) break;
+    kept[e] = part[a] !== part[b];
+    const [old, now] = [part[b], part[a]];
+    part.forEach((p, i) => p === old && (part[i] = now));
+    steps.push(draw(0.8, e));
+    if (!kept[e]) steps.push(draw(0.55));
+  }
   edges.forEach((_, e) => (kept[e] ??= false));
-  steps.push({ shapes: draw(-1, true), says: `every town is joined for ${total}` });
-  return { title: "Minimum spanning tree", asks: "Join every town, for the least road in all.", pace: 0.85, steps };
+  return [...steps, draw(1.2, -1, true)];
 })();
 
-export const ancestor: Problem = (() => {
-  const at = [[174, 22], [96, 66], [252, 66], [54, 112], [138, 112], [214, 112], [292, 112], [28, 160], [82, 160], [264, 160], [320, 160]];
+/** The nearest node above two others: both climb, the deeper one first, until they meet. */
+export const ancestor: Step[] = (() => {
+  const at = [[174, 24], [96, 78], [252, 78], [54, 134], [138, 134], [214, 134], [292, 134], [28, 190], [82, 190], [264, 190], [320, 190]];
   const up = [-1, 0, 0, 1, 1, 2, 2, 3, 3, 6, 6];
-  const line2 = (i: number) => {
-    const all = [i];
-    while (up[all[all.length - 1]] >= 0) all.push(up[all[all.length - 1]]);
-    return all;
-  };
-  const steps: Step[] = [];
-  const push = (a: number, b: number, from: [number, number], met: boolean, says: string) => {
-    // an edge has been climbed once the walker is above it
-    const climbed = (i: number) => [[from[0], a], [from[1], b]].some(([s, now]) => line2(s).indexOf(i) >= 0 && line2(s).indexOf(i) < line2(s).indexOf(now));
-    steps.push({
-      says,
+  const above = (i: number): number[] => (i < 0 ? [] : [i, ...above(up[i])]);
+  const draw = (takes: number, from: number[], now: number[], look: "gone" | "here" | "met" = "here"): Step => {
+    const met = look === "met";
+    return {
+      takes,
       shapes: [
-        ...at.slice(1).map(([x, y], i) => line(x, y, at[up[i + 1]][0], at[up[i + 1]][1], climbed(i + 1) ? 1 : 0.28, climbed(i + 1) ? 1 : 0, climbed(i + 1) ? 3 : 1.5)),
-        ...at.map(([x, y], i) => dot(x, y, met && i === a ? 13 : 8, from.includes(i) || (met && i === a) ? 1 : 0.45, from.includes(i) || (met && i === a) ? 1 : 0)),
-        ...[a, b].map((i) => dot(at[i][0], at[i][1], 5, 1, 0)),
+        ...at.slice(1).map(([x, y], i) => line(x, y, at[up[i + 1]][0], at[up[i + 1]][1], 0.28)),
+        // the way each has climbed, drawn as it goes
+        ...at.slice(1).map(([x, y], j) => {
+          const i = j + 1;
+          const climbed = look !== "gone" && from.some((s, w) => above(s).includes(i) && !above(now[w]).includes(i));
+          const end = climbed ? at[up[i]] : [x, y];
+          return line(x, y, end[0], end[1], climbed ? 1 : 0, 1, 3.5);
+        }),
+        ...at.map(([x, y], i) => {
+          const on = look !== "gone" && (from.includes(i) || (met && i === now[0]));
+          return dot(x, y, met && i === now[0] ? 14 : 8, on ? 1 : 0.4, on ? 1 : 0);
+        }),
+        ...now.map((i) => dot(at[i][0], at[i][1], look === "here" ? 5 : 0, look === "here" ? 1 : 0)),
+        { ...ring(at[now[0]][0], at[now[0]][1], met ? 24 : 4), show: met ? 0.9 : 0 },
       ],
-    });
+    };
   };
-  const climb = (a: number, b: number) => {
-    const from: [number, number] = [a, b];
-    push(a, b, from, false, "two nodes, at different depths");
-    while (line2(a).length !== line2(b).length) {
-      if (line2(a).length > line2(b).length) a = up[a];
-      else b = up[b];
-      push(a, b, from, false, "bring the deeper one up level");
+  const climb = (from: number[]) => {
+    let now = from;
+    const steps = [draw(0.05, from, from, "gone"), draw(0.6, from, from)];
+    while (now[0] !== now[1]) {
+      const deep = now.map((i) => above(i).length);
+      now = now.map((i, w) => (deep[w] >= deep[1 - w] ? up[i] : i));
+      steps.push(draw(0.75, from, now));
     }
-    while (a !== b) {
-      [a, b] = [up[a], up[b]];
-      push(a, b, from, false, a === b ? "they meet" : "climb together");
-    }
-    push(a, b, from, true, "the first node above them both");
+    return [...steps, draw(0.9, from, now, "met")];
   };
-  climb(8, 4);
-  climb(7, 9);
-  return { title: "Lowest common ancestor", asks: "Find the nearest node that is above both.", pace: 0.8, steps };
+  const first = climb([8, 4]);
+  return [...first, draw(0.5, [8, 4], [1, 1], "gone"), ...climb([7, 9])];
 })();
 
-export const queens: Problem = (() => {
-  const n = 4;
-  const cell = 40;
-  const [left, top] = [(348 - n * cell) / 2, 16];
-  const steps: Step[] = [];
+/** A queen for each row, out of the others' way: when a row has no free square, the last one is taken back. */
+export const queens: Step[] = (() => {
+  const [n, cell, top] = [4, 46, 14];
+  const left = (WIDTH - n * cell) / 2;
+  const crown = (x: number, y: number) => [[-12, 11], [-15, -7], [-6, 1], [0, -12], [6, 1], [15, -7], [12, 11]].map(([a, b]) => [x + a, y + b]);
   const cols: number[] = [];
-  const last = range(n).map(() => 0);
-  const safe = (r: number, c: number) => cols.slice(0, r).every((k, i) => k !== c && Math.abs(k - c) !== r - i);
-  const push = (says: string, done = false) => {
-    cols.forEach((c, r) => (last[r] = c));
-    steps.push({
-      says,
-      shapes: [
-        ...range(n * n).map((i) => {
-          const [r, c] = [Math.floor(i / n), i % n];
-          const hit = r >= cols.length && !safe(cols.length, c) && r === cols.length;
-          return rect(left + c * cell, top + r * cell, cell, cell, hit ? 0.35 : (r + c) % 2 ? 0.16 : 0.05, hit ? 1 : 0);
-        }),
-        box(left, top, n * cell, n * cell, 0.5),
-        // each row has a queen of its own, out of sight until she is put down
-        ...range(n).map((r) => dot(left + last[r] * cell + cell / 2, top + r * cell + cell / 2, r < cols.length ? 12 : 4, r < cols.length ? 1 : 0, done ? 1 : 0)),
-      ],
-    });
-  };
-  push("one queen in each row, none in another’s way");
+  const steps: Step[] = [];
+  const hit = (r: number, c: number) => cols.some((k, i) => i < r && (k === c || Math.abs(k - c) === r - i));
+  const squares = range(n * n).map((i) => [Math.floor(i / n), i % n]);
+  const push = (takes: number, how: "" | "stuck" | "done" = "") => steps.push({
+    takes,
+    shapes: [
+      ...squares.map(([r, c]) => rect(left + c * cell, top + r * cell, cell, cell, (r + c) % 2 ? 0.16 : 0.05)),
+      // the squares the queens so far can reach, plainest in the row that is next
+      ...squares.map(([r, c]) => ({
+        ...rect(left + c * cell, top + r * cell, cell, cell, r >= cols.length && hit(r, c) ? (r === cols.length ? 0.5 : 0.18) : 0, 1),
+        show: how === "stuck" && r === cols.length ? 0.5 : 0, after: how ? 0 : 0.15,
+      })),
+      box(left, top, n * cell, n * cell, 0.5),
+      ...squares.map(([r, c]) => {
+        const here = cols[r] === c;
+        return { ...poly(crown(left + (c + 0.5) * cell, top + (r + 0.5) * cell - (here ? 0 : 18)), here ? 1 : 0, how === "done" ? 1 : 0), hop: how === "done" && here ? 8 : 0, after: how === "done" ? r * 0.12 : 0 };
+      }),
+    ],
+  });
+  push(0);
   const put = (r: number): boolean => {
     if (r === n) return true;
-    for (let c = 0; c < n; c++) {
-      if (!safe(r, c)) continue;
+    if (range(n).every((c) => hit(r, c))) push(0.5, "stuck");
+    for (const c of range(n)) {
+      if (hit(r, c)) continue;
       cols.push(c);
-      push(`row ${r + 1}: a safe square`);
+      push(0.65);
       if (put(r + 1)) return true;
       cols.pop();
-      push(`row ${r + 2} has none: take the queen of row ${r + 1} back`);
+      push(0.55);
     }
     return false;
   };
   put(0);
-  push("four queens, all safe", true);
-  return { title: "Queens on a board", asks: "Place four queens so that no two attack each other.", pace: 0.68, steps };
+  push(1.1, "done");
+  return steps;
 })();
 
-export const hull: Problem = (() => {
-  const p = [[40, 120], [74, 44], [110, 96], [146, 150], [150, 70], [186, 26], [204, 112], [236, 80], [262, 156], [286, 50], [314, 108], [96, 166]];
+/** A band round all the points: from each one on it, the line that leaves every other on one side. */
+export const hull: Step[] = (() => {
+  const p = [[34, 130], [72, 44], [110, 100], [146, 162], [150, 72], [188, 22], [206, 118], [240, 84], [268, 176], [292, 50], [322, 116], [94, 184]];
   const turn = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const ring = [0];
+  const band = [0];
   for (;;) {
-    const from = ring[ring.length - 1];
+    const from = band[band.length - 1];
     const next = range(p.length).filter((i) => i !== from).reduce((best, i) => (turn(p[from], p[best], p[i]) < 0 ? i : best));
-    if (next === ring[0]) break;
-    ring.push(next);
+    if (next === band[0]) break;
+    band.push(next);
   }
-  const at = (n: number, done: boolean, says: string): Step => ({
-    says,
-    shapes: [
-      ...ring.map((i, e) => {
-        const [a, b] = [p[i], p[ring[(e + 1) % ring.length]]];
-        return line(a[0], a[1], e < n ? b[0] : a[0], e < n ? b[1] : a[1], e < n ? 1 : 0, 1, done ? 3 : 2);
-      }),
-      ...p.map(([x, y], i) => dot(x, y, done && ring.includes(i) ? 7 : 5, done && !ring.includes(i) ? 0.35 : 0.9, ring.indexOf(i) >= 0 && ring.indexOf(i) <= n ? 1 : 0)),
-    ],
-  });
-  return {
-    title: "Convex hull", asks: "Stretch a rubber band round all the points.", pace: 0.8,
-    steps: [
-      at(0, false, "start from the point furthest left"),
-      ...ring.map((_, e) => at(e + 1, false, e === ring.length - 1 ? "back where it began" : "turn as far out as you can")),
-      at(ring.length, true, `${ring.length} of the ${p.length} points hold the band`),
-    ],
+  const at = (takes: number, n: number, done = false): Step => {
+    const here = p[band[n % band.length]];
+    return {
+      takes,
+      shapes: [
+        poly(band.map((i) => p[i]), done ? 0.16 : 0, 1),
+        // a line to every point, all of them turning on the one it has got to
+        ...p.map(([x, y]) => line(here[0], here[1], x, y, done || !takes ? 0 : 0.16, 0, 1)),
+        ...band.map((i, e) => {
+          const [a, b] = [p[i], p[band[(e + 1) % band.length]]];
+          const end = e < n ? b : a;
+          return line(a[0], a[1], end[0], end[1], e < n ? 1 : 0, 1, 3);
+        }),
+        ...p.map(([x, y], i) => {
+          const held = band.includes(i);
+          return {
+            ...dot(x, y, held && done ? 9 : 5.5, done && !held ? 0.35 : 0.9, held && band.indexOf(i) <= n && takes ? 1 : 0),
+            after: held && done ? band.indexOf(i) * 0.08 : 0,
+          };
+        }),
+      ],
+    };
   };
+  return [at(0, 0), at(0.6, 0), ...band.map((_, e) => at(0.8, e + 1)), at(1.2, band.length, true)];
 })();
 
-export const sieve: Problem = (() => {
+/** The primes up to 40: each one found strikes out its multiples, one after another. */
+export const sieve: Step[] = (() => {
   const all = range(39).map((i) => i + 2);
-  const at = (upTo: number[], now: number, done: boolean, says: string): Step => ({
-    says,
-    shapes: all.flatMap((v) => {
-      const [c, r] = [(v - 1) % 10, Math.floor((v - 1) / 10)];
-      const [x, y] = [24 + c * 30, 22 + r * 38];
-      const out = upTo.some((q) => v > q && v % q === 0);
-      const falls = now > 0 && v > now && v % now === 0 && !upTo.slice(0, -1).some((q) => v > q && v % q === 0);
-      return [
-        rect(x, y, 28, 32, v === now ? 0.9 : done && !out ? 0.75 : falls ? 0.3 : out ? 0.03 : 0.16, v === now || (done && !out) || falls ? 1 : 0),
-        text(x + 14, y + 21, v, out ? 0.22 : 1, 0, 12),
-      ];
-    }),
-  });
-  const primes = [2, 3, 5];
-  return {
-    title: "Sieve of primes", asks: "Find every prime number up to 40.", pace: 1.25,
-    steps: [
-      at([], 0, false, "write them all down"),
-      ...primes.map((q, i) => at(primes.slice(0, i + 1), q, false, `${q} is prime: cross out its multiples`)),
-      at(primes, 0, true, `what is left is prime: ${all.filter((v) => !primes.some((q) => v > q && v % q === 0)).length} of them`),
-    ],
+  const at = (takes: number, found: number[], done = false): Step => {
+    const now = found[found.length - 1];
+    const out = (v: number) => found.some((q) => v > q && v % q === 0);
+    const primes = all.filter((v) => !out(v));
+    return {
+      takes,
+      shapes: all.flatMap((v) => {
+        const [x, y] = [15.5 + ((v - 1) % 10) * 32, 10 + Math.floor((v - 1) / 10) * 48];
+        const prime = found.includes(v) || (done && !out(v));
+        const struck = !done && v > now && v % now === 0;
+        const how = struck ? { after: 0.25 + (v / now - 2) * 0.07, glow: 1, show: 0.6, hop: 7 } : done && prime ? { after: primes.indexOf(v) * 0.07, hop: 7 } : {};
+        return [
+          { ...rect(x, y, 29, 42, prime ? 0.85 : out(v) ? 0.04 : 0.18, prime ? 1 : 0), ...how },
+          { ...text(x + 14.5, y + 26, v, out(v) ? 0.2 : 1, 0, 14), after: how.after ?? 0, hop: how.hop ?? 0 },
+        ];
+      }),
+    };
   };
+  // past the last of these, a number with a divisor has been struck out by it
+  const enough = [2, 3, 5];
+  return [at(0, []), ...enough.map((q, i) => at(1 + (40 / q - 2) * 0.07, enough.slice(0, i + 1))), at(1.5, enough, true)];
 })();

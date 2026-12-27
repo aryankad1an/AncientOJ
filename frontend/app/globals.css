@@ -4669,18 +4669,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* ---------- PROBLEM REEL ---------- */
 
-/* the frames come from `lib/reel`; the lines under them keep their height, so nothing moves as one follows another */
-.reel { min-width: 0; margin: 0; }
-.reel svg { display: block; width: 100%; height: auto; overflow: visible; }
-.reel__box { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+/* the frames come from `lib/reel` */
+.reel { display: block; width: 100%; height: auto; min-width: 0; overflow: visible; }
+.reel__box { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .reel__t { font-family: var(--font-mono), monospace; text-anchor: middle; font-variant-numeric: tabular-nums; }
-.reel__says { min-height: 20px; margin-top: 14px; font-size: 13px; line-height: 20px; text-align: center; color: var(--ink); }
-.reel__marks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 22px; }
-.reel__marks > span { height: 2px; background: var(--line); }
-.reel__marks i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
-.reel__name { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin-top: 14px; }
-.reel__name strong { font-weight: 600; }
-.reel__asks { grid-column: 2; min-height: 2.9em; font-size: 14px; line-height: 1.45; color: var(--ink-70); }
 
 
 /* ==========================================================
