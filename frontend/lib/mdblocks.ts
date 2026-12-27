@@ -87,11 +87,11 @@ export function enterAt(block: string, caret: number): Enter {
     // an empty item inside another comes out a level
     const out = nestItems(block, caret, caret, -1);
     if (out && out.text !== block.slice(out.from, out.to)) return { k: "edit", edit: out };
-    // an empty item: drop it and leave the list
+    // an empty item: drop it and leave the list, on a line apart from what is left of it
     return {
       k: "split",
       before: block.slice(0, edit.from).replace(/\n$/, ""),
-      after: after.replace(/^\n/, ""),
+      after: after.trim() && `\n\n${after.replace(/^\n/, "")}`,
     };
   }
 

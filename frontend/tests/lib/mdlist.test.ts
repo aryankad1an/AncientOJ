@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copied, tabAt, untypeItem } from "@/lib/mdlist";
+import { copied, tabAt, untypeMarker } from "@/lib/mdlist";
 import { listDepth } from "@/lib/markdown";
 import { enterAt } from "@/lib/mdblocks";
 import type { Edit } from "@/lib/surface/text";
@@ -134,13 +134,12 @@ describe("Backspace in a list", () => {
   const erase = (shown: string) => {
     const at = shown.indexOf("|");
     const src = shown.replace("|", "");
-    const e = untypeItem(src, at);
+    const e = untypeMarker(src, at);
     return e && made(src, e);
   };
 
   it.each([
-    ["comes out a level before a nested marker", "- a\n  |- b", "- a\n|- b"],
-    ["and after one", "- a\n    - |b", "- a\n- |b"],
+    ["comes out a level after a nested marker", "- a\n    - |b", "- a\n- |b"],
     ["makes an item with no level to come out of plain text", "- a\n- |b", "- a\n|b"],
     ["with its whole numeral", "1. a\n12. |", "1. a\n|"],
   ])("%s", (_, src, want) => expect(erase(src)).toBe(want));
@@ -149,9 +148,10 @@ describe("Backspace in a list", () => {
     "is a letter's own in %j", (src) => expect(erase(src)).toBeNull());
 });
 
-it("copies the hidden indent with items, not with words inside one", () => {
+it("copies the marker with items, not with words inside one", () => {
   const src = "- a\n  - b\n  - c";
   expect(copied(src, 6, src.length)).toBe("  - b\n  - c");
-  expect(copied(src, 6, 9)).toBe("- b");
-  expect(copied(src, 2, 9)).toBe("a\n  - b");
+  expect(copied(src, 8, 9)).toBe("b");
+  expect(copied(src, 3, 9)).toBe("\n  - b");
+  expect(copied(src, 2, 9)).toBe("- a\n  - b");
 });

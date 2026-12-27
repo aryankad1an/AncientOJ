@@ -111,13 +111,20 @@ export abstract class Surface {
 
   /** Every row of the text as it is now, top to bottom. */
   protected abstract rows(): Row[];
-  /** The first place at or after `at` a caret may stand: past an indent that is not shown. */
+  /** The first place at or after `at` a caret may stand: past a marker it does not go into. */
   protected hold(at: number): number { return at; }
+  /** Where the words of the line `at` is on start: past its marker. */
+  protected words(at: number): number { return lineStart(this.text, at); }
+  /** How much of a row's start is not in the page even while it is drawn as typed. */
+  protected unseen(row: Drawn): number;
+  protected unseen() { return 0; }
   /** What typing `text` does, where it is more than putting it in. */
   protected typing(text: string): Edit | null;
   protected typing() { return null; }
   /** What Backspace does, where it is more than taking a character out. */
   protected erasing(): Edit | null { return null; }
+  /** What Delete at the end of a line does, where it is more than bringing the next one up. */
+  protected joining(): Edit | null { return null; }
   protected newline(shift: boolean): Edit | null;
   protected newline() { return this.put("\n"); }
   /** What Tab does; null lets it go to the next control. */
@@ -147,10 +154,12 @@ export abstract class Surface {
   /** whether a caret has ever been put in it */
   get visited() { return this.entered; }
 
-  /** `text` in place of the selection, with the caret after it. */
+  /** `text` in place of the selection, with the caret after it. Typed over whole lines, it does not take the next one in. */
   put(text: string): Edit {
-    const at = this.from + text.length;
-    return { from: this.from, to: this.to, text, select: [at, at] };
+    const { from, to } = this;
+    const at = from + text.length;
+    const line = text !== "" && !text.endsWith("\n") && from < to && to < this.text.length && (from === lineStart(this.text, from) || from === this.words(from)) && this.text[to - 1] === "\n";
+    return { from, to: line ? to - 1 : to, text, select: [at, at] };
   }
 
   /** The text is another one now: a draft read back, a language changed. `keep` makes it a step to undo. */
@@ -223,11 +232,11 @@ export abstract class Surface {
 
   /** The selection is somewhere new: kept where a caret may stand, drawn, and brought into view. */
   private settle(side: 1 | -1 = 1, goal: number | null = null) {
-    // a caret is kept out of an indent; whole lines selected begin where they do, indent and all
+    // a caret is kept out of a marker; whole lines selected begin and end where they do, marker and all
     const range = !this.collapsed;
     const fit = (to: number) => {
       const at = Math.max(0, Math.min(to, this.text.length));
-      return range && at === this.from && at === lineStart(this.text, at) ? at : Math.min(this.text.length, this.hold(at));
+      return range && at === lineStart(this.text, at) ? at : Math.min(this.text.length, this.hold(at));
     };
     this.sel = { anchor: fit(this.sel.anchor), head: fit(this.sel.head) };
     this.side = side;
@@ -442,7 +451,7 @@ export abstract class Surface {
 
     const span = (at: number): [number, number] =>
       e.detail === 2 ? wordAt(this.text, at)
-        : e.detail > 2 ? [lineStart(this.text, at), Math.min(this.text.length, lineEnd(this.text, at) + 1)] : [at, at];
+        : e.detail > 2 ? [this.hold(lineStart(this.text, at)), Math.min(this.text.length, lineEnd(this.text, at) + 1)] : [at, at];
     const [a, b] = e.shiftKey ? [this.sel.anchor, this.sel.anchor] : span(first.at);
     let to = { x, y };
     const reach = (p: { at: number; side: 1 | -1 }) => {
@@ -556,7 +565,7 @@ export abstract class Surface {
     return true;
   }
 
-  /** A place nearer `by` that a caret may stand: before an indent not shown is the line above. */
+  /** A place nearer `by` that a caret may stand: before a marker it does not go into is the line above. */
   private allow(at: number, by: 1 | -1) {
     const to = this.hold(at);
     return to === at || by > 0 ? to : to <= this.sel.head - 1 ? to : Math.max(0, lineStart(this.text, at) - 1);
@@ -609,9 +618,15 @@ export abstract class Surface {
   private erase(by: 1 | -1, unit: "char" | "word" | "line") {
     if (!this.collapsed) return this.edit(this.put(""));
     const at = this.sel.head;
-    const own = unit === "char" && by < 0 ? this.erasing() : null;
+    const words = this.words(at);
+    // a marker goes as one thing, whatever the key takes elsewhere
+    const own = by > 0 ? (at === lineEnd(this.text, at) ? this.joining() : null)
+      : unit === "char" || at === words ? this.erasing() : null;
     if (own) return this.edit(own);
     let to = unit === "word" ? wordStep(this.text, at, by) : unit === "line" ? (by > 0 ? lineEnd(this.text, at) : lineStart(this.text, at)) : at;
+    // a word is on its line: past the end of that is a key of its own
+    if (by < 0 && at > words) to = Math.max(to, words);
+    if (by > 0 && at < lineEnd(this.text, at)) to = Math.min(to, lineEnd(this.text, at));
     if (to === at) to = this.beside(by);
     if (to !== at) this.edit({ from: Math.min(at, to), to: Math.max(at, to), text: "", select: [Math.min(at, to), Math.min(at, to)] }, "erase");
   }
@@ -662,7 +677,7 @@ export abstract class Surface {
       const whole = !!row?.whole;
       const before = !whole && s?.focusNode && n.contains(s.focusNode) ? charsBefore(n, s.focusNode, s.focusOffset) : null;
       // the caret's own row shows every character but an indent, which its first piece stands for
-      const lead = row ? this.hold(row.from) - row.from : 0;
+      const lead = row ? this.unseen(row) : 0;
       const drawn = (row?.text?.slice(0, lead) ?? "") + (n.textContent ?? "");
       // a browser writes some spaces as ones that do not break; those that were there stay
       const line = row && (whole || !this.opened(row) || drawn === row.text) ? row.text! : drawn.replaceAll("\u00a0", " ");

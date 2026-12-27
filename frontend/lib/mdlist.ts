@@ -3,23 +3,81 @@
  * out, and what is under it goes along. Anywhere else they indent, as in the code editor.
  */
 import { shiftLines } from "./lineops";
-import { lineKinds } from "./mdlines";
+import { lineKinds, markerOf } from "./mdlines";
 import { DEEPEST, MARK, indentOf, levelsAt, listDepth } from "./markdown";
-import type { Edit } from "./surface/text";
+import { applied, difference, lineEnd, lineStart, type Edit } from "./surface/text";
+
+const ITEM = new Set<string>(["li", "ol"]);
 
 /** How far in the item's text starts. An item under it starts there: past `- `, or past `10. `. */
 const inside = (line: string) => indentOf(line) + (MARK.number.exec(line) ?? MARK.bullet.exec(line))![0].trim().length + 1;
 
-/** Each numeral as the page will count it: an item that moved is numbered in the list it is in now. */
-function renumber(lines: string[]) {
-  const depth = listDepth();
+/**
+ * Lines with each numeral from the line `from` on one more than the
+ * item before it in its list, which a line that is no item ends. The first of a
+ * list is what `first` says, or, where it says nothing, as it is.
+ */
+export function renumber(lines: string[], from = 0, first: (line: number) => number | undefined = () => 1) {
+  let depth = listDepth();
   let counts: number[] = [];
-  return lines.map((line) => {
+  return lines.map((line, i) => {
+    const numbered = MARK.number.test(line);
+    if (!numbered && !MARK.bullet.test(line)) {
+      depth = listDepth();
+      counts = [];
+      return line;
+    }
     const d = depth(line);
-    const n = MARK.number.test(line) ? (counts[d] ?? 0) + 1 : 0;
-    counts = [...counts.slice(0, d), n];
-    return n ? line.replace(/\d+/, String(n)) : line;
+    const typed = numbered ? parseInt(line.trimStart()) : 0;
+    const n = !numbered || i < from ? typed : counts[d] ? counts[d] + 1 : (first(i) ?? typed);
+    counts = counts.slice(0, d);
+    counts[d] = n;
+    return n === typed ? line : line.replace(/\d+/, String(n));
   });
+}
+
+/**
+ * An edit that adds, takes out or changes an item, with the numerals under it
+ * counted on from there. What it wrote itself, and a list it did not touch,
+ * stay as they are; a list it cut in two begins again at 1, as on the page.
+ */
+export function countedOn(src: string, e: Edit): Edit {
+  const text = applied(src, e);
+  const gone = src.slice(e.from, e.to);
+  let same = 0;
+  while (same < Math.min(gone.length, e.text.length) && gone.at(-1 - same) === e.text.at(-1 - same)) same++;
+  const end = e.from + e.text.length - same;
+  const lines = text.split("\n");
+  const kinds = lineKinds(text);
+  const item = (i: number) => ITEM.has(kinds[i]);
+  const row = (at: number) => text.slice(0, at).split("\n").length - 1;
+  // the first line the edit did not write in
+  let from = row(end) + Number(end !== lineStart(text, end));
+  if (!item(from)) from++;
+  if (!item(from)) return e;
+
+  const was = lineKinds(src);
+  const over = from - (lines.length - was.length) - 1;
+  // at the head of its list, and there before
+  if (!item(from - 1) && !ITEM.has(was[over])) return e;
+  let [top, foot] = [from, from];
+  while (item(top - 1)) top--;
+  while (item(foot + 1)) foot++;
+  const old = lines.slice(top, foot + 1);
+  // what was not the first of its list and now is
+  const before = renumber(src.split("\n"));
+  const next = renumber(old, from - top, (i) => (parseInt(before[top + i - lines.length + was.length].trimStart()) > 1 ? 1 : undefined));
+  if (next.every((l, i) => l === old[i])) return e;
+
+  const now = [...lines.slice(0, top), ...next, ...lines.slice(foot + 1)];
+  const whole = now.join("\n");
+  /** An offset stays by the same words, which are at its line's end. */
+  const moved = (at: number) => {
+    const i = row(at);
+    const start = now.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
+    return at === lineStart(text, at) ? start : Math.max(start, start + now[i].length - (lineEnd(text, at) - at));
+  };
+  return { ...difference(src, whole), select: [moved(e.select[0]), moved(e.select[1])] };
 }
 
 /**
@@ -108,8 +166,6 @@ function joinAbove(src: string, start: number, end: number, { from }: Edit): Edi
   return e && e.from < from - gap ? { ...e, to: e.to + gap } : null;
 }
 
-const ITEM = new Set(["li", "ol"]);
-
 /** Moves the items of every list in the selection, and leaves what is between them. */
 function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
   const kinds = lineKinds(src);
@@ -139,8 +195,11 @@ function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
 
 const INDENT = "    ";
 
-/** A line of nothing but an item's marker, before the space that makes it one. */
-const BARE = /^\s*([-*+]|\d+[.)])$/;
+/** A line of nothing but a marker, before the space that goes after it. */
+const BARE = /^(\s*([-*+]|\d+[.)])|#{1,3}|>)$/;
+
+/** Why a space or an indent straight after a marker is not taken: it would be there and not be seen. */
+export const ENOUGH = "one space is enough after the marker";
 
 /** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
 const SOFT = new Set(["p", "code", "math"]);
@@ -169,9 +228,11 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
     : hard ? (HARD[hard] ?? "an indent would undo the heading") : "a blank line takes no indent";
   const still: Edit = { from: start, to: start, text: "", select: [start, end], why };
   if (by > 0 && start === end) {
-    const before = src.slice(src.lastIndexOf("\n", start - 1) + 1, start);
-    // a marker with nothing after it yet is made an item, as a space would make it
-    if (kinds[0] === "p" && BARE.test(before)) return { from: start, to: start, text: " ", select: [start + 1, start + 1] };
+    const from = lineStart(src, start);
+    const before = src.slice(from, start);
+    // a marker with nothing after it yet is given its space
+    if ((kinds[0] === "p" || kinds[0] === "quote") && BARE.test(before)) return { from: start, to: start, text: " ", select: [start + 1, start + 1] };
+    if (/\s$/.test(before) && before === markerOf(src.slice(from, lineEnd(src, start)), kinds[0])) return { ...still, why: ENOUGH };
     const opened = before.trim() !== "";
     return soft || opened ? { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
   }
@@ -181,24 +242,45 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
 }
 
 /**
- * What Backspace does on either side of an item's marker, which it takes as one
- * thing: an item inside another comes out a level, and after the marker of one
- * with no level to come out of, the item is plain text again. Null anywhere else.
+ * What Backspace does straight after a line's marker, which it takes as one
+ * thing: an item inside another comes out a level, and anything else is plain
+ * text again. Null anywhere else.
  */
-export function untypeItem(src: string, at: number): Edit | null {
-  const from = src.lastIndexOf("\n", at - 1) + 1;
-  const line = src.slice(from).split("\n", 1)[0];
-  const before = src.slice(from, at);
-  const after = before === (MARK.number.exec(line) ?? MARK.bullet.exec(line))?.[0];
-  if (!after && (before === "" || before.trim() !== "")) return null;
+export function untypeMarker(src: string, at: number): Edit | null {
+  const from = lineStart(src, at);
+  const kind = lineKinds(src)[src.slice(0, at).split("\n").length - 1];
+  if (from === at || src.slice(from, at) !== markerOf(src.slice(from, lineEnd(src, at)), kind)) return null;
   const out = nestItems(src, at, at, -1);
-  if (!out || out.text !== src.slice(out.from, out.to)) return out;
-  return after ? { from, to: at, text: "", select: [from, from] } : null;
+  return out && !out.why ? out : { from, to: at, text: "", select: [from, from] };
 }
 
-/** The source `start`…`end` selects, with the hidden indent of the item it starts on, for the clipboard. */
+/**
+ * The source `start`…`end` selects, for the clipboard. Where it runs from an
+ * item's first word on to other lines, that item's marker, which no caret goes
+ * before, is with it.
+ */
 export function copied(src: string, start: number, end: number): string {
-  const from = src.lastIndexOf("\n", start - 1) + 1;
-  const line = src.slice(from, end);
-  return line.includes("\n") && src.slice(from, start).trim() === "" ? line : src.slice(start, end);
+  const from = lineStart(src, start);
+  const kind = lineKinds(src)[src.slice(0, start).split("\n").length - 1];
+  const words = src.slice(start, end);
+  return words.includes("\n") && ITEM.has(kind) && start - from <= markerOf(src.slice(from, lineEnd(src, start)), kind).length ? src.slice(from, end) : words;
+}
+
+/**
+ * What a paste of a list puts in for the caret at `at`, or null for one that
+ * goes in as it is. An empty item becomes the first of those pasted, and after
+ * words the list begins on a line of its own.
+ */
+export function pasted(src: string, at: number, text: string): Edit | null {
+  const kind = lineKinds(src)[src.slice(0, at).split("\n").length - 1];
+  const first = text.split("\n", 1)[0];
+  if (!(kind === "p" || ITEM.has(kind)) || !(MARK.bullet.test(first) || MARK.number.test(first)) || src.slice(at, lineEnd(src, at)).trim() !== "") return null;
+  const from = lineStart(src, at);
+  const before = src.slice(from, at);
+  const over = ITEM.has(kind) && before === markerOf(before, kind);
+  if (!over && (before.trim() === "" || !text.includes("\n"))) return null;
+  const pad = /^\s*/.exec(before)![0];
+  const put = over ? text.replace(/^(?=.*\S)/gm, pad) : `\n${text}`;
+  const start = over ? from : at;
+  return { from: start, to: at, text: put, select: [start + put.length, start + put.length] };
 }

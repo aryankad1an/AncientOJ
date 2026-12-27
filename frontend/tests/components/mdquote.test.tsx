@@ -250,29 +250,27 @@ describe("a page pasted in", () => {
 });
 
 describe("the caret", () => {
-  it("goes up and down through every line, past the gaps, and never into a nested item's indent", () => {
+  it("goes up and down through every line, past the gaps, and never before an item's words", () => {
     const ed = open("one\n\n- a\n    - b\n\n\nend");
     const stops = [caret(ed.live())];
     for (let i = 0; i < 3; i++) {
       ed.key("ArrowUp");
       stops.push(caret(ed.live()));
     }
-    expect(stops).toEqual([[6, 3], [3, 4], [2, 3], [0, 3]]);
+    expect(stops).toEqual([[6, 3], [3, 6], [2, 3], [0, 3]]);
     ed.key("Home");
     ed.key("ArrowDown");
     ed.key("ArrowDown");
-    expect(caret(ed.live())).toEqual([3, 4]);
-    // back over the indent is the line above
+    expect(caret(ed.live())).toEqual([3, 6]);
+    // back over the marker is the line above
     ed.key("ArrowLeft");
     expect(caret(ed.live())).toEqual([2, 3]);
   });
 
-  it("is held out of the indent when something else puts it there", () => {
+  it("is held out of the marker when something else puts it there", () => {
     const ed = open("- a\n    - b");
     put(ed.live(), [1, 1]);
-    expect(caret(ed.live())).toEqual([1, 4]);
-    ed.enter();
-    expect(ed.source()).toBe("- a\n\n    - b");
+    expect(caret(ed.live())).toEqual([1, 6]);
   });
 
   it("is one caret, the site's, seen only while the box has the focus", () => {

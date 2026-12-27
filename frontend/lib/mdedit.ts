@@ -3,7 +3,9 @@
  * the selection. Nothing here touches the DOM: an `Edit` says which range to
  * replace, with what, and what to select afterwards, and the surface makes it.
  */
-import type { Edit } from "./surface/text";
+import { MARK } from "./markdown";
+import { renumber } from "./mdlist";
+import { lineEnd, lineStart, type Edit } from "./surface/text";
 
 type Sel = { value: string; start: number; end: number };
 
@@ -50,18 +52,42 @@ export const TOOL_GROUPS: (ToolDef & { tool: Tool })[][] = [
 ];
 
 /** Start of the line `at` is on, and the end of the line `to` is on. */
-function lines(v: string, at: number, to: number) {
-  const from = v.lastIndexOf("\n", at - 1) + 1;
-  const nl = v.indexOf("\n", to);
-  return [from, nl === -1 ? v.length : nl] as const;
+const lines = (v: string, at: number, to: number) => [lineStart(v, at), lineEnd(v, to)] as const;
+
+/** The indent and marker a line opens with, of whatever kind. */
+const LEAD = /^\s*(?:(?:[-*+]|\d+[.)]|#{1,3})\s+|>\s?)?/;
+const leadOf = (line: string) => LEAD.exec(line)![0].length;
+
+/** What is selected without the marker it starts on, or the blanks round it. */
+function words({ value: v, start: s, end: e }: Sel): [number, number] {
+  const from = lineStart(v, s);
+  let start = Math.max(s, Math.min(e, from + leadOf(v.slice(from, lineEnd(v, s)))));
+  let end = e;
+  while (start < end && /\s/.test(v[start])) start++;
+  while (start < end && /\s/.test(v[end - 1])) end--;
+  return start < end ? [start, end] : [s, s];
 }
 
 /**
  * Marks around the selection, or around a placeholder that is left selected so
- * typing replaces it. A selection that is already marked is unmarked.
+ * typing replaces it. A selection that is already marked is unmarked. Marks do
+ * not run past a line, so of several each has its own.
  */
-function wrap({ value: v, start: s, end: e }: Sel, mark: string, placeholder: string): Edit {
+function wrap(sel: Sel, mark: string, placeholder: string): Edit {
+  const { value: v } = sel;
+  const [s, e] = words(sel);
   const n = mark.length;
+  if (v.slice(s, e).includes("\n")) {
+    const parts = v.slice(s, e).split("\n").map((l, i) => {
+      const [a, b] = l.trim() === "" ? [0, 0] : [i ? leadOf(l) : 0, l.trimEnd().length];
+      return { before: l.slice(0, a), words: l.slice(a, b), after: l.slice(b) };
+    });
+    const marked = (w: string) => w.length > 2 * n && w.startsWith(mark) && w.endsWith(mark);
+    const on = parts.every((p) => !p.words || marked(p.words));
+    const set = (w: string) => (!w || (!on && marked(w)) ? w : on ? w.slice(n, -n) : mark + w + mark);
+    const text = parts.map((p) => p.before + set(p.words) + p.after).join("\n");
+    return { from: s, to: e, text, select: [s, s + text.length] };
+  }
   if (s >= n && v.slice(s - n, s) === mark && v.slice(e, e + n) === mark) {
     const inner = v.slice(s, e);
     return { from: s - n, to: e + n, text: inner, select: [s - n, s - n + inner.length] };
@@ -71,21 +97,35 @@ function wrap({ value: v, start: s, end: e }: Sel, mark: string, placeholder: st
 }
 
 /**
- * A marker at the head of every selected line. When every line already has
- * it, the marker comes off instead, so the button is a toggle.
+ * A marker at the head of every selected line, in place of one of another kind.
+ * When every line already has it, the marker comes off instead, so the button
+ * is a toggle. The blank lines among several are left alone.
  */
-function prefix({ value: v, start: s, end: e }: Sel, marker: (i: number) => string, has: RegExp): Edit {
-  const [from, to] = lines(v, s, e);
+function prefix({ value: v, start: s, end: e }: Sel, kind: "heading" | "bullet" | "number" | "quote"): Edit {
+  const [from, to] = lines(v, s, e > s && v[e - 1] === "\n" ? e - 1 : e);
   const block = v.slice(from, to).split("\n");
-  const on = block.every((l) => has.test(l));
-  const text = block.map((l, i) => (on ? l.replace(has, "") : marker(i) + l)).join("\n");
+  const has = MARK[kind];
+  const on = block.every((l) => has.test(l) || (block.length > 1 && l.trim() === "")) && block.some((l) => has.test(l));
+  const list = kind === "bullet" || kind === "number";
+  const put = { heading: "## ", bullet: "- ", number: "1. ", quote: "> " }[kind];
+  let next = block.map((l) => {
+    if (on) return l.replace(has, "");
+    if (block.length > 1 && l.trim() === "" && kind !== "quote") return l;
+    // an item keeps its place in the list
+    return (list ? /^\s*/.exec(l)![0] : "") + put + l.slice(leadOf(l));
+  });
+  if (kind === "number" && !on) {
+    // counted on from the items above
+    const above = from ? v.slice(0, from - 1).split("\n") : [];
+    next = renumber([...above, ...next], above.length).slice(above.length);
+  }
+  const text = next.join("\n");
 
   // With nothing selected the caret stays in the words, moved by what the
   // marker added or took away. Selecting the new `## ` instead meant the
   // first letter typed replaced it, and the heading vanished as it began.
-  if (s === e && block.length === 1) {
-    const shift = text.length - block[0].length;
-    const caret = Math.max(from, Math.min(from + text.length, s + shift));
+  if (s === e) {
+    const caret = Math.max(from + (on ? 0 : leadOf(text)), s + text.length - block[0].length);
     return { from, to, text, select: [caret, caret] };
   }
   return { from, to, text, select: [from, from + text.length] };
@@ -96,15 +136,22 @@ function prefix({ value: v, start: s, end: e }: Sel, marker: (i: number) => stri
  * left selected so typing replaces it.
  */
 function fence({ value: v, start: s, end: e }: Sel, mark: string, placeholder = ""): Edit {
-  const lead = s > 0 && v[s - 1] !== "\n" ? "\n" : "";
-  const body = s === e ? placeholder : v.slice(s, e);
+  // an item or a heading with nothing in it yet gives its line up
+  const line = lineStart(v, s);
+  const from = s - line === leadOf(v.slice(line, lineEnd(v, s))) && v.slice(e, lineEnd(v, e)).trim() === "" && s === e ? line : s;
+  const lead = from > 0 && v[from - 1] !== "\n" ? "\n" : "";
+  const body = s === e ? placeholder : v.slice(s, e).replace(/\n$/, "");
   const text = `${lead}${mark}\n${body}\n${mark}\n`;
-  const at = s + lead.length + mark.length + 1;
-  return { from: s, to: e, text, select: [at, at + body.length] };
+  const at = from + lead.length + mark.length + 1;
+  return { from, to: e, text, select: [at, at + body.length] };
 }
 
 /** `[text](https://)`, with whichever half is still to be written selected. */
-function link({ value: v, start: s, end: e }: Sel): Edit {
+function link(sel: Sel): Edit {
+  const { value: v } = sel;
+  const [s, last] = words(sel);
+  // a link does not run past its line
+  const e = Math.min(last, lineEnd(v, s));
   const label = v.slice(s, e);
   const url = "https://";
   if (label) {
@@ -125,13 +172,13 @@ export function applyTool(tool: Tool, sel: Sel): Edit {
     case "maths":
       return wrap(sel, "$", "x^2");
     case "heading":
-      return prefix(sel, () => "## ", /^#{1,3}\s+/);
+      return prefix(sel, "heading");
     case "bullets":
-      return prefix(sel, () => "- ", /^\s*[-*+]\s+/);
+      return prefix(sel, "bullet");
     case "numbers":
-      return prefix(sel, (i) => `${i + 1}. `, /^\s*\d+[.)]\s+/);
+      return prefix(sel, "number");
     case "quote":
-      return prefix(sel, () => "> ", /^>\s?/);
+      return prefix(sel, "quote");
     case "block":
       return fence(sel, "```");
     case "mathblock":

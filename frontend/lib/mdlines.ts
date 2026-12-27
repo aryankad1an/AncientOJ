@@ -54,6 +54,12 @@ export function lineKinds(src: string): LineKind[] {
   return out;
 }
 
+/** The marker a line of this kind opens with, indent and spaces and all; none for one that has none. */
+export function markerOf(line: string, kind: LineKind): string {
+  const re = kind.startsWith("h") ? HEAD : kind === "ol" ? NUMBER : kind === "li" ? BULLET : kind === "quote" ? QUOTE : null;
+  return re?.exec(line)?.[0] ?? "";
+}
+
 /**
  * The blocks a writer thinks in, as the lines each runs from and to. Blank
  * lines separate them; a heading is always a block of its own; a fence or a

@@ -7,13 +7,14 @@
 import { INLINE, MARK, codeFence, listDepth, pictureIn, resizePicture, safeHref, type Size } from "../markdown";
 import { breakAt, enterAt, kindOf, sourceOffset, type Kind } from "../mdblocks";
 import { applyTool, SHORTCUT, type Tool } from "../mdedit";
-import { blockLines, lineKinds, type LineKind } from "../mdlines";
-import { copied, tabAt, untypeItem } from "../mdlist";
+import { blockLines, lineKinds, markerOf, type LineKind } from "../mdlines";
+import { copied, countedOn, ENOUGH, pasted, tabAt, untypeMarker } from "../mdlist";
 import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "../mdpairs";
 import { renderMath } from "../tex";
 import { stand } from "./geometry";
 import { Surface, type Drawn, type Hooks, type Key, type Row } from "./surface";
-import { lineEnd, lineStart, type Edit } from "./text";
+import type { How } from "./history";
+import { applied, difference, lineEnd, lineStart, type Edit } from "./text";
 
 /** A block drawn as it reads: the host draws the page's own version of `src` into `el`. */
 export type Port = { el: HTMLElement; src: string; picture?: boolean };
@@ -204,11 +205,31 @@ export class MarkdownSurface extends Surface {
     return row.from + sourceOffset(src, range.toString().length);
   }
 
-  /** The indent of an item inside another is not shown, so no caret stands in it. */
+  /** No caret goes before an item's marker: the list is changed from its words. */
   protected hold(at: number) {
-    const from = lineStart(this.text, at);
-    const pad = /^[ \t]+/.exec(this.text.slice(from, lineEnd(this.text, at)))?.[0].length ?? 0;
-    return pad > at - from && this.now.depths[this.lineOf(at)] > 0 ? from + pad : at;
+    const kind = this.now.kinds[this.lineOf(at)];
+    return kind === "li" || kind === "ol" ? Math.max(at, this.words(at)) : at;
+  }
+
+  protected words(at: number) {
+    const line = this.lineOf(at);
+    return lineStart(this.text, at) + markerOf(this.now.lines[line], this.now.kinds[line]).length;
+  }
+
+  /** The indent of an item inside another. */
+  protected unseen(row: Drawn) {
+    return this.now.depths[this.lineOf(row.from)] > 0 ? /^\s*/.exec(row.text!)![0].length : 0;
+  }
+
+  /** A change that makes or unmakes an item has the numerals after it follow. */
+  edit(e: Edit | null, how?: How) {
+    if (!e || this.locked || this.text.slice(e.from, e.to) === e.text) return super.edit(e, how);
+    const was = this.now;
+    const src = applied(this.text, e);
+    const is = read(src);
+    this.last = { src, read: is };
+    const same = is.kinds.length === was.kinds.length && is.kinds.every((k, i) => k === was.kinds[i] && is.depths[i] === was.depths[i]);
+    super.edit(same || !is.kinds.includes("ol") ? e : countedOn(this.text, e), how);
   }
 
   /* ---------------------------------------------------------------- keys */
@@ -230,50 +251,115 @@ export class MarkdownSurface extends Surface {
 
   protected typing(text: string) {
     const { head } = this.sel;
-    // one space after an item's marker is all it takes: more would be there and not be seen
-    if (text === " ") {
-      const line = this.lineOf(head);
-      const kind = this.now.kinds[line];
-      const before = this.text.slice(lineStart(this.text, head), head);
-      if ((kind === "li" || kind === "ol") && before === markerOf(this.now.lines[line], kind)) return { from: head, to: head, text: "", select: [head, head] as const, why: "one space is enough after the marker" };
-    }
-    const e = text === "$" ? typeDollar(this.text, this.sel.head) : null;
+    // one space after a marker is all it takes: more would be there and not be seen
+    if (text === " " && head === this.words(head) && /[^\S\n]/.test(this.text[head - 1] ?? "") && this.now.kinds[this.lineOf(head)] !== "p") return this.still(ENOUGH);
+    const e = text === "$" ? typeDollar(this.text, head) : null;
     if (e?.text === "$$") this.pair = e.select[0];
     return e;
   }
 
+  /** An edit that changes nothing, and why. */
+  private still(why: string, at = this.sel.head): Edit {
+    return { from: at, to: at, text: "", select: [at, at], why };
+  }
+
+  /** Why a line cannot have the text of the next run on to it, where it cannot. */
+  private seam(line: number): string {
+    const { kinds, blockOf } = this.now;
+    const [a, b] = [blockOf[line], blockOf[line + 1]];
+    if (!a || !b) return "";
+    if (a !== b) return CLOSED.has(kinds[line]) ? `a ${NAME[a.kind]} ends on its own line` : CLOSED.has(kinds[line + 1]) ? `a ${NAME[b.kind]} starts on its own line` : "";
+    return a.kind === "code" && (kinds[line] === "fence" || kinds[line + 1] === "fence") ? "the edges of a code block are lines of their own" : "";
+  }
+
   protected erasing(): Edit | null {
     const { head } = this.sel;
-    const own = untypeDollar(this.text, head) ?? untypeItem(this.text, head);
+    const own = untypeDollar(this.text, head) ?? untypeMarker(this.text, head);
     if (own) return own;
-    // text does not run onto the line that closes a block above it: the caret goes there
-    const start = lineStart(this.text, head);
     const line = this.lineOf(head);
-    const { kinds, blockOf, lines } = this.now;
-    const other = head === start && line > 0 && lines[line].trim() !== "" && blockOf[line - 1] !== blockOf[line];
-    const above = blockOf[line - 1];
-    if (!other || !above) return null;
-    const why = CLOSED.has(kinds[line - 1]) ? `a ${NAME[above.kind]} ends on its own line`
-      : CLOSED.has(kinds[line]) ? `a ${NAME[blockOf[line]!.kind]} starts on its own line` : "";
-    return why ? { from: head, to: head, text: "", select: [head - 1, head - 1], why } : null;
+    const { lines, blockOf } = this.now;
+    if (head !== lineStart(this.text, head) || line === 0) return null;
+    // a block of code or maths with nothing in it goes whole
+    const b = blockOf[line];
+    if (b && (b.kind === "code" || b.kind === "math") && line === b.first + 1 && line === b.last - 1 && lines[line].trim() === "") return { from: b.from, to: b.to, text: "", select: [b.from, b.from] };
+    if (lines[line].trim() === "") return null;
+    // text does not run onto the line that closes a block above it: the caret goes there
+    const why = this.seam(line - 1);
+    if (why) return this.still(why, blockOf[line - 1] === b ? head : head - 1);
+    return lines[line - 1].trim() ? this.joined(head - 1) : null;
+  }
+
+  protected joining(): Edit | null {
+    const { head } = this.sel;
+    const line = this.lineOf(head);
+    const { lines } = this.now;
+    if (!lines[line].trim() || !lines[line + 1]?.trim()) return null;
+    const why = this.seam(line);
+    return why ? this.still(why) : this.joined(head);
+  }
+
+  /** The line after the one that ends at `end` brought up to it, without its marker. */
+  private joined(end: number): Edit {
+    return { from: end, to: this.words(end + 1), text: "", select: [end, end] };
+  }
+
+  put(text: string) {
+    return this.sewn(super.put(text));
+  }
+
+  protected cut(what: { from: number; to: number }) {
+    return this.sewn(super.cut(what));
+  }
+
+  /** What is left of two lines with the end of one and the start of the next taken out is one line, with one marker. */
+  private sewn(e: Edit): Edit {
+    const { from, to, text } = e;
+    if (from === to || to !== lineStart(this.text, to) || from === lineStart(this.text, from) || text.endsWith("\n")) return e;
+    // the edge of a block stays on its own line
+    return { ...e, to: this.now.kinds[this.lineOf(to)] === "fence" ? to - 1 : this.words(to) };
+  }
+
+  protected paste(text: string) {
+    this.edit((this.collapsed && pasted(this.text, this.sel.head, text)) || this.put(text));
   }
 
   protected newline(shift: boolean): Edit | null {
-    const line = lineStart(this.text, this.from);
-    // before an item's marker, the new line goes over the item and its indent
-    if (this.from > line && this.from === this.hold(line)) return { from: line, to: this.to, text: "\n" + this.text.slice(line, this.from), select: [this.from + 1, this.from + 1] };
-    if (!this.collapsed) return this.put("\n");
+    if (!this.collapsed) return this.after(this.put(""), () => this.newline(shift));
+    const { head } = this.sel;
+    const line = this.lineOf(head);
+    const start = lineStart(this.text, head);
+    const words = this.words(head);
+    const kind = this.now.kinds[line];
+    // before the first word of an item it opens one above, and before a heading's a line
+    if (start < words && head <= words && this.text.slice(words, lineEnd(this.text, head)).trim() && (kind.startsWith("h") || !shift)) {
+      const text = (kind.startsWith("h") || head === start ? "" : this.text.slice(start, words)) + "\n";
+      return { from: start, to: start, text, select: [head + text.length, head + text.length] };
+    }
     const b = this.block;
     if (!b) return this.put("\n");
-    const at = this.sel.head - b.from;
+    const at = head - b.from;
     const act = shift ? breakAt(b.text, at) : enterAt(b.text, at);
     if (act.k === "newline") return this.put("\n");
     if (act.k === "edit") {
       const { from, to, text, select } = act.edit;
       return { from: b.from + from, to: b.from + to, text, select: [b.from + select[0], b.from + select[1]] };
     }
-    const head = act.before ? `${act.before}\n\n` : "";
-    return { from: b.from, to: b.to, text: head + act.after, select: [b.from + head.length, b.from + head.length] };
+    const before = act.before ? `${act.before}\n\n` : "";
+    return { from: b.from, to: b.to, text: before + act.after, select: [b.from + before.length, b.from + before.length] };
+  }
+
+  /** Two edits as one: `first`, then what `next` says of the text it leaves. */
+  private after(first: Edit, next: () => Edit | null): Edit {
+    const { text, sel } = this;
+    this.text = applied(text, first);
+    const at = this.hold(first.select[1]);
+    this.sel = { anchor: at, head: at };
+    const then = next();
+    const e = then && countedOn(this.text, then);
+    const done = e && { ...difference(text, applied(this.text, e)), select: e.select };
+    this.text = text;
+    this.sel = sel;
+    return done ?? first;
   }
 
   protected tab(by: 1 | -1) {
@@ -375,11 +461,6 @@ function inline(into: HTMLElement, text: string, shown: boolean) {
 }
 
 /** The marker a line of this kind opens with, as typed. */
-function markerOf(line: string, kind: LineKind): string {
-  const re = kind.startsWith("h") ? MARK.heading : kind === "ol" ? MARK.number : kind === "li" ? MARK.bullet : kind === "quote" ? MARK.quote : null;
-  return re?.exec(line)?.[0] ?? "";
-}
-
 function row(kind: string, over = 0) {
   const el = make("div", "lv");
   el.dataset.k = kind;
