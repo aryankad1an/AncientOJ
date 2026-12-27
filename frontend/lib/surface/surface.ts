@@ -61,6 +61,10 @@ export abstract class Surface {
   private entered = false;
   private held = false;
   private arriving = false;
+  /** the box asks for its spelling to be checked */
+  private checked: boolean;
+  /** the rows the selection was last put in */
+  private stood = "";
   private composing = false;
   /** rows the browser has written in, which no longer hold what was drawn */
   private spoilt = new Set<Node>();
@@ -74,6 +78,7 @@ export abstract class Surface {
     private caret: HTMLElement,
     protected hooks: Hooks,
   ) {
+    this.checked = root.getAttribute("spellcheck") === "true";
     const on = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void) =>
       root.addEventListener(type, (e) => this.own(e) && f(e), { signal: this.stop.signal });
     on("mousedown", (e) => this.press(e));
@@ -296,9 +301,22 @@ export abstract class Surface {
     if (document.activeElement !== this.root) return;
     const s = window.getSelection();
     if (!s) return;
+    this.check();
     const [a, i] = this.point(this.sel.anchor);
     const [b, j] = this.point(this.sel.head);
     if (s.anchorNode !== a || s.anchorOffset !== i || s.focusNode !== b || s.focusOffset !== j) s.setBaseAndExtent(a, i, b, j);
+  }
+
+  /**
+   * Has the browser check the spelling only while the caret keeps to its line.
+   * A Mac lifts the words it marks off the page for a moment, and where lines
+   * open or close just then, it leaves them hanging where they were.
+   */
+  private check() {
+    if (!this.checked) return;
+    const stands = `${this.held} ${this.rowAt(this.from).from} ${this.rowAt(this.to).from}`;
+    this.root.setAttribute("spellcheck", String(this.collapsed && stands === this.stood));
+    this.stood = stands;
   }
 
   /** Where the caret is on screen. */
