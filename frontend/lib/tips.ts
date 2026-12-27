@@ -82,7 +82,8 @@ function boxOf(el: Element): DOMRect {
 export function placeOf(at: string): { el: Element; box: DOMRect } | null {
   for (const mark of document.querySelectorAll(`[data-spot="${at}"]:not([data-untold] *)`)) {
     const el = mark.classList.contains("spot") ? mark.firstElementChild : mark;
-    if (!el) continue;
+    // one folded away keeps its room, and is not there to be pointed at
+    if (!el || el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
     const box = boxOf(el);
     if (!box.width || !box.height) continue;
     const x = box.left + box.width / 2;

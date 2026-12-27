@@ -142,12 +142,26 @@ it("points at one choice of a switch, and not at the one already made", () => {
   expect(document.querySelector("[data-spot]")).toBeNull();
 });
 
-it("rings the words of a wide row, not the row", () => {
+it("points at the words of a wide row, not at its middle", () => {
   vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(new DOMRect(100, 100, 600, 40));
-  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
   Range.prototype.getBoundingClientRect = () => new DOMRect(120, 110, 90, 16);
   page();
   wait(CALM_MS + 1000);
-  const ring = document.querySelector(".stip__ring")!;
-  expect([ring.getAttribute("x"), ring.getAttribute("width")]).toEqual(["116", "98"]);
+  expect(document.querySelector(".stip__arrow")!.getAttribute("d")).toMatch(/^M165\.5 /);
+});
+
+it("goes when the window changes size", () => {
+  page();
+  wait(CALM_MS + 1000);
+  expect(shown()).not.toBeNull();
+  fireEvent(window, new Event("resize"));
+  expect(shown()).toBeNull();
+});
+
+it("does not point at what is folded away", () => {
+  Element.prototype.checkVisibility = function () { return this.textContent !== "one"; };
+  page();
+  wait(CALM_MS + 1000);
+  delete (Element.prototype as Partial<Element>).checkVisibility;
+  expect(shown()).toHaveTextContent(second.text);
 });

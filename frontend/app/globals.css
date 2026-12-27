@@ -275,37 +275,31 @@ button {
 .spot { display: contents; }
 
 /*
- * A tip about something on the page. The place is framed, the arrow is drawn
- * to it from the box, and then its point lands. Until it is known where the
- * place is, the box is only measured.
+ * A tip about something on the page: a few words in a quiet box, and one short
+ * arrow from it to the place. Until it is known where the place is, the box is
+ * only measured.
  */
 .stip { position: fixed; inset: 0; z-index: 85; pointer-events: none; }
 .stip:not([data-placed]) { visibility: hidden; }
-.stip__art { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.stip__ring { stroke-width: 1.5; }
-.stip__arrow { stroke-dasharray: 1; }
+.stip__art { position: absolute; width: 100%; height: 100%; }
+.stip__arrow { fill: none; stroke: var(--accent); stroke-width: 1.25; }
 .stip__box {
   position: absolute;
   width: max-content;
-  max-width: min(320px, calc(100vw - 18px));
-  padding: 13px 15px 14px;
+  max-width: min(280px, calc(100vw - 18px));
+  padding: 11px 13px;
   pointer-events: auto;
   background: var(--paper-2);
-  border: 1px solid var(--accent);
-  box-shadow: 0 12px 32px -12px var(--shadow);
+  border: 1px solid var(--line-2);
 }
-.stip__box p { margin: 5px 0 13px; font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
-.stip__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.stip__acts .txtbtn { margin-left: auto; }
+.stip__box p { margin: 0 0 9px; font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
+.stip__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.stip__acts .txtbtn:first-child:not(:hover) { color: var(--ink); }
+.stip__acts .txtbtn:last-child { margin-left: auto; }
 .stip[data-placed] .stip__box { animation: rise var(--t-3) var(--ease-snap) backwards; }
-.stip__ring { animation: stip-ring var(--t-4) var(--ease-snap) backwards; }
-.stip__arrow { animation: stip-draw var(--t-4) var(--ease-draw) 160ms backwards; }
-.stip__head { animation: stip-land var(--t-2) var(--ease-over) 540ms backwards; }
-@keyframes stip-ring { from { opacity: 0; stroke-width: 9; } }
-@keyframes stip-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes stip-land { from { opacity: 0; translate: 0 5px; } }
+.stip__arrow { animation: load-in var(--t-3) var(--ease) 100ms backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .stip[data-placed] .stip__box, .stip__ring, .stip__arrow, .stip__head { animation: none; }
+  .stip[data-placed] .stip__box, .stip__arrow { animation: none; }
 }
 
 /* ---------- ICON BUTTON ---------- */

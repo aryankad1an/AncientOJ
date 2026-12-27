@@ -2,57 +2,44 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { BarButton } from "./BarButton";
 import { useModKey } from "./Keys";
 import { TextButton } from "./TextButton";
 import { toast } from "./Toast";
 import { CALM_MS, EVERY_MS, READ_MS, WRITING_MS, dueTip, keepTips, markSeen, placeOf, tipsKept, useTipsOn, type SiteTip } from "@/lib/tips";
 
 /** between the box and the place, for the arrow */
-const GAP = 50;
-/** between the arrow's point and the place, and between the box and the window's edge */
-const AIR = 9;
-/** how far to the side of the place the box stands, so that the arrow has a bend */
-const ASIDE = 64;
+const GAP = 34;
+/** between the arrow's ends and what is at them, and between the box and the window's edge */
+const AIR = 6;
 
 /** what is open or being said already is not talked over */
 const TAKEN = ".pop__panel, .menu__list, .toast, .tip[data-on]";
 const WRITING = "input, textarea, [contenteditable]";
 
-type Pose = { left: number; top: number; arrow: string; head: string; ring: { x: number; y: number; w: number; h: number } };
+type Pose = { left: number; top: number; arrow: string };
 
-/** Where the box goes and how the arrow runs from it to the place: under it, or above where there is more room. */
+/** Where the box goes, and the arrow straight from it to the place: under it, or above where there is more room. */
 function pose(at: DOMRect, w: number, h: number): Pose {
   const wide = document.documentElement.clientWidth;
-  const cx = at.left + at.width / 2;
+  const x = Math.round(at.left + at.width / 2) + 0.5;
   const below = window.innerHeight - at.bottom;
   const under = below >= h + GAP + AIR || below >= at.top;
-  // it leans in from the nearer edge
-  const aside = cx > wide / 2 ? -ASIDE : ASIDE;
-  const left = Math.max(AIR, Math.min(cx + aside - w / 2, wide - w - AIR));
   const top = under ? at.bottom + GAP : at.top - GAP - h;
-  const from = under ? top : top + h;
+  const from = under ? top - AIR : top + h + AIR;
   const to = under ? at.bottom + AIR : at.top - AIR;
-  const start = Math.max(left + 22, Math.min(left + w / 2, left + w - 22));
-  const back = under ? 8 : -8;
-  const mid = (from + to) / 2;
-  // a place as wide as the window is ringed inside it
-  const x = Math.max(1, at.left - 4);
-  const y = Math.max(1, at.top - 4);
+  const back = to + (under ? 5 : -5);
   return {
-    left,
+    left: Math.max(AIR, Math.min(x - w / 2, wide - w - AIR)),
     top,
-    arrow: `M${start} ${from}C${start} ${mid} ${cx} ${mid + back} ${cx} ${to}`,
-    head: `M${cx - 6} ${to + back}L${cx} ${to}L${cx + 6} ${to + back}`,
-    ring: { x, y, w: Math.min(at.right + 4, wide - 1) - x, h: Math.min(at.bottom + 4, window.innerHeight - 1) - y },
+    arrow: `M${x} ${from}V${to}M${x - 4} ${back}L${x} ${to}L${x + 4} ${back}`,
   };
 }
 
 /**
  * Now and then, on a page that has been left alone for a while, one tip about
  * something in sight: a box, and an arrow to the place. It takes neither the
- * focus nor the page: a press anywhere else, typing, or the place going out of
- * sight puts it away. The layout holds the only one.
+ * focus nor the page: a press anywhere else, typing, the window changing size,
+ * or the place going out of sight puts it away. The layout holds the only one.
  */
 export function SiteTips() {
   const on = useTipsOn();
@@ -141,9 +128,11 @@ export function SiteTips() {
     };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("keydown", key, true);
+    window.addEventListener("resize", close);
     return () => {
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("keydown", key, true);
+      window.removeEventListener("resize", close);
     };
   }, [tip, close]);
 
@@ -154,20 +143,13 @@ export function SiteTips() {
       {tip && (
         <div className="stip" key={tip.id} data-placed={at ? "" : undefined}>
           <svg className="stip__art" aria-hidden>
-            {at && (
-              <>
-                <rect className="stip__ring" x={at.ring.x} y={at.ring.y} width={at.ring.w} height={at.ring.h} />
-                <path className="stip__arrow" pathLength={1} d={at.arrow} />
-                <path className="stip__head" d={at.head} />
-              </>
-            )}
+            {at && <path className="stip__arrow" d={at.arrow} />}
           </svg>
           <div className="stip__box" ref={box} role="dialog" aria-label="Tip" style={at ? { left: at.left, top: at.top } : undefined}>
-            <span className="mono acc stip__name">Tip</span>
             <p>{says}</p>
             <div className="stip__acts">
-              <BarButton on onClick={() => { markSeen(tip.id); show(null); }}>got it</BarButton>
-              {more && <BarButton onClick={() => { markSeen(tip.id); show(dueTip()); }}>next tip</BarButton>}
+              <TextButton onClick={() => { markSeen(tip.id); show(null); }}>got it</TextButton>
+              {more && <TextButton onClick={() => { markSeen(tip.id); show(dueTip()); }}>next tip</TextButton>}
               <TextButton onClick={() => {
                 markSeen(tip.id);
                 show(null);
