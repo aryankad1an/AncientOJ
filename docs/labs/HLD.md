@@ -116,7 +116,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   test in the same sandbox. Exit 0 accepts, exit 1 rejects, anything else is
   the checker failing, reported on that test.
 - **Executions.** `POST /executions` runs one program on several inputs and
-  keeps each run's whole stdout (up to 64 MB in all), its exit and its
+  keeps each run's whole stdout (up to 128 MB in all), its exit and its
   limits. It shares the queue and the workers with submissions. A finished
   execution is dropped once it has been read.
 
@@ -162,7 +162,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - A build of 60 small tests finishes in well under a minute with two judge
   workers. Compiling dominates, so each distinct program is compiled once per
   build.
-- A project's tests, inputs and answers together are capped at 64 MB, the
+- A project's tests, inputs and answers together are capped at 128 MB, the
   most the judge accepts in one submission. A build that crosses it stops and
   says so.
 - If labs is down, the rest of the site works. `/labs` says the service is

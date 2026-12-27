@@ -25,7 +25,7 @@ const COMPILE_MESSAGE: usize = 8 * 1024;
 /// How much of a test's stdout and stderr goes back with its verdict.
 const EXCERPT: usize = 1024;
 /// What an execution keeps of everything its runs print, together.
-const EXECUTION_OUTPUT: u64 = 64 << 20;
+const EXECUTION_OUTPUT: u64 = 128 << 20;
 /// How long, by the clock, a program's runs may spend going past their limits
 /// before the rest are left out: one that never ends would otherwise hold its
 /// worker for every one of its inputs.

@@ -29,8 +29,8 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   128 MB of a solution's, are kept apart for `/outputs`, so that polling stays
   small. The oldest go once those of all solutions pass 128 MB a worker. `message` explains an RE, ending with the first
   1 KB of stderr.
-- The body limit is 80 MB, which leaves room for JSON escaping on top of L1's
-  64 MB.
+- The body limit is 200 MB, which leaves room for JSON escaping on top of L1's
+  128 MB.
 
 ## Modules
 - `config.rs`: `Config::from_env()`. It reads:
@@ -55,7 +55,7 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
 - `validate.rs`: `fn validate(&Submit) -> Result<(), String>`, which checks
   L1. The source must be at most 65536 bytes. The time limit is 100–10000 ms,
   the memory limit 16–1024 MB, there are 1–100 tests, and each test's input
-  plus answer sum to at most 64 MiB. Test ids are unique.
+  plus answer sum to at most 128 MiB. Test ids are unique.
 - `checker.rs`: `fn check(kind, output: &[u8], answer: &[u8]) -> bool`.
   - `exact`: both sides have `\r\n` replaced by `\n`, then trailing
     whitespace at the end of the file removed. After that the bytes must be

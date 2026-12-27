@@ -176,14 +176,14 @@ edit marks its tests stale before it is saved; once it is, Labs' answer stands.
 `start(project, tests?)` inserts or resets `runs`, then spawns:
 1. **generate**: script tests grouped by `(lang, code)`, one `execute` per
    group with every test's seed; written tests take their input as typed.
-   Each run gets 10 s, of processor time and by the clock, 512 MB, and 16 MB of
+   Each run gets 10 s, of processor time and by the clock, 512 MB, and 30 MB of
    output. A compile error marks the group's tests "the test script does not
    compile" with the message. The starter script runs like any other. A run that does not exit 0 marks its test with
    how it ended.
 2. **validate**: `validate()` in process; then, if `validator.on`, one
    `execute` of the wrapped validator over the valid tests.
 3. **answer**: one `execute` of the solution, under the project's limits
-   and with 16 MB of output.
+   and with 30 MB of output.
    Tests answered by the solution take its stdout; others take `expected`.
    Skipped with "no reference solution yet" while the solution is the
    starter.
@@ -195,8 +195,8 @@ is refused, as the database's text cannot hold one.
 
 The rows of the tests being built are deleted as it starts, so one that breaks
 off leaves no old pass to publish, and written once, together, as it ends,
-however far it got. Each step bumps `done`. More than 64 MB of inputs and answers
-stops the build with "the tests come to more than 64 MB", before the next
+however far it got. Each step bumps `done`. More than 128 MB of inputs and answers
+stops the build with "the tests come to more than 128 MB", before the next
 script is run.
 
 `judgedBy` is the judge's checker: builtin `wcmp` → `tokens`, `ncmp` →
@@ -219,7 +219,7 @@ Transport failure is "the judge is not running; try again shortly".
   stdout, stderr}] }`.
 - `validate.rs`: `float` needs `0 < eps < 1`; `custom` needs a language and a
   source of at most 256 KB. `validate_execute`: source at most 256 KB, 1 to
-  100 runs, inputs at most 64 MB.
+  100 runs, inputs at most 128 MB.
 - `checker.rs`: `ints` compares tokens as `i64` (a token that is not one is
   WA); `yesno` compares one token each, case-insensitively, and both must be
   yes or no; `float` accepts `|a − b| ≤ eps·max(1, |b|)`, and otherwise
@@ -233,7 +233,7 @@ Transport failure is "the judge is not running; try again shortly".
   RE "the checker failed: …".
   An execution compiles once and runs each input with its limits, keeping
   stdout whole. A run that prints more than `outputBytes`, or than what is left
-  of the execution's 64 MB, is `ole`. Once the runs that went past a limit have
+  of the execution's 128 MB, is `ole`. Once the runs that went past a limit have
   taken a minute between them, the rest are `skipped`.
 - `api.rs`: `POST /executions`, `GET /executions/{id}`. A done execution is
   removed when read; until then only its status is sent. `Store` becomes generic over what it keeps.

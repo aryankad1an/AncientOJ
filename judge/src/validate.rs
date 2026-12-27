@@ -7,7 +7,7 @@ use crate::model::{CheckerKind, Execute, Submit};
 pub const MAX_SOURCE: usize = 64 * 1024;
 /// A setter's program comes wrapped in the harness that reads its input for it.
 pub const MAX_PROGRAM: usize = 256 * 1024;
-pub const MAX_TEST_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_TEST_BYTES: usize = 128 * 1024 * 1024;
 pub const MAX_TESTS: usize = 100;
 /// The most of one test's output that is kept to be read whole, and of all of a
 /// submission's together.
@@ -27,7 +27,7 @@ pub fn validate(s: &Submit) -> Result<(), String> {
     }
     let bytes: usize = s.tests.iter().map(|t| t.input.len() + t.answer.len()).sum();
     if bytes > MAX_TEST_BYTES {
-        return Err("tests: inputs and answers come to more than 64 MB".into());
+        return Err("tests: inputs and answers come to more than 128 MB".into());
     }
     unique(s.test_ids(), "tests")?;
     let c = &s.checker;
@@ -54,13 +54,13 @@ pub fn validate_execute(e: &Execute) -> Result<(), String> {
         return Err("wallMs: between 100 and 30000".into());
     }
     if !e.output_bytes.is_none_or(|b| (1..=MAX_TEST_BYTES as u64).contains(&b)) {
-        return Err("outputBytes: at most 64 MB".into());
+        return Err("outputBytes: at most 128 MB".into());
     }
     if e.runs.is_empty() || e.runs.len() > MAX_TESTS {
         return Err("runs: between 1 and 100".into());
     }
     if e.runs.iter().map(|r| r.input.len()).sum::<usize>() > MAX_TEST_BYTES {
-        return Err("runs: inputs come to more than 64 MB".into());
+        return Err("runs: inputs come to more than 128 MB".into());
     }
     unique(e.runs.iter().map(|r| r.id.clone()).collect(), "runs")
 }
@@ -153,11 +153,11 @@ mod tests {
     }
 
     #[test]
-    fn refuses_tests_over_64_mb_in_all() {
+    fn refuses_tests_over_128_mb_in_all() {
         let mut s = submit();
         let half = "1".repeat(MAX_TEST_BYTES / 2);
         s.tests = vec![test(None, &half), test(None, &half)];
-        assert!(validate(&s).unwrap_err().contains("64 MB"));
+        assert!(validate(&s).unwrap_err().contains("128 MB"));
     }
 
     #[test]
@@ -191,11 +191,11 @@ mod tests {
             time_ms: 10_000,
             memory_mb: 1024,
             wall_ms: None,
-            output_bytes: Some(64 << 20),
+            output_bytes: Some(128 << 20),
             runs: vec![run("a"), run("b")],
         };
         assert_eq!(validate_execute(&e), Ok(()));
-        e.output_bytes = Some((64 << 20) + 1);
+        e.output_bytes = Some((128 << 20) + 1);
         assert!(validate_execute(&e).unwrap_err().contains("outputBytes"));
         e.output_bytes = None;
         e.wall_ms = Some(30_001);

@@ -19,10 +19,10 @@ use crate::store::{self, BuildRow, Db};
 use crate::vocab::is_starter;
 
 /// The most a project's tests may come to, inputs and answers together.
-pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-pub const TOO_MUCH: &str = "the tests come to more than 64 MB";
+pub const MAX_BYTES: usize = 128 * 1024 * 1024;
+pub const TOO_MUCH: &str = "the tests come to more than 128 MB";
 /// The most one test's file may be, whether a script prints it or the solution.
-const FILE_MB: usize = 16;
+const FILE_MB: usize = 30;
 /// What a test script may use; its ten seconds are by the clock too, so one that
 /// only waits is stopped as soon.
 const SCRIPT: Room = Room { time_ms: 10_000, wall_ms: Some(10_000), memory_mb: 512, output_mb: FILE_MB };
@@ -196,7 +196,7 @@ fn unprinted(o: &RunOutput, kept: usize, room: &Room) -> Option<String> {
         return o.stdout.contains('\0').then(|| "printed a zero byte (\\0), which a test cannot hold".into());
     }
     if o.outcome == "ole" && kept + (room.output_mb << 20) > MAX_BYTES {
-        return Some("printed more than there is room for: the tests may come to 64 MB".into());
+        return Some("printed more than there is room for: the tests may come to 128 MB".into());
     }
     Some(o.ending(room))
 }
@@ -385,9 +385,9 @@ mod tests {
         assert_eq!(unprinted(&ran("ok", "1 2\n"), 4, &SCRIPT), None);
         assert!(unprinted(&ran("ok", "1\0"), 2, &SCRIPT).unwrap().contains("zero byte"));
         let over = ran("ole", "");
-        assert_eq!(unprinted(&over, 0, &SCRIPT).unwrap(), "printed more than 16 MB");
+        assert_eq!(unprinted(&over, 0, &SCRIPT).unwrap(), "printed more than 30 MB");
         // the tests before it left less room than one file may take
-        assert!(unprinted(&over, 49 << 20, &SCRIPT).unwrap().contains("64 MB"));
+        assert!(unprinted(&over, 99 << 20, &SCRIPT).unwrap().contains("128 MB"));
     }
 
     #[test]

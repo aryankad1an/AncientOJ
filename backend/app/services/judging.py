@@ -1,9 +1,12 @@
 """Runs and submissions, judged by the judge (docs/judge) and told in the site's shapes."""
 
+import contextlib
+import json
 import logging
 import math
 import threading
 import time
+from collections.abc import Iterator
 from datetime import datetime, timezone
 
 import httpx
@@ -28,6 +31,10 @@ SUBMITTED_OUTPUT = 16 << 20
 RUN_OUTPUT = 1 << 20
 # how much of an error a report keeps
 MESSAGE = 1024
+# a problem's tests may come to 128 MB, and the judge holds a body twice over while it reads one:
+# those past this size are sent one at a time, so several at once do not run the server out of memory
+LARGE = 8 << 20
+_sending_large = threading.Lock()
 
 
 class JudgeRefused(Refusal):
@@ -42,12 +49,30 @@ class NoVerdict(Unavailable):
     """The judge took the job and no verdict came of it."""
 
 
+def _encoded(body: dict) -> Iterator[bytes]:
+    """`body` as JSON, a test at a time, so that it is never in memory whole."""
+    def dump(value) -> bytes:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+    rest = {k: v for k, v in body.items() if k != "tests"}
+    yield dump(rest)[:-1] + b',"tests":['
+    for i, test in enumerate(body["tests"]):
+        yield (b"," if i else b"") + dump(test)
+    yield b"]}"
+
+
+def _send(c: httpx.Client, body: dict) -> httpx.Response:
+    large = sum(len(t["input"]) + len(t["answer"]) for t in body["tests"]) > LARGE
+    with _sending_large if large else contextlib.nullcontext():
+        return c.post("/submissions", content=_encoded(body), headers={"content-type": "application/json"})
+
+
 def judge(body: dict) -> dict:
     """Queues `body` on the judge and waits until it is judged."""
     taken = False
     try:
         with httpx.Client(base_url=settings.judge_url, timeout=10) as c:
-            r = c.post("/submissions", json=body)
+            r = _send(c, body)
             if r.status_code != 202:
                 data = r.json() if r.is_error else None
                 detail = data.get("detail") if isinstance(data, dict) else None

@@ -270,12 +270,12 @@ mod tests {
     fn a_run_that_was_not_clean_says_how_it_ended() {
         assert!(run("ok", Some(0), "").clean());
         assert!(!run("ok", Some(1), "").clean());
-        let room = Room { time_ms: 10_000, wall_ms: None, memory_mb: 512, output_mb: 16 };
+        let room = Room { time_ms: 10_000, wall_ms: None, memory_mb: 512, output_mb: 30 };
         let said = |r: RunOutput| r.ending(&room);
         assert_eq!(said(run("tle", None, "")), "ran past its time limit of 10 s");
         assert_eq!(run("tle", None, "").ending(&Room { time_ms: 1500, ..room }), "ran past its time limit of 1500 ms");
         assert_eq!(said(run("mle", None, "")), "went over its memory limit of 512 MB");
-        assert_eq!(said(run("ole", None, "")), "printed more than 16 MB");
+        assert_eq!(said(run("ole", None, "")), "printed more than 30 MB");
         assert_eq!(said(run("ok", Some(3), " boom \n")), "exited with code 3: boom");
         assert_eq!(said(run("re", None, "")), "crashed with SIGSEGV");
         // the line that says why comes first, whichever end the language puts it at

@@ -14,8 +14,9 @@ use crate::model::{Execute, Execution, Solution, Submit};
 use crate::store::{Job, Outputs, Queue, Store, Work, new_id};
 use crate::validate::{validate, validate_execute};
 
-/// L1's 64 MB of tests, with room for the escaping JSON adds.
-const BODY_LIMIT: usize = 80 * 1024 * 1024;
+/// L1's 128 MB of tests, with room for the escaping JSON adds: a file of one-digit
+/// lines is half newlines, and each is sent as two characters.
+const BODY_LIMIT: usize = 200 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct App {

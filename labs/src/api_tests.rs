@@ -220,12 +220,12 @@ async fn scripts_stop_being_run_once_the_tests_have_no_more_room() {
     let judge = FakeJudge::default();
     let Some(app) = service_with(&judge.start().await).await else { return };
     let ann = Ask::new(&app, ANN);
-    // three runs of the first come to 48 MB, and the second goes past the 64
+    // four runs of the first come to 120 MB, and the second goes past the 128
     let script = |id: usize, bytes: usize| json!({"id": format!("t{id}"), "origin": "script", "lang": "python3", "code": format!("{bytes} of 7")});
-    let tests = json!([script(1, 16 << 20), script(2, 16 << 20), script(3, 16 << 20), script(4, (16 << 20) + 1), script(5, 1)]);
+    let tests = json!([script(1, 30 << 20), script(2, 30 << 20), script(3, 30 << 20), script(4, 30 << 20), script(5, (30 << 20) + 1), script(6, 1)]);
     let id = finished(&ann, "too much", tests).await;
     let got = build(&ann, &id).await;
-    assert_eq!((got["state"].as_str(), got["message"].as_str()), (Some("failed"), Some("the tests come to more than 64 MB")));
+    assert_eq!((got["state"].as_str(), got["message"].as_str()), (Some("failed"), Some("the tests come to more than 128 MB")));
     assert_eq!(judge.asked.lock().unwrap().len(), 2);
 }
 

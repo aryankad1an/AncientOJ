@@ -62,7 +62,7 @@ by test, whether it is right, within that problem's time and memory.
 ### Limits on what is sent
 - L1. A source file is at most 64 KB. A time limit is 0.1 to 10 seconds. A
   memory limit is 16 to 1024 MB. There are 1 to 100 tests, and their inputs
-  and answers together are at most 64 MB. Anything outside these is refused
+  and answers together are at most 128 MB. Anything outside these is refused
   with a reason.
 
 ## Slices
