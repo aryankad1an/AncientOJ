@@ -1380,7 +1380,14 @@ button {
   letter-spacing: -0.015em;
 }
 
-.rt__list { margin: 0 0 14px; padding-left: 4px; }
+/*
+ * A list hangs its markers in a 26px gutter, right against the words: a dot
+ * level with the small letters, a numeral as the text itself is set, on its
+ * line and ending where the others end, so 9. stands over 10. One too long for
+ * the gutter goes out past the margin, never into the words. The editor's lines
+ * (.lv) are drawn by the same rules.
+ */
+.rt__list { margin: 0 0 14px; padding: 0; }
 
 .rt__list li {
   position: relative;
@@ -1389,44 +1396,40 @@ button {
   line-height: 1.55;
 }
 
-.rt__list li::before {
+.rt__list:not([data-n]) > li::before,
+.lv[data-k="li"]:not([data-on])::before,
+.mde__doc:not(.ref__src) .lv[data-k="li"]::before {
   content: "";
   position: absolute;
-  left: 3px;
-  top: calc(0.775em - 2.5px);
+  left: 9px;
+  top: calc(0.775em - 1.5px);
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
 }
 
+.rt__list[data-n] > li::before,
+.lv[data-k="ol"]:not([data-on])::before {
+  position: absolute;
+  top: 0;
+  right: calc(100% - 26px - var(--in, 0px));
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  word-spacing: 2px;
+  white-space: pre;
+}
+.lv[data-k="ol"]:not([data-on])::before { content: attr(data-mk) " "; }
+
 /* a list inside an item: as close under it as the next item would be */
-.rt__list[data-in] { padding-left: 30px; }
-.rt__list .rt__list { margin: 7px 0 0; padding-left: 0; }
+.rt__list[data-in] { padding-left: 26px; }
+.rt__list .rt__list { margin: 7px 0 0; }
 .rt__list .rt__list > li:last-child { margin-bottom: 0; }
 
-/*
- * A numbered list hangs its numeral in the margin rather than indenting the
- * text. The counter is the list's own, so one after a paragraph starts at one.
- */
+/* the count is the list's own, so one after a paragraph starts at one */
 .rt__list[data-n] { counter-reset: rt-n; }
-
 .rt__list[data-n] > li { counter-increment: rt-n; }
-
-.rt__list[data-n] > li::before {
-  content: counter(rt-n) ".";
-  top: 0;
-  left: 2px;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: none;
-  color: var(--accent);
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.72;
-}
+.rt__list[data-n] > li::before { content: counter(rt-n) ". "; }
 
 /* A table scrolls inside its own frame rather than widening the page. */
 .rt__tw { margin: 0 0 16px; overflow-x: auto; border: 1px solid var(--line); }
@@ -3995,7 +3998,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* a heading's line is its own height, not a paragraph line's, or it sits in extra air */
 .lv:is([data-k="h2"], [data-k="h3"], [data-k="h4"]) { min-height: 1.3em; }
 
-/* an item hangs its marker in a 26px gutter, drawn off the caret's line and typed on it */
+/* an item hangs its marker in the gutter as the page's does (.rt__list) */
 .lv:is([data-k="li"], [data-k="ol"]) {
   position: relative;
   padding-left: 26px;
@@ -4004,47 +4007,24 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .lv:is([data-k="li"], [data-k="ol"]) + .lv:is([data-k="li"], [data-k="ol"]) { margin-top: 7px; }
 
-/*
- * On the caret's line the marker is typed text, in the mono of the numerals so
- * its `--n` characters have a known width, and its `--s` spaces are stretched
- * over the rest of the gutter, so its end is where the words start.
- */
+/* on the caret's line the marker is typed text, standing just where it is drawn off it */
 .lv[data-on]:is([data-k="li"], [data-k="ol"]) { text-indent: -26px; }
 .lv[data-on] > .lv-n {
-  word-spacing: calc((26px - var(--n) * 1ch) / var(--s));
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  display: inline-flex;
+  justify-content: flex-end;
+  width: 26px;
+  text-indent: 0;
+  font-variant-numeric: tabular-nums;
+  word-spacing: 2px;
+  white-space: pre;
 }
+/* and is the page's dot or numeral still; the help's boxes (.ref__src) are there to show the marks */
+.mde__doc:not(.ref__src) .lv[data-k="li"] > .lv-n { color: transparent; }
+.mde__doc:not(.ref__src) .lv[data-k="ol"] > .lv-n { color: var(--accent); }
 
 /* an item inside another is a gutter further in for each level */
 .lv[style*="--d"] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
-.lv[style*="--d"]::before { margin-left: var(--in); }
-
-/* a bullet is a dot on the caret's line too, over its typed mark; a box that shows the source keeps the mark */
-.lv[data-k="li"]:not([data-on])::before,
-.mde__doc .lv[data-k="li"]::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: calc(0.775em - 2.5px);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.mde__doc .lv[data-k="li"] > .lv-n { color: transparent; }
-
-.lv[data-k="ol"]:not([data-on])::before {
-  content: attr(data-mk);
-  position: absolute;
-  left: 2px;
-  top: 0;
-  color: var(--accent);
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.72;
-}
+.lv[data-k="li"][style*="--d"]::before { margin-left: var(--in); }
 
 .lv[data-k="quote"] {
   padding: 2px 0 2px 18px;

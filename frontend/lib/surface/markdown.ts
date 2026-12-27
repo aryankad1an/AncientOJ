@@ -397,11 +397,7 @@ function draw(line: string, kind: LineKind, depth: number, shown: boolean, over:
     if (mk) {
       el.dataset.mk = mk.trim();
       const sign = mark(mk.slice(pad), shown);
-      if (shown && (kind === "li" || kind === "ol")) {
-        sign.classList.add("lv-n");
-        sign.style.setProperty("--n", String(mk.length - pad));
-        sign.style.setProperty("--s", String(mk.length - mk.trimEnd().length));
-      }
+      if (shown && (kind === "li" || kind === "ol")) sign.classList.add("lv-n");
       el.append(sign);
     }
     inline(el, line.slice(mk.length), shown);
