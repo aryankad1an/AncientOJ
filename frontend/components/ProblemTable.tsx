@@ -13,7 +13,6 @@ import {
   SelectField,
   SortHeader,
   Spot,
-  spot,
   type Dir,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
@@ -101,13 +100,12 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
         active={[org, author, every].filter(Boolean).length}
       >
         <Field label="Show">
-          <Spot name={!every && "show-all"}>
-            <Segmented
-              options={SHOWS}
-              value={every ? "all" : "approved"}
-              onChange={(v) => set({ show: v === "all" ? "all" : null })}
-            />
-          </Spot>
+          <Segmented
+            options={SHOWS}
+            spots={{ all: "show-all" }}
+            value={every ? "all" : "approved"}
+            onChange={(v) => set({ show: v === "all" ? "all" : null })}
+          />
         </Field>
         <Field label="Org">
           <SelectField
@@ -153,11 +151,12 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
       </FilterBar>
 
       <div className="ptab">
-        <div className="ptab__head" {...spot("columns")}>
+        <div className="ptab__head">
           {COLUMNS.map((c) => (
             <SortHeader
               key={c.id}
               id={c.id}
+              at={c.id === "solved" && "columns"}
               label={c.label ?? c.head}
               active={col}
               dir={dir}

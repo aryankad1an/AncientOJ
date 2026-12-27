@@ -81,7 +81,7 @@ export function Segmented<T extends string>({
   href,
   label = (o) => o,
   disabled,
-  at,
+  spots,
 }: {
   options: readonly T[];
   value: T;
@@ -91,8 +91,8 @@ export function Segmented<T extends string>({
   label?: (v: T) => ReactNode;
   /** why the choice cannot be changed; the one that stands is still marked */
   disabled?: Why;
-  /** the place a tip knows it by */
-  at?: string;
+  /** choices that a tip is about, each by its place's name; the one that stands needs no pointing at */
+  spots?: Partial<Record<T, string | false>>;
 }) {
   // a link's page takes a moment to come; the fill moves to it at once, as a button's does
   const [picked, setPicked] = useState<T | null>(null);
@@ -104,13 +104,14 @@ export function Segmented<T extends string>({
   const on = picked ?? value;
 
   return (
-    <div className="seg" {...spot(at)}>
+    <div className="seg">
       {options.map((o) =>
         href ? (
           <Link
             key={o}
             href={href(o)}
             data-on={on === o}
+            {...spot(value !== o && spots?.[o])}
             aria-current={value === o ? "page" : undefined}
             onClick={(e) => {
               if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) setPicked(o);
@@ -120,7 +121,7 @@ export function Segmented<T extends string>({
           </Link>
         ) : (
           <button key={o} type="button" data-on={value === o} aria-pressed={value === o} onClick={() => onChange?.(o)}
-            disabled={Boolean(disabled)} {...tip(disabled)}>
+            disabled={Boolean(disabled)} {...tip(disabled)} {...spot(value !== o && spots?.[o])}>
             {label(o)}
           </button>
         ),

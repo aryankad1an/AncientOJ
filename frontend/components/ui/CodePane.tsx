@@ -12,7 +12,7 @@ import { tip } from "./Tip";
  * nor a selection takes them along. A test's file goes in a `DataPane`, which
  * cuts a long one short.
  */
-export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, error = false }: {
+export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, error = false, at }: {
   label: string;
   text: string;
   /** what the copy button takes, where that is not what is shown; `null` for no button */
@@ -27,9 +27,11 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   inPage?: boolean;
   /** what went wrong, standing where the text would have been */
   error?: boolean;
+  /** the place a tip knows its copy button by */
+  at?: string;
 }) {
   const { done, copy: onCopy } = useCopy(copy ?? "");
-  const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}`, ...spot("download") };
+  const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}`, ...spot(!!cut && "download") };
 
   return (
     <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined} data-error={error || undefined}>
@@ -41,6 +43,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
             className="cpane__copy"
             data-done={done || undefined}
             onClick={onCopy}
+            {...spot(at)}
           >
             {/* the word is its own element so the confirmation can step up into place */}
             <span>{done ? "copied" : "copy"}</span>

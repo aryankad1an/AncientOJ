@@ -4905,7 +4905,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .rail__progress .txtbtn { text-align: left; color: var(--ink); }
 .rail__progress .txtbtn:hover { color: var(--accent); }
 @media (max-width: 899px) {
-  .rail__progress > span { display: none; }
+  .rail__progress > span:not(.spot) { display: none; }
 }
 .rail__mark { color: var(--ink-50); margin-left: auto; font-size: 14px; line-height: 1; }
 .rail__mark[data-ready] { color: var(--accepted); }

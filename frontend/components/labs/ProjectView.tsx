@@ -129,19 +129,18 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            <Spot name={view === "build" && "lab-preview"}>
-              <Segmented
-                options={VIEWS}
-                value={view}
-                label={(v) => (v === "build" ? (viewing ? "project" : "edit") : "preview")}
-                onChange={(v) => {
-                  if (view === v) return;
-                  setPiece(undefined);
-                  setTarget(null);
-                  set({ view: v === "build" ? null : v });
-                }}
-              />
-            </Spot>
+            <Segmented
+              options={VIEWS}
+              spots={{ preview: "lab-preview" }}
+              value={view}
+              label={(v) => (v === "build" ? (viewing ? "project" : "edit") : "preview")}
+              onChange={(v) => {
+                if (view === v) return;
+                setPiece(undefined);
+                setTarget(null);
+                set({ view: v === "build" ? null : v });
+              }}
+            />
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && !(checking && view === "build") && (
               <Spot name="publish">

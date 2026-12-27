@@ -131,7 +131,7 @@ export function TestRow({
   );
 
   const seed = (
-    <div className="tst__seed" {...spot("seed")} {...tip("rnd gives the same values on every run, until its seed changes")}>
+    <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
       <label>
         <span className="mono dim">Seed</span>
         <TextField
@@ -142,7 +142,9 @@ export function TestRow({
           placeholder="auto"
         />
       </label>
-      <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
+      <Spot name="seed">
+        <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
+      </Spot>
     </div>
   );
 

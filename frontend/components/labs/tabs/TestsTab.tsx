@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AddRow, BarButton, SectionBar, Segmented, Spot, TextButton, TextLink, spot, useReadOnly } from "../../ui";
+import { AddRow, BarButton, SectionBar, Segmented, TextButton, TextLink, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
@@ -138,14 +138,13 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
       <div className="tst">
         {!!tests.length && (
           <div className="tst__tools">
-            <Spot name="test-filter">
-              <Segmented
-                options={FILTERS}
-                value={filter}
-                onChange={show}
-                label={(v) => `${v} · ${groups[v].length}`}
-              />
-            </Spot>
+            <Segmented
+              options={FILTERS}
+              spots={{ failed: "test-filter" }}
+              value={filter}
+              onChange={show}
+              label={(v) => `${v} · ${groups[v].length}`}
+            />
             <span className="tst__end">
               {filter !== "all" && visible.length > 0 && (
                 <TextButton
@@ -214,11 +213,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
 
         {/* the last row of the list, so it stands where a row stands; always
             shown, because an empty plan needs the way to fill it most */}
-        <div className="tst__add" {...spot("add-test")}>
+        <div className="tst__add">
           <AddRow onClick={() => add("manual")} disabled={full}>
             type a test
           </AddRow>
-          <AddRow onClick={() => add("script")} disabled={full}>
+          <AddRow at="add-script" onClick={() => add("script")} disabled={full}>
             generate one with a script
           </AddRow>
         </div>

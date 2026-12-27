@@ -13,6 +13,9 @@ import { spot } from "./Spot";
 const PLAIN: ToolDef[][] = TOOL_GROUPS;
 const WITH_PICTURE: ToolDef[][] = [...TOOL_GROUPS.slice(0, -1), [PICTURE, ...TOOL_GROUPS[TOOL_GROUPS.length - 1]]];
 
+/** the tools a tip is about, by the names of their places */
+const TOOL_SPOTS: Partial<Record<ToolDef["tool"], string>> = { bold: "tool-bold", maths: "tool-maths", picture: "tool-picture", mention: "tool-mention" };
+
 /**
  * The Markdown editor's tools, then the way to the help. One tab stop: the
  * arrows, Home and End move inside it. A press never takes the caret out of
@@ -53,18 +56,18 @@ export function EditorToolbar({
 
   return (
     <div className="mde__bar">
-      <div ref={bar} className="mde__tools" {...spot("toolbar")} role="toolbar" aria-label={`${label} formatting`} onKeyDown={rove}>
+      <div ref={bar} className="mde__tools" role="toolbar" aria-label={`${label} formatting`} onKeyDown={rove}>
         {groups.map((group, g) => (
           <span className="mde__grp" key={g}>
             {group.map((t) => {
               const i = tools.indexOf(t);
               return (
-                // eslint-disable-next-line no-restricted-syntax -- its own tip, below, says why
                 <button
                   key={t.tool}
                   type="button"
                   className="mde__tool"
                   data-tool={t.tool}
+                  {...spot(TOOL_SPOTS[t.tool])}
                   tabIndex={i === cur ? 0 : -1}
                   aria-label={t.label}
                   aria-pressed={pressed === t.tool}

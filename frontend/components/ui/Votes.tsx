@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { Tally, Vote } from "@/lib/content";
 import { useGate, useMe } from "@/lib/session";
+import { spot } from "./Spot";
 import { tip } from "./Tip";
 
 /**
@@ -134,6 +135,7 @@ export function Votes({
             type="button"
             data-dir={dir === 1 ? "up" : "down"}
             data-on={on}
+            {...spot(on && "voted")}
             aria-pressed={on}
             aria-label={`${dir === 1 ? "Upvote" : "Downvote"} · ${n}`}
             disabled={own}

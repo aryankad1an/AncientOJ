@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { StepMeter, TextButton, spot, tip } from "../ui";
+import { StepMeter, Spot, TextButton, spot, tip } from "../ui";
 import { TABS } from "@/lib/labs";
 import type { Checks, SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
@@ -79,14 +79,16 @@ export function ProjectNav({
           </button>
         );
       })}
-      <div className="rail__progress mono" {...spot(tab !== CHECKS && "checks")}>
+      <div className="rail__progress mono">
         {failed ? (
           <TextButton onClick={retry}>retry checks</TextButton>
         ) : (
           <>
             <span>{caption}</span>
             {report && <StepMeter label="Sections ready to publish" total={TABS.length} value={done} />}
-            <TextButton onClick={() => onPick(CHECKS)}><span className="rail__verb">review</span> checks →</TextButton>
+            <Spot name={tab !== CHECKS && "checks"}>
+              <TextButton onClick={() => onPick(CHECKS)}><span className="rail__verb">review</span> checks →</TextButton>
+            </Spot>
           </>
         )}
       </div>

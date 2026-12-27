@@ -13,7 +13,7 @@ export const SHOWN = 256;
  * wrapped so that nothing has to be scrolled to, with a line under it that says
  * how much there is, and the whole of it is a download.
  */
-export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty, inPage }: {
+export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty, inPage, at }: {
   label: string;
   /** the file, or its start where the server cut it */
   text: string;
@@ -28,6 +28,8 @@ export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty,
   empty?: string;
   /** the wheel goes past it until it is clicked into */
   inPage?: boolean;
+  /** the place a tip knows its copy button by */
+  at?: string;
 }) {
   const { shown, held } = useMemo(() => startOf(text, limit), [text, limit]);
   const total = Math.max(bytes ?? 0, held);
@@ -50,6 +52,7 @@ export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty,
       cut={cut ? `truncated · first ${size(shown.bytes)} of ${size(total)}` : undefined}
       empty={empty}
       inPage={inPage}
+      at={at}
       numbered
     />
   );

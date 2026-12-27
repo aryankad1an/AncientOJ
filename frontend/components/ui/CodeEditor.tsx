@@ -440,7 +440,7 @@ export function CodeEditor({
           <div className="ed__rows">
             <div className="ed__gut" aria-hidden>
               <LineNumbers count={lines.length} />
-              <span data-on style={{ top: PAD.y + (caret.line - 1) * cell.h }}>{caret.line}</span>
+              <span data-on {...spot("editor-line")} style={{ top: PAD.y + (caret.line - 1) * cell.h }}>{caret.line}</span>
             </div>
 
             <div
@@ -531,7 +531,7 @@ export function CodeEditor({
 
       <div className="ed__foot mono dim">
         <span>{language.label}</span>
-        <span {...spot("editor")}>
+        <span>
           ln {caret.line} · col {caret.col}
         </span>
         {inPage && tall && <span className="ed__cue">click to scroll</span>}

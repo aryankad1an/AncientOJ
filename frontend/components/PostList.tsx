@@ -106,13 +106,12 @@ export function PostList({
           />
         </Field>
         <Field label="Sort">
-          <Spot name="blog-sort">
-            <Segmented
-              options={SORTS}
-              value={sort}
-              onChange={(v) => show({ sort: v === "newest" ? null : v })}
-            />
-          </Spot>
+          <Segmented
+            options={SORTS}
+            spots={{ top: "blog-sort" }}
+            value={sort}
+            onChange={(v) => show({ sort: v === "newest" ? null : v })}
+          />
         </Field>
       </FilterBar>
 

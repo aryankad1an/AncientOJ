@@ -62,13 +62,29 @@ const subscribe = (fn: () => void) => {
 /** Whether the reader wants tips; they do until they say otherwise. */
 export const useTipsOn = () => useSyncExternalStore(subscribe, () => !tipsKept().off, () => true);
 
+/** wider than this, a place may be a row with its words at one end */
+const WIDE = 150;
+/** more room than this beside the words is more than a button's own padding */
+const SLACK = 60;
+
+/** What of `el` to point at: all of it, or only what it says where that is the small part of a wide row. */
+function boxOf(el: Element): DOMRect {
+  const box = el.getBoundingClientRect();
+  if (box.width <= WIDE) return box;
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  const said = words.getBoundingClientRect();
+  return said.width && box.width - said.width > SLACK ? said : box;
+}
+
 /** Where a place is on screen now, or null while it is out of sight or something lies over it.
  * What is marked `data-untold` is only being looked at, so nothing is said about using it. */
 export function placeOf(at: string): { el: Element; box: DOMRect } | null {
   for (const mark of document.querySelectorAll(`[data-spot="${at}"]:not([data-untold] *)`)) {
     const el = mark.classList.contains("spot") ? mark.firstElementChild : mark;
-    const box = el?.getBoundingClientRect();
-    if (!el || !box || !box.width || !box.height) continue;
+    if (!el) continue;
+    const box = boxOf(el);
+    if (!box.width || !box.height) continue;
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
     if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) continue;

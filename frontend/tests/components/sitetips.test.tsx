@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SiteTips } from "@/components/ui/SiteTips";
+import { Segmented } from "@/components/ui/BarButton";
 import { Spot } from "@/components/ui/Spot";
 import { CALM_MS, EVERY_MS, READ_MS, TIPS, WRITING_MS } from "@/lib/tips";
 
@@ -42,7 +43,7 @@ it("has a place on the site for every tip, and a tip for every place marked", ()
     readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx")).map((f) => join(dir, f)));
   const marked = new Set<string>();
   for (const f of files)
-    for (const [mark] of readFileSync(f, "utf8").matchAll(/\bspot\([^\n]*?\) ?\}|\bspot\(!on[^\n]*|<Spot name=[^\n]*?>|\bat="[^"]*"/g))
+    for (const [mark] of readFileSync(f, "utf8").matchAll(/\bspot\([^\n]*?\) ?\}|\bspot\(!on[^\n]*|<Spot name=[^\n]*?>|\bat=(?:"[^"]*"|\{[^\n]*?\})|\bspots=\{\{[^\n]*?\}\}|(?<=TOOL_SPOTS[^\n]*> = )[^\n]*/g))
       for (const [, name] of mark.matchAll(/(?<!=== )"([a-z][a-z-]+)"/g)) marked.add(name);
   expect([...marked].sort()).toEqual([...new Set(TIPS.map((t) => t.at))].sort());
   expect(new Set(TIPS.map((t) => t.id)).size).toBe(TIPS.length);
@@ -131,4 +132,22 @@ it("tells a touch screen nothing about keys", () => {
   wait(CALM_MS * 2);
   expect(TIPS.filter((t) => t.at === key.at && !t.keys)).toEqual([]);
   expect(shown()).toBeNull();
+});
+
+it("points at one choice of a switch, and not at the one already made", () => {
+  const sorts = (value: string) => <Segmented options={["newest", "top"]} value={value} spots={{ top: first.at }} />;
+  const { rerender } = render(sorts("newest"));
+  expect(screen.getByText("top")).toHaveAttribute("data-spot", first.at);
+  rerender(sorts("top"));
+  expect(document.querySelector("[data-spot]")).toBeNull();
+});
+
+it("rings the words of a wide row, not the row", () => {
+  vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(new DOMRect(100, 100, 600, 40));
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+  Range.prototype.getBoundingClientRect = () => new DOMRect(120, 110, 90, 16);
+  page();
+  wait(CALM_MS + 1000);
+  const ring = document.querySelector(".stip__ring")!;
+  expect([ring.getAttribute("x"), ring.getAttribute("width")]).toEqual(["116", "98"]);
 });

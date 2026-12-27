@@ -413,11 +413,11 @@ export function History({ list, footer, profile }: {
           const open = expanded === s.id;
           return (
             <section key={s.id} className="attempt">
-              <button type="button" className="row--submission" aria-expanded={open} {...spot(!!profile && !open && "submission")}
+              <button type="button" className="row--submission" aria-expanded={open}
                 aria-label={`${s.title}, ${verdictLabel(s.verdict)}, ${languageById(s.language).label}, ${new Date(s.at).toLocaleString()}`}
                 onClick={() => expand(open ? null : s.id)}>
                 <VerdictMark code={s.verdict} full />
-                {profile && <strong className="attempt-title">{s.title}</strong>}
+                {profile && <strong className="attempt-title" {...spot(!open && "submission")}>{s.title}</strong>}
                 <span className="attempt-lang">{languageById(s.language).label}</span>
                 <When iso={s.at} precise />
                 <Chevron />

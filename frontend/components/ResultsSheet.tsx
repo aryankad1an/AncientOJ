@@ -36,12 +36,12 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, judge, s
   };
   return (
     <div className="results-dock">
-      <button type="button" className="wb__status" aria-expanded={false} hidden={open} {...spot("results")}
+      <button type="button" className="wb__status" aria-expanded={false} hidden={open}
         onClick={() => {
           onOpen();
           requestAnimationFrame(() => body.current?.focus({ preventScroll: true }));
         }}>
-        <span className="mono">Results</span>
+        <span className="mono" {...spot("results")}>Results</span>
         <span className="res__meta">{submitStatus(judge)}</span>
         <span className="wb__status-end" aria-hidden>▴</span>
       </button>

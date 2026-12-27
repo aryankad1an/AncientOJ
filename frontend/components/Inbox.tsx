@@ -26,7 +26,6 @@ import {
   RichText,
   SectionBar,
   Segmented,
-  Spot,
   UserLink,
   When,
   spot,
@@ -58,14 +57,13 @@ export function InboxBar() {
   return (
     <FilterBar>
       <Field label="Show">
-        <Spot name="inbox-halves">
-          <Segmented
-            options={HALVES}
-            value={on}
-            href={(h) => HALF_HREF[h]}
-            label={(h) => (unread[h] > 0 ? `${h} · ${countText(unread[h])}` : h)}
-          />
-        </Spot>
+        <Segmented
+          options={HALVES}
+          spots={{ messages: "inbox-messages" }}
+          value={on}
+          href={(h) => HALF_HREF[h]}
+          label={(h) => (unread[h] > 0 ? `${h} · ${countText(unread[h])}` : h)}
+        />
       </Field>
     </FilterBar>
   );

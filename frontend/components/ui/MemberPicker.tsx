@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Who } from "@/lib/api";
 import { whoCouldBe } from "@/lib/mentions";
 import { BarButton } from "./BarButton";
+import { spot } from "./Spot";
 import { tip } from "./Tip";
 
 /** How long typing has to pause before anybody is asked for, as a mention waits. */
@@ -20,6 +21,7 @@ export function MemberPicker({
   leave = [],
   label,
   empty,
+  at: place,
 }: {
   value: readonly string[];
   onChange: (next: string[]) => void;
@@ -29,6 +31,8 @@ export function MemberPicker({
   label: string;
   /** what stands where the chips would when there are none */
   empty: string;
+  /** the place a tip knows the handle's box by */
+  at?: string;
 }) {
   const [typed, setTyped] = useState("");
   const [found, setFound] = useState<Who[]>([]);
@@ -113,6 +117,7 @@ export function MemberPicker({
       <div className="mpick__find">
         <input
           className="frm__in frm__in--mono"
+          {...spot(place)}
           value={typed}
           placeholder="@handle"
           aria-label={`add to ${label.toLowerCase()}`}

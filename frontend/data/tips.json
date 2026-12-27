@@ -49,26 +49,26 @@
     },
     {
       "id": "find",
-      "at": "editor",
+      "at": "editor-line",
       "text": "{mod} F finds and replaces in your code.",
       "keys": true
     },
     {
       "id": "comment-key",
-      "at": "editor",
+      "at": "editor-line",
       "text": "{mod} / comments out the lines you are on, and brings them back.",
       "keys": true
     },
     {
       "id": "move-line",
-      "at": "editor",
-      "text": "Hold Alt and press the up or down arrow to move a line of code.",
+      "at": "editor-line",
+      "text": "Hold Alt and press the up or down arrow to move the line you are on.",
       "keys": true
     },
     {
       "id": "sample-copy",
       "at": "sample",
-      "text": "Every sample has a copy button, so there is nothing to select by hand."
+      "text": "This copies the whole sample, so there is nothing to select by hand."
     },
     {
       "id": "person",
@@ -88,12 +88,12 @@
     {
       "id": "unreviewed",
       "at": "show-all",
-      "text": "New problems wait for approval. Click “all” to see those as well."
+      "text": "New problems wait for approval. Click here to see those as well."
     },
     {
       "id": "columns",
       "at": "columns",
-      "text": "Click a heading to sort by it. Click it again to turn the order round."
+      "text": "Click any heading to sort by it. Click it again to turn the order round."
     },
     {
       "id": "author-filter",
@@ -113,38 +113,38 @@
     {
       "id": "blog-top",
       "at": "blog-sort",
-      "text": "Click “top” for the entries readers voted for most."
+      "text": "Click here for the entries readers voted for most."
     },
     {
       "id": "entry-link",
       "at": "entry",
-      "text": "An open entry is in the address, so you can send somebody straight to it."
+      "text": "Open an entry and the address becomes its own, so you can send somebody straight to it."
     },
     {
       "id": "vote-back",
-      "at": "votes",
-      "text": "Clicked the wrong arrow? Click it again to take the vote back."
+      "at": "voted",
+      "text": "Voted by mistake? Click the same arrow again to take it back."
     },
     {
       "id": "mention",
-      "at": "comment-box",
-      "text": "Type @ and a name to mention somebody. It shows in their inbox."
+      "at": "tool-mention",
+      "text": "Type @ and a name to mention somebody. In an entry or a comment, it shows in their inbox."
     },
     {
       "id": "entry-preview",
       "at": "entry-preview",
-      "text": "Preview shows the entry as readers will get it."
+      "text": "This shows the entry as readers will get it."
     },
     {
       "id": "toolbar-keys",
-      "at": "toolbar",
-      "text": "Select some words, then press {mod} B for bold or {mod} K for a link.",
+      "at": "tool-bold",
+      "text": "Select some words, then press {mod} B for bold. Rest on any of these buttons to see what it writes.",
       "keys": true
     },
     {
       "id": "maths",
-      "at": "toolbar",
-      "text": "Maths goes between dollar signs: write $n^2$ and it is set as a formula."
+      "at": "tool-maths",
+      "text": "This is for maths. Whatever stands between dollar signs, like $n^2$, is set as a formula."
     },
     {
       "id": "markdown-help",
@@ -159,8 +159,8 @@
     },
     {
       "id": "inbox-halves",
-      "at": "inbox-halves",
-      "text": "Replies, comments and mentions are under alerts. What people write to you is under messages."
+      "at": "inbox-messages",
+      "text": "What people write to you is here. Replies, comments and mentions are under alerts."
     },
     {
       "id": "alert-open",
@@ -195,7 +195,7 @@
     {
       "id": "lab-preview",
       "at": "lab-preview",
-      "text": "Preview shows the problem as solvers will see it."
+      "text": "This shows the problem as solvers will see it."
     },
     {
       "id": "checks",
@@ -224,8 +224,8 @@
     },
     {
       "id": "paste-picture",
-      "at": "statement-text",
-      "text": "Drop or paste a picture straight into the text. It is kept under Files for you."
+      "at": "tool-picture",
+      "text": "Add a picture here, or drop or paste one straight into the text. It is kept under Files for you."
     },
     {
       "id": "reorder",
@@ -249,7 +249,7 @@
     },
     {
       "id": "add-script",
-      "at": "add-test",
+      "at": "add-script",
       "text": "A big test is easier made than typed. A short script can print it for you."
     },
     {
@@ -266,17 +266,17 @@
     {
       "id": "seed",
       "at": "seed",
-      "text": "The same seed always makes the same test. Click “random” for a different one."
+      "text": "The same seed always makes the same test. Click here for a different one."
     },
     {
       "id": "test-filter",
       "at": "test-filter",
-      "text": "Click “failed” to see only the tests that need you."
+      "text": "Click here to see only the tests that need you."
     },
     {
       "id": "checker",
       "at": "checker",
-      "text": "More than one right answer? Write your own checker, and accept them all."
+      "text": "More than one right answer? Write your own checker here, and accept them all."
     },
     {
       "id": "staff-project",

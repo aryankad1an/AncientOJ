@@ -1,6 +1,6 @@
 "use client";
 
-import { UserLink, FormGrid, FormRow, MemberPicker, NumberField, SectionBar, Spot, TextField } from "../../ui";
+import { UserLink, FormGrid, FormRow, MemberPicker, NumberField, SectionBar, TextField } from "../../ui";
 import { Group } from "../Group";
 import { ORIGINAL, patchProject, type Project, type Stored } from "@/lib/projects";
 
@@ -95,15 +95,14 @@ export function Overview({ project }: { project: Stored }) {
                 }
               >
                 {mayCredit ? (
-                  <Spot name="coauthors">
-                    <MemberPicker
-                      value={coauthors}
-                      leave={[owner]}
-                      onChange={(next) => set({ coauthors: next })}
-                      label="Co-authors"
-                      empty="No co-authors"
-                    />
-                  </Spot>
+                  <MemberPicker
+                    at="coauthors"
+                    value={coauthors}
+                    leave={[owner]}
+                    onChange={(next) => set({ coauthors: next })}
+                    label="Co-authors"
+                    empty="No co-authors"
+                  />
                 ) : (
                   <span className="mono frm__static">{coauthors.join(", ") || "nobody"}</span>
                 )}

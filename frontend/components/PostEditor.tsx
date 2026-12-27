@@ -189,7 +189,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       {bar}
 
       <FilterBar>
-        <Spot name="entry-preview"><ViewSwitch value={view} onChange={setView} /></Spot>
+        <ViewSwitch value={view} onChange={setView} spots={{ preview: "entry-preview" }} />
       </FilterBar>
 
       {view === "preview" ? (

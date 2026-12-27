@@ -136,7 +136,7 @@ export function PostRow({
     lead: (
       <>
         <span>{entryNo(post.code)}</span>
-        <Spot name={!own && "votes"}><Votes tally={tally} onVote={cast} own={own} stacked /></Spot>
+        <Votes tally={tally} onVote={cast} own={own} stacked />
       </>
     ),
     title: post.title,
