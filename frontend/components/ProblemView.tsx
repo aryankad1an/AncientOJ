@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
-import { BarButton, BarLink, PageBar, SplitPane, ToggleChip, VerdictMark, toast } from "./ui";
+import { BarButton, PageBar, SplitPane, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
 import type { FullProblem } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
@@ -162,7 +162,7 @@ function ProjectLink({ code }: { code: string }) {
     queryFn: () => graph("problemProject", { code }),
     enabled: operator,
   });
-  return operator && data ? <BarLink href={`/labs?project=${data}`}>project</BarLink> : null;
+  return operator && data ? <StaffLink href={`/labs?project=${data}`} title="only you, as an admin, can open the project behind this problem">project</StaffLink> : null;
 }
 
 /** An operator's word on a problem: whether the problemset vouches for it. Nobody else sees it. */

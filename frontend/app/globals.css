@@ -4500,18 +4500,64 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .bsite__say { margin-top: 14px; text-align: center; }
 .bsite__say[data-bad] { color: var(--accent); }
 
-/* ---------- LIVE HISTOGRAM ---------- */
+/* ---------- STAFF LINK ---------- */
 
-/* the frames come from `lib/histogram` */
-.hist { min-width: 0; margin: 0; }
-.hist svg { display: block; width: 100%; height: auto; }
-.hist__bar { fill: var(--ink); opacity: 0.16; }
-.hist__floor { fill: none; stroke: var(--ink-50); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-.hist__try, .hist__best { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.hist__try { fill: var(--ink); fill-opacity: 0.1; stroke: var(--ink-70); }
-.hist__best { fill: var(--accent); fill-opacity: 0.18; stroke: var(--accent); }
-.hist__say { fill: var(--ink); font-variant-numeric: tabular-nums; }
-.hist figcaption { margin-top: 12px; text-align: center; }
+.staff {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 3px;
+  padding: 0 13px 0 11px;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  border: 1px solid var(--accent);
+  /* the second frame, a hair outside the first */
+  outline: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  outline-offset: 2px;
+  white-space: nowrap;
+  transition: background var(--t-2) var(--ease), color var(--t-2) var(--ease), outline-offset var(--t-2) var(--ease-snap);
+}
+.staff > * { position: relative; z-index: 1; }
+.staff svg { transition: rotate var(--t-3) var(--ease-over); }
+.staff::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent 62%);
+  translate: -110% 0;
+  animation: staff-light 7s var(--ease-draw) infinite;
+}
+@keyframes staff-light {
+  0%, 78% { translate: -110% 0; }
+  100% { translate: 110% 0; }
+}
+@media (hover: hover) {
+  .staff:hover { color: var(--accent-ink); background: var(--accent); outline-offset: 3px; }
+  /* the key turns */
+  .staff:hover svg { rotate: -45deg; }
+}
+.staff:focus-visible { outline: 2px solid var(--ink); }
+@media (pointer: coarse) { .staff { min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .staff::before { display: none; } }
+
+/* ---------- PROBLEM REEL ---------- */
+
+/* the frames come from `lib/reel`; the lines under them keep their height, so nothing moves as one follows another */
+.reel { min-width: 0; margin: 0; }
+.reel svg { display: block; width: 100%; height: auto; overflow: visible; }
+.reel__box { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.reel__t { font-family: var(--font-mono), monospace; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.reel__says { min-height: 20px; margin-top: 14px; font-size: 13px; line-height: 20px; text-align: center; color: var(--ink); }
+.reel__marks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 22px; }
+.reel__marks > span { height: 2px; background: var(--line); }
+.reel__marks i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.reel__name { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin-top: 14px; }
+.reel__name strong { font-weight: 600; }
+.reel__asks { grid-column: 2; min-height: 2.9em; font-size: 14px; line-height: 1.45; color: var(--ink-70); }
 
 
 /* ==========================================================
