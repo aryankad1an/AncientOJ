@@ -114,6 +114,20 @@ pub struct Checker {
     pub reads: String,
 }
 
+/// A test script or a checker kept to start others from.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Template {
+    pub id: String,
+    /// `generator` or `checker`
+    pub kind: String,
+    pub name: String,
+    /// what it is for, where that was said
+    pub about: String,
+    pub lang: String,
+    pub code: String,
+}
+
 /// Everything about a project the setter types, kept as one JSON document.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -125,10 +139,11 @@ pub struct Doc {
     pub solution: Program,
     pub tests: Vec<Test>,
     pub checker: Checker,
+    pub templates: Vec<Template>,
 }
 
 /// The keys a patch may carry, besides `name`.
-pub const KEYS: [&str; 7] = [
+pub const KEYS: [&str; 8] = [
     "meta",
     "doc",
     "format",
@@ -136,6 +151,7 @@ pub const KEYS: [&str; 7] = [
     "solution",
     "tests",
     "checker",
+    "templates",
 ];
 
 pub fn new_id(len: usize) -> String {
@@ -220,6 +236,7 @@ pub fn normalize(key: &str, v: &Value) -> Option<Value> {
         "solution" => as_::<Program>(v),
         "tests" => as_::<Vec<Test>>(v),
         "checker" => as_::<Checker>(v),
+        "templates" => as_::<Vec<Template>>(v),
         _ => None,
     }
 }

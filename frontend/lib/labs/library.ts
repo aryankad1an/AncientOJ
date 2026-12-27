@@ -1,11 +1,12 @@
 /**
- * The ready-made test scripts and checkers, from `data/library.json`: the
- * editors offer them and the help shows them, from this one list.
+ * The templates of test scripts and checkers. The default ones come from
+ * `data/library.json`: the editors offer them and the help shows them, from this
+ * one list. A project keeps the setter's own beside them.
  */
 import libraryJson from "@/data/library.json";
 import { isStarter, starterOf } from "./programs";
 
-/** The programs that come ready made. */
+/** The programs there are templates of. */
 export type ReadyKind = "generator" | "checker";
 
 export type Ready = {
@@ -33,10 +34,22 @@ export const LIBRARY = libraryJson as Record<ReadyKind, Ready[]>;
 export const readyCode = (kind: ReadyKind, ready: Ready, lang: string) =>
   ready.code?.[lang] ?? starterOf(kind, lang);
 
-/** The ready-made program this code is, if nothing in it has been changed. */
+/** The default template this code is, if nothing in it has been changed. */
 export const readyOf = (kind: ReadyKind, lang: string, code: string): Ready | null =>
   LIBRARY[kind].find((r) => readyCode(kind, r, lang).trim() === code.trim()) ?? null;
 
+/** A program of the setter's own, kept with the project to start others from. */
+export type Template = {
+  id: string;
+  kind: string;
+  name: string;
+  /** what it is for, where they said */
+  about: string;
+  lang: string;
+  code: string;
+};
+
 /** Would putting another program here lose something the setter wrote? */
-export const isWritten = (kind: ReadyKind, lang: string, code: string) =>
-  !isStarter(kind, code) && !readyOf(kind, lang, code);
+export const isWritten = (kind: ReadyKind, lang: string, code: string, kept: readonly Template[] = []) =>
+  !isStarter(kind, code) && !readyOf(kind, lang, code) &&
+  !kept.some((t) => t.kind === kind && t.lang === lang && t.code.trim() === code.trim());

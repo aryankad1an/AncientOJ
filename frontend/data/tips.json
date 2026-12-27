@@ -281,9 +281,9 @@
       "text": "Show only the samples, the tests that failed or the ones not run yet. You can then run just those."
     },
     {
-      "id": "ready-made",
-      "at": "ready-made",
-      "text": "You need not start from nothing: pick a ready-made one here, such as a random tree or a checker for any order."
+      "id": "lab-templates",
+      "at": "lab-templates",
+      "text": "Start from a template here, such as a random tree. You can save up to 10 of your own in each project."
     },
     {
       "id": "checker",

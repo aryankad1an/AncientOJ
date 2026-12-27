@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AddRow, BarButton, SectionBar, SelectField, Spot, TextButton, TextLink, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
+import { shelfOf } from "../LabTemplates";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
 import { cannotRun, openTests, patchProject, solutionStopped, startBuild, testState, useBuild, type Project } from "@/lib/projects";
@@ -181,6 +182,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 full={full}
                 failed={stopped(t)}
                 hasSolution={hasSolution}
+                templates={shelfOf("generator", project)}
                 open={open.has(t.id)}
                 onToggle={() => toggle(t.id)}
                 onChange={(patch) => patchTest(t.id, patch)}

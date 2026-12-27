@@ -222,9 +222,9 @@ export function useSaveState(id: string): SaveState {
   );
 }
 
-/** What is saved after publishing is not public until it is published in its turn. */
-const behind = (p: Stored): Stored =>
-  p.published ? { ...p, published: { ...p.published, edited: true } } : p;
+/** What is saved after publishing is not public until it is published in its turn. Templates never are. */
+const behind = (p: Stored, patch?: Patch): Stored =>
+  p.published && !(patch && Object.keys(patch).every((k) => k === "templates")) ? { ...p, published: { ...p.published, edited: true } } : p;
 
 /** Sends what is pending, after whatever save is under way. */
 function send(id: string, keepalive = false): Promise<void> {
@@ -243,7 +243,7 @@ function send(id: string, keepalive = false): Promise<void> {
       checkSession(start);
       const now = open.get(id);
       if (!now) return;
-      const project = now.project && behind({ ...now.project, revision, updated });
+      const project = now.project && behind({ ...now.project, revision, updated }, patch);
       put(id, { project, save: now.pending ? "saving" : "saved" });
       if (project) toShelf(project);
     } catch (e) {

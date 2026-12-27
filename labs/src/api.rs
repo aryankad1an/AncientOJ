@@ -309,6 +309,32 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
             }
         }
     }
+    if let Some(templates) = keys.get("templates").and_then(Value::as_array) {
+        let most = vocab::defaults().max_templates;
+        if templates.len() > most {
+            return Err(unprocessable(format!("a project keeps at most {most} templates")));
+        }
+        let (mut ids, mut names) = (HashSet::new(), HashSet::new());
+        for t in templates {
+            let of = |key: &str| t[key].as_str().unwrap_or_default();
+            let (id, kind, name) = (of("id"), of("kind"), of("name").trim());
+            if id.is_empty() || id.chars().count() > 64 || !ids.insert(id) {
+                return Err(unprocessable("each template needs a unique id of 1–64 characters".into()));
+            }
+            if !["generator", "checker"].contains(&kind) || !vocab::LANGUAGES.contains(&of("lang")) {
+                return Err(unprocessable("a template is a test script or a checker, in one of the four languages".into()));
+            }
+            if name.is_empty() || name.chars().count() > 60 || of("about").chars().count() > 140 {
+                return Err(unprocessable("a template has a name of up to 60 characters, and up to 140 to say what it is for".into()));
+            }
+            if of("code").trim().is_empty() {
+                return Err(unprocessable("a template has code in it".into()));
+            }
+            if !names.insert((kind, name.to_lowercase())) {
+                return Err(unprocessable(format!("two templates are named {name}")));
+            }
+        }
+    }
     let name = match body.get("name") {
         Some(Value::String(n)) => Some(project_name(n)),
         Some(_) => return Err(unprocessable("name is not text".into())),

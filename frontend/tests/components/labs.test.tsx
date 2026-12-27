@@ -13,6 +13,7 @@ import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import { labs, type Summary } from "@/lib/projects/api";
 import { resetBuilds } from "@/lib/projects/build";
+import type { Shelf } from "@/components/labs/LabTemplates";
 import { blankProject } from "@/lib/projects/model";
 import { slide } from "../things";
 
@@ -99,6 +100,8 @@ it("opens every sample when the tests are opened, and any other test when asked"
   expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "run all" }));
 });
 
+const none: Shelf = { kind: "generator", own: [], keep: () => {} };
+
 it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const nothing = () => {};
@@ -108,7 +111,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
     const [test, setTest] = useState(newTest({ id: "a", input: "1\n", code: `${old.head}\n${old.body}\n${old.tail}` }));
     return (
       <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
-        hasSolution open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
+        hasSolution templates={none} open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
         onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} />
     );
   }
@@ -122,7 +125,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);
 });
 
-it("puts a ready-made script in at once, keeps it across languages, and asks before it replaces written code", async () => {
+it("puts a default template in at once, keeps it across languages, and asks before it replaces written code", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   localStorage.clear();
   const start = { lang: "cpp20", code: starterOf("generator", "cpp20") };
@@ -132,7 +135,7 @@ it("puts a ready-made script in at once, keeps it across languages, and asks bef
     const [at, setAt] = useState(start);
     useEffect(() => changed(at), [at]);
     return (
-      <CodeField label="Test script" kind="generator" ready="generator" slot="p1:ready" lang={at.lang} code={at.code}
+      <CodeField label="Test script" kind="generator" templates={none} slot="p1:ready" lang={at.lang} code={at.code}
         onChange={(patch) => setAt((was) => ({ ...was, ...patch }))} />
     );
   }
@@ -140,14 +143,14 @@ it("puts a ready-made script in at once, keeps it across languages, and asks bef
   const user = userEvent.setup();
   const code = (id: string, lang = "cpp20") => LIBRARY.generator.find((r) => r.id === id)!.code![lang];
   const pick = async (word: string) => {
-    await user.click(screen.getByRole("button", { name: "ready-made" }));
+    await user.click(screen.getByRole("button", { name: "templates" }));
     // found by what it is for, not only by its name
     await user.type(screen.getByRole("textbox", { name: "find a script" }), `${word}{Enter}`);
   };
 
   await pick("maze");
   expect(now().code).toBe(code("grid"));
-  // nothing written is lost by going from one ready-made script to another
+  // nothing written is lost by going from one template to another
   await pick("tree random");
   expect(now().code).toBe(code("tree"));
 
@@ -166,4 +169,59 @@ it("puts a ready-made script in at once, keeps it across languages, and asks bef
   await pick("maze");
   await slide("replace");
   expect(now().code).toBe(code("grid", "python3"));
+});
+
+it("keeps the setter's own code as a template, and asks before one takes the place of a draft in its language", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  localStorage.clear();
+  const mine = "def generate(rnd):\n    print(7)";
+  const changed = vi.fn<(at: { lang: string; code: string }) => void>();
+  const now = () => changed.mock.lastCall![0];
+  let kept: Shelf["own"] = [];
+  function Field() {
+    const [at, setAt] = useState({ lang: "python3", code: mine });
+    const [own, setOwn] = useState<Shelf["own"]>([]);
+    useEffect(() => { changed(at); kept = own; }, [at, own]);
+    return (
+      <CodeField label="Test script" kind="generator" templates={{ kind: "generator", own, keep: setOwn }} slot="p1:own" lang={at.lang}
+        code={at.code} onChange={(patch) => setAt((was) => ({ ...was, ...patch }))} />
+    );
+  }
+  render(<Field />);
+  const user = userEvent.setup();
+  const open = () => user.click(screen.getByRole("button", { name: "templates" }));
+
+  await open();
+  await user.click(screen.getByRole("button", { name: "your own" }));
+  await user.type(screen.getByRole("textbox", { name: "Save this code as" }), "Seven");
+  await user.type(screen.getByRole("textbox", { name: /What it is for/ }), "one lucky number{Enter}");
+  expect(kept).toMatchObject([{ kind: "generator", name: "Seven", about: "one lucky number", lang: "python3", code: mine }]);
+  await user.type(screen.getByRole("textbox", { name: "Save this code as" }), "seven");
+  expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
+
+  // it is kept, so a default one takes its place unasked, and it comes back over that one the same way
+  await user.click(screen.getByRole("button", { name: "default" }));
+  await user.type(screen.getByRole("textbox", { name: "find a script" }), "maze{Enter}");
+  expect(now().code).toContain("WALLS");
+  await user.click(screen.getByRole("button", { name: /Python 3/ }));
+  await user.click(screen.getByRole("option", { name: "C++20" }));
+  await open();
+  await user.click(screen.getByRole("button", { name: /^Seven/ }));
+  expect(now()).toEqual({ lang: "python3", code: mine });
+
+  const file = new File(["def generate(rnd):\n    print(8)"], "mine.py");
+  await user.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, file);
+  await waitFor(() => expect(now().code).toContain("print(8)"));
+  await user.click(screen.getByRole("button", { name: /Python 3/ }));
+  await user.click(screen.getByRole("option", { name: "C++20" }));
+  await open();
+  await user.click(screen.getByRole("button", { name: /^Seven/ }));
+  expect(screen.getByText("“Seven” takes the place of what you wrote in Python 3.")).toBeVisible();
+  await slide("replace");
+  expect(now()).toEqual({ lang: "python3", code: mine });
+
+  await open();
+  await user.click(screen.getByRole("button", { name: "Delete Seven" }));
+  await slide("delete");
+  expect(kept).toEqual([]);
 });

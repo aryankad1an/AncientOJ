@@ -17,6 +17,7 @@ pub struct Defaults {
     pub time_ms: i64,
     pub memory_mb: i64,
     pub max_tests: usize,
+    pub max_templates: usize,
 }
 
 #[derive(Clone, Debug, Deserialize)]

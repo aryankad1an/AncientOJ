@@ -58,7 +58,7 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
   const [q, setQ] = useState("");
   const asked = q.trim() !== "";
   const about = finder(q);
-  /* a question is answered by the parts it is about, and by the ready-made programs it is about */
+  /* a question is answered by the parts it is about, and by the templates it is about */
   const shown = sections.flatMap((s) => {
     const list = s.library ? askedFor(LIBRARY[s.library], about) : [];
     return (s.library ? list.length > 0 : about(`${s.title} ${s.also} ${s.body} ${s.after ?? ""}`)) ? [{ s, list }] : [];

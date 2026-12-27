@@ -24,6 +24,7 @@ import {
   type Why,
 } from "../ui";
 import { CodeField } from "./CodeField";
+import type { Shelf } from "./LabTemplates";
 import { isStarter, originLabel, randomSeed, seedOf, starterOf, testLine, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
 import { JUDGE, languageById, verdictLabel, type VerdictCode } from "@/lib/content";
@@ -49,6 +50,7 @@ export function TestRow({
   full,
   failed,
   hasSolution,
+  templates,
   open,
   onToggle,
   onChange,
@@ -75,6 +77,8 @@ export function TestRow({
   failed: string;
   /** false when no reference solution has been written yet */
   hasSolution: boolean;
+  /** the scripts one can start from */
+  templates: Shelf;
   /** the list keeps which are open: its samples, to begin with */
   open: boolean;
   onToggle: () => void;
@@ -237,7 +241,7 @@ export function TestRow({
                     label="Test script"
                     lead={seed}
                     kind="generator"
-                    ready="generator"
+                    templates={templates}
                     slot={`${slot}:${test.id}`}
                     lang={test.lang}
                     code={test.code}

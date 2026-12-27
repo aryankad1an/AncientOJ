@@ -17,9 +17,9 @@ export type HelpSection = {
   body: string;
   /** Markdown again, for what follows */
   after?: string;
-  /** a ready-made program, and what comes of it */
+  /** a default template, and what comes of it */
   example?: { kind: ReadyKind; id: string };
-  /** every ready-made program of a kind */
+  /** every default template of a kind */
   library?: ReadyKind;
   /** the calls a program of this kind is handed */
   toolkit?: "generator";

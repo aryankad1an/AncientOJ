@@ -32,10 +32,12 @@
 >   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
 > - Input validation is off for now. Its tab and the build's validate step are
 >   gone; its code is kept, marked as unused, to come back.
-> - The test script and checker editors offer ready-made programs, from
->   `data/library.json`, which the help shows too. One replaces the starting
->   code, or another ready-made one, at once; it asks before it replaces
->   anything the setter wrote.
+> - The test script and checker editors offer templates. The default ones are in
+>   `data/library.json`, which the help shows too, with their settings as
+>   constants at the top. A project keeps up to 10 of the setter's own beside
+>   them; saving one is not an edit to publish. A template replaces the starting
+>   code, or another template, at once; it asks before it replaces anything the
+>   setter wrote.
 > - A section's own button sits on that section's bar, not the project's.
 
 The screens already exist from before the backend (`components/labs/`). This

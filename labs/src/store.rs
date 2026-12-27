@@ -146,6 +146,7 @@ pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> R
 }
 
 /// Writes the keys given over the stored document, and the name when given.
+/// Templates are the setter's own tools and no part of the problem, so keeping one is no edit to it.
 /// Answers the new revision and when it was made.
 pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>,
     credits: Option<&[i64]>, max_bytes: usize,
@@ -167,12 +168,14 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
         set_coauthors(&mut tx, id, users).await?;
     }
     let row = sqlx::query(
-        "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1, updated_at = now()
+        "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1,
+         updated_at = CASE WHEN $4 THEN updated_at ELSE now() END
          WHERE id = $1 RETURNING revision, updated_at",
     )
     .bind(id)
     .bind(&doc)
     .bind(name)
+    .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "templates"))
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

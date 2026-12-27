@@ -10,7 +10,7 @@ import { spans } from "@/lib/markdown";
 const FEW = 2;
 
 /**
- * The ready-made programs of a kind, under their headings: a line each, which
+ * The default templates of a kind, under their headings: a line each, which
  * opens on the code and what comes of it. The address can name one, to open it.
  */
 export function Library({ kind, list, found, lang }: {

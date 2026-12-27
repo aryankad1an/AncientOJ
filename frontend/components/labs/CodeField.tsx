@@ -3,8 +3,8 @@
 import { useEffect, type ReactNode } from "react";
 import { CodeEditor, ConfirmButton, SelectField, Spot, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
-import { isStarter, isWritten, readyCode, readyOf, starterOf, type Frame, type ProgramKind, type ReadyKind } from "@/lib/labs";
-import { ReadyMade } from "./ReadyMade";
+import { isStarter, isWritten, readyCode, readyOf, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
+import { LabTemplates, type Shelf } from "./LabTemplates";
 import { readStored, writeStored } from "@/lib/drafts";
 
 const LANG_IDS = LANGUAGES.map((l) => l.id);
@@ -28,7 +28,7 @@ export function CodeField({
   lang,
   code,
   frame,
-  ready,
+  templates,
   onRun,
   actions,
   autoFocus = false,
@@ -45,8 +45,8 @@ export function CodeField({
   code: string;
   /** the signature the declared format asks for, when there is one */
   frame?: Frame;
-  /** offers the ready-made programs of this kind */
-  ready?: ReadyKind;
+  /** offers the templates of this kind, the default ones and the project's own */
+  templates?: Shelf;
   /** Cmd/Ctrl+Enter, where running it means something */
   onRun?: () => void;
   /** what is done with the program, at the end of the row */
@@ -74,14 +74,14 @@ export function CodeField({
 
   /* each language keeps its own draft, so switching is not a decision about
      what to keep — what was written in C++ is still there on the way back.
-     A ready-made program nobody has touched is the same one in the next */
+     A default template nobody has touched is the same one in the next */
   const switchTo = (next: string) => {
     writeStored(cacheKey(slot, lang), code);
     const kept = readStored(cacheKey(slot, next));
-    const same = ready && readyOf(ready, lang, code);
+    const same = templates && readyOf(templates.kind, lang, code);
     write({
       lang: next,
-      code: same && !isWritten(ready, next, kept ?? "") ? readyCode(ready, same, next) : (kept ?? starterOf(kind, next)),
+      code: same && !isWritten(templates.kind, next, kept ?? "", templates.own) ? readyCode(templates.kind, same, next) : (kept ?? starterOf(kind, next)),
     });
   };
 
@@ -97,9 +97,18 @@ export function CodeField({
         {lead}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
         <span className="fnc__acts">
-          {ready && (
-            <Spot name="ready-made">
-              <ReadyMade kind={ready} lang={lang} code={code} onPick={(next) => write({ code: next })} />
+          {templates && (
+            <Spot name="lab-templates">
+              <LabTemplates
+                {...templates}
+                lang={lang}
+                code={code}
+                draft={(of) => (of === lang ? code : (readStored(cacheKey(slot, of)) ?? ""))}
+                onPick={(next) => {
+                  writeStored(cacheKey(slot, lang), code);
+                  write(next);
+                }}
+              />
             </Spot>
           )}
           <TextButton disabled={locked} onClick={() => file.pick()}>upload file</TextButton>

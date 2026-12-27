@@ -48,17 +48,6 @@ export function isStarter(kind: ProgramKind, code: string): boolean {
   });
 }
 
-/** Code stored as a bare body, from before the signature was the setter's to edit. */
-export function reframe(kind: ProgramKind, lang: string, code: string): string {
-  if (code.trim() === "") return starterOf(kind, lang);
-  const lines = code.replace(/\r\n/g, "\n").split("\n");
-  // a body is indented throughout; anything starting in the first column is
-  // already a function, or a whole file someone pasted, and is left alone
-  if (lines.some((l) => l.trim() !== "" && !/^\s/.test(l))) return code;
-  const f = frameOf(kind, lang);
-  return [f.head, code, f.tail].filter((s) => s !== "").join("\n");
-}
-
 export const toolkitOf = (kind: ProgramKind, lang: string): Recipe[] =>
   TOOLKITS[kind]?.[lang] ?? [];
 

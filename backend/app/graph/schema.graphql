@@ -170,7 +170,7 @@ type Project {
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!
   meta: Meta!, doc: Prose!, files: [ProjectFile!]!
   format: [FormatField!]!, validator: Validator!, solution: Program!
-  tests: [ProjectTest!]!, checker: Checker!
+  tests: [ProjectTest!]!, checker: Checker!, templates: [ProjectTemplate!]!
 }
 type Revision { revision: Int!, updated: String! }
 type ProjectFile { id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
@@ -178,7 +178,7 @@ input FileInput { name: String!, type: String!, w: Int!, h: Int!, data: String! 
 input ProjectPatch {
   name: String, meta: MetaInput, doc: ProseInput
   format: [FormatFieldInput!], validator: ValidatorInput, solution: ProgramInput
-  tests: [ProjectTestInput!], checker: CheckerInput
+  tests: [ProjectTestInput!], checker: CheckerInput, templates: [ProjectTemplateInput!]
 }
 input DocumentInput {
   origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, notes: [JSON!]!
@@ -204,3 +204,5 @@ type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, a
 input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String }
 type Checker { mode: String!, builtin: String!, eps: String!, lang: String!, code: String!, reads: String! }
 input CheckerInput { mode: String!, builtin: String!, eps: String!, lang: String!, code: String!, reads: String }
+type ProjectTemplate { id: ID!, kind: String!, name: String!, about: String!, lang: String!, code: String! }
+input ProjectTemplateInput { id: ID!, kind: String!, name: String!, about: String!, lang: String!, code: String! }

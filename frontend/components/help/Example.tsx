@@ -3,7 +3,7 @@ import { Tries } from "./Tries";
 import { languageById } from "@/lib/content";
 import { readyCode, type Ready, type ReadyKind } from "@/lib/labs";
 
-/** A ready-made program beside what comes of it: what a script printed, or what a checker accepts and refuses. */
+/** A default template beside what comes of it: what a script printed, or what a checker accepts and refuses. */
 export function Example({ kind, ready, lang }: { kind: ReadyKind; ready: Ready; lang: string }) {
   return (
     <div className="guide__pair" data-code>

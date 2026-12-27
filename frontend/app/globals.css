@@ -265,7 +265,7 @@ button {
   .guide__pair:not([data-lone]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guide__pair[data-code] { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
 }
-/* the ready-made programs, a line each */
+/* the templates, a line each */
 .guide__lib > h3 { margin: 0; padding: 10px 0; font-weight: 400; border-bottom: 1px solid var(--line-2); }
 .guide__lib .row { grid-template-columns: 14px minmax(0, 1fr); padding-inline: 10px; }
 .guide__lib .row:not([data-open]) { row-gap: 0; }
@@ -2377,8 +2377,11 @@ button {
 }
 .templates li > button:focus-visible { outline-offset: -2px; }
 .templates li > button:hover { color: var(--accent); }
-.templates form { display: flex; gap: 8px; align-items: end; }
+.templates li .menu__desc { display: block; margin-top: 2px; }
+.templates form { display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: end; }
 .templates form > label { min-width: 0; flex: 1; }
+/* a name and what it is for, one over the other */
+.templates form > label:not(:last-of-type) { flex-basis: 100%; }
 .templates form button { min-height: var(--ctl); }
 @media (pointer: coarse) { .templates li > button { min-height: 44px; } }
 .wb .ed { --edfs: 13.5px; --edlh: 23px; }
@@ -3719,7 +3722,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .txtbtn:hover { color: var(--accent); }
-.cmt__acts .pop { display: flex; }
+/* a word that opens a panel stands on the line of the ones beside it */
+:is(.cmt__acts, .fnc__acts) .pop { display: flex; }
 .txtbtn:disabled { opacity: 0.4; cursor: default; color: var(--ink-50); }
 
 .cmt__composer { margin: 10px 0 0 31px; max-width: 74ch; }

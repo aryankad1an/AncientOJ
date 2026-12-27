@@ -196,6 +196,39 @@ async fn a_build_is_read_by_the_start_of_its_files_and_packaged_with_the_whole_o
 }
 
 #[tokio::test]
+async fn a_project_keeps_ten_templates_and_keeping_one_is_no_edit_to_publish() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let ann = Ask::new(&app, ANN);
+    let id = finished(&ann, "shelf", json!([{"id": "a", "origin": "manual", "sample": true, "input": "5\n"}])).await;
+    build(&ann, &id).await;
+    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
+    let (_, pkg) = inside.go("GET", &format!("/projects/{id}/package"), None).await;
+    assert!(pkg.get("templates").is_none(), "{pkg}");
+    let named = json!({"code": "AOJ-P901", "at": pkg["at"]});
+    inside.go("PUT", &format!("/projects/{id}/published"), Some(named)).await;
+
+    let path = format!("/projects/{id}");
+    let made = |n: usize| json!({"id": format!("t{n}"), "kind": "generator", "name": format!("T{n}"), "about": "", "lang": "python3", "code": "x"});
+    let shelf = |n: usize| json!({"templates": (0..n).map(made).collect::<Vec<_>>()});
+    assert_eq!(ann.go("PATCH", &path, Some(shelf(10))).await.0, StatusCode::OK);
+    let (status, said) = ann.go("PATCH", &path, Some(shelf(11))).await;
+    assert_eq!((status, said["detail"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("a project keeps at most 10 templates")));
+    for (key, bad) in [("id", ""), ("kind", "solution"), ("name", " "), ("lang", "perl"), ("code", "\n")] {
+        let mut one = made(0);
+        one[key] = json!(bad);
+        let (status, said) = ann.go("PATCH", &path, Some(json!({"templates": [one]}))).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{key}: {said}");
+    }
+    let mut twin = made(1);
+    twin["name"] = json!("t0");
+    assert_eq!(ann.go("PATCH", &path, Some(json!({"templates": [made(0), twin]}))).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (_, kept) = ann.go("GET", &path, None).await;
+    assert_eq!((kept["templates"].as_array().map(Vec::len), &kept["published"]["edited"]), (Some(10), &json!(false)));
+}
+
+#[tokio::test]
 async fn a_build_that_stops_short_leaves_no_earlier_pass_to_publish() {
     let judge = FakeJudge::default();
     let Some(app) = service_with(&judge.start().await).await else { return };

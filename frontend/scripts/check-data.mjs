@@ -77,7 +77,7 @@ if (!labs.files?.types?.length || !labs.files?.accept?.length)
   });
 });
 
-/** A ready-made program is offered whatever language the editor is in; the starter's code is the frame's. */
+/** A default template is offered whatever language the editor is in; the starter's code is the frame's. */
 ["generator", "checker"].forEach((kind) => {
   unique(`library/${kind}`, library[kind].map((r) => r.id));
   library[kind].forEach((r) => {

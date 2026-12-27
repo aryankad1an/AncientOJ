@@ -28,7 +28,7 @@ export const byGroup = (rows: Recipe[]): { group: string; rows: Recipe[] }[] => 
 };
 
 type LabsFile = {
-  defaults: { timeMs: number; memoryMb: number; maxTests: number };
+  defaults: { timeMs: number; memoryMb: number; maxTests: number; maxTemplates: number };
   types: Named[];
   tabs: Named[];
   checkers: Named[];
