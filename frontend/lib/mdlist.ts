@@ -159,10 +159,20 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
   return by > 0 || kinds[0] === "code" ? still : null;
 }
 
-/** What Backspace does right before the marker of an item inside another: brings it out a level. Null anywhere else. */
-export function untypeIndent(src: string, at: number): Edit | null {
-  const before = src.slice(src.lastIndexOf("\n", at - 1) + 1, at);
-  return before && before.trim() === "" ? nestItems(src, at, at, -1) : null;
+/**
+ * What Backspace does on either side of an item's marker, which it takes as one
+ * thing: an item inside another comes out a level, and after the marker of one
+ * with no level to come out of, the item is plain text again. Null anywhere else.
+ */
+export function untypeItem(src: string, at: number): Edit | null {
+  const from = src.lastIndexOf("\n", at - 1) + 1;
+  const line = src.slice(from).split("\n", 1)[0];
+  const before = src.slice(from, at);
+  const after = before === (MARK.number.exec(line) ?? MARK.bullet.exec(line))?.[0];
+  if (!after && (before === "" || before.trim() !== "")) return null;
+  const out = nestItems(src, at, at, -1);
+  if (!out || out.text !== src.slice(out.from, out.to)) return out;
+  return after ? { from, to: at, text: "", select: [from, from] } : null;
 }
 
 /** The source `start`…`end` selects, with the hidden indent of the item it starts on, for the clipboard. */

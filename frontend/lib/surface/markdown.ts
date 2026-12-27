@@ -8,7 +8,7 @@ import { INLINE, MARK, codeFence, listDepth, pictureIn, resizePicture, safeHref,
 import { breakAt, enterAt, kindOf, sourceOffset, type Kind } from "../mdblocks";
 import { applyTool, SHORTCUT, type Tool } from "../mdedit";
 import { blockLines, lineKinds, type LineKind } from "../mdlines";
-import { copied, tabAt, untypeIndent } from "../mdlist";
+import { copied, tabAt, untypeItem } from "../mdlist";
 import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "../mdpairs";
 import { renderMath } from "../tex";
 import { stand } from "./geometry";
@@ -235,7 +235,7 @@ export class MarkdownSurface extends Surface {
 
   protected erasing(): Edit | null {
     const { head } = this.sel;
-    const own = untypeDollar(this.text, head) ?? untypeIndent(this.text, head);
+    const own = untypeDollar(this.text, head) ?? untypeItem(this.text, head);
     if (own) return own;
     // text does not run onto the line that closes a block above it: the caret goes there
     const start = lineStart(this.text, head);
