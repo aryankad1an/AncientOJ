@@ -34,6 +34,8 @@ export type Hooks = {
   changed: (text: string, how: How | "undo") => void;
   /** anything was drawn again: the text, the selection or the focus may be new */
   drawn?: () => void;
+  /** a key was pressed that does nothing here, and why; comes after `drawn` */
+  blocked?: (why: string) => void;
   /** a paste the host would rather take itself, such as a picture */
   paste?: (data: DataTransfer) => boolean;
 };
@@ -49,7 +51,8 @@ export abstract class Surface {
   sel: Sel = { anchor: 0, head: 0 };
   /** the focus is on it, or on a control standing among its rows */
   focused = false;
-  locked = false;
+  /** why it cannot be written in, where it cannot */
+  locked = "";
 
   protected drawnRows: Drawn[] = [];
   protected history = new History();
@@ -165,13 +168,18 @@ export abstract class Surface {
 
   /** Makes a change, as one step to undo unless it carries on a run of letters. */
   edit(e: Edit | null, how: How = "step") {
-    if (!e || this.locked) return;
+    if (!e) return;
+    if (this.locked) return this.say(this.locked);
     const changes = this.text.slice(e.from, e.to) !== e.text;
     if (changes) this.write(e, how);
     else this.sel = { anchor: e.select[0], head: e.select[1] };
     this.settle();
     if (changes) this.hooks.changed(this.text, how);
+    else if (e.why) this.say(e.why);
   }
+
+  /** Has the reader told why a key did nothing. */
+  say(why: string) { this.hooks.blocked?.(why); }
 
   private write(e: Edit, how: How) {
     const { from, to } = e;
@@ -197,9 +205,9 @@ export abstract class Surface {
     this.hooks.changed(this.text, "undo");
   }
 
-  /** Whether it can be written in. One that cannot still takes a caret, a search and a copy. */
-  lock(on: boolean) {
-    this.locked = on;
+  /** Keeps it from being written in, saying why, or lets it be. It still takes a caret, a search and a copy. */
+  lock(why: string) {
+    this.locked = why;
     this.paint();
   }
 
@@ -305,6 +313,13 @@ export abstract class Surface {
   caretBox(): Box {
     const row = this.rowAt(this.sel.head);
     return caretIn(row.el, this.sel.head - row.from, this.side);
+  }
+
+  /** Where the caret's line ends on screen, wrapped or not, and how far right there is anything to see. */
+  endBox(): Box & { edge: number } {
+    const row = this.rowAt(this.sel.head);
+    const edge = Math.min(this.root.getBoundingClientRect().right, scrollerOf(this.root)?.getBoundingClientRect().right ?? Infinity);
+    return { ...caretIn(row.el, row.to - row.from, 1), edge };
   }
 
   /** Draws the caret, whole and lit, wherever it has got to. */

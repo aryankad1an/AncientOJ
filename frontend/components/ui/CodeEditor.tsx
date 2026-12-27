@@ -213,10 +213,16 @@ export function CodeEditor({
     }
     if (mod && e.key === "Enter") {
       completion.close();
-      (e.shiftKey ? onSubmit : onRun)?.();
+      const go = e.shiftKey ? onSubmit : onRun;
+      if (go) go();
+      else surface.current?.say(`nothing to ${e.shiftKey ? "submit" : "run"} here`);
       return used();
     }
-    if (mod && e.key.toLowerCase() === "s") return used(); // the draft is already saved; don't offer the page
+    if (mod && e.key.toLowerCase() === "s") {
+      // the draft is already saved; don't offer the page
+      if (!locked) surface.current?.say("saved as you type");
+      return used();
+    }
 
     if (!locked && completion.onKeyDown(e)) return true;
     if (e.key === "Escape") {
@@ -294,7 +300,7 @@ export function CodeEditor({
                   return text;
                 }}
                 hooks={{ drawn: track }}
-                locked={!!locked}
+                locked={locked}
                 className="ed__text"
                 aria-label={ariaLabel}
                 aria-describedby={describedBy}

@@ -82,6 +82,10 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
     for (let i = first; i <= last || levels[i] > least; i++) want[i] = Math.min(DEEPEST - 1, Math.max(0, levels[i] + by));
   }
   const next = first <= last ? renumber(relevel(old, want)) : old;
+  const why = first <= last ? undefined
+    : by < 0 ? "already at the outermost level"
+      : levels[from] === DEEPEST - 1 ? `lists go ${DEEPEST} levels deep`
+        : from === 0 ? "no item above to go under" : "already one level under the item above";
 
   const head = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
   const text = next.join("\n");
@@ -92,7 +96,7 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
     const start = (ls: string[]) => head + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
     return start(next) + (at === start(old) ? 0 : Math.max(0, next[i].length - (start(old) + old[i].length - at)));
   };
-  return { from: head, to: head + old.join("\n").length, text, select: [moved(start), moved(end)] };
+  return { from: head, to: head + old.join("\n").length, text, select: [moved(start), moved(end)], why };
 }
 
 /** The first item of a list, with only blank lines between it and another list, goes in under that one's last. */
@@ -112,6 +116,7 @@ function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
   const lines = src.split("\n");
   let text = src;
   let select: [number, number] = [start, end];
+  let why: string | undefined;
   // from the last, so where the others are does not change
   let at = src.length;
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -123,18 +128,25 @@ function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
       for (let j = i + 1; ITEM.has(kinds[j]); j++) foot += lines[j].length + 1;
       const e = nestItems(text, from, Math.min(foot, end), by)!;
       const grown = e.text.length - (e.to - e.from);
+      why = e.why;
       text = text.slice(0, e.from) + e.text + text.slice(e.to);
       select = [at <= start ? e.select[0] : select[0], end <= foot ? e.select[1] : select[1] + grown];
     }
     at--;
   }
-  return { from: 0, to: src.length, text, select };
+  return { from: 0, to: src.length, text, select, why };
 }
 
 const INDENT = "    ";
 
 /** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
 const SOFT = new Set(["p", "code", "math"]);
+/** Why each other kind of line takes none. */
+const HARD: Partial<Record<string, string>> = {
+  quote: "an indent would turn this quote into plain text",
+  table: "a table takes no indent",
+  fence: "the lines a block opens and closes on take no indent",
+};
 
 /**
  * What Tab (`by` 1) or Shift+Tab (-1) does to `start`…`end`: an edit, which
@@ -148,11 +160,14 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
   if (lists > 1 || (lists && !ITEM.has(kinds[0]))) return nestAll(src, start, end, by);
   const nested = nestItems(src, start, end, by);
   if (nested) return (by > 0 && joinAbove(src, start, end, nested)) || nested;
-  const soft = kinds.every((k) => SOFT.has(k));
-  const still: Edit = { from: start, to: start, text: "", select: [start, end] };
+  const hard = kinds.find((k) => !SOFT.has(k));
+  const soft = !hard;
+  const why = by < 0 ? "no indent to take off"
+    : hard ? (HARD[hard] ?? "an indent would turn this heading into plain text") : "a blank line takes no indent";
+  const still: Edit = { from: start, to: start, text: "", select: [start, end], why };
   if (by > 0 && start === end) {
     const opened = src.slice(src.lastIndexOf("\n", start - 1) + 1, start).trim() !== "";
-    return soft || opened ? { ...still, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
+    return soft || opened ? { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
   }
   const e = soft ? shiftLines(src, start, end, INDENT, by) : null;
   if (e) return e;

@@ -82,6 +82,37 @@ it("leaves the text as written, with nothing corrected or marked", () => {
   expect(ed.live()).toHaveAttribute("spellcheck", "false");
 });
 
+describe("a key that does nothing", () => {
+  const said = () => document.querySelector(".sf__why[data-on]")?.textContent ?? null;
+
+  it("says why after the line, until the next key or a moment has passed", () => {
+    vi.useFakeTimers();
+    try {
+      const ed = open("- a\n    - b");
+      expect(said()).toBeNull();
+      ed.key("Tab");
+      expect(said()).toBe("already one level under the item above");
+      ed.type("c");
+      expect(said()).toBeNull();
+      ed.key("Tab");
+      act(() => vi.advanceTimersByTime(3000));
+      expect(said()).toBeNull();
+      // one that does something has nothing to explain
+      ed.key("Tab", { shiftKey: true });
+      expect([ed.source(), said()]).toEqual(["- a\n- bc", null]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says why Backspace leaves text off the end of a block", () => {
+    const ed = open("$$\nx\n$$\nwords");
+    ed.key("Home");
+    ed.key("Backspace");
+    expect([ed.source(), said()]).toEqual(["$$\nx\n$$\nwords", "a formula ends on its own line"]);
+  });
+});
+
 describe("dollars in the editor", () => {
   it("come in pairs, and one never used is taken back when the line is left", () => {
     const ed = open("cost");

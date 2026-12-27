@@ -1,7 +1,10 @@
 /** Moving through plain text: by character, by word, by line. All pure. */
 
-/** Replaces `from`…`to` with `text`, then selects `select`, in the new text's offsets. */
-export type Edit = { from: number; to: number; text: string; select: readonly [number, number] };
+/**
+ * Replaces `from`…`to` with `text`, then selects `select`, in the new text's
+ * offsets. One that changes nothing may say `why`, for whoever pressed the key.
+ */
+export type Edit = { from: number; to: number; text: string; select: readonly [number, number]; why?: string };
 
 /** A selection: where it was begun, and where it has got to. The caret is at `head`. */
 export type Sel = { anchor: number; head: number };

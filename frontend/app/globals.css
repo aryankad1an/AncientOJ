@@ -3936,6 +3936,25 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .sf__caret[data-on] { visibility: visible; }
 .sf__caret[data-beat="a"] { animation: beat-a 1.1s steps(1) infinite; }
 .sf__caret[data-beat="b"] { animation: beat-b 1.1s steps(1) infinite; }
+/* why a key did nothing: a few grey words after the line, gone with the next key */
+.sf__why {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  color: var(--ink-50);
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--t-3) var(--ease), visibility 0s linear var(--t-3);
+}
+.sf__why[data-on] { opacity: 1; visibility: visible; transition-delay: 0s; }
+/* with no room after the line it lies over what is under it, low enough for the box's own edge to clear it */
+.sf__why[data-under] { padding-left: 8px; line-height: 12px; background: var(--paper); }
+.ed .sf__why[data-under] { background: var(--paper-2); }
 @keyframes beat-a { 55% { opacity: 0; } }
 @keyframes beat-b { 55% { opacity: 0; } }
 

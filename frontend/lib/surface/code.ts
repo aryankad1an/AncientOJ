@@ -12,6 +12,9 @@ import { lineStart, mac, type Edit } from "./text";
 const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'" };
 const CLOSERS = new Set(Object.values(PAIRS));
 
+const NO_INDENT = "no indent to take off";
+const NO_LINES = "a blank line takes no indent";
+
 type Tokens = (lines: string[]) => Line[];
 
 export class CodeSurface extends Surface {
@@ -64,7 +67,8 @@ export class CodeSurface extends Surface {
 
   protected tab(by: 1 | -1): Edit {
     if (by > 0 && this.collapsed) return this.put(this.language.indent);
-    return shiftLines(this.text, this.from, this.to, this.language.indent, by) ?? { from: this.from, to: this.from, text: "", select: [this.sel.anchor, this.sel.head] };
+    return shiftLines(this.text, this.from, this.to, this.language.indent, by)
+      ?? { from: this.from, to: this.from, text: "", select: [this.sel.anchor, this.sel.head], why: by > 0 ? NO_LINES : NO_INDENT };
   }
 
   protected home() { return smartHome(this.text, this.sel.head); }
@@ -83,17 +87,32 @@ export class CodeSurface extends Surface {
 
     let edit: Edit | null = null;
     let select: readonly [number, number] | null = null;
-    if (e.altKey && !cmd && by) edit = e.shiftKey ? copyLines(v, s, t, by) : moveLines(v, s, t, by);
+    /** why there may be neither */
+    let why = "";
+    if (e.altKey && !cmd && by) {
+      edit = e.shiftKey ? copyLines(v, s, t, by) : moveLines(v, s, t, by);
+      why = by < 0 ? "already the first line" : "already the last line";
+    }
     else if (cmd && e.shiftKey && letter === "k") edit = deleteLines(v, s, t);
-    else if (cmd && !e.altKey && (e.key === "/" || e.code === "Slash")) edit = toggleComment(v, s, t, this.language.lineComment);
-    else if (cmd && !e.shiftKey && (e.key === "]" || e.key === "[")) edit = shiftLines(v, s, t, this.language.indent, e.key === "]" ? 1 : -1);
+    else if (cmd && !e.altKey && (e.key === "/" || e.code === "Slash")) {
+      edit = toggleComment(v, s, t, this.language.lineComment);
+      why = "nothing here to comment out";
+    }
+    else if (cmd && !e.shiftKey && (e.key === "]" || e.key === "[")) {
+      edit = shiftLines(v, s, t, this.language.indent, e.key === "]" ? 1 : -1);
+      why = e.key === "]" ? NO_LINES : NO_INDENT;
+    }
     else if (cmd && !e.shiftKey && letter === "l") select = selectLines(v, s, t);
-    else if (cmd && !e.shiftKey && letter === "d") select = selectNext(v, s, t);
+    else if (cmd && !e.shiftKey && letter === "d") {
+      select = selectNext(v, s, t);
+      why = s === t ? "no word here to select" : "nowhere else in the code";
+    }
     else return super.key(e);
 
     e.preventDefault();
     this.edit(edit);
     if (select) this.select(...select);
+    else if (!edit) this.say(this.locked || why);
     return true;
   }
 

@@ -1,7 +1,7 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CodeEditor } from "@/components/ui";
+import { CodeEditor, ReadOnly } from "@/components/ui";
 import { languageById } from "@/lib/content";
 import { caret, fill, put, textIn, type } from "../typing";
 
@@ -192,5 +192,34 @@ describe("editor suggestions", () => {
     fireEvent.keyDown(el, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(textIn(el)).toBe("Vec::");
+  });
+});
+
+describe("a key that does nothing in the code", () => {
+  const said = () => document.querySelector(".sf__why[data-on]")?.textContent ?? null;
+  const press = (key: string, more = {}) => fireEvent.keyDown(source(), { key, ...more });
+
+  it.each([
+    ["Tab", { shiftKey: true }, "no indent to take off"],
+    ["ArrowUp", { altKey: true }, "already the first line"],
+    ["ArrowDown", { altKey: true }, "already the last line"],
+    ["s", { ctrlKey: true }, "saved as you type"],
+    ["Enter", { ctrlKey: true }, "nothing to run here"],
+  ])("says why, for %s with %j", (key, more, why) => {
+    editor("a");
+    act(() => source().focus());
+    press(key, more);
+    expect(said()).toBe(why);
+  });
+
+  it("says why nothing can be typed in code that is only to be read", () => {
+    render(
+      <ReadOnly why="read only: not yours">
+        <CodeEditor value="a" onChange={() => {}} language={languageById("cpp20")} />
+      </ReadOnly>,
+    );
+    act(() => source().focus());
+    press("Enter");
+    expect([textIn(source()), said()]).toEqual(["a", "read only: not yours"]);
   });
 });

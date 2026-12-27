@@ -29,6 +29,7 @@ const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
 const APART = new Set<Kind>(["quote", "code", "math", "table"]);
 /** What closes with a line of its own, which text run onto it would break. */
 const CLOSED = new Set<LineKind>(["fence", "code", "math", "table"]);
+const NAME: Partial<Record<Kind, string>> = { code: "code block", math: "formula", table: "table" };
 
 function read(src: string): Read {
   const lines = src.split("\n");
@@ -242,8 +243,11 @@ export class MarkdownSurface extends Surface {
     const line = this.lineOf(head);
     const { kinds, blockOf, lines } = this.now;
     const other = head === start && line > 0 && lines[line].trim() !== "" && blockOf[line - 1] !== blockOf[line];
-    return other && blockOf[line - 1] && (CLOSED.has(kinds[line - 1]) || CLOSED.has(kinds[line]))
-      ? { from: head, to: head, text: "", select: [head - 1, head - 1] } : null;
+    const above = blockOf[line - 1];
+    if (!other || !above) return null;
+    const why = CLOSED.has(kinds[line - 1]) ? `a ${NAME[above.kind]} ends on its own line`
+      : CLOSED.has(kinds[line]) ? `a ${NAME[blockOf[line]!.kind]} starts on its own line` : "";
+    return why ? { from: head, to: head, text: "", select: [head - 1, head - 1], why } : null;
   }
 
   protected newline(shift: boolean): Edit | null {

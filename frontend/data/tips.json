@@ -153,6 +153,12 @@
       "keys": true
     },
     {
+      "id": "blocked-key",
+      "at": "tool-bullets",
+      "text": "When a key like Tab has nothing to do, a few grey words after your line say why.",
+      "keys": true
+    },
+    {
       "id": "markdown-help",
       "at": "markdown-help",
       "text": "Not sure how to write something? Every mark is shown here, beside what it becomes."

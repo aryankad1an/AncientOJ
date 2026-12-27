@@ -60,6 +60,21 @@ describe("Tab in a list", () => {
     }
   });
 
+  it.each([
+    ["- a\n    - b|", 1, "already one level under the item above"],
+    ["  - a|", 1, "no item above to go under"],
+    ["- a\n  - b\n    - c\n      - d\n        - e\n          - f\n          - g|", 1, "lists go 6 levels deep"],
+    ["- a|", -1, "already at the outermost level"],
+    ["|## a", 1, "an indent would turn this heading into plain text"],
+    ["|> a", 1, "an indent would turn this quote into plain text"],
+    ["```\n|a\n```", -1, "no indent to take off"],
+  ] as const)("says why %j stays as it is", (shown, by, why) => {
+    const at = shown.indexOf("|");
+    const src = shown.replace("|", "");
+    const e = tabAt(src, at, at, by)!;
+    expect([made(src, e), e.why]).toEqual([shown, why]);
+  });
+
   it("moves every item selected", () => {
     const src = "- a\n- b\n- c\n\nwords";
     const e = tabAt(src, 6, 10, 1)!;
