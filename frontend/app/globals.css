@@ -5868,7 +5868,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   }
 }
 
-@media (min-width: 900px) {
+/* a range is one row from 660 wide (see `.dfn__row`); with the sections and the preview beside it, that takes this window */
+@media (min-width: 1420px) {
   /* what is declared, and beside it what it prints */
   .cols[data-cols="rail"] {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
