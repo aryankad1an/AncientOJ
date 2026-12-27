@@ -2178,9 +2178,10 @@ button {
   content: "";
   position: absolute;
   left: 0;
-  top: 0.55em;
-  width: 7px;
-  height: 1px;
+  top: calc(0.5lh - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--accent);
 }
 
@@ -7018,16 +7019,8 @@ html[data-shift]::after {
   transform-origin: top;
 }
 
-.cons li::before { transform-origin: left; }
-
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .cons li::before {
-      animation: draw-x linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
-
     .rt__quote::before {
       animation: draw-y linear both;
       animation-timeline: view();
@@ -7046,7 +7039,6 @@ html[data-shift]::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cons li::before,
   .rt__quote::before,
   .empty,
   .fls__empty,
