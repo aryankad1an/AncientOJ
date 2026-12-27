@@ -20,6 +20,7 @@ import {
   Segmented,
   Pagination,
   ProfileCard,
+  Spot,
 } from "./ui";
 import { api } from "@/lib/api";
 import type { Post, PostHead, PostPage, Profile } from "@/lib/content";
@@ -62,8 +63,8 @@ export function ProfileView({ profile, writing, page }: Props) {
             action={
               <>
                 {error && <span className="mono dim plain">{error}</span>}
-                <BarButton onClick={() => setEditing("profile")}>edit profile</BarButton>
-                <BarButton onClick={() => setEditing("password")}>change password</BarButton>
+                <Spot name="edit-profile"><BarButton onClick={() => setEditing("profile")}>edit profile</BarButton></Spot>
+                <Spot name="password"><BarButton onClick={() => setEditing("password")}>change password</BarButton></Spot>
                 <BarButton onClick={signOut} disabled={busy && "signing you out"}>
                   sign out
                 </BarButton>
@@ -88,7 +89,7 @@ export function PersonView({ profile, writing, page }: Props) {
           action={
             me &&
             me.username !== profile.username && (
-              <BarLink href={chatHref(profile.username)}>message</BarLink>
+              <Spot name="message"><BarLink href={chatHref(profile.username)}>message</BarLink></Spot>
             )
           }
         />

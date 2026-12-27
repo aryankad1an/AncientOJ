@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { spot } from "./Spot";
 import { tip, type Why } from "./Tip";
 
 /** Every bar control is one of these, so they share a height. Use it rather than rolling another button. */
@@ -80,6 +81,7 @@ export function Segmented<T extends string>({
   href,
   label = (o) => o,
   disabled,
+  at,
 }: {
   options: readonly T[];
   value: T;
@@ -89,6 +91,8 @@ export function Segmented<T extends string>({
   label?: (v: T) => ReactNode;
   /** why the choice cannot be changed; the one that stands is still marked */
   disabled?: Why;
+  /** the place a tip knows it by */
+  at?: string;
 }) {
   // a link's page takes a moment to come; the fill moves to it at once, as a button's does
   const [picked, setPicked] = useState<T | null>(null);
@@ -100,7 +104,7 @@ export function Segmented<T extends string>({
   const on = picked ?? value;
 
   return (
-    <div className="seg">
+    <div className="seg" {...spot(at)}>
       {options.map((o) =>
         href ? (
           <Link

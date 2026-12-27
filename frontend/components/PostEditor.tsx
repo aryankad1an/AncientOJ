@@ -17,6 +17,7 @@ import {
   PageBar,
   RichText,
   SectionBar,
+  Spot,
   UserLink,
   ViewSwitch,
   When,
@@ -188,7 +189,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       {bar}
 
       <FilterBar>
-        <ViewSwitch value={view} onChange={setView} />
+        <Spot name="entry-preview"><ViewSwitch value={view} onChange={setView} /></Spot>
       </FilterBar>
 
       {view === "preview" ? (
@@ -267,9 +268,11 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
               </BarButton>
             </>
           )}
-          <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : missing}>
-            {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
-          </BarButton>
+          <Spot name={!entry && "publish-entry"}>
+            <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : missing}>
+              {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
+            </BarButton>
+          </Spot>
         </FormFoot>
       </Block>
     </>

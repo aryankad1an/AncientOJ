@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { ProblemSubmissions, submitStatus } from "./JudgeResults";
 import { SignInToJudge } from "./RunPanel";
-import { CollapseButton, Resizer, clampPct } from "./ui";
+import { CollapseButton, Resizer, clampPct, spot } from "./ui";
 import type { FullProblem } from "@/lib/content";
 import type { Runner } from "@/lib/runner";
 
@@ -36,7 +36,7 @@ export function ResultsSheet({ open, height, onHeight, onClose, onOpen, judge, s
   };
   return (
     <div className="results-dock">
-      <button type="button" className="wb__status" aria-expanded={false} hidden={open}
+      <button type="button" className="wb__status" aria-expanded={false} hidden={open} {...spot("results")}
         onClick={() => {
           onOpen();
           requestAnimationFrame(() => body.current?.focus({ preventScroll: true }));

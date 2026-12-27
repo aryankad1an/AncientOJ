@@ -26,8 +26,10 @@ import {
   RichText,
   SectionBar,
   Segmented,
+  Spot,
   UserLink,
   When,
+  spot,
 } from "./ui";
 import { api, type Alert, type AlertPage, type Chat, type ChatPage } from "@/lib/api";
 import { entryHref, type Comment, type Post } from "@/lib/content";
@@ -56,12 +58,14 @@ export function InboxBar() {
   return (
     <FilterBar>
       <Field label="Show">
-        <Segmented
-          options={HALVES}
-          value={on}
-          href={(h) => HALF_HREF[h]}
-          label={(h) => (unread[h] > 0 ? `${h} · ${countText(unread[h])}` : h)}
-        />
+        <Spot name="inbox-halves">
+          <Segmented
+            options={HALVES}
+            value={on}
+            href={(h) => HALF_HREF[h]}
+            label={(h) => (unread[h] > 0 ? `${h} · ${countText(unread[h])}` : h)}
+          />
+        </Spot>
       </Field>
     </FilterBar>
   );
@@ -162,7 +166,7 @@ function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
           </Link>
         </>
       }
-      sub={open ? "click to close" : "click to read"}
+      sub={<span {...spot(!open && "alert")}>{open ? "click to close" : "click to read"}</span>}
       body={
         <Disclosure open={!unfolded}>
           <span className="said__quote">

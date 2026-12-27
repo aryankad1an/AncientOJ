@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Block, MarkdownEditor, SectionBar, TextButton, toast } from "../../ui";
+import { Block, MarkdownEditor, SectionBar, TextButton, spot, toast } from "../../ui";
 import {
   attachPictures,
   figureRef,
@@ -81,7 +81,7 @@ export function StatementTab({ project }: { project: Project }) {
         <div className="mdws">
           {PIECES.map((p) => (
             <section id={`doc-${p.field}`} key={p.field} className="mdw" aria-label={p.label}>
-              <header className="mdw__head">
+              <header className="mdw__head" {...spot(p.long && "statement-text")}>
                 <span className="mono">{p.label}</span>
                 {p.hint && <span className="mono dim plain mdw__hint">{p.hint}</span>}
               </header>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { StepMeter, TextButton, tip } from "../ui";
+import { StepMeter, TextButton, spot, tip } from "../ui";
 import { TABS } from "@/lib/labs";
 import type { Checks, SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
@@ -46,6 +46,7 @@ export function ProjectNav({
       <button
         type="button"
         className="rail__head mono"
+        {...spot(expanded && "rail")}
         aria-expanded={expanded}
         aria-label={expanded ? "Hide the section list" : "Show the section list"}
         {...tip(expanded ? "Collapse sidebar" : "Expand sidebar", true)}
@@ -78,7 +79,7 @@ export function ProjectNav({
           </button>
         );
       })}
-      <div className="rail__progress mono">
+      <div className="rail__progress mono" {...spot(tab !== CHECKS && "checks")}>
         {failed ? (
           <TextButton onClick={retry}>retry checks</TextButton>
         ) : (

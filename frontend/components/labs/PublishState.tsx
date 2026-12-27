@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BarButton, BarLink, Confirm, Popover, toast, type Why } from "../ui";
+import { BarButton, BarLink, Confirm, Popover, Spot, toast, type Why } from "../ui";
 import { reason } from "@/lib/api";
 import { unpublish, type Stored } from "@/lib/projects";
 import { useMe } from "@/lib/session";
@@ -29,34 +29,36 @@ export function PublishState({ project, behind }: {
   const operator = !!useMe()?.operator;
   const own = project.role === "owner";
   return (
-    <Popover
-      arrow
-      align="end"
-      width={340}
-      trigger={({ open, toggle }) => (
-        <BarButton expanded={open} onClick={toggle}>
-          <span className="pubst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
-            {code.replace("AOJ-", "")}{" "}
-            <span className="pubst__word">· {standing(published)}</span>
-          </span>
-        </BarButton>
-      )}
-    >
-      {(close) => (
-        <Panel published={published} behind={behind} onClose={close}
-          may={own || operator}
-          // one that goes by a problem's code has no project: the seed would bring it back
-          unable={project.id === code && "this problem came with the site, and goes when it is taken out of the seed"}
-          back={own ? "Publishing again brings it back." : `Only ${project.owner} can publish it again.`}
-          onUnpublish={() => {
-            close();
-            void unpublish(project.id, published).then(
-              () => toast(`${code} is out of the problemset`),
-              (e) => toast(reason(e)),
-            );
-          }} />
-      )}
-    </Popover>
+    <Spot name={(own || operator) && !withdrawn && "status"}>
+      <Popover
+        arrow
+        align="end"
+        width={340}
+        trigger={({ open, toggle }) => (
+          <BarButton expanded={open} onClick={toggle}>
+            <span className="pubst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
+              {code.replace("AOJ-", "")}{" "}
+              <span className="pubst__word">· {standing(published)}</span>
+            </span>
+          </BarButton>
+        )}
+      >
+        {(close) => (
+          <Panel published={published} behind={behind} onClose={close}
+            may={own || operator}
+            // one that goes by a problem's code has no project: the seed would bring it back
+            unable={project.id === code && "this problem came with the site, and goes when it is taken out of the seed"}
+            back={own ? "Publishing again brings it back." : `Only ${project.owner} can publish it again.`}
+            onUnpublish={() => {
+              close();
+              void unpublish(project.id, published).then(
+                () => toast(`${code} is out of the problemset`),
+                (e) => toast(reason(e)),
+              );
+            }} />
+        )}
+      </Popover>
+    </Spot>
   );
 }
 

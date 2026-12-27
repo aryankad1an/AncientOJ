@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useCopy } from "@/lib/clipboard";
+import { spot } from "./Spot";
 import { tip } from "./Tip";
 
 /**
@@ -28,7 +29,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   error?: boolean;
 }) {
   const { done, copy: onCopy } = useCopy(copy ?? "");
-  const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}` };
+  const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}`, ...spot("download") };
 
   return (
     <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined} data-error={error || undefined}>

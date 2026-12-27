@@ -1,6 +1,7 @@
 import { Block, RichLine, SubBar } from "../ui";
 import { Guide } from "./Guide";
 import { HelpPages } from "./HelpPages";
+import { TipsSwitch } from "./TipsSwitch";
 import { Reference } from "./Reference";
 import type { HelpTopic } from "@/lib/help";
 import { SYNTAX } from "@/lib/labs";
@@ -13,6 +14,9 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
       <SubBar>
         <nav className="bar" aria-label="Help pages">
           <HelpPages topic={topic.id} />
+          <span className="bar__end">
+            <TipsSwitch />
+          </span>
         </nav>
       </SubBar>
       <Block>

@@ -12,6 +12,8 @@ import {
   Segmented,
   SelectField,
   SortHeader,
+  Spot,
+  spot,
   type Dir,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
@@ -94,16 +96,18 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
     <>
       <FilterBar
         onReset={clear}
-        end={<BarLink href="/labs">new problem</BarLink>}
+        end={<Spot name="new-problem"><BarLink href="/labs">new problem</BarLink></Spot>}
         fold
         active={[org, author, every].filter(Boolean).length}
       >
         <Field label="Show">
-          <Segmented
-            options={SHOWS}
-            value={every ? "all" : "approved"}
-            onChange={(v) => set({ show: v === "all" ? "all" : null })}
-          />
+          <Spot name={!every && "show-all"}>
+            <Segmented
+              options={SHOWS}
+              value={every ? "all" : "approved"}
+              onChange={(v) => set({ show: v === "all" ? "all" : null })}
+            />
+          </Spot>
         </Field>
         <Field label="Org">
           <SelectField
@@ -117,14 +121,16 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
           />
         </Field>
         <Field label="Author">
-          <SelectField
-            value={author}
-            options={facets.authors}
-            onChange={(v) => set({ author: v || null })}
-            meta={facets.perAuthor}
-            searchable
-            searchLabel="find an author"
-          />
+          <Spot name="author-filter">
+            <SelectField
+              value={author}
+              options={facets.authors}
+              onChange={(v) => set({ author: v || null })}
+              meta={facets.perAuthor}
+              searchable
+              searchLabel="find an author"
+            />
+          </Spot>
         </Field>
         {/* the column heads sort the table; where they are hidden, this does */}
         <div className="ptab__sort">
@@ -147,7 +153,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
       </FilterBar>
 
       <div className="ptab">
-        <div className="ptab__head">
+        <div className="ptab__head" {...spot("columns")}>
           {COLUMNS.map((c) => (
             <SortHeader
               key={c.id}

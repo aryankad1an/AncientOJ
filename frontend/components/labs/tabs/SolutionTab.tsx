@@ -2,7 +2,7 @@
 
 import { CodeField } from "../CodeField";
 import { BuildNote } from "../BuildNote";
-import { BarButton, Block, SectionBar, useReadOnly } from "../../ui";
+import { BarButton, Block, SectionBar, Spot, useReadOnly } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
 import { cannotRun, patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
@@ -26,14 +26,16 @@ export function SolutionTab({ project }: { project: Project }) {
       <SectionBar
         label="Solution"
         actions={
-          <BarButton
-            on
-            onClick={() => void startBuild(project.id)}
-            disabled={locked ? cannotRun(project, running) : !written ? "write the solution first" : cannotRun(project, running)}
-            title="runs the solution on every test"
-          >
-            {running ? "running…" : "run all tests"}
-          </BarButton>
+          <Spot name="solution-run">
+            <BarButton
+              on
+              onClick={() => void startBuild(project.id)}
+              disabled={locked ? cannotRun(project, running) : !written ? "write the solution first" : cannotRun(project, running)}
+              title="runs the solution on every test"
+            >
+              {running ? "running…" : "run all tests"}
+            </BarButton>
+          </Spot>
         }
         meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
       />

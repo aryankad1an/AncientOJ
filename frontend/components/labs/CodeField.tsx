@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { CodeEditor, ConfirmButton, SelectField, TextButton, useFileSource, useReadOnly } from "../ui";
+import { CodeEditor, ConfirmButton, SelectField, Spot, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
 import { readStored, writeStored } from "@/lib/drafts";
@@ -92,14 +92,16 @@ export function CodeField({
           >
             reset
           </ConfirmButton>
-          <SelectField
-            value={lang}
-            options={LANG_IDS}
-            labels={LANG_LABELS}
-            allowNone={false}
-            disabled={locked}
-            onChange={switchTo}
-          />
+          <Spot name="code-language">
+            <SelectField
+              value={lang}
+              options={LANG_IDS}
+              labels={LANG_LABELS}
+              allowNone={false}
+              disabled={locked}
+              onChange={switchTo}
+            />
+          </Spot>
           {actions}
         </span>
       </header>

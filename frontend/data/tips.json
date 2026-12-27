@@ -1,0 +1,312 @@
+{
+  "tips": [
+    {
+      "id": "custom-input",
+      "at": "custom-input",
+      "text": "Click here to run your code on input of your own. What it prints shows beside it."
+    },
+    {
+      "id": "run-key",
+      "at": "run-samples",
+      "text": "You can run the samples without the mouse: press {mod} Enter in the editor.",
+      "keys": true
+    },
+    {
+      "id": "results",
+      "at": "results",
+      "text": "Everything you submit to this problem is kept here, with every test it was judged on."
+    },
+    {
+      "id": "templates",
+      "at": "templates",
+      "text": "Keep the code you start from as a template here. Your account holds ten."
+    },
+    {
+      "id": "drop-file",
+      "at": "upload",
+      "text": "Wrote it in your own editor? Load the file here, or drop it anywhere on the page. A dropped file can be submitted at once."
+    },
+    {
+      "id": "submit-key",
+      "at": "submit",
+      "text": "{mod} Shift Enter submits from the editor. Your code is judged on every test, not only the samples.",
+      "keys": true
+    },
+    {
+      "id": "language-drafts",
+      "at": "language",
+      "text": "Each language keeps its own draft of a problem, so you lose nothing by switching."
+    },
+    {
+      "id": "split",
+      "at": "split",
+      "text": "Drag this to give your code more room. Double-click it to put it back."
+    },
+    {
+      "id": "editor-toggle",
+      "at": "editor-toggle",
+      "text": "Want to read first? This puts the editor away, and your code stays as it is."
+    },
+    {
+      "id": "find",
+      "at": "editor",
+      "text": "{mod} F finds and replaces in your code.",
+      "keys": true
+    },
+    {
+      "id": "comment-key",
+      "at": "editor",
+      "text": "{mod} / comments out the lines you are on, and brings them back.",
+      "keys": true
+    },
+    {
+      "id": "move-line",
+      "at": "editor",
+      "text": "Hold Alt and press the up or down arrow to move a line of code.",
+      "keys": true
+    },
+    {
+      "id": "sample-copy",
+      "at": "sample",
+      "text": "Every sample has a copy button, so there is nothing to select by hand."
+    },
+    {
+      "id": "person",
+      "at": "person",
+      "text": "Click a name to see what they have solved and written, or to send them a message."
+    },
+    {
+      "id": "download",
+      "at": "download",
+      "text": "Long files are cut short on the page. This saves the whole of it."
+    },
+    {
+      "id": "failed-only",
+      "at": "failed-only",
+      "text": "Click here to see only the tests that failed."
+    },
+    {
+      "id": "unreviewed",
+      "at": "show-all",
+      "text": "New problems wait for approval. Click “all” to see those as well."
+    },
+    {
+      "id": "columns",
+      "at": "columns",
+      "text": "Click a heading to sort by it. Click it again to turn the order round."
+    },
+    {
+      "id": "author-filter",
+      "at": "author-filter",
+      "text": "Like the way somebody sets problems? Choose their name here."
+    },
+    {
+      "id": "new-problem",
+      "at": "new-problem",
+      "text": "Have a problem of your own? Anybody with an account can set one, and this is where it starts."
+    },
+    {
+      "id": "entry-draft",
+      "at": "write",
+      "text": "A draft is saved to your account as you type, so you can finish it on another computer."
+    },
+    {
+      "id": "blog-top",
+      "at": "blog-sort",
+      "text": "Click “top” for the entries readers voted for most."
+    },
+    {
+      "id": "entry-link",
+      "at": "entry",
+      "text": "An open entry is in the address, so you can send somebody straight to it."
+    },
+    {
+      "id": "vote-back",
+      "at": "votes",
+      "text": "Clicked the wrong arrow? Click it again to take the vote back."
+    },
+    {
+      "id": "mention",
+      "at": "comment-box",
+      "text": "Type @ and a name to mention somebody. It shows in their inbox."
+    },
+    {
+      "id": "entry-preview",
+      "at": "entry-preview",
+      "text": "Preview shows the entry as readers will get it."
+    },
+    {
+      "id": "toolbar-keys",
+      "at": "toolbar",
+      "text": "Select some words, then press {mod} B for bold or {mod} K for a link.",
+      "keys": true
+    },
+    {
+      "id": "maths",
+      "at": "toolbar",
+      "text": "Maths goes between dollar signs: write $n^2$ and it is set as a formula."
+    },
+    {
+      "id": "markdown-help",
+      "at": "markdown-help",
+      "text": "Not sure how to write something? Every mark is shown here, beside what it becomes."
+    },
+    {
+      "id": "publish-key",
+      "at": "publish-entry",
+      "text": "{mod} Enter publishes from the text, once there is a title and a body.",
+      "keys": true
+    },
+    {
+      "id": "inbox-halves",
+      "at": "inbox-halves",
+      "text": "Replies, comments and mentions are under alerts. What people write to you is under messages."
+    },
+    {
+      "id": "alert-open",
+      "at": "alert",
+      "text": "Click an alert to read the whole of it here, without leaving your inbox."
+    },
+    {
+      "id": "edit-profile",
+      "at": "edit-profile",
+      "text": "Click here to add a picture and a few words about yourself."
+    },
+    {
+      "id": "password",
+      "at": "password",
+      "text": "A new password signs you out of every other browser, which helps if you left one open."
+    },
+    {
+      "id": "submission-open",
+      "at": "submission",
+      "text": "Click a submission for its tests and its code."
+    },
+    {
+      "id": "message",
+      "at": "message",
+      "text": "Write to somebody from here. The answer comes to your inbox."
+    },
+    {
+      "id": "unpublish",
+      "at": "status",
+      "text": "Click here to see whether the problem is public. This is also where you unpublish it."
+    },
+    {
+      "id": "lab-preview",
+      "at": "lab-preview",
+      "text": "Preview shows the problem as solvers will see it."
+    },
+    {
+      "id": "checks",
+      "at": "checks",
+      "text": "Not sure what is left to do? “Review checks” lists it, and takes you to each thing."
+    },
+    {
+      "id": "publish-checks",
+      "at": "publish",
+      "text": "Publishing checks the whole project first, so nothing half finished goes out."
+    },
+    {
+      "id": "rename",
+      "at": "project-name",
+      "text": "Click the name to rename the project. The title solvers see is set in Overview, and stays."
+    },
+    {
+      "id": "rail",
+      "at": "rail",
+      "text": "Click here to fold the sections away when you want more room."
+    },
+    {
+      "id": "coauthors",
+      "at": "coauthors",
+      "text": "Add a co-author by name. They can edit the project, and are credited on the problem."
+    },
+    {
+      "id": "paste-picture",
+      "at": "statement-text",
+      "text": "Drop or paste a picture straight into the text. It is kept under Files for you."
+    },
+    {
+      "id": "reorder",
+      "at": "reorder",
+      "text": "Drag this handle to change the order the constraints are printed in."
+    },
+    {
+      "id": "sum-limit",
+      "at": "sum-limit",
+      "text": "Many cases in one test? Limit their total here, such as the sum of n."
+    },
+    {
+      "id": "solution-answers",
+      "at": "solution-run",
+      "text": "Your solution works out the expected output of every test, so you only write the input."
+    },
+    {
+      "id": "code-language",
+      "at": "code-language",
+      "text": "Switch languages freely: what you wrote in the other one is still there when you go back."
+    },
+    {
+      "id": "add-script",
+      "at": "add-test",
+      "text": "A big test is easier made than typed. A short script can print it for you."
+    },
+    {
+      "id": "sample-toggle",
+      "at": "sample-toggle",
+      "text": "Turn this on to print the test in the statement, as an example for solvers."
+    },
+    {
+      "id": "test-run-key",
+      "at": "test-run",
+      "text": "{mod} Enter inside a test runs that one alone.",
+      "keys": true
+    },
+    {
+      "id": "seed",
+      "at": "seed",
+      "text": "The same seed always makes the same test. Click “random” for a different one."
+    },
+    {
+      "id": "test-filter",
+      "at": "test-filter",
+      "text": "Click “failed” to see only the tests that need you."
+    },
+    {
+      "id": "checker",
+      "at": "checker",
+      "text": "More than one right answer? Write your own checker, and accept them all."
+    },
+    {
+      "id": "staff-project",
+      "at": "staff-project",
+      "text": "This opens the project behind any problem, with its solution and tests. Only admins see it."
+    },
+    {
+      "id": "staff-approve",
+      "at": "staff-approve",
+      "text": "The problemset shows approved problems first. This is where you approve one, or take it back."
+    },
+    {
+      "id": "staff-pin",
+      "at": "staff-pin",
+      "text": "A pinned entry stays at the top of the home page, above the newer ones."
+    },
+    {
+      "id": "nav-inbox",
+      "at": "nav-inbox",
+      "text": "A number here means that something new is waiting for you."
+    },
+    {
+      "id": "nav-help",
+      "at": "nav-help",
+      "text": "Stuck on something? Help goes step by step, with examples you can copy."
+    },
+    {
+      "id": "theme",
+      "at": "theme",
+      "text": "Click here to change between the light and the dark page."
+    }
+  ]
+}

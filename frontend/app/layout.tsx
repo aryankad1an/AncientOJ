@@ -6,6 +6,7 @@ import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
 import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
+import { SiteTips } from "@/components/ui/SiteTips";
 import { Tips } from "@/components/ui/Tip";
 import { Toaster } from "@/components/ui/Toast";
 import { QueryProvider } from "@/lib/query";
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <Toaster />
             <Tips />
+            <SiteTips />
           </QueryProvider>
         </ThemeProvider>
       </body>

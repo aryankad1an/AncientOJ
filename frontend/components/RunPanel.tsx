@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { JudgeNotice, RunView } from "./JudgeResults";
-import { BarButton, BarLink, CollapseButton, FormRow, Keys, TextArea, TextButton, type Why } from "./ui";
+import { BarButton, BarLink, CollapseButton, FormRow, Keys, TextArea, TextButton, spot, type Why } from "./ui";
 import { problemHref, type FullProblem } from "@/lib/content";
 import { signInHref } from "@/lib/nav";
 import type { Action, RunKind, Runner } from "@/lib/runner";
@@ -77,7 +77,9 @@ export function SignInToJudge({ problem }: { problem: FullProblem }) {
 export const PLAY = <path d="M2 1v10l9-5z" fill="currentColor" />;
 
 /** Run or submit, with the keys that do the same shown when the pointer rests on it. */
-export function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, primary = false }: {
+export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKeys, primary = false }: {
+  /** the place a tip knows it by */
+  at?: string;
   label: string;
   icon: ReactNode;
   keys: string[];
@@ -87,7 +89,7 @@ export function JudgeAction({ label, icon, keys, onClick, disabled, offerKeys, p
   primary?: boolean;
 }) {
   return (
-    <div className="wb__action">
+    <div className="wb__action" {...spot(at)}>
       <BarButton on={primary} onClick={onClick} disabled={disabled}>
         <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
         {label}

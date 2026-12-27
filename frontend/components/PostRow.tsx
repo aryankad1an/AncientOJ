@@ -14,9 +14,11 @@ import {
   FeedRowPanel,
   Loading,
   PostBody,
+  Spot,
   UserLink,
   Votes,
   When,
+  spot,
   toast,
   toastAfterReload,
   useVote,
@@ -134,7 +136,7 @@ export function PostRow({
     lead: (
       <>
         <span>{entryNo(post.code)}</span>
-        <Votes tally={tally} onVote={cast} own={own} stacked />
+        <Spot name={!own && "votes"}><Votes tally={tally} onVote={cast} own={own} stacked /></Spot>
       </>
     ),
     title: post.title,
@@ -194,7 +196,7 @@ export function PostRow({
       onToggle={toggle}
       sub={
         <>
-          {byline} — {open ? "click to close" : "click to read"}
+          {byline} — <span {...spot(!!onToggle && "entry")}>{open ? "click to close" : "click to read"}</span>
         </>
       }
       body={
@@ -266,16 +268,18 @@ function PlaceActions({
       <span ref={ref} hidden />
       {place.featured ? (
         <>
-          <BarButton
-            disabled={off}
-            onClick={() =>
-              place.pinned
-                ? go(true, false, "Unpinned")
-                : go(true, true, "Pinned to the home page")
-            }
-          >
-            {place.pinned ? "unpin" : "pin to home"}
-          </BarButton>
+          <Spot name="staff-pin">
+            <BarButton
+              disabled={off}
+              onClick={() =>
+                place.pinned
+                  ? go(true, false, "Unpinned")
+                  : go(true, true, "Pinned to the home page")
+              }
+            >
+              {place.pinned ? "unpin" : "pin to home"}
+            </BarButton>
+          </Spot>
           <BarButton disabled={off} onClick={() => go(false, false, "Taken off the home page")}>
             take off home
           </BarButton>

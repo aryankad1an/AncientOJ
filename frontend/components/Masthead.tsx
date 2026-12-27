@@ -7,6 +7,7 @@ import { Wordmark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { Count } from "./ui/Count";
 import { Going } from "./ui/Going";
+import { spot } from "./ui/Spot";
 import { NAV } from "@/lib/content";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
 import { useMe } from "@/lib/session";
@@ -55,6 +56,8 @@ export function Masthead() {
     href === "/inbox" && <Count n={total} label={(n) => `${n} unread`} />;
   /** what is yours sits apart from the sections: your inbox, and you or the way in */
   const mine = (href: string) => ["/inbox", "/profile", "/signin"].includes(href) || undefined;
+  /** what a tip can be about: the way to somewhere, while not there */
+  const at = (href: string) => spot(!on(href) && (href === "/inbox" ? "nav-inbox" : href === "/help" && "nav-help"));
   /** signed in, the profile link is you: your handle, as written */
   const label = (n: { href: string; label: string }) =>
     n.href === "/profile" && me ? <span className="you">{me.username}</span> : n.label;
@@ -77,6 +80,7 @@ export function Masthead() {
               className="nav__item mono"
               data-on={on(n.href)}
               data-mine={mine(n.href)}
+              {...at(n.href)}
               aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
             >
               {label(n)}
@@ -84,12 +88,12 @@ export function Masthead() {
               <Going />
             </Link>
           ))}
-          <span className="nav__tgl">
+          <span className="nav__tgl" {...spot("theme")}>
             <ThemeToggle />
           </span>
         </nav>
 
-        <span className="mob-only mast__tgl">
+        <span className="mob-only mast__tgl" {...spot("theme")}>
           <ThemeToggle />
         </span>
       </div>
@@ -101,6 +105,7 @@ export function Masthead() {
             href={n.href}
             data-on={on(n.href)}
             data-mine={mine(n.href)}
+            {...at(n.href)}
             aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
           >
             {label(n)}

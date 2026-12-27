@@ -11,11 +11,13 @@ import {
   Disclosure,
   IconButton,
   Segmented,
+  Spot,
   TextArea,
   TextButton,
   TextField,
   ToggleChip,
   VerdictMark,
+  spot,
   tip,
   useModKey,
   useReadOnly,
@@ -102,7 +104,7 @@ export function TestRow({
 
   /* it reads the same while it runs: the row and the ring say so, and a wider word would move the rest */
   const run = (
-    <span className="tst__run">
+    <span className="tst__run" {...spot("test-run")}>
       <BarButton on onClick={onRun} disabled={idle} title={`runs this test alone · ${mod} enter`}>
         run
       </BarButton>
@@ -129,7 +131,7 @@ export function TestRow({
   );
 
   const seed = (
-    <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
+    <div className="tst__seed" {...spot("seed")} {...tip("rnd gives the same values on every run, until its seed changes")}>
       <label>
         <span className="mono dim">Seed</span>
         <TextField
@@ -196,14 +198,16 @@ export function TestRow({
           </svg>
         </button>
         <div className="tst__acts" role="group" aria-label={`Test ${n}`}>
-          <ToggleChip
-            on={test.sample}
-            onChange={(sample) => onChange({ sample })}
-            disabled={readOnly || (tooLong && !test.sample && TOO_LONG)}
-            title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
-          >
-            sample
-          </ToggleChip>
+          <Spot name={!tooLong && "sample-toggle"}>
+            <ToggleChip
+              on={test.sample}
+              onChange={(sample) => onChange({ sample })}
+              disabled={readOnly || (tooLong && !test.sample && TOO_LONG)}
+              title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
+            >
+              sample
+            </ToggleChip>
+          </Spot>
           <IconButton icon="duplicate" label={`Duplicate test ${n}`} onClick={onCopy} disabled={full} />
           <ConfirmButton
             icon="delete"

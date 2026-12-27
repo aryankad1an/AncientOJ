@@ -11,6 +11,7 @@ import {
   Field,
   FilterBar,
   SelectField,
+  Spot,
   ToggleChip,
   useFileSource,
 } from "./ui";
@@ -71,11 +72,16 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
       <FilterBar
         end={
           <>
-            <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
-              upload
-            </BarButton>
-            <Templates language={language} source={source} dirty={solution.dirty} onApply={applyTemplate} />
+            <Spot name="upload">
+              <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
+                upload
+              </BarButton>
+            </Spot>
+            <Spot name="templates">
+              <Templates language={language} source={source} dirty={solution.dirty} onApply={applyTemplate} />
+            </Spot>
             <JudgeAction
+              at="run-samples"
               label="run samples"
               icon={PLAY}
               keys={["mod", "Enter"]}
@@ -84,11 +90,14 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
               // a key that cannot work is not offered; a busy one still is
               offerKeys={!unjudged && !noSamples && runs === "samples"}
             />
-            <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
-              title="run your code on input of your own">
-              {panel === "custom" ? "hide input" : "custom input"}
-            </ToggleChip>
+            <Spot name="custom-input">
+              <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
+                title="run your code on input of your own">
+                {panel === "custom" ? "hide input" : "custom input"}
+              </ToggleChip>
+            </Spot>
             <JudgeAction
+              at="submit"
               label="submit"
               primary
               icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
@@ -101,13 +110,15 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
         }
       >
         <Field label="Language">
-          <SelectField
-            value={language.id}
-            options={OFFERED.map((l) => l.id)}
-            labels={Object.fromEntries(OFFERED.map((l) => [l.id, l.label]))}
-            onChange={solution.chooseLanguage}
-            allowNone={false}
-          />
+          <Spot name="language">
+            <SelectField
+              value={language.id}
+              options={OFFERED.map((l) => l.id)}
+              labels={Object.fromEntries(OFFERED.map((l) => [l.id, l.label]))}
+              onChange={solution.chooseLanguage}
+              allowNone={false}
+            />
+          </Spot>
         </Field>
         {solution.filename && <span className="mono dim wb__file bar__name">{solution.filename}</span>}
       </FilterBar>

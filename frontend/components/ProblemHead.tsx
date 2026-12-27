@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { DefList, ReviewMark, UserLink } from "./ui";
+import { DefList, ReviewMark, Spot, UserLink } from "./ui";
 import { ms, type FullProblem } from "@/lib/content";
 
 /** What the problem is called, whose it is, and the limits it is judged under. */
@@ -12,7 +12,7 @@ export function ProblemHead({ problem, edit }: {
     <header className="phead">
       <h1 className="h2 phead__title">{problem.title}</h1>
       <div className="phead__meta mono dim">
-        <UserLink handle={problem.author} />
+        <Spot name="person"><UserLink handle={problem.author} /></Spot>
         {problem.withdrawn ? <ReviewMark kind="withdrawn" /> : problem.approved === false && <ReviewMark kind="unreviewed" />}
       </div>
       <div className="phead__limits">

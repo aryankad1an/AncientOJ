@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement } from "../ProblemStatement";
-import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, TextButton, tip, toast } from "../ui";
+import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState, UNCHANGED } from "./PublishState";
 import { Overview } from "./tabs/Overview";
@@ -129,47 +129,51 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            <Segmented
-              options={VIEWS}
-              value={view}
-              label={(v) => (v === "build" ? (viewing ? "project" : "edit") : "preview")}
-              onChange={(v) => {
-                if (view === v) return;
-                setPiece(undefined);
-                setTarget(null);
-                set({ view: v === "build" ? null : v });
-              }}
-            />
+            <Spot name={view === "build" && "lab-preview"}>
+              <Segmented
+                options={VIEWS}
+                value={view}
+                label={(v) => (v === "build" ? (viewing ? "project" : "edit") : "preview")}
+                onChange={(v) => {
+                  if (view === v) return;
+                  setPiece(undefined);
+                  setTarget(null);
+                  set({ view: v === "build" ? null : v });
+                }}
+              />
+            </Spot>
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && !(checking && view === "build") && (
-              asks ? (
-                <ConfirmButton
-                  on={!live || behind}
-                  disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
-                  question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
-                  detail={live
-                    ? "They replace the public version at once, and the problem goes back to awaiting review."
-                    : "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."}
-                  confirm={live ? "publish edits" : "publish"}
-                  keep="not yet"
-                  onConfirm={publish}
-                >
-                  {publishWord}
-                </ConfirmButton>
-              ) : (
-                <BarButton
-                  on={!live || behind}
-                  disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
-                  onClick={publish}
-                >
-                  {publishWord}
-                </BarButton>
-              )
+              <Spot name="publish">
+                {asks ? (
+                  <ConfirmButton
+                    on={!live || behind}
+                    disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
+                    question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
+                    detail={live
+                      ? "They replace the public version at once, and the problem goes back to awaiting review."
+                      : "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."}
+                    confirm={live ? "publish edits" : "publish"}
+                    keep="not yet"
+                    onConfirm={publish}
+                  >
+                    {publishWord}
+                  </ConfirmButton>
+                ) : (
+                  <BarButton
+                    on={!live || behind}
+                    disabled={publishing.busy ? "it is being published" : live && !behind && UNCHANGED}
+                    onClick={publish}
+                  >
+                    {publishWord}
+                  </BarButton>
+                )}
+              </Spot>
             )}
           </>
         }
       >
-        <h1 className="bar__name">
+        <h1 className="bar__name" {...spot(!viewing && "project-name")}>
           <EditableText
             label="Project name"
             value={project.name}
@@ -220,7 +224,7 @@ function Open({ project }: { project: Stored }) {
             save={save}
             running={running}
           />
-          <div className="tabs__panel" ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
+          <div className="tabs__panel" data-untold={viewing || undefined} ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
             {checking ? (
               <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPick={pick} />
             ) : tab === "tests" ? (

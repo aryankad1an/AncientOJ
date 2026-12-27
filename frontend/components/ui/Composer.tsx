@@ -5,6 +5,7 @@ import { BarButton } from "./BarButton";
 import { ConfirmButton } from "./ConfirmButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { RichText } from "./RichText";
+import { spot } from "./Spot";
 import { ViewSwitch, type WriteView } from "./ViewSwitch";
 import { parseMarkdown } from "@/lib/markdown";
 import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
@@ -71,7 +72,7 @@ export function Composer({
         }
       }}
     >
-      <div className="composer__head">
+      <div className="composer__head" {...spot(noun !== "message" && "comment-box")}>
         <ViewSwitch value={view} onChange={setView} />
         <span className="mono dim" role="status">
           {onDiscard && !missing ? DRAFT_SAYS.saved : null}

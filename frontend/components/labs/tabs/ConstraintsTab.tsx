@@ -8,7 +8,9 @@ import {
   Grip,
   SectionBar,
   SelectField,
+  Spot,
   TextField,
+  spot,
   useReadOnly,
   useReorder,
 } from "../../ui";
@@ -87,7 +89,7 @@ export function ConstraintsTab({ project }: { project: Project }) {
               {bounds.map((b, i) => (
                 <div key={b.id} className="dfn__row" {...boundDrag.row(i)}>
                   <span className="dfn__lead">
-                    <Grip {...boundDrag.grip(i, `Range ${i + 1}`)} />
+                    <Grip {...boundDrag.grip(i, `Range ${i + 1}`)} {...spot(bounds.length > 1 && "reorder")} />
                     <span className="mono dim dfn__n">{String(i + 1).padStart(2, "0")}</span>
                   </span>
 
@@ -233,9 +235,11 @@ export function ConstraintsTab({ project }: { project: Project }) {
               </div>
             )}
 
-            <AddRow onClick={() => setSums([...sums, sumRule({ over: names[0] ?? "" })])}>
-              add a sum over all test cases
-            </AddRow>
+            <Spot name="sum-limit">
+              <AddRow onClick={() => setSums([...sums, sumRule({ over: names[0] ?? "" })])}>
+                add a sum over all test cases
+              </AddRow>
+            </Spot>
 
             {sumIssues.length > 0 && <Verify label="Sum issues" issues={sumIssues} />}
           </Group>

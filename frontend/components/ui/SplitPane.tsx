@@ -61,6 +61,7 @@ export function SplitPane({
       >
         <Resizer
           axis="x"
+          at="split"
           hidden={!open}
           label="Resize editor"
           onMove={move}

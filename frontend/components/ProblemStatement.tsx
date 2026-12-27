@@ -1,4 +1,4 @@
-import { Block, Constraints, DataPane, LabelledSection, RichLine, RichText, TextButton } from "./ui";
+import { Block, Constraints, DataPane, LabelledSection, RichLine, RichText, TextButton, spot } from "./ui";
 import { ProblemHead } from "./ProblemHead";
 import { JUDGE, type FullProblem } from "@/lib/content";
 import { spans } from "@/lib/markdown";
@@ -75,7 +75,7 @@ export function ProblemStatement({
         <div className="samples">
           {problem.samples.map((s, i) => (
             <div key={s.id} className="sample">
-              <div className="sample__io">
+              <div className="sample__io" {...spot("sample")}>
                 <DataPane label={`input ${i + 1}`} text={s.input} limit={JUDGE.sampleBytes} />
                 <DataPane label={`output ${i + 1}`} text={s.output} limit={JUDGE.sampleBytes} />
               </div>

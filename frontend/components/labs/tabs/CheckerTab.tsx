@@ -68,6 +68,7 @@ export function CheckerTab({ project }: { project: Project }) {
             hint={c.mode === "builtin" ? builtin.hint : "Your program reads the submission’s output from standard input, and is passed the test’s input and its expected output."}
           >
             <Segmented
+              at="checker"
               options={CHOICES}
               disabled={locked}
               label={(v) => (v === OWN ? "your own checker" : builtinById(v).label)}

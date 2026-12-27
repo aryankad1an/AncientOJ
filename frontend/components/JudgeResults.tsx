@@ -2,7 +2,7 @@
 
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useRef, useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, TextButton, ToggleChip, VerdictMark, When } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, Spot, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { type CaseData, type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
@@ -274,9 +274,11 @@ function SubmissionCases({ row, s, profile }: {
               <strong>{ok} of {n} passed</strong>
               {s.failedOn && <span>First failure · {names[s.failedOn - 1]}</span>}
               {ok > 0 && ok < n && (
-                <ToggleChip on={failedOnly} onChange={setFailedOnly}>
-                  {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
-                </ToggleChip>
+                <Spot name={!failedOnly && "failed-only"}>
+                  <ToggleChip on={failedOnly} onChange={setFailedOnly}>
+                    {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
+                  </ToggleChip>
+                </Spot>
               )}
             </div>
             <Peaks result={s} />
@@ -411,7 +413,7 @@ export function History({ list, footer, profile }: {
           const open = expanded === s.id;
           return (
             <section key={s.id} className="attempt">
-              <button type="button" className="row--submission" aria-expanded={open}
+              <button type="button" className="row--submission" aria-expanded={open} {...spot(!!profile && !open && "submission")}
                 aria-label={`${s.title}, ${verdictLabel(s.verdict)}, ${languageById(s.language).label}, ${new Date(s.at).toLocaleString()}`}
                 onClick={() => expand(open ? null : s.id)}>
                 <VerdictMark code={s.verdict} full />

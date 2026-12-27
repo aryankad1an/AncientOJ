@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { spot } from "./Spot";
 
 /** Keep a percentage inside its bounds. Both users of `Resizer` need this. */
 export const clampPct = (n: number, min: number, max: number) =>
@@ -17,6 +18,7 @@ export function Resizer({
   onReset,
   label,
   hidden = false,
+  at,
 }: {
   /** the axis the drag changes: "x" for a vertical bar, "y" for a horizontal one */
   axis: "x" | "y";
@@ -26,6 +28,8 @@ export function Resizer({
   onReset?: () => void;
   label: string;
   hidden?: boolean;
+  /** the place a tip knows it by */
+  at?: string;
 }) {
   const [drag, setDrag] = useState(false);
 
@@ -67,7 +71,7 @@ export function Resizer({
       }}
       onDoubleClick={onReset}
     >
-      <span className="rsz__grip" aria-hidden />
+      <span className="rsz__grip" aria-hidden {...spot(!hidden && at)} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import { CompletionMenu, useCompletion } from "./Completions";
 import { FindBar, useFind } from "./FindBar";
 import { useReadOnly } from "./ReadOnly";
+import { spot } from "./Spot";
 import { tip } from "./Tip";
 import type { Language } from "@/lib/content";
 import {
@@ -530,7 +531,7 @@ export function CodeEditor({
 
       <div className="ed__foot mono dim">
         <span>{language.label}</span>
-        <span>
+        <span {...spot("editor")}>
           ln {caret.line} · col {caret.col}
         </span>
         {inPage && tall && <span className="ed__cue">click to scroll</span>}

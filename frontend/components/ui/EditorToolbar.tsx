@@ -7,6 +7,7 @@ import { PICTURE, TOOL_GROUPS, type Tool, type ToolDef } from "@/lib/mdedit";
 import { helpHref } from "@/lib/help";
 import { Keys, useModKey } from "./Keys";
 import { useReadOnly } from "./ReadOnly";
+import { spot } from "./Spot";
 
 /** The tools, with the picture among the inserts where there is somewhere to keep one. */
 const PLAIN: ToolDef[][] = TOOL_GROUPS;
@@ -52,7 +53,7 @@ export function EditorToolbar({
 
   return (
     <div className="mde__bar">
-      <div ref={bar} className="mde__tools" role="toolbar" aria-label={`${label} formatting`} onKeyDown={rove}>
+      <div ref={bar} className="mde__tools" {...spot("toolbar")} role="toolbar" aria-label={`${label} formatting`} onKeyDown={rove}>
         {groups.map((group, g) => (
           <span className="mde__grp" key={g}>
             {group.map((t) => {
@@ -95,7 +96,7 @@ export function EditorToolbar({
       </span>
 
       {/* a new tab, so reading the help never takes the writer away from the text */}
-      <Link className="mono dim mde__help" href={helpHref("writing")} target="_blank">
+      <Link className="mono dim mde__help" href={helpHref("writing")} target="_blank" {...spot("markdown-help")}>
         markdown help<span className="sr-only"> (opens in a new tab)</span>
       </Link>
     </div>

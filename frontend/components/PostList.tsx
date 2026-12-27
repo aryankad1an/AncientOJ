@@ -15,6 +15,7 @@ import {
   Pagination,
   SelectField,
   Segmented,
+  Spot,
   toast,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
@@ -31,7 +32,7 @@ const SORTS = ["newest", "oldest", "top"] as const;
 function Write() {
   const { draft, drop } = useKeptDraft(Boolean(useMe()));
   const router = useRouter();
-  if (!draft) return <BarLink href="/blog/new">write entry</BarLink>;
+  if (!draft) return <Spot name="write"><BarLink href="/blog/new">write entry</BarLink></Spot>;
   return (
     <>
       <ConfirmButton
@@ -46,7 +47,7 @@ function Write() {
       >
         new entry
       </ConfirmButton>
-      <BarLink on href="/blog/new">continue draft</BarLink>
+      <Spot name="write"><BarLink on href="/blog/new">continue draft</BarLink></Spot>
     </>
   );
 }
@@ -105,11 +106,13 @@ export function PostList({
           />
         </Field>
         <Field label="Sort">
-          <Segmented
-            options={SORTS}
-            value={sort}
-            onChange={(v) => show({ sort: v === "newest" ? null : v })}
-          />
+          <Spot name="blog-sort">
+            <Segmented
+              options={SORTS}
+              value={sort}
+              onChange={(v) => show({ sort: v === "newest" ? null : v })}
+            />
+          </Spot>
         </Field>
       </FilterBar>
 
