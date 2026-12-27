@@ -10,7 +10,6 @@ import {
   Feed,
   FeedEmpty,
   FeedRowPanel,
-  FilterBar,
   FormFoot,
   Loading,
   MarkdownEditor,
@@ -157,7 +156,10 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       : (!draft || !hasDraft(draft)) && "nothing is written yet";
 
   const bar = (
-    <PageBar back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}>
+    <PageBar
+      back={{ href: entry ? entryHref(entry.code) : "/blog", label: "blog" }}
+      end={draft && <ViewSwitch value={view} onChange={setView} spots={{ preview: "entry-preview" }} />}
+    >
       <span className="mono dim">{entry ? `editing ${entryNo(entry.code)}` : "new entry"}</span>
       <span className="mono dim" role="status">
         {entry
@@ -187,10 +189,6 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
   return (
     <>
       {bar}
-
-      <FilterBar>
-        <ViewSwitch value={view} onChange={setView} spots={{ preview: "entry-preview" }} />
-      </FilterBar>
 
       {view === "preview" ? (
         <Preview draft={draft} handle={handle} entry={entry} />

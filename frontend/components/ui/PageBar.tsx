@@ -19,7 +19,7 @@ export function BackLink({
   /** off for a breadcrumb that is a level, not a direction */
   arrow?: boolean;
 }) {
-  const label = !arrow ? children : dir === "back" ? <>← {children}</> : <>{children} →</>;
+  const label = !arrow ? children : dir === "back" ? <>← <span className="backlink__to">{children}</span></> : <>{children} →</>;
   const common = { className: "mono dim backlink", "data-dir": dir === "on" ? "on" : undefined };
   return "href" in to ? (
     <Link {...common} href={to.href}>

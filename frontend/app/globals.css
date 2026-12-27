@@ -569,13 +569,14 @@ button {
   .going[data-on] { animation: none; opacity: 1; }
 }
 
-@media (max-width: 699px) { .nav { display: none; } }
+@media (max-width: 539px) { .nav { display: none; } }
 
 /*
- * HALF A SCREEN. A window beside another one is 700 to 900 wide: room for what a
- * whole screen has, set closer. The phone's layout starts below that.
+ * HALF A SCREEN. A window beside another one is 540 to 900 wide: room for what a
+ * whole screen has, set closer, and closer still on a laptop's half (under 700).
+ * The phone's layout starts below that.
  */
-@media (min-width: 700px) and (max-width: 899px) {
+@media (min-width: 540px) and (max-width: 899px) {
   .mast__in { gap: 12px; }
   .nav { --by: clamp(4px, 5vw - 30px, 8px); gap: 0; }
   .nav__item { display: flex; align-items: center; padding-inline: var(--by); white-space: nowrap; }
@@ -583,6 +584,20 @@ button {
   .nav__item .count { margin-left: 4px; }
   .nav__tgl { margin-left: 6px; }
   .you { max-width: 10ch; }
+}
+@media (min-width: 540px) and (max-width: 699px) {
+  .mast__in { gap: 8px; }
+  .mast__in .wm { font-size: 20px; }
+  .mast__in .wm__mark { width: 17px; height: 17px; }
+  .nav { --by: clamp(4px, 2.5vw - 9.5px, 8px); }
+  .nav__item { letter-spacing: 0.03em; }
+  .nav__item:not([data-mine]) + .nav__item[data-mine] { margin-left: 9px; }
+  .nav__item:not([data-mine]) + .nav__item[data-mine]::before { left: -5px; }
+  .nav__tgl { margin-left: 2px; }
+  /* what does not fit is taken off your handle */
+  .nav, .nav__item:has(.you) { min-width: 0; }
+  .nav > :not(:has(.you)) { flex: none; }
+  .you { max-width: 9ch; font-size: 11px; }
 }
 
 .mobnav {
@@ -616,10 +631,10 @@ button {
   color: var(--ink);
 }
 
-@media (max-width: 699px) { .mobnav { display: flex; } }
+@media (max-width: 539px) { .mobnav { display: flex; } }
 
 .mob-only { display: none; }
-@media (max-width: 699px) { .mob-only { display: block; } }
+@media (max-width: 539px) { .mob-only { display: block; } }
 
 .mast__tgl { margin-left: auto; }
 
@@ -629,7 +644,7 @@ button {
  * it. There it scrolls away with the page, and a section's bar pins at the top
  * edge instead; the nav is one flick up. Tablets keep it pinned.
  */
-@media (max-width: 640px) {
+@media (max-width: 539px), (max-width: 640px) and (max-height: 480px) {
   .mast { position: relative; }
 }
 
@@ -709,7 +724,7 @@ button {
   min-width: 0;
 }
 
-@media (max-width: 699px) {
+@media (max-width: 539px) {
   .row {
     grid-template-columns: 40px minmax(0, 1fr);
     row-gap: 10px;
@@ -817,7 +832,7 @@ button {
 /* with no actions to follow, reset takes the right-hand end itself */
 .bar[data-fold]:not(:has(> .bar__end)) .bar__reset { margin-left: auto; }
 
-@media (max-width: 640px) {
+@media (max-width: 539px) {
   .bar[data-fold] .bar__more { display: flex; }
 
   /* open, they take a line of their own under the button and the actions */
@@ -834,6 +849,16 @@ button {
   .bar[data-fold] .bar__filters[data-open] { display: flex; }
 
   .bar__reset { margin-left: auto; }
+}
+
+/* a laptop's half: a bar's filters stay on one line with its actions */
+@media (min-width: 540px) and (max-width: 699px) {
+  .bar { gap: 8px 12px; }
+  .bar__field { gap: 7px; }
+  .bar :is(.seg > :is(button, a), .bar__field > .mono) { letter-spacing: 0.03em; }
+  .bar .seg > :is(button, a) { padding-inline: 8px; }
+  /* in a page's own bar the switch says what it is by its choices */
+  .subbar .bar__end .bar__field > .mono { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 .bar__end {
@@ -992,7 +1017,7 @@ button {
 
 .deflist > :nth-child(odd) { padding-right: 18px; }
 
-@media (max-width: 640px) {
+@media (max-width: 539px) {
   .deflist { grid-template-columns: 1fr; }
   .deflist > :nth-child(odd) { border-bottom: none; padding-bottom: 0; }
 }
@@ -1836,22 +1861,32 @@ button {
 .lvl[data-hot] { color: var(--accent); }
 
 /* half a screen keeps the columns, closer together */
-@media (min-width: 700px) and (max-width: 1000px) {
+@media (min-width: 540px) and (max-width: 1000px) {
   .ptab__head, .ptab__row { grid-template-columns: 58px minmax(0, 1fr) 122px 82px 92px 88px; }
   .ptab__head > *:not(:last-child),
   .ptab__row > *:not(:last-child),
   .ptab__stats > *:not(:last-child) { padding-right: 14px; }
 }
 
-@media (max-width: 699px) {
+/* a laptop's half: who set it goes under the title, and both their heads stand over that column */
+@media (min-width: 540px) and (max-width: 699px) {
+  .ptab__head { grid-template-columns: 52px max-content minmax(0, 1fr) 74px 74px 82px; }
+  .ptab__row { grid-template-columns: 52px minmax(0, 1fr) 74px 74px 82px; row-gap: 3px; }
+  .ptab__row > .mono:first-child { grid-row: 1; }
+  .ptab__title { grid-area: 1 / 2; }
+  .ptab__who { grid-area: 2 / 2; grid-auto-flow: column; justify-content: start; gap: 10px; }
+  .ptab__stats > * { grid-row: 1; }
+}
+
+@media (max-width: 539px) {
   .ptab__head { display: none; }
   /* the direction belongs to the column, so the two never wrap apart */
   .ptab__sort { display: flex; align-items: center; gap: 9px; }
 
   .ptab .ptab__row {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
     align-items: baseline;
-    gap: 6px 16px;
+    gap: 6px 12px;
     padding-top: 16px;
     padding-bottom: 16px;
   }
@@ -1877,12 +1912,6 @@ button {
   .ptab__unit { display: inline; color: var(--ink-50); }
 }
 
-@media (max-width: 560px) {
-  .ptab .ptab__row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    column-gap: 12px;
-  }
-}
 
 
 /* ==========================================================
@@ -1891,15 +1920,15 @@ button {
 
 /* height of the sticky masthead, so panes below can clear it */
 :root { --mast: 60px; --pbar: 51px; }
-@media (max-width: 699px) { :root { --mast: 101px; } }
+@media (max-width: 539px) { :root { --mast: 101px; } }
 
 /* on touch, the bar controls and the phone nav's links grow to 44px (see TOUCH),
    and everything pinned under them has to clear the taller bars */
 @media (pointer: coarse) { :root { --pbar: 67px; } }
-@media (max-width: 699px) and (pointer: coarse) { :root { --mast: 106px; } }
+@media (max-width: 539px) and (pointer: coarse) { :root { --mast: 106px; } }
 
 /* on a phone the masthead scrolls away (see .mast), so nothing clears it */
-@media (max-width: 640px) { :root { --mast: 0px; } }
+@media (max-width: 539px), (max-width: 640px) and (max-height: 480px) { :root { --mast: 0px; } }
 
 .subbar {
   position: sticky;
@@ -1939,7 +1968,7 @@ button {
 }
 .pv__verdict .vd__full { font: inherit; letter-spacing: inherit; text-transform: uppercase; }
 .pv__verdict .vd__code { display: none; }
-@media (max-width: 620px) {
+@media (max-width: 539px) {
   .pv__verdict .vd__code { display: inline; padding: 0; min-width: 0; background: none; }
   .pv > .subbar .bar__end { gap: 6px; }
 }
@@ -1949,7 +1978,7 @@ button {
   50% { opacity: 1; }
 }
 
-@media (max-width: 620px) { .pv__verdict .vd__full { position: absolute; clip-path: inset(50%); } }
+@media (max-width: 539px) { .pv__verdict .vd__full { position: absolute; clip-path: inset(50%); } }
 
 
 /* ---------- SPLIT ---------- */
@@ -2159,7 +2188,7 @@ button {
   gap: 14px;
 }
 
-@media (max-width: 699px) { .sample__io { grid-template-columns: 1fr; } }
+@media (max-width: 539px) { .sample__io { grid-template-columns: 1fr; } }
 
 .sample__note {
   margin-top: 10px;
@@ -2181,9 +2210,12 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
+.cpane__head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* see .plain — mono that is a sentence rather than a label */
 
 .cpane__copy {
+  flex: none;
   margin-left: auto;
   font-family: var(--font-mono), monospace;
   font-size: 10.5px;
@@ -2341,6 +2373,13 @@ button {
 }
 .wb .ed__ta { caret-color: var(--ink); }
 .wb .ed__gut span[data-on] { color: var(--ink); }
+/* beside another window: the language, the file's buttons and the runs on one line */
+@container bench (min-width: 450.02px) and (max-width: 600px) {
+  .wb .bar__field > .mono { display: none; }
+  .wb > .bar { --gut: 12px; gap: 6px; }
+  .wb > .bar .bar__end { gap: 5px; }
+  .wb > .bar .seg > button { padding-inline: 7px; letter-spacing: 0.02em; }
+}
 @container bench (max-width: 450px) {
   .wb .bar__field > .mono, .wb__file, .wb .ed__foot > :first-child { display: none; }
   .wb > .bar, .wb__body, .wb__notice { --gut: 10px; }
@@ -3705,7 +3744,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * the text. There is no preview: the text is the page, and only the block the
  * caret is in shows its Markdown.
  */
-.mde { display: grid; gap: 8px; min-width: 0; }
+.mde { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 
 .mde__bar {
   display: flex;
@@ -3778,7 +3817,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .mde__grp:first-child > .mde__tool:first-child > .mde__tip { --tx: 0%; left: 0; }
 .mde__grp:last-child > .mde__tool:last-child > .mde__tip { --tx: -100%; left: 100%; }
 /* hidden or not, a hint near the edge widens a phone's page, and a finger never hovers */
-@media (max-width: 640px), (hover: none) { .mde__tip { display: none; } }
+@media (max-width: 539px), (hover: none) { .mde__tip { display: none; } }
 
 .mde__tip-name {
   display: flex;
@@ -3828,9 +3867,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .mde__tool:is(:hover, :focus-visible) > .mde__tip { transform: translate(var(--tx), 0); }
 }
 
+/* a laptop's half keeps the tools and the way to the help on one line */
+@media (min-width: 540px) and (max-width: 699px) and (pointer: fine) {
+  .mde__tool { width: 26px; }
+  .mde__grp { gap: 1px; }
+}
+
 /* a phone wraps the tools, and a group's hairline would start the new line;
    there the groups are told apart by space alone */
-@media (max-width: 640px) {
+@media (max-width: 539px) {
   .mde__tools { column-gap: 14px; }
   .mde__grp + .mde__grp { margin-left: 0; padding-left: 0; border-left: 0; }
 }
@@ -4242,7 +4287,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   border-top: 1px solid var(--line);
 }
 
-.frm__acts { display: flex; gap: 8px; margin-left: auto; }
+.frm__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 
 .avatar { overflow: hidden; }
 
@@ -4402,7 +4447,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .row__link { transition: color 180ms var(--ease); }
 .row__link:hover { color: var(--accent); }
 
-@media (max-width: 699px) {
+@media (max-width: 539px) {
   .row--wide { grid-template-columns: 40px minmax(0, 1fr); }
   .row__end { justify-items: start; text-align: left; }
 }
@@ -4733,7 +4778,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-start { grid-template-columns: minmax(0, 1fr); }
   .shelf .bsearch { max-width: none; }
 }
-@media (max-width: 540px) {
+/* a laptop's half: the search gives way, so the sort stays beside it */
+@media (min-width: 540px) and (max-width: 699px) {
+  .shelf__head { padding-block: 16px 18px; }
+  .shelf .bsearch { flex-basis: 90px; }
+  .shelf .bar__end .bar__field > .mono:first-child { display: none; }
+}
+@media (max-width: 539px) {
   .shelf .bar__end { margin-left: 0; }
   .shelf .bsearch { flex-basis: 100%; }
   .shelf .bar__end { width: 100%; justify-content: space-between; }
@@ -4805,7 +4856,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .fnc__head { gap: 6px; }
   .lab-project .fnc__head .seg > button { padding-inline: 6px; }
 }
-@media (pointer: coarse) and (max-width: 699px) {
+@media (pointer: coarse) and (max-width: 539px) {
   /* the name and the way back on one line, the state and the controls on the next */
   .lab-project > .subbar .bar { display: flex; padding-block: 6px 8px; gap: 2px 8px; }
   .lab-project .bar__name { flex: 1 1 calc(100% - 170px); width: 0; }
@@ -4852,16 +4903,27 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-preview .lsec__label .txtbtn { margin-left: 6px; }
 .lab-preview :is(.lsec__label, .phead__limits) .txtbtn { color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
-@media (max-width: 699px) {
+@media (max-width: 539px) {
   .lab-project { --pbar: 95px; }
   .lab-project .bar { grid-template-columns: auto minmax(0,1fr) auto; gap: 6px 10px; padding-block: 8px; }
   .lab-project .bar__name { font-size: 16px; }
-  .lab-project .bar__end { grid-column: 2 / -1; gap: 6px; }
+  .lab-project .bar__end { grid-column: 1 / -1; flex-wrap: wrap; gap: 6px; }
   .lab-project .strip { gap: 8px; }
   .lab-project .strip > .plain { flex: 1 1 160px; }
   .lab-project .bar__end .seg > button { padding-inline: 7px; }
   .lab-project .sbar__meta { margin-left: auto; }
   .lab-project { --lab-head: 56px; }
+}
+/* a laptop's half: the bar stays one line, so the way back is its arrow */
+@media (min-width: 540px) and (max-width: 699px) {
+  .lab-project { --lab-head: 54px; }
+  .lab-project .bar .backlink__to { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lab-project .bar__name { font-size: 16px; }
+  .lab-project .bar { grid-template-columns: auto minmax(0, max-content) minmax(max-content, 1fr) auto; }
+  .lab-project .bar__end { gap: 6px; }
+  .lab-save { min-width: 0; }
+  .lab-jumps { padding-block: 4px; }
+  .lab-project .cols { padding-top: 16px; }
 }
 @media (max-width: 380px) {
   .lab-project .bar__end .seg > button { font-size: 10px; padding-inline: 5px; }
@@ -4943,7 +5005,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .rail__t:focus-visible { outline-offset: -3px; }
 
 /* half a screen has room for the whole strip at once, and keeps it in reach as the page scrolls */
-@media (min-width: 700px) and (max-width: 899px) {
+@media (min-width: 540px) and (max-width: 899px) {
   .rail {
     --by: clamp(4px, 5vw - 30px, 8px);
     justify-content: space-between;
@@ -4955,7 +5017,23 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .rail__progress { padding-inline: var(--by); }
   .rail__verb, .rail__progress .stepmeter { display: none; }
 }
-@media (min-width: 700px) and (max-width: 899px) and (min-height: 600px) {
+/* a laptop's half: closer again, each section's mark a dot over the end of its name */
+@media (min-width: 540px) and (max-width: 699px) {
+  .rail { --by: clamp(4px, 5vw - 24px, 8px); }
+  .rail :is(.rail__t, .rail__progress, .txtbtn) { letter-spacing: 0.02em; }
+  .rail__mark {
+    position: absolute;
+    top: 11px;
+    right: calc(var(--by) - 5px);
+    width: 5px;
+    height: 5px;
+    border: 1px solid var(--ink-50);
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .rail__mark[data-ready] { background: var(--accepted); border-color: var(--accepted); }
+}
+@media (min-width: 540px) and (max-width: 899px) and (min-height: 600px) {
   .lab-project { --strip: 45px; }
   .rail { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 6; }
 }
@@ -5402,7 +5480,17 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .dfn__empty { max-width: 74ch; line-height: 1.6; }
 
-@container (max-width: 660px) {
+/* a column too narrow for one line: the bounds beside the name, what it is under them */
+@container (min-width: 440.02px) and (max-width: 660px) {
+  .dfn__row:not(.dfn__row--f, .dfn__row--fact, .dfn__row--sum) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    > .dfn__pair { grid-column: 3 / -1; }
+    > .dfn__pair + * { grid-column: 2 / 4; }
+    > .dfn__act { grid-row: 2; }
+  }
+}
+
+@container (max-width: 440px) {
   .dfn__row,
   .dfn__row--f,
   .dfn__row--fact,
@@ -5479,7 +5567,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .chk__go:hover .chk__fix { transform: translateX(4px); }
 }
 .chk__out { display: grid; gap: 18px; max-width: 68ch; color: var(--ink-70); }
-@media (max-width: 699px) {
+@media (max-width: 539px) {
   .chk__row { grid-template-columns: minmax(0, 1fr) auto; }
   .chk__row[data-bad] { grid-template-columns: minmax(0, 1fr); }
   .chk__row[data-bad] .chk__name { padding-bottom: 0; }
@@ -5553,6 +5641,20 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     column-gap: 12px;
   }
 }
+/* a laptop's half: two lines, what goes in over what comes out, and what can be done to it beside both */
+@media (min-width: 540px) and (max-width: 699px) {
+  .tst__cols { display: none; }
+  .tst .case__line {
+    grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, auto) var(--acts) 16px;
+    grid-template-areas: "n in in acts go" "n out res acts go";
+  }
+  .tst .case__line > :first-child { grid-area: n; align-self: start; }
+  .tst__in { grid-area: in; }
+  .tst__out { grid-area: out; color: var(--ink-70); }
+  .tst__out::before { content: "→ "; color: var(--ink-50); }
+  .tst .case__nums { grid-area: res; }
+  .tst .case__line > .result-chevron { grid-area: go; }
+}
 .tst__cols { padding: 8px var(--gut); font-size: 11px; border-bottom: 1px solid var(--line); }
 .tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; }
@@ -5586,7 +5688,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
    button cannot hold others */
 .tst__row { position: relative; }
 .tst__row:is(:hover, :focus-within) { z-index: 5; }
-@media (min-width: 700px) and (min-height: 600px) {
+@media (min-width: 540px) and (min-height: 600px) {
   .tst .case[data-open] > .tst__row {
     position: sticky;
     top: calc(var(--mast) + var(--pbar) + var(--strip, 0px));
@@ -5621,7 +5723,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst .case__nums { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
 .tst .case__nums > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tst .case__nums > .vd { flex: none; }
-@media (max-width: 699px) {
+@media (max-width: 539px) {
   .tst__cols { display: none; }
   .tst__col > .tst__way { gap: 8px; }
   .tst .case__line {
@@ -5652,7 +5754,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__shown[data-old] .cpane__body { color: var(--ink-50); }
 .tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 8px 10px; }
 .tst__tools .seg > button { padding-inline: 8px; }
-@media (min-width: 700px) {
+@media (min-width: 540px) {
   .tst__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tst__pair > .tst__col:only-child { grid-column: 1 / -1; }
   /* what the solution did stays under the output it should have given */
@@ -5689,7 +5791,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__seed, .psize { display: flex; align-items: center; gap: 10px; }
 :is(.tst__seed, .psize) > label { display: flex; align-items: center; gap: 8px; }
 /* as tall as the switch it stands beside, and set apart from it */
-@media (min-width: 700px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
+@media (min-width: 540px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
 :is(.tst__seed, .psize) .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
 @media (pointer: coarse) { :is(.tst__seed, .psize) .frm__in.frm__in--mono { height: 44px; } }
 
@@ -5700,10 +5802,16 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .mde__pic .rt { max-width: none; }
 .mde__pic .fig { margin: 0; }
 
+/* closer still: a label and its switch share a column half as wide */
+@media (min-width: 540px) and (max-width: 699px) {
+  .tst__way > .mono { letter-spacing: 0.02em; }
+  .tst__way .seg > button { padding-inline: 5px; letter-spacing: 0.02em; }
+}
+
 /* a mark that is not part of the switch beside it stands at the far end */
 .tst__way > .seg:last-child:not(:nth-child(2)) { margin-left: auto; }
 /* half a screen: a label, its switch and the run beside them, still in one line */
-@media (min-width: 700px) and (max-width: 899px) {
+@media (min-width: 540px) and (max-width: 899px) {
   .tst__way { gap: 6px; }
   .tst__way .seg > button { padding-inline: 6px; letter-spacing: 0.03em; }
 }
@@ -5736,7 +5844,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .bsearch__in::-webkit-search-cancel-button { filter: grayscale(1); }
 
 /* a phone gives the search its own line, the width of the bar */
-@media (max-width: 640px) {
+@media (max-width: 539px) {
   .bar__field:has(> .bsearch) { flex: 1 1 100%; }
   .bsearch { flex: 1; }
   .bsearch__in { width: 100%; }
