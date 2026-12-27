@@ -124,12 +124,23 @@ describe("undo", () => {
   });
 });
 
-it("keeps Tab for a list, and lets it go on from a paragraph", () => {
-  const list = open("- a\n- b");
-  expect(list.key("Tab")).toBe(false);
-  expect(list.source()).toBe("- a\n  - b");
-  cleanup();
-  expect(open("words").key("Tab")).toBe(true);
+describe("Tab in the editor", () => {
+  it("stays in the text, and Shift+Tab leaves once there is no indent to take off", () => {
+    const ed = open("words");
+    expect(ed.key("Tab")).toBe(false);
+    expect(ed.source()).toBe("words    ");
+    cleanup();
+    expect(open("words").key("Tab", { shiftKey: true })).toBe(true);
+  });
+
+  it("puts the first item of a list under the last of the list above it", () => {
+    const ed = open("- a\n\n- b\n- c");
+    const [first] = ed.live().querySelectorAll(".lv");
+    getSelection()!.collapse(first.lastChild, 1);
+    expect(ed.key("Tab")).toBe(false);
+    expect(ed.source()).toBe("- a\n  - b\n- c");
+    expect(ed.kinds()).toEqual(["list"]);
+  });
 });
 
 describe("select all", () => {

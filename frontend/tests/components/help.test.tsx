@@ -34,6 +34,17 @@ describe("the writing help", () => {
     expect(page().querySelector("em")?.textContent).toBe("only");
   });
 
+  it("nests a list item on Tab, and Escape lets go of the box", () => {
+    writing();
+    const { box, page } = example("bullet list");
+    act(() => box.focus());
+    getSelection()!.collapse(box.querySelectorAll(".lv")[1].lastChild, 2);
+    expect(fireEvent.keyDown(box, { key: "Tab" })).toBe(false);
+    expect(page().querySelector("li ul")).toHaveTextContent("sweep once");
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box).not.toHaveFocus();
+  });
+
   it("puts every example back at once, and undo brings back what was written over one", async () => {
     writing();
     const reset = () => screen.getByRole("button", { name: "reset all" });

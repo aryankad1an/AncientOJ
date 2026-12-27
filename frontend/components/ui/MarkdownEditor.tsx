@@ -43,6 +43,8 @@ const PRESSED: Partial<Record<Kind, Tool>> = {
 /** A block the caret can simply carry on in; after anything else a new line starts. */
 const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
 
+const LISTS = new Set<Kind>(["list", "olist"]);
+
 /** Where the host keeps the pictures its text places. */
 export type Pictures = {
   /** the file dialog's filter */
@@ -548,15 +550,23 @@ export function MarkdownEditor({
       return;
     }
 
-    // in a list Tab moves the item a level, and in code it indents; anywhere else it goes on to the next control
+    // Tab moves a list's item a level and indents anything else; Escape lets the next one leave
     if (e.key === "Tab" && plain) {
-      const edit = tabAt(src, sel.start, sel.end, e.shiftKey ? -1 : 1);
-      if (edit) {
-        e.preventDefault();
-        const next = applied(src, edit);
-        if (next !== src) redraw(next, edit.select[0], edit.select[1]);
-        return;
-      }
+      const by = e.shiftKey ? -1 : 1;
+      const edit = tabAt(src, sel.start, sel.end, by);
+      if (!edit) return;
+      e.preventDefault();
+      const next = applied(src, edit);
+      if (next !== src) return redraw(next, edit.select[0], edit.select[1]);
+      // the first item of a list with another list over it goes in under that one's last
+      if (by < 0 || i === 0 || !LISTS.has(kindOf(src)) || !LISTS.has(kindOf(blocks[i - 1]))) return;
+      const above = `${blocks[i - 1]}\n`;
+      const under = tabAt(above + src, above.length + sel.start, above.length + sel.end, by);
+      const joined = under && applied(above + src, under);
+      if (!joined || joined === above + src) return;
+      remember();
+      go([...blocks.slice(0, i - 1), joined, ...blocks.slice(i + 1)], i - 1, under.select[0], null, under.select[1]);
+      return;
     }
 
     // at the very start, Backspace reaches back into the block above

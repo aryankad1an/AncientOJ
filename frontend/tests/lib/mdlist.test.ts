@@ -36,10 +36,14 @@ describe("Tab in a list", () => {
     expect(e.select).toEqual([8, 14]);
   });
 
-  it("indents code, and is the page's own key in a paragraph", () => {
+  it("indents anywhere else, but never a heading or a quote out of being one", () => {
     expect(tab("```\n- x|\n```", 1)).toBe("```\n- x    |\n```");
     expect(tab("```\n    x|\n```", -1)).toBe("```\nx|\n```");
-    expect(tab("words|", 1)).toBeNull();
+    expect(tab("wo|rds", 1)).toBe("wo    |rds");
+    expect(tab("a\n    b|", -1)).toBe("a\nb|");
+    expect(tab("|## h", 1)).toBe("|## h");
+    // with no indent to take off, Shift+Tab is the page's own key
+    expect(tab("words|", -1)).toBeNull();
   });
 });
 

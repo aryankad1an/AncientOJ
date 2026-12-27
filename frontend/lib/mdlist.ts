@@ -1,6 +1,6 @@
 /**
  * Tab and Shift+Tab. In a list an item goes in under the one above it, or back
- * out, and what is under it goes along. In code they indent, as in the code editor.
+ * out, and what is under it goes along. Anywhere else they indent, as in the code editor.
  */
 import { shiftLines } from "./lineops";
 import { lineKinds } from "./livemd";
@@ -71,10 +71,26 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
 
 const INDENT = "    ";
 
-/** What Tab (`by` 1) or Shift+Tab (-1) does to `start`…`end`, or null where it is the page's own key. */
+/** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
+const SOFT = new Set(["p", "code", "math"]);
+
+/**
+ * What Tab (`by` 1) or Shift+Tab (-1) does to `start`…`end`: an edit, which
+ * may change nothing, or null for Shift+Tab with no indent to take off, which
+ * goes back to the control before.
+ */
 export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit | null {
-  if (lineKinds(src)[src.slice(0, start).split("\n").length - 1] !== "code") return nestItems(src, start, end, by);
-  if (by > 0 && start === end) return { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] };
-  const e = shiftLines(src, start, end, INDENT, by);
-  return e ? { ...e, select: [...e.sel] } : { from: start, to: start, text: "", select: [start, end] };
+  const nested = nestItems(src, start, end, by);
+  if (nested) return nested;
+  const row = (at: number) => src.slice(0, at).split("\n").length - 1;
+  const kinds = lineKinds(src).slice(row(start), row(end) + 1);
+  const soft = kinds.every((k) => SOFT.has(k));
+  const still: Edit = { from: start, to: start, text: "", select: [start, end] };
+  if (by > 0 && start === end) {
+    const opened = src.slice(src.lastIndexOf("\n", start - 1) + 1, start).trim() !== "";
+    return soft || opened ? { ...still, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
+  }
+  const e = soft ? shiftLines(src, start, end, INDENT, by) : null;
+  if (e) return { ...e, select: [...e.sel] };
+  return by > 0 || kinds[0] === "code" ? still : null;
 }

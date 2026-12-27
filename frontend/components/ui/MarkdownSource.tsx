@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
+import { tabAt } from "@/lib/mdlist";
 import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "@/lib/mdpairs";
 import { useHistory } from "@/lib/history";
 import { useMentions } from "./MentionMenu";
@@ -157,6 +158,21 @@ export function MarkdownSource({
     } else if (e.key === "Enter" && !cmd) {
       e.preventDefault();
       insert(e.currentTarget, "\n");
+    } else if (e.key === "Tab" && !cmd && !e.altKey) {
+      const node = e.currentTarget;
+      const src = drawn.current ?? "";
+      const { start, end } = caretIn(node, src);
+      const act = tabAt(src, start, end, e.shiftKey ? -1 : 1);
+      if (!act) return;
+      e.preventDefault();
+      const next = src.slice(0, act.from) + act.text + src.slice(act.to);
+      if (next === src) return;
+      remember(start);
+      fresh.current = false;
+      redraw(node, next, act.select[0], act.select[1]);
+    } else if (e.key === "Escape") {
+      // Tab indents; from here the next one goes on to the next box
+      e.currentTarget.blur();
     }
   };
 
