@@ -114,7 +114,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   const script = screen.getByRole("button", { name: "script" });
   const solution = screen.getByRole("button", { name: "from solution" });
   await userEvent.click(script);
-  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveTextContent("rnd.next(1, 100000 - used - t)");
+  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveTextContent("min(left - t, 2 * left / (t + 1))");
   expect(screen.getByRole("button", { name: "script" })).toBe(script);
   expect(script).toHaveAttribute("data-on", "true");
   expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);
