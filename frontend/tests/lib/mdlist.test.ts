@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copied, tabAt, untypeIndent } from "@/lib/mdlist";
+import { listDepth } from "@/lib/markdown";
 import { enterAt } from "@/lib/mdblocks";
 import type { Edit } from "@/lib/surface/text";
 
@@ -30,6 +31,34 @@ describe("Tab in a list", () => {
     ["brings a first item back to the margin", "  - a|", "- a|"],
     ["does nothing to one already out", "- a|", "- a|"],
   ])("with Shift %s", (_, src, want) => expect(tab(src, -1)).toBe(want));
+
+  // indented unalike, as a paste leaves them, and beside each other on the page
+  const uneven = (at: string) => `- each:\n         - n${at === "n" ? "|" : ""}\n    - A${at === "A" ? "|" : ""}\n- end`;
+  it("goes by the levels on the page, not by the spaces", () => {
+    expect(tab(uneven("A"), 1)).toBe("- each:\n         - n\n           - A|\n- end");
+    expect(tab(uneven("A"), -1)).toBe("- each:\n         - n\n- A|\n- end");
+    expect(tab(uneven("n"), -1)).toBe("- each:\n- n|\n    - A\n- end");
+  });
+
+  it("changes the level of whatever can move, by one, and of nothing else, however it is indented", () => {
+    const level = (lines: string[]) => lines.map(listDepth());
+    // every list of four items with these indents
+    const pads = [0, 1, 2, 4, 9];
+    for (let n = 0; n < pads.length ** 4; n++) {
+      const lines = [0, 1, 2, 3].map((i) => " ".repeat(pads[Math.floor(n / pads.length ** i) % pads.length]) + "- x");
+      const src = lines.join("\n");
+      const was = level(lines);
+      for (let i = 0; i < 4; i++)
+        for (const by of [1, -1] as const) {
+          const at = lines.slice(0, i + 1).join("\n").length;
+          let under = i + 1;
+          while (was[under] > was[i]) under++;
+          const can = by < 0 ? was[i] > 0 : was[i] <= (was[i - 1] ?? 0);
+          const want = was.map((d, j) => (can && j >= i && j < under ? d + by : d));
+          expect([src, i, by, level(tabAt(src, at, at, by)!.text.split("\n"))]).toEqual([src, i, by, want]);
+        }
+    }
+  });
 
   it("moves every item selected", () => {
     const src = "- a\n- b\n- c\n\nwords";

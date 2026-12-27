@@ -4,7 +4,7 @@
  */
 import { shiftLines } from "./lineops";
 import { lineKinds } from "./mdlines";
-import { MARK, indentOf, listDepth } from "./markdown";
+import { DEEPEST, MARK, indentOf, levelsAt, listDepth } from "./markdown";
 import type { Edit } from "./surface/text";
 
 /** How far in the item's text starts. An item under it starts there: past `- `, or past `10. `. */
@@ -23,57 +23,76 @@ function renumber(lines: string[]) {
 }
 
 /**
- * Moves the items from `start` to `end` one level in (`by` 1) or out (-1).
- * Null where `start` is not on an item; an edit that changes nothing where the
- * item has no further to go.
+ * The run of items `old` with each at the level `want` gives it. Lines are left
+ * as they were typed where that is where they stand already; one that is moved
+ * lines up with the item beside it, or goes in past the marker of the one it is under.
+ */
+function relevel(old: string[], want: number[]) {
+  const now = levelsOf(old);
+  /** the last line there is at each level open so far */
+  let open: string[] = [];
+  let at = [0];
+  return old.map((line, i) => {
+    const d = want[i];
+    let next = line;
+    if (d !== now[i] || levelsAt(at, line).length - 1 !== d) {
+      const pad = d === 0 ? 0 : open[d] !== undefined ? indentOf(open[d]) : open[d - 1] !== undefined ? inside(open[d - 1]) : 2;
+      next = " ".repeat(pad) + line.trimStart();
+    }
+    at = levelsAt(at, next);
+    open = open.slice(0, d);
+    open[d] = next;
+    return next;
+  });
+}
+
+const levelsOf = (lines: string[]) => lines.map(listDepth());
+
+/**
+ * Moves the items from `start` to `end` one level in (`by` 1) or out (-1), and
+ * what is under them along. It goes by the levels the page shows, not by the
+ * spaces that make them: two items beside each other may be indented unalike.
+ * Null where `start` is not on an item; an edit that changes nothing where no
+ * item has further to go.
  */
 export function nestItems(src: string, start: number, end: number, by: 1 | -1): Edit | null {
   const kinds = lineKinds(src);
   const lines = src.split("\n");
   const item = (i: number) => kinds[i] === "li" || kinds[i] === "ol";
   const row = (at: number) => src.slice(0, at).split("\n").length - 1;
-  const first = row(start);
-  if (!item(first)) return null;
+  if (!item(row(start))) return null;
 
-  let top = first;
+  let top = row(start);
   while (item(top - 1)) top--;
-  let foot = first;
+  let foot = row(start);
   while (item(foot + 1)) foot++;
-
-  const pads = lines.map(indentOf);
-  let last = Math.min(row(end), foot);
-  const least = Math.min(...pads.slice(first, last + 1));
-  while (last < foot && pads[last + 1] > least) last++;
-
-  // in, it goes under the nearest item above that is no deeper, or a level from the margin with none; out, it goes level with the one it is under
-  let over = first - 1;
-  while (over >= top && (by > 0 ? pads[over] > pads[first] : pads[over] >= pads[first])) over--;
-  let shift = 0;
-  if (by < 0) shift = (over < top ? 0 : pads[over]) - pads[first];
-  else shift = Math.max(0, (over < top ? 2 : inside(lines[over])) - pads[first]);
-
-  // the first of several may have no further to go where another has
-  if (!shift) {
-    const next = pads.findIndex((pad, i) => i > first && i <= last && (by > 0 ? pad < pads[first] : pad > 0));
-    const e = next > 0 && nestItems(src, lines.slice(0, next).join("\n").length + 1, end, by);
-    if (e) return { ...e, select: [start, e.select[1]] };
-  }
-
-  const from = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
   const old = lines.slice(top, foot + 1);
-  const next = shift
-    ? renumber(old.map((l, i) => (i + top < first || i + top > last ? l : " ".repeat(Math.max(0, pads[i + top] + shift)) + l.trimStart())))
-    : old;
+  const levels = levelsOf(old);
+  const last = Math.min(row(end), foot) - top;
 
+  // the first selected that can move, no deeper than one under the item above it; the rest go with it
+  const free = (i: number) => (by < 0 ? levels[i] > 0 : levels[i] < DEEPEST - 1 && levels[i] <= (levels[i - 1] ?? 0));
+  const from = row(start) - top;
+  let first = from;
+  while (first <= last && !(free(first) && (by < 0 || first === from || levels[first] < levels[from]))) first++;
+
+  const want = [...levels];
+  if (first <= last) {
+    const least = Math.min(...levels.slice(first, last + 1));
+    for (let i = first; i <= last || levels[i] > least; i++) want[i] = Math.min(DEEPEST - 1, Math.max(0, levels[i] + by));
+  }
+  const next = first <= last ? renumber(relevel(old, want)) : old;
+
+  const head = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
   const text = next.join("\n");
   /** An offset stays at its line's start, or by the same words, which are at its end: so many characters from it. */
   const moved = (at: number) => {
     const i = row(at) - top;
     if (i >= old.length) return at + text.length - old.join("\n").length;
-    const start = (ls: string[]) => from + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
+    const start = (ls: string[]) => head + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
     return start(next) + (at === start(old) ? 0 : Math.max(0, next[i].length - (start(old) + old[i].length - at)));
   };
-  return { from, to: from + old.join("\n").length, text, select: [moved(start), moved(end)] };
+  return { from: head, to: head + old.join("\n").length, text, select: [moved(start), moved(end)] };
 }
 
 /** The first item of a list, with only blank lines between it and another list, goes in under that one's last. */

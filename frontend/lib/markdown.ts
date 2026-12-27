@@ -93,7 +93,7 @@ export const MARK = {
 export const indentOf = (line: string) => (/^\s*/.exec(line)?.[0] ?? "").replaceAll("\t", "    ").length;
 
 /** How deep lists go. What is indented further stays at the last level. */
-const DEEPEST = 6;
+export const DEEPEST = 6;
 
 /**
  * Reads how deep each item of a run of list lines is, from its indent: two
@@ -102,13 +102,15 @@ const DEEPEST = 6;
  * this. A new reader is made for each run.
  */
 export function listDepth() {
-  const at = [0];
-  return (line: string) => {
-    const pad = indentOf(line);
-    while (at.length > 1 && pad < at[at.length - 1]) at.pop();
-    if (pad - at[at.length - 1] >= 2 && at.length < DEEPEST) at.push(pad);
-    return at.length - 1;
-  };
+  let at = [0];
+  return (line: string) => (at = levelsAt(at, line)).length - 1;
+}
+
+/** Where each level open at a list line starts, from those open at the one above it. `[0]` is before the first. */
+export function levelsAt(above: number[], line: string): number[] {
+  const pad = indentOf(line);
+  const at = above.filter((from, i) => i === 0 || from <= pad);
+  return pad - at[at.length - 1] >= 2 && at.length < DEEPEST ? [...at, pad] : at;
 }
 
 /** `| --- | :-: | ---: |` — the row that turns the lines above and below it
