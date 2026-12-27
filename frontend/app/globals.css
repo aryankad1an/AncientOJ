@@ -575,7 +575,21 @@ button {
   .going[data-on] { animation: none; opacity: 1; }
 }
 
-@media (max-width: 900px) { .nav { display: none; } }
+@media (max-width: 699px) { .nav { display: none; } }
+
+/*
+ * HALF A SCREEN. A window beside another one is 700 to 900 wide: room for what a
+ * whole screen has, set closer. The phone's layout starts below that.
+ */
+@media (min-width: 700px) and (max-width: 899px) {
+  .mast__in { gap: 12px; }
+  .nav { --by: clamp(4px, 5vw - 30px, 8px); gap: 0; }
+  .nav__item { display: flex; align-items: center; padding-inline: var(--by); white-space: nowrap; }
+  .nav__item::after, .nav__item .going { left: var(--by); right: var(--by); }
+  .nav__item .count { margin-left: 4px; }
+  .nav__tgl { margin-left: 6px; }
+  .you { max-width: 10ch; }
+}
 
 .mobnav {
   display: none;
@@ -608,10 +622,10 @@ button {
   color: var(--ink);
 }
 
-@media (max-width: 900px) { .mobnav { display: flex; } }
+@media (max-width: 699px) { .mobnav { display: flex; } }
 
 .mob-only { display: none; }
-@media (max-width: 900px) { .mob-only { display: block; } }
+@media (max-width: 699px) { .mob-only { display: block; } }
 
 .mast__tgl { margin-left: auto; }
 
@@ -701,7 +715,7 @@ button {
   min-width: 0;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 699px) {
   .row {
     grid-template-columns: 40px minmax(0, 1fr);
     row-gap: 10px;
@@ -1289,7 +1303,7 @@ button {
   cursor: default;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 699px) {
   .row__panel { grid-column: 1 / -1; }
 }
 
@@ -1677,7 +1691,7 @@ button {
 .block:has(> .pcard) { padding-block: 20px 8px; }
 .pcard { display: flex; gap: 14px 18px; flex-wrap: wrap; align-items: center; }
 .pcard__id { overflow-wrap: anywhere; }
-@media (max-width: 800px) {
+@media (max-width: 699px) {
   .pcard .pcard__act { margin-left: 0; width: 100%; gap: 6px; }
   .pcard__act .seg > button { padding-inline: 7px; letter-spacing: 0.03em; }
 }
@@ -1823,7 +1837,15 @@ button {
 .lvl { color: var(--ink-50); }
 .lvl[data-hot] { color: var(--accent); }
 
-@media (max-width: 1080px) {
+/* half a screen keeps the columns, closer together */
+@media (min-width: 700px) and (max-width: 1000px) {
+  .ptab__head, .ptab__row { grid-template-columns: 58px minmax(0, 1fr) 122px 82px 92px 88px; }
+  .ptab__head > *:not(:last-child),
+  .ptab__row > *:not(:last-child),
+  .ptab__stats > *:not(:last-child) { padding-right: 14px; }
+}
+
+@media (max-width: 699px) {
   .ptab__head { display: none; }
   /* the direction belongs to the column, so the two never wrap apart */
   .ptab__sort { display: flex; align-items: center; gap: 9px; }
@@ -1871,12 +1893,12 @@ button {
 
 /* height of the sticky masthead, so panes below can clear it */
 :root { --mast: 60px; --pbar: 51px; }
-@media (max-width: 900px) { :root { --mast: 101px; } }
+@media (max-width: 699px) { :root { --mast: 101px; } }
 
 /* on touch, the bar controls and the phone nav's links grow to 44px (see TOUCH),
    and everything pinned under them has to clear the taller bars */
 @media (pointer: coarse) { :root { --pbar: 67px; } }
-@media (max-width: 900px) and (pointer: coarse) { :root { --mast: 106px; } }
+@media (max-width: 699px) and (pointer: coarse) { :root { --mast: 106px; } }
 
 /* on a phone the masthead scrolls away (see .mast), so nothing clears it */
 @media (max-width: 640px) { :root { --mast: 0px; } }
@@ -2139,7 +2161,7 @@ button {
   gap: 14px;
 }
 
-@media (max-width: 720px) { .sample__io { grid-template-columns: 1fr; } }
+@media (max-width: 699px) { .sample__io { grid-template-columns: 1fr; } }
 
 .sample__note {
   margin-top: 10px;
@@ -4274,6 +4296,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* two stacks of fields in a row are two blocks, and read as two */
 .frm + .frm { margin-top: 18px; }
+/* short fields that belong together share a line of the form they are in */
+.frm > .frm--cols { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 
 /* a named group of fields, ruled off from the next: what you have, apart from
    what you are choosing */
@@ -4377,7 +4401,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .row__link { transition: color 180ms var(--ease); }
 .row__link:hover { color: var(--accent); }
 
-@media (max-width: 820px) {
+@media (max-width: 699px) {
   .row--wide { grid-template-columns: 40px minmax(0, 1fr); }
   .row__end { justify-items: start; text-align: left; }
 }
@@ -4677,11 +4701,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   padding: 26px var(--gut) 30px;
   border-bottom: 1px solid var(--line-2);
 }
-.shelf__head .pgtitle { margin-top: 6px; font-size: clamp(36px, 4vw, 52px); }
+.shelf__head .pgtitle { margin-block: 6px 8px; font-size: clamp(36px, 4vw, 52px); }
 :is(.shelf__head, .lab-start) .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
 .shelf .bar { gap: 10px 16px; background: var(--paper-2); }
 .shelf .bar__end { gap: 8px; }
 .shelf .bsearch { flex: 1 1 215px; max-width: 380px; }
+@media (min-width: 700px) and (max-width: 899px) { .shelf .bsearch { flex-basis: 150px; } }
 .shelf .bsearch__in { width: 100%; background: var(--paper); font-size: 12px; }
 .shelf .bsearch__in::placeholder { color: var(--ink-50); }
 .row.prj { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; padding-block: 22px; }
@@ -4693,12 +4718,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .prj:has(.prj__open:is(:hover, :focus-visible)) { background: var(--paper-2); }
 .prj__end, .prj__acts { display: flex; align-items: center; gap: 8px; }
 .prj__end { gap: clamp(24px, 6vw, 96px); }
+@media (max-width: 899px) { .prj__end { gap: 16px; } }
 .prj__acts { min-width: 165px; justify-content: flex-end; }
 .prj__meter { display: grid; gap: 6px; text-align: left; min-width: 130px; color: var(--ink-70); }
 .prj__kind { font-weight: 400; color: var(--ink-70); border: 1px solid var(--line-2); padding: 2px 6px; }
 .prj__kind[data-live] { color: var(--accepted); border-color: currentColor; }
 
-@media (max-width: 820px) {
+@media (max-width: 699px) {
   .row.prj { grid-template-columns: 23px minmax(0, 1fr); gap: 16px 12px; }
   .prj .row__go { grid-column: 2; }
   .prj__end { flex-wrap: wrap; gap: 14px; justify-content: space-between; }
@@ -4778,7 +4804,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .fnc__head { gap: 6px; }
   .lab-project .fnc__head .seg > button { padding-inline: 6px; }
 }
-@media (pointer: coarse) and (max-width: 760px) {
+@media (pointer: coarse) and (max-width: 699px) {
   /* the name and the way back on one line, the state and the controls on the next */
   .lab-project > .subbar .bar { display: flex; padding-block: 6px 8px; gap: 2px 8px; }
   .lab-project .bar__name { flex: 1 1 calc(100% - 170px); width: 0; }
@@ -4815,9 +4841,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-foot > :last-child { margin-left: auto; }
 .lab-foot .backlink, .lab-jumps .txtbtn { padding-block: 8px; }
 .lab-foot .backlink:hover { color: var(--accent); }
-.tst .case { scroll-margin-block: calc(var(--mast) + var(--pbar) + 16px) 16px; }
+.tst .case { scroll-margin-block: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 16px) 16px; }
 /* the row of jumps is pinned over the pieces it jumps to */
-.lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + 76px); }
+.lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 76px); }
 .lab-project .mdws { max-width: 960px; }
 /* the page a solver gets, at the width they read it in */
 .lab-preview { container: statement / inline-size; }
@@ -4825,7 +4851,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-preview .lsec__label .txtbtn { margin-left: 6px; }
 .lab-preview :is(.lsec__label, .phead__limits) .txtbtn { color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
-@media (max-width: 760px) {
+@media (max-width: 699px) {
   .lab-project { --pbar: 95px; }
   .lab-project .bar { grid-template-columns: auto minmax(0,1fr) auto; gap: 6px 10px; padding-block: 8px; }
   .lab-project .bar__name { font-size: 16px; }
@@ -4857,7 +4883,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .bld { color: var(--ink-70); }
 .bld[data-ok="true"] { color: var(--accepted); }
 .bld[data-ok="false"] { color: var(--accent); }
-@media (max-width: 760px) { .pubst__word { display: none; } }
+@media (max-width: 899px) { .pubst__word { display: none; } }
 
 /* The collapsible checklist becomes a horizontally scrolling strip on mobile. */
 .wsp { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -4914,6 +4940,24 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .rail__t:focus-visible { outline-offset: -3px; }
+
+/* half a screen has room for the whole strip at once, and keeps it in reach as the page scrolls */
+@media (min-width: 700px) and (max-width: 899px) {
+  .rail {
+    --by: clamp(4px, 5vw - 30px, 8px);
+    justify-content: space-between;
+    padding-inline: calc(var(--gut) - var(--by));
+    border-top: 0;
+    background: var(--paper);
+  }
+  .rail__t { gap: 5px; padding-inline: var(--by); }
+  .rail__progress { padding-inline: var(--by); }
+  .rail__verb, .rail__progress .stepmeter { display: none; }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 600px) {
+  .lab-project { --strip: 45px; }
+  .rail { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 6; }
+}
 
 @media (min-width: 900px) {
   /*
@@ -5187,7 +5231,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 699px) {
   .fls__row {
     grid-template-columns: 72px minmax(0, 1fr);
     gap: 12px 16px;
@@ -5434,7 +5478,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .chk__go:hover .chk__fix { transform: translateX(4px); }
 }
 .chk__out { display: grid; gap: 18px; max-width: 68ch; color: var(--ink-70); }
-@media (max-width: 760px) {
+@media (max-width: 699px) {
   .chk__row { grid-template-columns: minmax(0, 1fr) auto; }
   .chk__row[data-bad] { grid-template-columns: minmax(0, 1fr); }
   .chk__row[data-bad] .chk__name { padding-bottom: 0; }
@@ -5501,6 +5545,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   align-items: center;
   gap: 4px 16px;
 }
+@media (min-width: 700px) and (max-width: 899px) {
+  .tst__cols,
+  .tst .case__line {
+    grid-template-columns: var(--num) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) var(--acts) 16px;
+    column-gap: 12px;
+  }
+}
 .tst__cols { padding: 8px var(--gut); font-size: 11px; border-bottom: 1px solid var(--line); }
 .tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; }
@@ -5534,16 +5585,16 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
    button cannot hold others */
 .tst__row { position: relative; }
 .tst__row:is(:hover, :focus-within) { z-index: 5; }
-@media (min-width: 780px) and (min-height: 600px) {
+@media (min-width: 700px) and (min-height: 600px) {
   .tst .case[data-open] > .tst__row {
     position: sticky;
-    top: calc(var(--mast) + var(--pbar));
+    top: calc(var(--mast) + var(--pbar) + var(--strip, 0px));
     z-index: 4;
     box-shadow: 0 1px 0 var(--line-2);
   }
   .tst .case[data-open] > .tst__row:is(:hover, :focus-within) { z-index: 5; }
   /* what is tabbed to stops clear of the pinned line */
-  .tst .case__detail :is(a, button, input, textarea) { scroll-margin-top: calc(var(--mast) + var(--pbar) + 64px); }
+  .tst .case__detail :is(a, button, input, textarea) { scroll-margin-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 64px); }
 }
 /* a question asked from the line covers the page, as any popover does */
 .tst .case > .tst__row:has(.pop__panel) { z-index: 60; }
@@ -5569,7 +5620,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst .case__nums { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
 .tst .case__nums > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tst .case__nums > .vd { flex: none; }
-@media (max-width: 779px) {
+@media (max-width: 699px) {
   .tst__cols { display: none; }
   .tst__col > .tst__way { gap: 8px; }
   .tst .case__line {
@@ -5600,7 +5651,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__shown[data-old] .cpane__body { color: var(--ink-50); }
 .tst__pending { background: var(--paper-2); border: 1px dashed var(--line-2); padding: 8px 10px; }
 .tst__tools .seg > button { padding-inline: 8px; }
-@media (min-width: 780px) {
+@media (min-width: 700px) {
   .tst__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tst__pair > .tst__col:only-child { grid-column: 1 / -1; }
   /* what the solution did stays under the output it should have given */
@@ -5637,7 +5688,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__seed, .psize { display: flex; align-items: center; gap: 10px; }
 :is(.tst__seed, .psize) > label { display: flex; align-items: center; gap: 8px; }
 /* as tall as the switch it stands beside, and set apart from it */
-@media (min-width: 780px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
+@media (min-width: 700px) { .tst__col[data-script] .tst__seed { margin-left: 10px; } }
 :is(.tst__seed, .psize) .frm__in.frm__in--mono { width: 11ch; height: 28px; font-size: 12px; }
 @media (pointer: coarse) { :is(.tst__seed, .psize) .frm__in.frm__in--mono { height: 44px; } }
 
@@ -5650,6 +5701,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* a mark that is not part of the switch beside it stands at the far end */
 .tst__way > .seg:last-child:not(:nth-child(2)) { margin-left: auto; }
+/* half a screen: a label, its switch and the run beside them, still in one line */
+@media (min-width: 700px) and (max-width: 899px) {
+  .tst__way { gap: 6px; }
+  .tst__way .seg > button { padding-inline: 6px; letter-spacing: 0.03em; }
+}
 
 .tst__empty { padding: 20px var(--gut) 24px; max-width: 74ch; line-height: 1.6; }
 
@@ -5804,13 +5860,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* a field that is stated rather than typed: the same metrics, no box */
 .frm__static { display: block; padding: 9px 0; color: var(--ink-70); }
 
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .cols[data-cols="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 34px;
+    gap: clamp(24px, 4vw, 34px);
     max-width: 1400px;
   }
+}
 
+@media (min-width: 900px) {
   /* what is declared, and beside it what it prints */
   .cols[data-cols="rail"] {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);

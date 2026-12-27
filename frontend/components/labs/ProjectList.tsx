@@ -131,7 +131,7 @@ export function ProjectList() {
               value={query}
               onChange={(v) => setAll("q", v ? [v] : [], true)}
               label="Search by project, title, owner or code"
-              placeholder="Name, title, @owner or code"
+              placeholder="Name, @owner or code"
             />
           </FilterBar>
           <span className="sr-only" role="status">

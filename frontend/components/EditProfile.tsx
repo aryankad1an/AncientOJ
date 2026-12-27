@@ -134,12 +134,14 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
           hint="what you sign in with"
           bad={check.state === "empty"}
         />
-        <FormRow label="First name" bad={firstName.trim() === ""}>
-          <TextField value={firstName} onChange={setFirstName} maxLength={40} />
-        </FormRow>
-        <FormRow label="Last name">
-          <TextField value={lastName} onChange={setLastName} maxLength={40} />
-        </FormRow>
+        <FormGrid cols>
+          <FormRow label="First name" bad={firstName.trim() === ""}>
+            <TextField value={firstName} onChange={setFirstName} maxLength={40} />
+          </FormRow>
+          <FormRow label="Last name">
+            <TextField value={lastName} onChange={setLastName} maxLength={40} />
+          </FormRow>
+        </FormGrid>
         <FormRow label="Bio">
           <TextArea rows={3} value={bio} onChange={setBio} maxLength={400} />
         </FormRow>

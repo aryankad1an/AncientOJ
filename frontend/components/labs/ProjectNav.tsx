@@ -86,7 +86,7 @@ export function ProjectNav({
           <>
             <span>{caption}</span>
             {report && <StepMeter label="Sections ready to publish" total={TABS.length} value={done} />}
-            <TextButton onClick={() => onPick(CHECKS)}>review checks →</TextButton>
+            <TextButton onClick={() => onPick(CHECKS)}><span className="rail__verb">review</span> checks →</TextButton>
           </>
         )}
       </div>
