@@ -5,6 +5,7 @@ import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
 import { HELP, helpTopic } from "@/lib/help";
+import { LIBRARY } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
@@ -145,13 +146,49 @@ describe("the guides", () => {
     visit("/help/scripts?lang=python3");
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     render(<HelpView topic={helpTopic("scripts")!} />);
-    expect(screen.getAllByText(/def generate\(rnd\):/).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(/def generate\(rnd\):/).length).toBeGreaterThan(LIBRARY.generator.length);
     expect(screen.getByText("rnd.randint(lo, hi)")).toBeVisible();
     expect(screen.queryByText(/void generate/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "C++20" }));
     expect(location.search).toBe("");
     expect(screen.getByText("rnd.next(lo, hi)")).toBeVisible();
     expect(screen.queryByText(/def generate/)).toBeNull();
+  });
+
+  it("answers a question with the script it is about, open, and says so when there is none", async () => {
+    visit("/help/scripts");
+    render(<HelpView topic={helpTopic("scripts")!} />);
+    const rows = () => screen.queryAllByRole("button", { expanded: true }).map((r) => r.id);
+    expect(rows()).toEqual([]);
+    const box = screen.getByRole("searchbox", { name: "Find on this page" });
+    await userEvent.type(box, "How do I make a random tree?");
+    // not the sorted array, which only speaks of trees
+    expect(rows()).toEqual(["tree"]);
+    expect(screen.queryByRole("region", { name: "The seed" })).toBeNull();
+    await userEvent.click(document.getElementById("tree")!);
+    expect(rows()).toEqual([]);
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "hippopotamus");
+    await userEvent.click(screen.getByRole("button", { name: "show everything" }));
+    expect(box).toHaveValue("");
+    expect(screen.getByRole("region", { name: "The seed" })).toBeVisible();
+  });
+
+  it("opens the program the address names", () => {
+    visit("/help/checkers#route");
+    render(<HelpView topic={helpTopic("checkers")!} />);
+    expect(screen.getByRole("button", { expanded: true })).toHaveTextContent("Any shortest path in a graph");
+  });
+
+  it("leads to parts of a page that are there", () => {
+    const places = (id: string) => [
+      ...(helpTopic(id)?.sections ?? []).flatMap((s) => [s.id, ...(s.library ? LIBRARY[s.library].map((r) => r.id) : [])]),
+    ];
+    for (const topic of HELP) {
+      expect(new Set(places(topic.id)).size).toBe(places(topic.id).length);
+      for (const [, id, at] of JSON.stringify(topic).matchAll(/\/help\/(\w+)#(\w+)/g)) expect(places(id)).toContain(at);
+    }
   });
 
   it("links from each page to the others, and to no page that is not there", () => {
@@ -161,7 +198,7 @@ describe("the guides", () => {
       expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(HELP.map((t) => `/help/${t.id}`));
       expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);
       const inside = [...page.container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!.slice(6));
-      expect(inside.filter((id) => !helpTopic(id))).toEqual([]);
+      expect(inside.filter((id) => !helpTopic(id.split("#")[0]))).toEqual([]);
       page.unmount();
     }
   });

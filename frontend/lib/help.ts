@@ -4,25 +4,32 @@
  * page by its address.
  */
 import helpJson from "@/data/help.json";
+import type { Ready, ReadyKind } from "./labs";
 
-/** The languages every example of a guide is written in. */
-export const EXAMPLE_LANGS = ["cpp20", "python3"] as const;
-export type ExampleLang = (typeof EXAMPLE_LANGS)[number];
-
-/** One step of a guide: Markdown, then whichever of the rest it has, in this order. */
+/** One part of a guide: its words, and beside them a picture of what they are about, whichever it has. */
 export type HelpSection = {
+  /** its place in the page's address */
+  id: string;
   title: string;
+  /** other words it may be looked for by */
+  also: string;
+  /** Markdown */
   body: string;
-  /** the recipes of a program's toolkit, by its kind */
+  /** Markdown again, for what follows */
+  after?: string;
+  /** a ready-made program, and what comes of it */
+  example?: { kind: ReadyKind; id: string };
+  /** every ready-made program of a kind */
+  library?: ReadyKind;
+  /** the calls a program of this kind is handed */
   toolkit?: "generator";
   /** what a checker can read, and how */
   streams?: boolean;
-  /** an example, the same in each language */
-  code?: Record<ExampleLang, string>;
-  /** files and outputs that go with it */
+  /** a problem's test, and what is said of a few outputs */
+  tries?: NonNullable<Ready["tries"]> & { problem: string };
+  /** text as it is typed, then `reads`: the same as a reader sees it */
   shows?: { label: string; text: string }[];
-  /** Markdown again, for what follows from the example */
-  after?: string;
+  reads?: string;
 };
 
 type Common = { id: string; label: string; /** what it is called in the row of pages */ short: string; blurb: string };
@@ -34,3 +41,22 @@ export const HELP = (helpJson as { topics: HelpTopic[] }).topics;
 export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 
 export const helpHref = (topic: string) => `/help/${topic}`;
+
+/** Words of a question that say nothing of what it is about. */
+const SMALL = new Set("a an and any are as at be can do does for from get give how i in into is it make me my need of on or print show that the there this to want what when where which with write".split(" "));
+
+/**
+ * Finds what a question is about: "how do I make a random tree" finds what
+ * has both "random" and "tree" in it. Each word may be the start of a longer one.
+ */
+export function finder(question: string): (text: string) => boolean {
+  const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const said = wordsOf(question);
+  const asked = said.filter((w) => !SMALL.has(w));
+  // more than one of a thing is the thing
+  const words = (asked.length ? asked : said).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  return (text) => {
+    const has = wordsOf(text);
+    return words.every((w) => has.some((h) => h.startsWith(w)));
+  };
+}

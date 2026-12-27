@@ -227,13 +227,65 @@ button {
 /* ---------- HELP ---------- */
 
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
-/* a guide's step: its words, then the example they are about, one under the other */
-.guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 78ch; }
+/* a guide: its parts named down the side, and each part's words beside a picture of what they are about */
+.guide { padding: 0 var(--gut) 60px; }
+.guide__nav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 14px 0; }
+.guide__nav a { padding-block: 4px; color: var(--ink-50); transition: color var(--t-1) var(--ease); }
+.guide__nav a:hover { color: var(--accent); }
+@media (min-width: 1000px) {
+  .guide { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 40px; }
+  .guide__nav {
+    position: sticky;
+    top: calc(var(--mast) + var(--pbar));
+    align-self: start;
+    display: grid;
+    padding-block: 30px;
+  }
+}
+.guide__body { container-type: inline-size; min-width: 0; }
+.guide__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 28px 0 32px; }
+.guide__part + .guide__part { border-top: 1px solid var(--line); }
+.guide :is(.guide__part, .row--x) { scroll-margin-top: calc(var(--mast) + var(--pbar)); }
+/* on a phone the row of pages is as tall as what a link leads to, so it goes by with the page */
+@media (max-width: 539px) {
+  article:has(> .guide) > .subbar { position: static; }
+  .guide :is(.guide__part, .row--x) { scroll-margin-top: var(--mast); }
+}
+.guide__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+.guide__words, .guide__pic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.guide__pair[data-lone] { max-width: 78ch; }
+.guide .rt > :first-child { margin-top: 0; }
+.guide .rt > :last-child { margin-bottom: 0; }
+.guide__part > h2, .guide__of { margin: 0; }
+.guide__reads { display: grid; gap: 8px; }
 .guide .deflist code { color: var(--ink); text-transform: none; }
 /* an example is read whole, so nothing in it scrolls up and down */
 .guide .cpane__body { max-height: none; }
-.guide__shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; align-items: start; }
-.guide__shows[data-long] { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) {
+  .guide__pair:not([data-lone]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide__pair[data-code] { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+}
+/* the ready-made programs, a line each */
+.guide__lib > h3 { margin: 0; padding: 10px 0; font-weight: 400; border-bottom: 1px solid var(--line-2); }
+.guide__lib .row { grid-template-columns: 14px minmax(0, 1fr); padding-inline: 10px; }
+.guide__lib .row:not([data-open]) { row-gap: 0; }
+.guide__lib .row__body { margin-top: 4px; color: var(--ink-70); }
+.guide__lib .row__panel { grid-column: 1 / -1; min-width: 0; }
+.guide__caret { rotate: -90deg; transition: rotate var(--t-2) var(--ease); }
+.row[data-open] .guide__caret { rotate: none; }
+/* a test, and the verdict on each of a few outputs */
+.tries { display: grid; gap: 12px; min-width: 0; }
+.tries__test { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 12px; align-items: start; }
+.tries__rows { margin: 0; padding: 0; list-style: none; }
+.tries__rows > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.tries__out { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; }
 
 /* ---------- TIP ---------- */
 
