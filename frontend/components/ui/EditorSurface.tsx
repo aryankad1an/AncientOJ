@@ -88,9 +88,11 @@ export function EditorSurface<S extends Surface>({
         role="textbox"
         aria-multiline="true"
         aria-readonly={locked || undefined}
-        // misspellings may be underlined, never changed: the system's autocorrect
-        // would make a lone "i" an "I", and a handle or a term something else
+        // what is typed is the writer's: the system's autocorrect would make a lone "i" an "I".
+        // Its spelling and grammar marks come as one, and on a Mac they lift words off the
+        // page to mark them, and leave them hanging where a line has just moved
         autoCorrect="off"
+        spellCheck={false}
         onKeyDown={(e) => {
           const s = surfaceRef.current;
           // a control standing among the rows has its own keys

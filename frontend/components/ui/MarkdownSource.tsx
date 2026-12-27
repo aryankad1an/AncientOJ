@@ -45,7 +45,6 @@ export function MarkdownSource({
         className="mde__live"
         aria-label={label}
         data-ph={placeholder}
-        spellCheck={false}
         onBlur={mentions.close}
         onKey={(e) => {
           if (mentions.key(e)) return true;

@@ -199,7 +199,6 @@ export function MarkdownEditor({
           className="mde__live"
           aria-label={label}
           data-ph={placeholder}
-          spellCheck
           onKey={keys}
           onBlur={mentions.close}
         />

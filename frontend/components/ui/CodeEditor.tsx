@@ -301,7 +301,6 @@ export function CodeEditor({
                 aria-autocomplete="list"
                 aria-controls={completion.menu ? completion.id : undefined}
                 aria-activedescendant={completion.menu ? `${completion.id}-${completion.pick}` : undefined}
-                spellCheck={false}
                 autoCapitalize="off"
                 onKey={onKey}
                 onMouseDown={completion.close}

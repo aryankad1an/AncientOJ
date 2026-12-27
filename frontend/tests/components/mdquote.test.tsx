@@ -76,27 +76,10 @@ describe("a quote in the editor", () => {
   });
 });
 
-describe("the editor's text", () => {
-  it("is left as written: misspellings are underlined, never corrected", () => {
-    const ed = open("so i think");
-    expect(ed.live()).toHaveAttribute("autocorrect", "off");
-    ed.type("k");
-    expect(ed.live()).toHaveAttribute("spellcheck", "true");
-  });
-
-  it("is not checked as lines open and close, when a Mac would leave the words it marks behind", () => {
-    const ed = open("one\n\ntwo");
-    const checked = () => ed.live().getAttribute("spellcheck");
-    ed.type("s");
-    ed.key("a", { metaKey: true });
-    expect(checked()).toBe("false");
-    ed.key("ArrowLeft");
-    expect(checked()).toBe("false");
-    ed.key("ArrowRight");
-    expect(checked()).toBe("true");
-    ed.key("ArrowDown");
-    expect(checked()).toBe("false");
-  });
+it("leaves the text as written, with nothing corrected or marked", () => {
+  const ed = open("so i think");
+  expect(ed.live()).toHaveAttribute("autocorrect", "off");
+  expect(ed.live()).toHaveAttribute("spellcheck", "false");
 });
 
 describe("dollars in the editor", () => {
