@@ -1392,10 +1392,11 @@ button {
 .rt__list li::before {
   content: "";
   position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 7px;
-  height: 1px;
+  left: 3px;
+  top: calc(0.775em - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--accent);
 }
 
@@ -1415,8 +1416,10 @@ button {
 .rt__list[data-n] > li::before {
   content: counter(rt-n) ".";
   top: 0;
+  left: 2px;
   width: auto;
   height: auto;
+  border-radius: 0;
   background: none;
   color: var(--accent);
   font-family: var(--font-mono), monospace;
@@ -4014,17 +4017,21 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* an item inside another is a gutter further in for each level */
 .lv[style*="--d"] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
-.lv[style*="--d"]:not([data-on])::before { margin-left: var(--in); }
+.lv[style*="--d"]::before { margin-left: var(--in); }
 
-.lv[data-k="li"]:not([data-on])::before {
+/* a bullet is a dot on the caret's line too, over its typed mark; a box that shows the source keeps the mark */
+.lv[data-k="li"]:not([data-on])::before,
+.mde__doc .lv[data-k="li"]::before {
   content: "";
   position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 7px;
-  height: 1px;
+  left: 3px;
+  top: calc(0.775em - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--accent);
 }
+.mde__doc .lv[data-k="li"] > .lv-n { color: transparent; }
 
 .lv[data-k="ol"]:not([data-on])::before {
   content: attr(data-mk);
@@ -7011,13 +7018,11 @@ html[data-shift]::after {
   transform-origin: top;
 }
 
-.cons li::before,
-.rt__list:not([data-n]) > li::before { transform-origin: left; }
+.cons li::before { transform-origin: left; }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .cons li::before,
-    .rt__list:not([data-n]) > li::before {
+    .cons li::before {
       animation: draw-x linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 60%;
@@ -7042,7 +7047,6 @@ html[data-shift]::after {
 
 @media (prefers-reduced-motion: reduce) {
   .cons li::before,
-  .rt__list:not([data-n]) > li::before,
   .rt__quote::before,
   .empty,
   .fls__empty,
