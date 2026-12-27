@@ -2,13 +2,13 @@ import { tip } from "./Tip";
 
 /**
  * Says a problem is not as the problemset usually has them: published from
- * Labs and not yet looked over by an operator, or withdrawn by its setter.
+ * Labs and not yet looked over by an operator, or taken out of the problemset.
  * Drawn like `PinMark`, an icon on the 16px grid and the word beside it.
  */
 export function ReviewMark({ kind }: { kind: "unreviewed" | "withdrawn" }) {
   const said = kind === "unreviewed"
     ? "published from Labs; an operator has not looked it over yet"
-    : "withdrawn by its setter: kept here, no longer judged";
+    : "taken out of the problemset: kept here, no longer judged";
   return (
     <span className={`reviewmark reviewmark--${kind} mono`} {...tip(said)}>
       <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

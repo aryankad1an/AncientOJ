@@ -13,10 +13,10 @@ from urllib.parse import quote
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import Forbidden, NotFound, TooLarge, Unprocessable
+from app.core.errors import Conflict, Forbidden, NotFound, TooLarge, Unprocessable
 from app.models.schemas import FullProblemOut
 from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, User
-from app.services import labs, problems
+from app.services import labs, problems, seeded
 
 PROSE = ("statement", "input", "output", "notes")
 # the statement as the browser parsed it; its tests and pictures come from labs
@@ -180,12 +180,14 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
 
 
 def unpublish(db: Session, member: User, project_id: str) -> None:
-    """Takes the problem out of the problemset; its page and submissions stay."""
+    """Takes the problem out of the problemset; its page and submissions stay. Its owner does it, or an operator."""
+    if member.operator and seeded.CODE.fullmatch(project_id):
+        raise Conflict("this problem came with the site: it goes when it is taken out of the seed")
     problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
         raise NotFound("that project is not published")
-    if problem.author_id != member.id:
-        raise Forbidden("only the owner unpublishes a project")
+    if problem.author_id != member.id and not member.operator:
+        raise Forbidden("only the owner or an operator unpublishes a project")
     # labs keeps the code, which publishing again brings back, and reads the
     # withdrawal from the problem itself
     problem.withdrawn = True

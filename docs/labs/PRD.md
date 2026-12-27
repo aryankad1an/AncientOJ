@@ -118,7 +118,7 @@ Files. Each keeps what it does today, and adds:
 - P4. Publishing again replaces the problem's statement, tests and checker
   with the project's current ones. The code stays the same. Republishing an
   approved problem makes it unapproved again until an operator looks at it.
-- P5. An author can unpublish their problem. It leaves the problemset list and
+- P5. An author can unpublish their problem, and an operator anybody's. It leaves the problemset list and
   can no longer be run or submitted to. Its page and its past submissions stay
   reachable by link, marked as withdrawn. Publishing again brings it back
   under the same code. The project stays.

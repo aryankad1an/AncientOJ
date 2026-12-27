@@ -96,6 +96,8 @@ export function useProjects(enabled = true) {
 
 /** The row a project shows on the shelf, kept in step with the open copy. */
 function toShelf(p: Stored) {
+  // one an operator is only looking at is not theirs to list
+  if (p.role === "viewer") return;
   const row: Summary = {
     id: p.id,
     name: p.name,

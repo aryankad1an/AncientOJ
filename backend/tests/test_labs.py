@@ -223,11 +223,21 @@ def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(
     assert (got["code"], got["withdrawn"]) == ("AOJ-P001", False)
 
 
-def test_only_the_owner_unpublishes(ann, bob, fake, db):
+def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
     fake(FakeProject(*ids(db, "ann")))
     ann.post("/labs/projects/p1/publish", json={"doc": page()})
     r = bob.delete("/labs/projects/p1/publish")
-    assert (r.status_code, r.json()["detail"]) == (403, "only the owner unpublishes a project")
+    assert (r.status_code, r.json()["detail"]) == (403, "only the owner or an operator unpublishes a project")
+
+    db.execute(update(User).where(User.handle == "bob").values(operator=True))
+    db.commit()
+    assert bob.delete("/labs/projects/p1/publish").status_code == 204
+    assert anon.get("/problems").json() == []
+    # one from the seed has no project, and the next load of it would bring it back
+    assert bob.delete("/labs/projects/AOJ-P900/publish").status_code == 409
+    # the owner may still put theirs back, to be looked over again
+    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    assert (got["withdrawn"], got["approved"]) == (False, False)
 
 
 def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):

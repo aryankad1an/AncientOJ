@@ -285,10 +285,11 @@ built in Labs, taken only if the tests come out the same, and marked
    `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
    `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
 4. `labs.internal("PUT", f"/projects/{id}/published", {code, at})`.
-`unpublish(db, member, project_id)` checks ownership (labs' `GET
-/projects/{id}` role is `owner`), sets the problem `withdrawn`, and calls
-`DELETE …/published`. Nothing is deleted: submissions point at the problem.
-Publishing again clears `withdrawn`. A withdrawn problem is left out of `GET
+`unpublish(db, member, project_id)` is the problem's author's to do, or an
+operator's, else 403. It sets the problem `withdrawn`. Nothing is deleted:
+submissions point at the problem. Publishing again, which stays its author's
+alone, clears `withdrawn`. A problem from the seed is a 409: loading the seed
+would bring it back. A withdrawn problem is left out of `GET
 /problems`, still served by `GET /problems/{code}` with `withdrawn: true`,
 and refused by run and submit with 422 "this problem has been withdrawn".
 

@@ -262,6 +262,21 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   expect(screen.queryByRole("button", { name: "unpublish" })).toBeNull();
 });
 
+it("lets an operator take anybody's problem out, saying who can bring it back", async () => {
+  const user = userEvent.setup();
+  const out = vi.spyOn(labs, "unpublish").mockResolvedValue(undefined as never);
+  const published = { code: "AOJ-P003", approved: true, withdrawn: false, edited: false };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), role: "viewer", published });
+  reader(profile({ username: "opal", operator: true }));
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: "P003 · approved" }));
+  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  expect(screen.getByText("Its page and submissions stay. Only ann can publish it again.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "unpublish" }));
+  expect(out).toHaveBeenCalledOnce();
+  expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
+});
+
 it("opens somebody's project to an operator in the same view, where nothing typed or pressed changes it", async () => {
   const user = userEvent.setup();
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
