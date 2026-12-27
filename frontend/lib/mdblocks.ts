@@ -7,6 +7,7 @@
  */
 import { INLINE, MARK, codeFence, codeText } from "./markdown";
 import { breakQuote, continueList, type Edit } from "./mdedit";
+import { nestItems } from "./mdlist";
 
 const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
 
@@ -29,7 +30,7 @@ export function segment(src: string): string[] {
     const line = lines[i];
     const t = line.trim();
 
-    if (FENCE.test(line) || (t.startsWith("$$") && !/^\$\$.+\$\$$/.test(t))) {
+    if (FENCE.test(line) || (t.startsWith("$$") && !MARK.mathLine.test(line))) {
       flush();
       const close = FENCE.test(line) ? (l: string) => FENCE.test(l) : (l: string) => l.includes("$$");
       const body = [line];
@@ -83,7 +84,7 @@ export function kindOf(block: string): Kind {
 /** Whether a fence or a `$$` block has been closed, i.e. whether Enter may leave it. Blank lines after the close do not count. */
 const closed = (block: string, kind: Kind) => {
   const lines = block.trimEnd().split("\n");
-  if (lines.length < 2) return kind === "math" && /^\$\$.+\$\$$/.test(block.trim());
+  if (lines.length < 2) return kind === "math" && MARK.mathLine.test(block);
   const last = lines[lines.length - 1];
   return kind === "code" ? FENCE.test(last) : last.includes("$$");
 };
@@ -99,7 +100,7 @@ type Enter =
 /**
  * What Enter means at `caret`. In a heading it ends the block. In a paragraph
  * it is a new line, and on an empty line it ends the paragraph. In a list or a quote it carries the marker on, and
- * on an item left empty it leaves the list. In code, maths or a table it is a
+ * on an item left empty it comes out a level, or leaves the list. In code, maths or a table it is a
  * newline, until the block is closed or an empty last line says it is done.
  */
 export function enterAt(block: string, caret: number): Enter {
@@ -110,6 +111,9 @@ export function enterAt(block: string, caret: number): Enter {
   const line = block.slice(lineStart, block.indexOf("\n", caret) === -1 ? block.length : block.indexOf("\n", caret));
 
   if (kind === "code" || kind === "math") {
+    // between the dollars of an empty `$$$$`, the formula gets a line of its own
+    if (before.trim() === "$$" && after.trim() === "$$" && !after.startsWith("\n"))
+      return { k: "edit", edit: { from: caret, to: caret, text: "\n\n", select: [caret + 1, caret + 1] } };
     if (closed(block, kind) && after.trim() === "") return { k: "split", before: block.trimEnd(), after: "" };
     // the fences are not shown while writing, so the way out is the one every
     // editor has: Enter on an empty last line leaves the block, closing it
@@ -134,6 +138,9 @@ export function enterAt(block: string, caret: number): Enter {
   const edit = continueList({ value: block, start: caret, end: caret });
   if (edit) {
     if (edit.text !== "") return { k: "edit", edit };
+    // an empty item inside another comes out a level
+    const out = nestItems(block, caret, caret, -1);
+    if (out && out.text !== block.slice(out.from, out.to)) return { k: "edit", edit: out };
     // an empty item: drop it and leave the list
     return {
       k: "split",

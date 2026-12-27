@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
+import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "@/lib/mdpairs";
 import { useHistory } from "@/lib/history";
 import { useMentions } from "./MentionMenu";
 
@@ -37,8 +38,8 @@ export function MarkdownSource({
   /** the text the server sends, so the box has its size and words before the script draws it */
   const [first] = useState(value);
 
-  const paint = (node: HTMLElement, src: string) => {
-    paintLive(node, src);
+  const paint = (node: HTMLElement, src: string, at = -1) => {
+    paintLive(node, src, withoutPartner(src, inEmptyPair(src, at) ? at : null));
     showMarks(node, 0, src.length);
     drawn.current = src;
   };
@@ -65,7 +66,7 @@ export function MarkdownSource({
 
   /** Draws `src`, puts the caret at `at`…`end`, and hands it on. */
   const redraw = (node: HTMLElement, src: string, at: number, end = at) => {
-    paint(node, src);
+    paint(node, src, at);
     if (document.activeElement === node) {
       placeLive(node, at, end);
       showMarks(node, 0, src.length);
@@ -94,14 +95,25 @@ export function MarkdownSource({
     mentions.look(src, sel.start);
   };
 
-  /** Replaces `from`…`to` (the selection, unless said) with `text`, as one step of undo. */
-  const insert = (node: HTMLDivElement, text: string, from?: number, to?: number) => {
+  /** Replaces `from`…`to` (the selection, unless said) with `text`, as one step of undo, and leaves the caret after it or at `at`. */
+  const insert = (node: HTMLDivElement, text: string, from?: number, to?: number, at?: number) => {
     const src = drawn.current ?? "";
     const sel = caretIn(node, src);
     const [a, b] = [from ?? sel.start, to ?? sel.end];
     remember(sel.start);
     fresh.current = false;
-    redraw(node, src.slice(0, a) + text + src.slice(b), a + text.length);
+    redraw(node, src.slice(0, a) + text + src.slice(b), at ?? a + text.length);
+  };
+
+  /** The dollars of a formula, in pairs, as in the editor. False when the browser is to do what was typed. */
+  const dollars = (node: HTMLDivElement, e: InputEvent) => {
+    const edit = e.inputType === "deleteContentBackward" ? untypeDollar
+      : e.inputType === "insertText" && e.data === "$" ? typeDollar : null;
+    const src = drawn.current ?? "";
+    const { start, end } = caretIn(node, src);
+    const act = start === end ? edit?.(src, start) : null;
+    if (act) insert(node, act.text, act.from, act.to, act.select[0]);
+    return !!act;
   };
 
   // a handle chosen from the menu replaces what was typed of it
@@ -122,7 +134,9 @@ export function MarkdownSource({
       const t = e.inputType;
       if (t === "historyUndo" || t === "historyRedo") step(node, t === "historyUndo");
       else if (t === "insertParagraph" || t === "insertLineBreak") insert(node, "\n");
-      else if (t.startsWith("delete")) {
+      else if (dollars(node, e)) {
+        // done
+      } else if (t.startsWith("delete")) {
         const sel = selectionOf(node);
         if (sel && sel.start !== sel.end) remember(sel.start);
         return;

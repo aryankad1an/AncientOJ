@@ -13,9 +13,10 @@
  * Lines the caret is not on hide their marks with CSS (`[data-on]` marks the
  * caret's lines) and show formulas set, the way Obsidian's live preview does.
  * A set formula is a widget outside the text: `contenteditable=false`, marked
- * `data-w`, and never read.
+ * `data-w`, and never read. The caret's lines have none: left there unseen, it
+ * is what Backspace after a formula would delete, in place of the `$`.
  */
-import { INLINE, MARK, codeFence, safeHref } from "./markdown";
+import { INLINE, MARK, codeFence, listDepth, safeHref } from "./markdown";
 import { renderMath } from "./tex";
 
 type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence" | "code" | "math" | "table";
@@ -27,7 +28,7 @@ const { heading: HEAD, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENC
  * `#`…`###` then a space is a heading (h2…h4, since the page has its own h1),
  * a fence opens code that runs to the next fence, `$$` opens display maths.
  */
-function lineKinds(src: string): LineKind[] {
+export function lineKinds(src: string): LineKind[] {
   const lines = src.split("\n");
   const table = lines.length > 1 && lines[0].includes("|") && TABLE_RULE.test(lines[1] ?? "");
   const out: LineKind[] = [];
@@ -52,7 +53,7 @@ function lineKinds(src: string): LineKind[] {
       continue;
     }
     if (t.startsWith("$$")) {
-      const one = /^\$\$.+\$\$$/.test(t);
+      const one = MARK.mathLine.test(line);
       out.push(one ? "math" : "fence");
       inMath = !one;
       continue;
@@ -122,15 +123,21 @@ function inline(parent: HTMLElement, text: string) {
   if (at < text.length) parent.append(text.slice(at));
 }
 
-/** Draws `src` into `el`, replacing what was there. */
-export function paintLive(el: HTMLElement, src: string) {
-  const kinds = lineKinds(src);
+/**
+ * Draws `src` into `el`, replacing what was there. Its lines are taken to be
+ * what they are in `reads`, where that is not quite what is typed: a `$` with
+ * its partner just written after it does not open display maths.
+ */
+export function paintLive(el: HTMLElement, src: string, reads = src) {
+  const kinds = lineKinds(reads);
+  let depth = listDepth();
   el.replaceChildren();
   el.toggleAttribute("data-empty", src === "");
 
   const lines = src.split("\n");
   lines.forEach((line, i) => {
     const kind = kinds[i];
+    if (kind !== "li" && kind !== "ol") depth = listDepth();
     const div = node("div", "lv");
     div.dataset.k = kind;
     // a blank line between two lines of prose ends a block: drawn as the gap
@@ -151,7 +158,15 @@ export function paintLive(el: HTMLElement, src: string) {
       const mk = markerOf(line, kind);
       if (mk) {
         div.dataset.mk = mk.trim();
-        div.append(mark(mk));
+        const item = kind === "li" || kind === "ol";
+        const d = item ? depth(line) : 0;
+        if (d > 0) {
+          // an item inside another: its indent is a mark of its own, as wide as the levels it is under
+          const pad = mk.length - mk.trimStart().length;
+          div.dataset.d = "";
+          div.style.setProperty("--d", String(d));
+          div.append(node("span", "mk lv-pad", mk.slice(0, pad)), mark(mk.slice(pad)));
+        } else div.append(mark(mk));
       }
       inline(div, line.slice(mk.length));
     }
@@ -320,12 +335,30 @@ export function placeLive(el: HTMLElement, start: number, end = start) {
   sel.addRange(r);
 }
 
+/** The formulas taken off each line the caret is on, with what each stood after. */
+const away = new WeakMap<HTMLElement, [ChildNode, HTMLElement][]>();
+
+/** Takes a line's set formulas out while the caret is on it, and puts them back when it leaves. */
+function setFormulas(line: HTMLElement, on: boolean) {
+  if (on) {
+    const set = [...line.querySelectorAll<HTMLElement>(":scope > [data-w]")];
+    if (!set.length) return;
+    away.set(line, set.map((w) => [w.previousSibling!, w]));
+    set.forEach((w) => w.remove());
+  } else {
+    away.get(line)?.forEach(([mk, w]) => mk.parentNode === line && mk.after(w));
+    away.delete(line);
+  }
+}
+
 /** Marks the lines the selection touches, which show their marks; every other line reads as the page. */
 export function showMarks(el: HTMLElement, start: number, end = start) {
   let pos = 0;
   el.querySelectorAll<HTMLElement>(":scope > .lv").forEach((div) => {
     const len = textOf(div).length;
-    div.toggleAttribute("data-on", end >= pos && start <= pos + len);
+    const on = end >= pos && start <= pos + len;
+    div.toggleAttribute("data-on", on);
+    setFormulas(div, on);
     pos += len + 1;
   });
 }

@@ -16,14 +16,22 @@ export type Span = {
 /** How a table's column is set — the only thing a column spec ever says. */
 export type Align = "l" | "c" | "r";
 
+/** A list. `n` marks a numbered one; without it the items are bulleted. */
+export type List = {
+  k: "list";
+  items: Span[][];
+  n?: boolean;
+  /** the lists inside an item, by the item's place in `items` */
+  sub?: Record<number, List[]>;
+};
+
 export type Block =
   | { k: "p"; s: Span[] }
   /** `lvl` is the depth the source gave it: 2 for a section, 3 for the one under it */
   | { k: "h"; t: string; lvl?: number }
   | { k: "code"; t: string }
   | { k: "quote"; s: Span[] }
-  /** `n` marks a numbered list; without it the items are bulleted */
-  | { k: "list"; items: Span[][]; n?: boolean }
+  | List
   /** A table. `align` is the source's, not guessed from the cells. */
   | { k: "table"; align: Align[]; head?: Span[][]; rows: Span[][][] }
   | { k: "art"; name: string; cap?: string }

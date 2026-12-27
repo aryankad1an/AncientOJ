@@ -147,6 +147,12 @@
       "text": "This is for maths. Whatever stands between dollar signs, like $n^2$, is set as a formula."
     },
     {
+      "id": "nest-list",
+      "at": "tool-bullets",
+      "text": "In a list, press Tab to put an item under the one above it. Shift Tab brings it back out.",
+      "keys": true
+    },
+    {
       "id": "markdown-help",
       "at": "markdown-help",
       "text": "Not sure how to write something? Every mark is shown here, beside what it becomes."

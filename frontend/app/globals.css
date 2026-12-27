@@ -1380,6 +1380,10 @@ button {
   background: var(--accent);
 }
 
+/* a list inside an item: as close under it as the next item would be */
+.rt__list .rt__list { margin: 7px 0 0; padding-left: 0; }
+.rt__list .rt__list > li:last-child { margin-bottom: 0; }
+
 /*
  * A numbered list hangs its numeral in the margin rather than indenting the
  * text. The counter is the list's own, so one after a paragraph starts at one.
@@ -3942,9 +3946,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lv:not([data-on]) .mk,
 .lv:not([data-on]) .lv-mx { display: none; }
 
-.lv-w { display: none; }
-.lv:not([data-on]) .lv-w { display: inline; }
-
 /* maths while it is written: its source, marked as maths */
 .lv-mx {
   color: var(--accent);
@@ -3978,12 +3979,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .lv:is([data-k="li"], [data-k="ol"]) + .lv:is([data-k="li"], [data-k="ol"]) { margin-top: 7px; }
 
-.lv[data-on]:is([data-k="li"], [data-k="ol"]) > .mk:first-child {
+.lv[data-on]:is([data-k="li"], [data-k="ol"]) > :is(.mk:first-child, .lv-pad + .mk) {
   display: inline-block;
   width: 26px;
   margin-left: -26px;
   white-space: pre;
 }
+
+/* an item inside another is a gutter further in for each level, and its indent fills them */
+.lv[data-d] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
+.lv[data-d]:not([data-on])::before { margin-left: var(--in); }
+.lv[data-d][data-on] > .lv-pad:first-child { width: var(--in); margin-left: calc(-26px - var(--in)); overflow: hidden; vertical-align: bottom; }
+.lv[data-d][data-on] > .lv-pad + .mk { margin-left: 0; }
 
 .lv[data-k="li"]:not([data-on])::before {
   content: "";

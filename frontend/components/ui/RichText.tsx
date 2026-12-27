@@ -2,7 +2,7 @@ import { Art } from "./Art";
 import { Math } from "./Math";
 import { TextLink } from "./TextLink";
 import { UserLink } from "./UserLink";
-import { type Align, type Block, type Span } from "@/lib/content";
+import { type Align, type Block, type List, type Span } from "@/lib/content";
 
 /** The handles a text mentions that belong to somebody. Without it nobody has been asked, as in a preview. */
 type Known = { known?: readonly string[] };
@@ -62,18 +62,8 @@ export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
                 <Spans spans={b.s} known={known} />
               </blockquote>
             );
-          case "list": {
-            const L = b.n ? "ol" : "ul";
-            return (
-              <L key={i} className="rt__list" data-n={b.n || undefined}>
-                {b.items.map((item, j) => (
-                  <li key={j}>
-                    <Spans spans={item} known={known} />
-                  </li>
-                ))}
-              </L>
-            );
-          }
+          case "list":
+            return <Items key={i} list={b} known={known} />;
           case "table":
             return <Table key={i} block={b} known={known} />;
           case "art":
@@ -95,6 +85,21 @@ export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
         }
       })}
     </div>
+  );
+}
+
+/** A list, with the lists inside its items. */
+function Items({ list, known }: { list: List } & Known) {
+  const L = list.n ? "ol" : "ul";
+  return (
+    <L className="rt__list" data-n={list.n || undefined}>
+      {list.items.map((item, j) => (
+        <li key={j}>
+          <Spans spans={item} known={known} />
+          {list.sub?.[j]?.map((inner, k) => <Items key={k} list={inner} known={known} />)}
+        </li>
+      ))}
+    </L>
   );
 }
 

@@ -92,6 +92,22 @@ describe("blocks", () => {
   it("keeps code as it was typed", () =>
     expect(parseMarkdown("```cpp\n  **x** @y $z$\n\n```")).toEqual([{ k: "code", t: "  **x** @y $z$\n" }]));
 
+  it("keeps a list inside the item it is indented under", () => {
+    const s = (t: string) => [{ t }];
+    expect(parseMarkdown("- t\n- each:\n    - n\n        1. odd\n    - A\n- end")).toEqual([
+      {
+        k: "list",
+        items: [s("t"), s("each:"), s("end")],
+        sub: { 1: [{ k: "list", items: [s("n"), s("A")], sub: { 0: [{ k: "list", n: true, items: [s("odd")] }] } }] },
+      },
+    ]);
+    // the numbers carry on past the bullets under one of them
+    expect(parseMarkdown("1. a\n   - b\n2. c")).toHaveLength(1);
+  });
+
+  it("takes an empty `$$$$` as closed, so what follows is still read", () =>
+    expect(kinds("$$$$\n\nafter")).toEqual(["math", "p"]));
+
   it("aligns a table the way its rule says", () => {
     const [t] = parseMarkdown("|a|b|c|\n|:--|:-:|--:|\n|1|2|3|");
     expect(t).toMatchObject({ k: "table", align: ["l", "c", "r"] });
@@ -162,6 +178,7 @@ describe("text written to break it", () => {
     ["blank lines", much("\n")],
     ["quotes", much("> ", 20_000)],
     ["lists", much("- ", 20_000)],
+    ["lists ever deeper", Array.from({ length: 1_000 }, (_, i) => `${" ".repeat(2 * i)}- a`).join("\n")],
     ["nested roots", `$${much("\\sqrt{", 10_000)}$`],
     ["nested braces", `$${much("{", 20_000)}$`],
     ["nested fractions", `$${much("\\frac", 10_000)}$`],

@@ -24,6 +24,8 @@ import type { Resolve } from "@/lib/content";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
 import { breakAt, enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
+import { tabAt } from "@/lib/mdlist";
+import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "@/lib/mdpairs";
 import { useHistory } from "@/lib/history";
 
 /** The tool that shows as pressed while the caret is in a block of this kind. */
@@ -147,6 +149,8 @@ export function MarkdownEditor({
   const [active, setActive] = useState<number | null>(start[1]);
   /** bumped when the open block must be drawn again from its source by the effect — opening it, undo, redo */
   const [paints, setPaints] = useState(0);
+  /** where the caret is between two dollars with nothing in them yet; the second is not the writer's until something is */
+  const [pair, setPair] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [refused, setRefused] = useState("");
   const [hot, setHot] = useState(false);
@@ -175,13 +179,23 @@ export function MarkdownEditor({
   const caret = () => (live.current ? selectionOf(live.current)?.start : undefined) ?? 0;
 
   /** Keeps the moment before a change, so undo can come back to it. */
-  const moment = (): Snap => ({ blocks, active, at: caret() });
-  const remember = () => history.keep(moment());
+  const moment = (at = caret()): Snap => ({ blocks, active, at });
+  /** the blocks last kept, so one moment is never kept twice */
+  const kept = useRef<string[] | null>(null);
+  /** whether the last change was typing or deleting; null once the caret has gone elsewhere */
+  const doing = useRef<"typing" | "deleting" | null>(null);
+  const remember = (at?: number) => {
+    if (kept.current === blocks) return;
+    history.keep(moment(at));
+    kept.current = blocks;
+  };
 
   const restore = (s: Snap) => {
     want.current = { at: s.at };
+    kept.current = doing.current = null;
     commit(s.blocks);
     setActive(s.active);
+    setPair(s.active !== null && inEmptyPair(s.blocks[s.active], s.at) ? s.at : null);
     setPaints((n) => n + 1);
   };
 
@@ -203,7 +217,14 @@ export function MarkdownEditor({
     const next = [...blocks];
     next[active] = src;
     commit(next);
-    paintLive(el, src);
+    draw(el, src, start, end);
+  };
+
+  /** Draws the open block, minding a pair of dollars the caret is in. */
+  const draw = (el: HTMLElement, src: string, start: number, end: number) => {
+    const between = start === end && inEmptyPair(src, start) ? start : null;
+    setPair(between);
+    paintLive(el, src, withoutPartner(src, between));
     placeLive(el, start, end);
   };
 
@@ -223,14 +244,16 @@ export function MarkdownEditor({
     let next = list;
     let to = target;
     if (from !== null && from !== target && from < list.length) {
-      const parts = segment(list[from]);
+      const parts = segment(from === active ? withoutPartner(list[from], pair) : list[from]);
       next = [...list.slice(0, from), ...parts, ...list.slice(from + 1)];
       if (target > from) to = target + parts.length - 1;
     }
     want.current = { at, end };
+    doing.current = null;
     mentions.close();
     commit(next);
     setActive(to);
+    if (from !== target) setPair(null);
     setPaints((n) => n + 1);
   };
 
@@ -314,29 +337,74 @@ export function MarkdownEditor({
     go(next, i + 1, 0);
   };
 
+  /**
+   * The open block now holds several — a page pasted, or a blank line typed —
+   * so it is split into them at once, with the caret in the one it is in, and
+   * typing never has more than one block to draw. Leaving it would split it
+   * the same way. False when it is still one block.
+   */
+  const settle = (src: string, at: number) => {
+    if (active === null) return false;
+    const parts = segment(src);
+    if (parts.length < 2) return false;
+    const [k, off] = placeIn(src, parts, at);
+    go([...blocks.slice(0, active), ...parts, ...blocks.slice(active + 1)], active + k, off, null);
+    return true;
+  };
+
+  /** The open block becomes `src`, split if it now holds several. False when it was. */
+  const put = (src: string, start: number, end = start) => {
+    const el = live.current;
+    if (active === null || !el) return false;
+    // two dollars just paired are not the display maths that would be a block of its own
+    if (!inEmptyPair(src, start) && settle(src, start)) return false;
+    const next = [...blocks];
+    next[active] = src;
+    commit(next);
+    draw(el, src, start, end);
+    return true;
+  };
+
+  /** `$` typed, or Backspace: what `edit` says it does to a pair of dollars. False when it is the browser's to do. */
+  const dollars = (edit: typeof typeDollar) => {
+    const at = live.current ? selectionOf(live.current)?.start : undefined;
+    if (active === null || at === undefined) return false;
+    const act = edit(blocks[active], at);
+    if (!act) return false;
+    // stepping over a dollar changes nothing to go back to
+    if (act.text || act.from !== act.to) remember();
+    put(applied(blocks[active], act), act.select[0]);
+    return true;
+  };
+
   // the latest state, for the native listeners and the focus check that runs a frame after a blur
   const latest = useRef<{
     blocks: string[];
     active: number | null;
+    pair: number | null;
     commit: (next: string[]) => void;
     undo: () => void;
     redo: () => void;
     enter: (shift: boolean) => void;
     remember: () => void;
     place: (refs: string[]) => void;
-  }>({ blocks, active, commit, undo, redo, enter: () => {}, remember: () => {}, place: () => {} });
+    dollars: (edit: typeof typeDollar) => boolean;
+  }>({
+    blocks, active, pair, commit, undo, redo,
+    enter: () => {}, remember: () => {}, place: () => {}, dollars: () => false,
+  });
 
   useLayoutEffect(() => {
-    latest.current = { blocks, active, commit, undo, redo, enter, remember, place };
+    latest.current = { blocks, active, pair, commit, undo, redo, enter, remember, place, dollars };
   });
 
   // A block just opened, or brought back by undo, is drawn from its source and
   // given the caret. Typing draws in its own handler, so this is not run per key.
   useLayoutEffect(() => {
     const el = live.current;
-    const { blocks: now, active: a } = latest.current;
+    const { blocks: now, active: a, pair: between } = latest.current;
     if (!el || a === null) return;
-    paintLive(el, now[a] ?? "");
+    paintLive(el, now[a] ?? "", withoutPartner(now[a] ?? "", between));
     const w = want.current;
     if (!w) return;
     want.current = null;
@@ -352,10 +420,11 @@ export function MarkdownEditor({
     requestAnimationFrame(() => {
       if (root.current?.contains(document.activeElement)) return;
       mentions.close();
-      const { blocks: now, active: a, commit: keep } = latest.current;
+      const { blocks: now, active: a, pair: between, commit: keep } = latest.current;
       if (a === null) return;
-      keep([...now.slice(0, a), ...segment(now[a] ?? ""), ...now.slice(a + 1)]);
+      keep([...now.slice(0, a), ...segment(withoutPartner(now[a] ?? "", between)), ...now.slice(a + 1)]);
       setActive(null);
+      setPair(null);
     });
   };
 
@@ -379,7 +448,7 @@ export function MarkdownEditor({
     live.current = el;
     if (!el) return;
     const onBefore = (e: InputEvent) => {
-      const { undo: back, redo: again, enter: newline, remember: keep } = latest.current;
+      const { undo: back, redo: again, enter: newline, remember: keep, dollars: pairs } = latest.current;
       // what is about to go is kept first: a selection typed over or deleted
       // (all of it, after select all), or a word or a line taken at once
       const sel = window.getSelection();
@@ -389,7 +458,13 @@ export function MarkdownEditor({
       else if (e.inputType === "historyRedo") again();
       else if (e.inputType === "insertParagraph") newline(false);
       else if (e.inputType === "insertLineBreak") newline(true);
-      else if (!e.inputType.startsWith("format")) return;
+      else if (e.inputType.startsWith("format")) {
+        // nothing is done
+      } else {
+        const edit = e.inputType === "deleteContentBackward" ? untypeDollar
+          : e.inputType === "insertText" && e.data === "$" ? typeDollar : null;
+        if (!edit || ranged || !pairs(edit)) return;
+      }
       e.preventDefault();
     };
     const onSelect = () => {
@@ -405,34 +480,14 @@ export function MarkdownEditor({
   };
 
   /** Any change the browser made: read the text back as source, keep it, and draw it again under the caret. */
-  const typed = (el: HTMLDivElement, word: boolean) => {
+  const typed = (el: HTMLDivElement, now: "typing" | "deleting", word = false) => {
     if (active === null) return;
     const src = readLive(el);
     const sel = selectionOf(el) ?? { start: src.length, end: src.length };
-    // a word is one step of undo
-    if (word) remember();
-    if (settle(src, sel.start)) return;
-    const next = [...blocks];
-    next[active] = src;
-    commit(next);
-    paintLive(el, src);
-    placeLive(el, sel.start, sel.end);
-    mentions.look(src, sel.start);
-  };
-
-  /**
-   * The open block now holds several — a page pasted, or a blank line typed —
-   * so it is split into them at once, with the caret in the one it is in, and
-   * typing never has more than one block to draw. Leaving it would split it
-   * the same way. False when it is still one block.
-   */
-  const settle = (src: string, at: number) => {
-    if (active === null) return false;
-    const parts = segment(src);
-    if (parts.length < 2) return false;
-    const [k, off] = placeIn(src, parts, at);
-    go([...blocks.slice(0, active), ...parts, ...blocks.slice(active + 1)], active + k, off, null);
-    return true;
+    // a word is one step of undo, and so is a run of letters deleted; the caret goes back to where it was before this one
+    if (word || now !== doing.current) remember(sel.start - (src.length - blocks[active].length));
+    doing.current = now;
+    if (put(src, sel.start, sel.end)) mentions.look(src, sel.start);
   };
 
   const pasted = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -447,7 +502,7 @@ export function MarkdownEditor({
     const next = src.slice(0, sel.start) + text + src.slice(sel.end);
     const at = sel.start + text.length;
     remember();
-    if (!settle(next, at)) redraw(next, at);
+    put(next, at);
   };
 
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -491,6 +546,17 @@ export function MarkdownEditor({
       e.preventDefault();
       enter(e.shiftKey);
       return;
+    }
+
+    // in a list Tab moves the item a level, and in code it indents; anywhere else it goes on to the next control
+    if (e.key === "Tab" && plain) {
+      const edit = tabAt(src, sel.start, sel.end, e.shiftKey ? -1 : 1);
+      if (edit) {
+        e.preventDefault();
+        const next = applied(src, edit);
+        if (next !== src) redraw(next, edit.select[0], edit.select[1]);
+        return;
+      }
     }
 
     // at the very start, Backspace reaches back into the block above
@@ -562,7 +628,7 @@ export function MarkdownEditor({
     go(blocks, i, at);
   };
 
-  const here = active !== null ? kindOf(blocks[active] ?? "") : null;
+  const here = active !== null ? kindOf(withoutPartner(blocks[active] ?? "", pair)) : null;
   const pressed = here ? PRESSED[here] : undefined;
   const picture = active !== null && resolve ? pictureIn(blocks[active] ?? "") : null;
   const file = picture && resolve?.(picture.name);
@@ -634,7 +700,7 @@ export function MarkdownEditor({
               <div
                 ref={attach}
                 className="mde__live"
-                data-kind={kindOf(src)}
+                data-kind={here}
                 contentEditable
                 suppressContentEditableWarning
                 role="textbox"
@@ -648,10 +714,11 @@ export function MarkdownEditor({
                 onInput={(e) => {
                   const ev = e.nativeEvent as InputEvent;
                   if (ev.isComposing) return;
-                  typed(e.currentTarget, ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
+                  const deleting = ev.inputType?.startsWith("delete");
+                  typed(e.currentTarget, deleting ? "deleting" : "typing", ev.inputType === "insertText" && /\s/.test(ev.data ?? ""));
                 }}
                 // a composed word (an accent, a kana run) is drawn once it is finished
-                onCompositionEnd={(e) => typed(e.currentTarget, false)}
+                onCompositionEnd={(e) => typed(e.currentTarget, "typing")}
                 onKeyDown={keys}
                 onPaste={pasted}
                 onDrop={(e) => e.preventDefault()}

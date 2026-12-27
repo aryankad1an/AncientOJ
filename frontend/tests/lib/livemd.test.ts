@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { paintLive, placeLive, selectionOf } from "@/lib/livemd";
+import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
 
 /**
  * WebKit will not keep a caret inside text that is display:none: it moves it to
@@ -43,6 +43,29 @@ describe("placing the caret in the live editor", () => {
     placeLive(el, 1, 4);
     expect(selectionOf(el)).toEqual({ start: 1, end: 4 });
   });
+});
+
+describe("a line the caret comes to", () => {
+  // unseen beside its source, a set formula is what Backspace after the `$` deleted
+  it("has no set formulas in it, and gets them back where they were when it leaves", () => {
+    const el = document.createElement("div");
+    paintLive(el, "a $x$ b\nc");
+    const [line] = el.children;
+    const was = [...line.childNodes];
+    expect(line.querySelectorAll("[data-w]")).toHaveLength(1);
+    showMarks(el, 5);
+    expect(line.querySelectorAll("[data-w]")).toHaveLength(0);
+    showMarks(el, 8);
+    expect([...line.childNodes]).toEqual(was);
+  });
+});
+
+it("sets an item inside another a level in, and keeps every character", () => {
+  const el = document.createElement("div");
+  const src = "- a\n    - b\n        - c\n- d";
+  paintLive(el, src);
+  expect([...el.children].map((l) => (l as HTMLElement).style.getPropertyValue("--d"))).toEqual(["", "1", "2", ""]);
+  expect(readLive(el)).toBe(src);
 });
 
 describe("code in the live editor", () => {

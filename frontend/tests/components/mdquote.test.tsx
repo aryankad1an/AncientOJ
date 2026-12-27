@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { MarkdownEditor, type Pictures } from "@/components/ui/MarkdownEditor";
@@ -33,6 +33,18 @@ function open(start: string, pictures?: Pictures) {
     kinds: () => [...document.querySelectorAll<HTMLElement>(".mde__doc > [data-kind]")].map((b) => b.dataset.kind),
     lines: () => [...live().querySelectorAll<HTMLElement>(".lv")].map((l) => `${l.dataset.k}:${l.textContent}`),
     source: () => kept,
+    live,
+    key: (key: string, more = {}) => fireEvent.keyDown(live(), { key, ...more }),
+    /** what a key does to the text, if the editor does it: false leaves it to the browser */
+    input: (inputType: string, data?: string) =>
+      !live().dispatchEvent(new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true })),
+    /** a change the browser made: the open block now reads `text`, with the caret at its end */
+    browser: (text: string, inputType = "insertText", data = text.slice(-1)) => {
+      const line = live().querySelector(".lv")!;
+      line.textContent = text;
+      getSelection()!.collapse(line.firstChild ?? line, text.length);
+      fireEvent.input(live(), { inputType, data });
+    },
   };
 }
 
@@ -74,6 +86,50 @@ describe("the editor's text", () => {
     expect(live).toHaveAttribute("autocorrect", "off");
     expect(live).toHaveAttribute("spellcheck", "true");
   });
+});
+
+describe("dollars in the editor", () => {
+  it("come in pairs, and one never used is taken back when the block is left", async () => {
+    const ed = open("cost");
+    ed.browser("cost ");
+    await act(async () => void expect(ed.input("insertText", "$")).toBe(true));
+    expect(ed.source()).toBe("cost $$");
+    expect(getSelection()!.anchorOffset).toBe(6);
+    ed.live().blur();
+    await waitFor(() => expect(ed.source()).toBe("cost $"));
+  });
+
+  it("open a block of maths only at the second, already closed, with Enter giving it a line", async () => {
+    const ed = open("");
+    await act(async () => void ed.input("insertText", "$"));
+    expect(ed.kinds()).toEqual(["p"]);
+    await act(async () => void ed.input("insertText", "$"));
+    expect(ed.source()).toBe("$$$$");
+    expect(ed.kinds()).toEqual(["math"]);
+    ed.enter();
+    expect(ed.source()).toBe("$$\n\n$$");
+  });
+});
+
+describe("undo", () => {
+  it("brings back the first word typed, and what was deleted a letter at a time", () => {
+    const ed = open("");
+    ed.browser("one");
+    ed.browser("on", "deleteContentBackward");
+    ed.browser("o", "deleteContentBackward");
+    ed.key("z", { metaKey: true });
+    expect(ed.source()).toBe("one");
+    ed.key("z", { metaKey: true });
+    expect(ed.source()).toBe("");
+  });
+});
+
+it("keeps Tab for a list, and lets it go on from a paragraph", () => {
+  const list = open("- a\n- b");
+  expect(list.key("Tab")).toBe(false);
+  expect(list.source()).toBe("- a\n  - b");
+  cleanup();
+  expect(open("words").key("Tab")).toBe(true);
 });
 
 describe("select all", () => {

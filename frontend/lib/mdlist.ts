@@ -1,0 +1,80 @@
+/**
+ * Tab and Shift+Tab. In a list an item goes in under the one above it, or back
+ * out, and what is under it goes along. In code they indent, as in the code editor.
+ */
+import { shiftLines } from "./lineops";
+import { lineKinds } from "./livemd";
+import { MARK, indentOf, listDepth } from "./markdown";
+import type { Edit } from "./mdedit";
+
+/** How far in the item's text starts. An item under it starts there: past `- `, or past `10. `. */
+const inside = (line: string) => indentOf(line) + (MARK.number.exec(line) ?? MARK.bullet.exec(line))![0].trim().length + 1;
+
+/** Each numeral as the page will count it: an item that moved is numbered in the list it is in now. */
+function renumber(lines: string[]) {
+  const depth = listDepth();
+  let counts: number[] = [];
+  return lines.map((line) => {
+    const d = depth(line);
+    const n = MARK.number.test(line) ? (counts[d] ?? 0) + 1 : 0;
+    counts = [...counts.slice(0, d), n];
+    return n ? line.replace(/\d+/, String(n)) : line;
+  });
+}
+
+/**
+ * Moves the items from `start` to `end` one level in (`by` 1) or out (-1).
+ * Null where `start` is not on an item; an edit that changes nothing where the
+ * item has no further to go.
+ */
+export function nestItems(src: string, start: number, end: number, by: 1 | -1): Edit | null {
+  const kinds = lineKinds(src);
+  const lines = src.split("\n");
+  const item = (i: number) => kinds[i] === "li" || kinds[i] === "ol";
+  const row = (at: number) => src.slice(0, at).split("\n").length - 1;
+  const first = row(start);
+  if (!item(first)) return null;
+
+  let top = first;
+  while (item(top - 1)) top--;
+  let foot = first;
+  while (item(foot + 1)) foot++;
+
+  const pads = lines.map(indentOf);
+  let last = Math.min(row(end), foot);
+  const least = Math.min(...pads.slice(first, last + 1));
+  while (last < foot && pads[last + 1] > least) last++;
+
+  // in, it goes under the nearest item above that is no deeper; out, it goes level with the one it is under
+  let over = first - 1;
+  while (over >= top && (by > 0 ? pads[over] > pads[first] : pads[over] >= pads[first])) over--;
+  let shift = 0;
+  if (by < 0) shift = (over < top ? 0 : pads[over]) - pads[first];
+  else if (over >= top) shift = Math.max(0, inside(lines[over]) - pads[first]);
+
+  const from = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
+  const old = lines.slice(top, foot + 1);
+  const next = shift
+    ? renumber(old.map((l, i) => (i + top < first || i + top > last ? l : " ".repeat(Math.max(0, pads[i + top] + shift)) + l.trimStart())))
+    : old;
+
+  const text = next.join("\n");
+  /** An offset stays by the same words, which are at its line's end: so many characters from it. */
+  const moved = (at: number) => {
+    const i = row(at) - top;
+    if (i >= old.length) return at + text.length - old.join("\n").length;
+    const start = (ls: string[]) => from + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
+    return start(next) + Math.max(0, next[i].length - (start(old) + old[i].length - at));
+  };
+  return { from, to: from + old.join("\n").length, text, select: [moved(start), moved(end)] };
+}
+
+const INDENT = "    ";
+
+/** What Tab (`by` 1) or Shift+Tab (-1) does to `start`…`end`, or null where it is the page's own key. */
+export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit | null {
+  if (lineKinds(src)[src.slice(0, start).split("\n").length - 1] !== "code") return nestItems(src, start, end, by);
+  if (by > 0 && start === end) return { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] };
+  const e = shiftLines(src, start, end, INDENT, by);
+  return e ? { ...e, select: [...e.sel] } : { from: start, to: start, text: "", select: [start, end] };
+}

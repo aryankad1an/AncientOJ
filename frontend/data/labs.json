@@ -247,6 +247,11 @@
         "how": "1. read n\n2. build the tree\n3. print the answer"
       },
       {
+        "group": "Lists",
+        "what": "list inside a list",
+        "how": "1. read q\n2. for each query:\n   - read l and r\n   - print the sum"
+      },
+      {
         "group": "Tables",
         "what": "table, with column alignment",
         "how": "| n | time |\n| :-- | --: |\n| 10^5 | 0.02 s |\n| 10^6 | 0.31 s |"

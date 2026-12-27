@@ -4,7 +4,7 @@
  * links, mentions, the marks, and maths in `$…$` / `$$…$$`. Anything else is
  * left as typed.
  */
-import type { Align, Block, Resolve, Span } from "./content";
+import type { Align, Block, List, Resolve, Span } from "./content";
 import { latexToText } from "./math";
 
 /* ----------------------------------------------------------------- inline */
@@ -83,9 +83,34 @@ export const MARK = {
   number: /^\s*\d+[.)]\s+/,
   quote: /^>\s?/,
   fence: /^\s*```/,
+  /** display maths opened and closed on one line */
+  mathLine: /^\s*\$\$(.*)\$\$\s*$/,
   /** the second line of a table, told apart loosely while it is being typed */
   tableRule: /^\s*\|?\s*(?::?-{2}|:-|-:)/,
 };
+
+/** How far in a line starts, in columns. */
+export const indentOf = (line: string) => (/^\s*/.exec(line)?.[0] ?? "").replaceAll("\t", "    ").length;
+
+/** How deep lists go. What is indented further stays at the last level. */
+const DEEPEST = 6;
+
+/**
+ * Reads how deep each item of a run of list lines is, from its indent: two
+ * columns or more past the item above is a level in, and coming back out ends
+ * the levels it passes. The page's parser and the live editor both count with
+ * this. A new reader is made for each run.
+ */
+export function listDepth() {
+  const at: number[] = [];
+  return (line: string) => {
+    const pad = indentOf(line);
+    while (at.length && pad < at[at.length - 1]) at.pop();
+    if (!at.length || (pad - at[at.length - 1] >= 2 && at.length < DEEPEST)) at.push(pad);
+    return at.length - 1;
+  };
+}
+
 /** `| --- | :-: | ---: |` — the row that turns the lines above and below it
  *  into a table, and the only place a column's alignment is stated. */
 const CELL = String.raw`\s*(?::?-{2,}:?|:-:?|-:)\s*`;
@@ -155,8 +180,9 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const out: Block[] = [];
   let para: string[] = [];
-  let list: string[] = [];
-  let ordered = false;
+  /** the lists open at this line, the outermost first */
+  let open: List[] = [];
+  let depth = listDepth();
   let quote: string[] = [];
 
   const flushPara = () => {
@@ -165,8 +191,8 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
     para = [];
   };
   const flushList = () => {
-    if (list.length) out.push({ k: "list", items: list.map(spans), ...(ordered ? { n: true } : null) });
-    list = [];
+    open = [];
+    depth = listDepth();
   };
   const flushQuote = () => {
     if (quote.length) out.push({ k: "quote", s: spans(quote.join("\n").trim()) });
@@ -193,7 +219,7 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
 
     if (trimmed.startsWith("$$")) {
       flushAll();
-      const one = /^\$\$(.+)\$\$$/.exec(trimmed);
+      const one = MARK.mathLine.exec(line);
       if (one) {
         out.push({ k: "math", t: one[1].trim() });
         continue;
@@ -239,10 +265,18 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
     if (bullet) {
       flushPara();
       flushQuote();
+      const d = depth(line);
+      const inside = open[d - 1];
+      const beside: Block[] = inside ? ((inside.sub ??= {})[inside.items.length - 1] ??= []) : out;
+      const last = beside[beside.length - 1];
       // a run that changes from bullets to numerals is two lists, not one
-      if (list.length > 0 && ordered !== Boolean(numbered)) flushList();
-      ordered = Boolean(numbered);
-      list.push(line.slice(bullet[0].length));
+      let list = open[d] ?? (inside && last?.k === "list" ? last : undefined);
+      if (!list || Boolean(list.n) !== Boolean(numbered)) {
+        list = { k: "list", items: [], ...(numbered ? { n: true } : null) };
+        beside.push(list);
+      }
+      open = [...open.slice(0, d), list];
+      list.items.push(spans(line.slice(bullet[0].length)));
       continue;
     }
 
