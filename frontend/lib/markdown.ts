@@ -97,16 +97,16 @@ const DEEPEST = 6;
 
 /**
  * Reads how deep each item of a run of list lines is, from its indent: two
- * columns or more past the item above is a level in, and coming back out ends
- * the levels it passes. The page's parser and the live editor both count with
+ * columns or more past the item above, or past the margin for the first, is a
+ * level in, and coming back out ends the levels it passes. The page's parser and the live editor both count with
  * this. A new reader is made for each run.
  */
 export function listDepth() {
-  const at: number[] = [];
+  const at = [0];
   return (line: string) => {
     const pad = indentOf(line);
-    while (at.length && pad < at[at.length - 1]) at.pop();
-    if (!at.length || (pad - at[at.length - 1] >= 2 && at.length < DEEPEST)) at.push(pad);
+    while (at.length > 1 && pad < at[at.length - 1]) at.pop();
+    if (pad - at[at.length - 1] >= 2 && at.length < DEEPEST) at.push(pad);
     return at.length - 1;
   };
 }
@@ -180,7 +180,7 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const out: Block[] = [];
   let para: string[] = [];
-  /** the lists open at this line, the outermost first */
+  /** the lists open at this line, by their level; none at the first where the run began indented */
   let open: List[] = [];
   let depth = listDepth();
   let quote: string[] = [];
@@ -272,10 +272,11 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
       // a run that changes from bullets to numerals is two lists, not one
       let list = open[d] ?? (inside && last?.k === "list" ? last : undefined);
       if (!list || Boolean(list.n) !== Boolean(numbered)) {
-        list = { k: "list", items: [], ...(numbered ? { n: true } : null) };
+        list = { k: "list", items: [], ...(numbered ? { n: true } : null), ...(d && !inside ? { in: true } : null) };
         beside.push(list);
       }
-      open = [...open.slice(0, d), list];
+      open = open.slice(0, d);
+      open[d] = list;
       list.items.push(spans(line.slice(bullet[0].length)));
       continue;
     }

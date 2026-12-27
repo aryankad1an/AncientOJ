@@ -21,11 +21,13 @@ describe("Tab in a list", () => {
     ["goes in past a numeral, and counts both lists again", "1. a\n2. b|\n3. c", "1. a\n   1. b|\n2. c"],
     ["takes what is under it along", "- a\n- |b\n  - c\n- d", "- a\n  - |b\n    - c\n- d"],
     ["goes no deeper than one under the item above", "- a\n  - b|", "- a\n  - b|"],
-    ["leaves the first item where it is", "- a|\n- b", "- a|\n- b"],
+    ["sets the first item a level in from the margin, and no further", "- a|\n- b", "  - a|\n- b"],
+    ["goes under the list above over blank lines", "- a\n\n- b|", "- a\n  - b|"],
   ])("%s", (_, src, want) => expect(tab(src, 1)).toBe(want));
 
   it.each([
     ["brings an item back out", "- a\n    - b\n    - c|", "- a\n    - b\n- c|"],
+    ["brings a first item back to the margin", "  - a|", "- a|"],
     ["does nothing to one already out", "- a|", "- a|"],
   ])("with Shift %s", (_, src, want) => expect(tab(src, -1)).toBe(want));
 
@@ -34,6 +36,23 @@ describe("Tab in a list", () => {
     const e = tabAt(src, 6, 10, 1)!;
     expect(made(src, e).replace("|", "")).toBe("- a\n  - b\n  - c\n\nwords");
     expect(e.select).toEqual([8, 14]);
+  });
+
+  it("moves what is left to move when the first selected has no further to go", () => {
+    expect(tabAt("  - a\n- b\n- c", 0, 13, 1)!.text).toBe("  - a\n  - b\n  - c");
+    expect(tabAt("- a\n  - b\n  - c", 0, 15, -1)!.text).toBe("- a\n- b\n- c");
+    // and a list all as far in as it goes is not made a staircase
+    expect(tabAt("  - a\n  - b", 0, 11, 1)!.text).toBe("  - a\n  - b");
+  });
+
+  it("moves every list selected, and nothing between them", () => {
+    const src = "## h\n- a\n- b\n\nwords\n\n- c";
+    const e = tabAt(src, 2, src.length, 1)!;
+    expect(e.text).toBe("## h\n  - a\n  - b\n\nwords\n\n  - c");
+    expect(e.select).toEqual([2, e.text.length]);
+    expect(tabAt(e.text, 2, e.text.length, -1)).toMatchObject({ text: src, select: [2, src.length] });
+    // from inside an item, that item is the first to go
+    expect(tabAt(src, 11, src.length, 1)!.text).toBe("## h\n- a\n  - b\n\nwords\n\n  - c");
   });
 
   it("indents anywhere else, but never a heading or a quote out of being one", () => {

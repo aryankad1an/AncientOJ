@@ -149,7 +149,7 @@
     {
       "id": "nest-list",
       "at": "tool-bullets",
-      "text": "In a list, press Tab to put an item under the one above it. Shift Tab brings it back out.",
+      "text": "In a list, press Tab to move an item a level in. Shift Tab brings it back out.",
       "keys": true
     },
     {

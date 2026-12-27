@@ -171,6 +171,19 @@ describe("select all", () => {
     expect(ed.lines()[0]).toBe("h2:One");
   });
 
+  it("takes the hidden indent of a first item with it", () => {
+    const ed = open("- a\n- b");
+    ed.key("a", { metaKey: true });
+    ed.key("Tab");
+    expect(ed.source()).toBe("  - a\n  - b");
+    ed.key("Tab", { shiftKey: true });
+    expect(ed.source()).toBe("- a\n- b");
+    ed.key("Tab");
+    ed.key("a", { metaKey: true });
+    ed.key("Backspace");
+    expect(ed.source()).toBe("");
+  });
+
   it("comes back whole after it is deleted", () => {
     const ed = open("# One\n\ntwo");
     ed.key("a", { metaKey: true });

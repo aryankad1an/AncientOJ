@@ -21,6 +21,8 @@ export type List = {
   k: "list";
   items: Span[][];
   n?: boolean;
+  /** set a level in, with no item over it */
+  in?: boolean;
   /** the lists inside an item, by the item's place in `items` */
   sub?: Record<number, List[]>;
 };

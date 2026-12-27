@@ -1400,6 +1400,7 @@ button {
 }
 
 /* a list inside an item: as close under it as the next item would be */
+.rt__list[data-in] { padding-left: 30px; }
 .rt__list .rt__list { margin: 7px 0 0; padding-left: 0; }
 .rt__list .rt__list > li:last-child { margin-bottom: 0; }
 

@@ -92,7 +92,7 @@ export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
 function Items({ list, known }: { list: List } & Known) {
   const L = list.n ? "ol" : "ul";
   return (
-    <L className="rt__list" data-n={list.n || undefined}>
+    <L className="rt__list" data-n={list.n || undefined} data-in={list.in || undefined}>
       {list.items.map((item, j) => (
         <li key={j}>
           <Spans spans={item} known={known} />

@@ -210,7 +210,12 @@ export abstract class Surface {
 
   /** The selection is somewhere new: kept where a caret may stand, drawn, and brought into view. */
   private settle(side: 1 | -1 = 1, goal: number | null = null) {
-    const fit = (at: number) => Math.min(this.text.length, this.hold(Math.max(0, Math.min(at, this.text.length))));
+    // a caret is kept out of an indent; whole lines selected begin where they do, indent and all
+    const range = !this.collapsed;
+    const fit = (to: number) => {
+      const at = Math.max(0, Math.min(to, this.text.length));
+      return range && at === this.from && at === lineStart(this.text, at) ? at : Math.min(this.text.length, this.hold(at));
+    };
     this.sel = { anchor: fit(this.sel.anchor), head: fit(this.sel.head) };
     this.side = side;
     this.goal = goal;

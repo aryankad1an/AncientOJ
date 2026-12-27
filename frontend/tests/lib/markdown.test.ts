@@ -101,6 +101,11 @@ describe("blocks", () => {
         sub: { 1: [{ k: "list", items: [s("n"), s("A")], sub: { 0: [{ k: "list", n: true, items: [s("odd")] }] } }] },
       },
     ]);
+    // with no item over it, a level in from the margin
+    expect(parseMarkdown("  - a\n    - b\n- c")).toEqual([
+      { k: "list", in: true, items: [s("a")], sub: { 0: [{ k: "list", items: [s("b")] }] } },
+      { k: "list", items: [s("c")] },
+    ]);
     // the numbers carry on past the bullets under one of them
     expect(parseMarkdown("1. a\n   - b\n2. c")).toHaveLength(1);
   });

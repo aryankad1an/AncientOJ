@@ -45,12 +45,19 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
   const least = Math.min(...pads.slice(first, last + 1));
   while (last < foot && pads[last + 1] > least) last++;
 
-  // in, it goes under the nearest item above that is no deeper; out, it goes level with the one it is under
+  // in, it goes under the nearest item above that is no deeper, or a level from the margin with none; out, it goes level with the one it is under
   let over = first - 1;
   while (over >= top && (by > 0 ? pads[over] > pads[first] : pads[over] >= pads[first])) over--;
   let shift = 0;
   if (by < 0) shift = (over < top ? 0 : pads[over]) - pads[first];
-  else if (over >= top) shift = Math.max(0, inside(lines[over]) - pads[first]);
+  else shift = Math.max(0, (over < top ? 2 : inside(lines[over])) - pads[first]);
+
+  // the first of several may have no further to go where another has
+  if (!shift) {
+    const next = pads.findIndex((pad, i) => i > first && i <= last && (by > 0 ? pad < pads[first] : pad > 0));
+    const e = next > 0 && nestItems(src, lines.slice(0, next).join("\n").length + 1, end, by);
+    if (e) return { ...e, select: [start, e.select[1]] };
+  }
 
   const from = lines.slice(0, top).join("\n").length + (top ? 1 : 0);
   const old = lines.slice(top, foot + 1);
@@ -59,12 +66,12 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
     : old;
 
   const text = next.join("\n");
-  /** An offset stays by the same words, which are at its line's end: so many characters from it. */
+  /** An offset stays at its line's start, or by the same words, which are at its end: so many characters from it. */
   const moved = (at: number) => {
     const i = row(at) - top;
     if (i >= old.length) return at + text.length - old.join("\n").length;
     const start = (ls: string[]) => from + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
-    return start(next) + Math.max(0, next[i].length - (start(old) + old[i].length - at));
+    return start(next) + (at === start(old) ? 0 : Math.max(0, next[i].length - (start(old) + old[i].length - at)));
   };
   return { from, to: from + old.join("\n").length, text, select: [moved(start), moved(end)] };
 }
@@ -78,6 +85,33 @@ function joinAbove(src: string, start: number, end: number, { from }: Edit): Edi
   return e && e.from < from - gap ? { ...e, to: e.to + gap } : null;
 }
 
+const ITEM = new Set(["li", "ol"]);
+
+/** Moves the items of every list in the selection, and leaves what is between them. */
+function nestAll(src: string, start: number, end: number, by: 1 | -1): Edit {
+  const kinds = lineKinds(src);
+  const lines = src.split("\n");
+  let text = src;
+  let select: [number, number] = [start, end];
+  // from the last, so where the others are does not change
+  let at = src.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const to = at;
+    at -= lines[i].length;
+    const from = Math.max(at, start);
+    if (ITEM.has(kinds[i]) && to >= start && at <= end && (at <= start || !ITEM.has(kinds[i - 1]))) {
+      let foot = to;
+      for (let j = i + 1; ITEM.has(kinds[j]); j++) foot += lines[j].length + 1;
+      const e = nestItems(text, from, Math.min(foot, end), by)!;
+      const grown = e.text.length - (e.to - e.from);
+      text = text.slice(0, e.from) + e.text + text.slice(e.to);
+      select = [at <= start ? e.select[0] : select[0], end <= foot ? e.select[1] : select[1] + grown];
+    }
+    at--;
+  }
+  return { from: 0, to: src.length, text, select };
+}
+
 const INDENT = "    ";
 
 /** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
@@ -89,11 +123,12 @@ const SOFT = new Set(["p", "code", "math"]);
  * goes back to the control before.
  */
 export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit | null {
-  const nested = nestItems(src, start, end, by);
-  if (nested && by > 0 && nested.text === src.slice(nested.from, nested.to)) return joinAbove(src, start, end, nested) ?? nested;
-  if (nested) return nested;
   const row = (at: number) => src.slice(0, at).split("\n").length - 1;
   const kinds = lineKinds(src).slice(row(start), row(end) + 1);
+  const lists = kinds.filter((k, i) => ITEM.has(k) && !ITEM.has(kinds[i - 1])).length;
+  if (lists > 1 || (lists && !ITEM.has(kinds[0]))) return nestAll(src, start, end, by);
+  const nested = nestItems(src, start, end, by);
+  if (nested) return (by > 0 && joinAbove(src, start, end, nested)) || nested;
   const soft = kinds.every((k) => SOFT.has(k));
   const still: Edit = { from: start, to: start, text: "", select: [start, end] };
   if (by > 0 && start === end) {
