@@ -1,20 +1,11 @@
 /**
  * What each Markdown tool does to a source, as plain arithmetic on the text and
  * the selection. Nothing here touches the DOM: an `Edit` says which range to
- * replace, with what, and what to select afterwards, and the editor applies it
- * through `lib/textarea`, which keeps the browser's undo stack intact.
+ * replace, with what, and what to select afterwards, and the surface makes it.
  */
+import type { Edit } from "./surface/text";
 
 type Sel = { value: string; start: number; end: number };
-
-export type Edit = {
-  /** the range replaced */
-  from: number;
-  to: number;
-  text: string;
-  /** what is selected once the text is in, as absolute offsets */
-  select: [number, number];
-};
 
 export type Tool =
   | "bold"

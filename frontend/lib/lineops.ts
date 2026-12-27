@@ -2,13 +2,10 @@
  * The editor's line commands, as VS Code has them: move, copy, delete, comment
  * and indent whole lines, smart Home, select a line, select the next match.
  * Pure: each takes the text and the selection and says what to change, so the
- * editor applies it in one write and the browser's undo keeps it as one step.
+ * surface makes it as one change, and undo takes it back as one.
  */
 
-/** Replace `[from, to)` with `text`, then select `sel` (offsets in the new text). */
-export type Edit = { from: number; to: number; text: string; sel: readonly [number, number] };
-
-const startOf = (v: string, at: number) => (at <= 0 ? 0 : v.lastIndexOf("\n", at - 1) + 1);
+import { lineStart as startOf, type Edit } from "./surface/text";
 
 /**
  * The whole lines a selection touches, as `[start, end)` without the last
@@ -36,7 +33,7 @@ export function moveLines(v: string, s: number, t: number, dir: -1 | 1): Edit | 
     const pa = startOf(v, a - 1);
     const prev = v.slice(pa, a - 1);
     const d = prev.length + 1;
-    return { from: pa, to: b, text: `${block}\n${prev}`, sel: [s - d, t - d] };
+    return { from: pa, to: b, text: `${block}\n${prev}`, select: [s - d, t - d] };
   }
   if (b === v.length) return null;
   const nl = v.indexOf("\n", b + 1);
@@ -44,26 +41,26 @@ export function moveLines(v: string, s: number, t: number, dir: -1 | 1): Edit | 
   const next = v.slice(b + 1, ne);
   const d = next.length + 1;
   // a selection reaching the next line's edge has nowhere to reach once the block is last
-  return { from: a, to: ne, text: `${next}\n${block}`, sel: [s + d, Math.min(t + d, v.length)] };
+  return { from: a, to: ne, text: `${next}\n${block}`, select: [s + d, Math.min(t + d, v.length)] };
 }
 
 /** Shift+Alt+Up / Down: the lines again, above or below; the selection goes with the copy. */
 export function copyLines(v: string, s: number, t: number, dir: -1 | 1): Edit {
   const [a, b] = lineSpan(v, s, t);
   const block = v.slice(a, b);
-  if (dir < 0) return { from: a, to: a, text: `${block}\n`, sel: [s, t] };
+  if (dir < 0) return { from: a, to: a, text: `${block}\n`, select: [s, t] };
   const d = block.length + 1;
-  return { from: b, to: b, text: `\n${block}`, sel: [s + d, t + d] };
+  return { from: b, to: b, text: `\n${block}`, select: [s + d, t + d] };
 }
 
 /** Ctrl+Shift+K, and what Ctrl+X cuts with nothing selected: the lines, newline and all. */
 export function deleteLines(v: string, s: number, t: number): Edit {
   const [a, b] = lineSpan(v, s, t);
-  if (b < v.length) return { from: a, to: b + 1, text: "", sel: [a, a] };
-  if (a === 0) return { from: 0, to: v.length, text: "", sel: [0, 0] };
+  if (b < v.length) return { from: a, to: b + 1, text: "", select: [a, a] };
+  if (a === 0) return { from: 0, to: v.length, text: "", select: [0, 0] };
   // the last line takes the newline before it instead
   const pa = startOf(v, a - 1);
-  return { from: a - 1, to: b, text: "", sel: [pa, pa] };
+  return { from: a - 1, to: b, text: "", select: [pa, pa] };
 }
 
 /** Rewrites each line of a span, keeping a lone caret where it was in its line. */
@@ -78,9 +75,9 @@ function rewrite(
   const after = before.map(each);
   const text = after.join("\n");
   if (text === v.slice(a, b)) return null;
-  if (s !== t) return { from: a, to: b, text, sel: [a, a + text.length] };
+  if (s !== t) return { from: a, to: b, text, select: [a, a + text.length] };
   const at = Math.max(a, s + after[0].length - before[0].length);
-  return { from: a, to: b, text, sel: [at, at] };
+  return { from: a, to: b, text, select: [at, at] };
 }
 
 const blank = (l: string) => l.trim() === "";

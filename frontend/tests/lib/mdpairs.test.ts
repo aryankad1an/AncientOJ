@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inEmptyPair, typeDollar, untypeDollar } from "@/lib/mdpairs";
-import type { Edit } from "@/lib/mdedit";
+import type { Edit } from "@/lib/surface/text";
 
 /** `|` is the caret, before and after; null is left to the browser. */
 function does(what: (src: string, at: number) => Edit | null, shown: string) {

@@ -3,9 +3,9 @@
  * out, and what is under it goes along. Anywhere else they indent, as in the code editor.
  */
 import { shiftLines } from "./lineops";
-import { lineKinds } from "./livemd";
+import { lineKinds } from "./mdlines";
 import { MARK, indentOf, listDepth } from "./markdown";
-import type { Edit } from "./mdedit";
+import type { Edit } from "./surface/text";
 
 /** How far in the item's text starts. An item under it starts there: past `- `, or past `10. `. */
 const inside = (line: string) => indentOf(line) + (MARK.number.exec(line) ?? MARK.bullet.exec(line))![0].trim().length + 1;
@@ -69,6 +69,15 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
   return { from, to: from + old.join("\n").length, text, select: [moved(start), moved(end)] };
 }
 
+/** The first item of a list, with only blank lines between it and another list, goes in under that one's last. */
+function joinAbove(src: string, start: number, end: number, { from }: Edit): Edit | null {
+  const gap = /(?<=\n)([ \t]*\n)+$/.exec(src.slice(0, from))?.[0].length;
+  if (!gap || src.slice(from, start).includes("\n")) return null;
+  const e = nestItems(src.slice(0, from - gap) + src.slice(from), start - gap, end - gap, 1);
+  // where the line above is no item, the list did not grow, and nothing moved
+  return e && e.from < from - gap ? { ...e, to: e.to + gap } : null;
+}
+
 const INDENT = "    ";
 
 /** Lines an indent leaves what they are. Before a heading's `#` or a quote's `>`, it would make them text. */
@@ -81,6 +90,7 @@ const SOFT = new Set(["p", "code", "math"]);
  */
 export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit | null {
   const nested = nestItems(src, start, end, by);
+  if (nested && by > 0 && nested.text === src.slice(nested.from, nested.to)) return joinAbove(src, start, end, nested) ?? nested;
   if (nested) return nested;
   const row = (at: number) => src.slice(0, at).split("\n").length - 1;
   const kinds = lineKinds(src).slice(row(start), row(end) + 1);
@@ -91,7 +101,7 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
     return soft || opened ? { ...still, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
   }
   const e = soft ? shiftLines(src, start, end, INDENT, by) : null;
-  if (e) return { ...e, select: [...e.sel] };
+  if (e) return e;
   return by > 0 || kinds[0] === "code" ? still : null;
 }
 

@@ -1,8 +1,11 @@
-import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeEditor } from "@/components/ui";
 import { languageById } from "@/lib/content";
+import { caret, fill, put, textIn, type } from "../typing";
+
+const source = () => screen.getByLabelText("Solution source");
 
 beforeEach(() =>
   vi.stubGlobal(
@@ -48,7 +51,7 @@ describe("the wheel over the code", () => {
     const el = container.querySelector<HTMLElement>(".ed__scroll")!;
     sized(el, 900, 300);
     expect(fireEvent.wheel(el, { deltaY: -100 })).toBe(true);
-    container.querySelector("textarea")!.focus();
+    act(() => source().focus());
     expect(fireEvent.wheel(el, { deltaY: -100 })).toBe(false);
     sized(el, 300, 300);
     expect(fireEvent.wheel(el, { deltaY: 100 })).toBe(true);
@@ -56,17 +59,13 @@ describe("the wheel over the code", () => {
 });
 
 describe("the caret's line", () => {
-  it("follows the caret while the button is still down, not from the release", async () => {
+  it("follows the caret while the button is still down, not from the release", () => {
     const { container } = render(
       <CodeEditor value={"a\nb\nc"} onChange={() => {}} language={languageById("cpp20")} />,
     );
-    const ta = screen.getByLabelText<HTMLTextAreaElement>("Solution source");
-    ta.focus();
-    // a press moves the caret as its default action; React hears nothing of it until mouseup
-    fireEvent.pointerDown(ta);
-    fireEvent.mouseDown(ta);
-    ta.setSelectionRange(4, 4);
-    await waitFor(() => expect(container.querySelector(".ed__foot")).toHaveTextContent("ln 3 · col 1"));
+    // the page's selection moves first; no key or click is ever heard of
+    put(source(), [2, 0]);
+    expect(container.querySelector(".ed__foot")).toHaveTextContent("ln 3 · col 1");
     expect(container.querySelector(".ed__gut [data-on]")).toHaveTextContent("3");
   });
 });
@@ -79,18 +78,31 @@ describe("the editor's line keys", () => {
 
   it("moves a line with Alt+Down, and copies the whole line with nothing selected", () => {
     render(<Live />);
-    const ta = screen.getByLabelText<HTMLTextAreaElement>("Solution source");
-    ta.focus();
-    ta.setSelectionRange(0, 0);
-    fireEvent.keyDown(ta, { key: "ArrowDown", altKey: true });
-    expect(ta.value).toBe("b\na\nc");
+    put(source(), [0, 0]);
+    fireEvent.keyDown(source(), { key: "ArrowDown", altKey: true });
+    expect(textIn(source())).toBe("b\na\nc");
 
     const data = new Map<string, string>();
-    const copy = createEvent.copy(ta);
+    const copy = createEvent.copy(source());
     Object.assign(copy, { clipboardData: { setData: (k: string, v: string) => data.set(k, v) } });
-    fireEvent(ta, copy);
+    fireEvent(source(), copy);
     expect(data.get("text/plain")).toBe("a\n");
     expect(copy.defaultPrevented).toBe(true);
+  });
+
+  it("closes brackets, types over what it closed, and gives a block's body a line of its own", () => {
+    render(<Live />);
+    fill(source(), "f");
+    type(source(), "(x)");
+    expect(textIn(source())).toBe("f(x)");
+    type(source(), "{");
+    fireEvent.keyDown(source(), { key: "Enter" });
+    expect(textIn(source())).toBe("f(x){\n    \n}");
+    expect(caret(source())).toEqual([1, 4]);
+    fill(source(), "");
+    type(source(), "[");
+    fireEvent.keyDown(source(), { key: "Backspace" });
+    expect(textIn(source())).toBe("");
   });
 });
 
@@ -100,57 +112,55 @@ describe("editor suggestions", () => {
     return <CodeEditor value={v} onChange={setV} language={languageById(lang)} />;
   }
 
-  function source(value: string) {
-    const el = screen.getByLabelText<HTMLTextAreaElement>("Solution source");
-    fireEvent.change(el, { target: { value } });
-    return el;
+  function written(value: string) {
+    fill(source(), value);
+    return source();
   }
 
   it("completes a member with the caret inside its argument list", () => {
     render(<BufferEditor lang="java17" />);
-    const el = source("System.out.println");
+    const el = written("System.out.println");
     fireEvent.keyDown(el, { key: "Tab" });
-    expect(el.value).toBe("System.out.println()");
-    expect(el.selectionStart).toBe(el.value.length - 1);
+    expect(textIn(el)).toBe("System.out.println()");
+    expect(caret(el)).toEqual([0, "System.out.println(".length]);
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("uses the receiver declaration even when a nearer comment names a different type", () => {
     render(<BufferEditor />);
-    const el = source("std::stack<int> nums;\n// vector<int> nums;\nnums.pu");
+    const el = written("std::stack<int> nums;\n// vector<int> nums;\nnums.pu");
     fireEvent.keyDown(el, { key: "Tab" });
-    expect(el.value).toBe("std::stack<int> nums;\n// vector<int> nums;\nnums.push()");
+    expect(textIn(el)).toBe("std::stack<int> nums;\n// vector<int> nums;\nnums.push()");
   });
 
   it("keeps multiline strings opaque to both bracket matching and suggestions across blocks", () => {
     const { container } = render(<BufferEditor lang="python3" />);
-    const el = source('"""' + "\n".repeat(35) + "(pri");
+    const el = written('"""' + "\n".repeat(35) + "(pri");
     fireEvent.keyDown(el, { key: " ", ctrlKey: true });
     expect(screen.queryByRole("listbox")).toBeNull();
-    el.setSelectionRange(el.value.length - 3, el.value.length - 3);
-    fireEvent.select(el);
+    put(el, [35, 1]);
     expect(container.querySelector(".ed__d")).toBeNull();
-    expect(container.querySelector(".ed__hl code:last-child .t-s:last-child")).toHaveTextContent("(pri");
+    expect(container.querySelector(".ed__ln:last-child .t-s:last-child")).toHaveTextContent("(pri");
   });
 
   it("replaces the entire identifier without duplicating existing call parentheses", () => {
     render(<BufferEditor lang="python3" />);
-    const el = source("printable()");
-    el.setSelectionRange(4, 4);
+    const el = written("printable()");
+    put(el, [0, 4]);
     fireEvent.keyDown(el, { key: " ", ctrlKey: true });
     fireEvent.keyDown(el, { key: "Enter" });
-    expect(el.value).toBe("print()");
-    expect(el.selectionStart).toBe(6);
+    expect(textIn(el)).toBe("print()");
+    expect(caret(el)).toEqual([0, 6]);
   });
 
   it("skips strings and comments and only suggests real identifiers", () => {
     const { container } = render(<BufferEditor />);
     sized(container.querySelector(".ed__scroll")!, 400, 400);
-    source('string s = "pri');
+    written('string s = "pri');
     expect(screen.queryByRole("listbox")).toBeNull();
-    source("/* pri");
+    written("/* pri");
     expect(screen.queryByRole("listbox")).toBeNull();
-    const el = source('int privateCount; // privateOther\n"privateText";\npriv');
+    const el = written('int privateCount; // privateOther\n"privateText";\npriv');
     expect(screen.getByRole("option", { selected: true })).toHaveTextContent("privateCount");
     expect(screen.getByRole("listbox")).not.toHaveTextContent(/privateOther|privateText/);
     fireEvent.keyDown(el, { key: "ArrowLeft" });
@@ -159,27 +169,28 @@ describe("editor suggestions", () => {
 
   it("leaves Enter free after a complete local name that prefixes another name", () => {
     render(<BufferEditor lang="python3" />);
-    const el = source("score = 0\nscoreTotal = 0\nscore");
+    const el = written("score = 0\nscoreTotal = 0\nscore");
     fireEvent.keyDown(el, { key: "Enter" });
-    expect(el.value).toBe("score = 0\nscoreTotal = 0\nscore\n");
+    expect(textIn(el)).toBe("score = 0\nscoreTotal = 0\nscore\n");
   });
 
   it("inserts multiline snippets at the current indentation and selects the first edit point", () => {
     render(<BufferEditor />);
-    const el = source("    fori");
+    const el = written("    fori");
     fireEvent.keyDown(el, { key: "Tab" });
-    expect(el.value).toBe("    for (int i = 0; i < ; i++) {\n        \n    }");
-    expect(el.selectionStart).toBe(el.value.indexOf("; i++"));
+    expect(textIn(el)).toBe("    for (int i = 0; i < ; i++) {\n        \n    }");
+    expect(caret(el)).toEqual([0, textIn(el).indexOf("; i++")]);
   });
 
   it("moves through Rust member suggestions and dismisses them without changing source", () => {
-    render(<BufferEditor lang="rust" />);
-    const el = source("Vec::");
+    const { container } = render(<BufferEditor lang="rust" />);
+    sized(container.querySelector(".ed__scroll")!, 400, 400);
+    const el = written("Vec::");
     const first = screen.getByRole("option", { selected: true });
     fireEvent.keyDown(el, { key: "ArrowDown" });
     expect(screen.getByRole("option", { selected: true })).not.toBe(first);
     fireEvent.keyDown(el, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(el.value).toBe("Vec::");
+    expect(textIn(el)).toBe("Vec::");
   });
 });

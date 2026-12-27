@@ -1,0 +1,106 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState, type ComponentProps, type KeyboardEvent, type RefObject } from "react";
+import { cx } from "@/lib/cx";
+import type { Hooks, Surface } from "@/lib/surface/surface";
+
+/**
+ * An editing surface on the page: what every editor on the site is typed in.
+ * `make` says which kind it is, a Markdown one or a code one, and `surfaceRef` is
+ * where the editor round it finds it. React draws the box; what is in the box
+ * is the surface's own.
+ */
+export function EditorSurface<S extends Surface>({
+  make,
+  surfaceRef,
+  value,
+  onChange,
+  hooks,
+  locked = false,
+  autoFocus = false,
+  keep = false,
+  className,
+  onKey,
+  ...rest
+}: {
+  /** builds the surface; asked once */
+  make: (root: HTMLElement, caret: HTMLElement, hooks: Hooks) => S;
+  surfaceRef: RefObject<S | null>;
+  value: string;
+  /** the text as it is to be kept, which may be tidied from what is on the page */
+  onChange: (text: string, how: Parameters<Hooks["changed"]>[1]) => string;
+  hooks?: Omit<Hooks, "changed">;
+  locked?: boolean;
+  autoFocus?: boolean;
+  /** a value from outside is a step undo can take back, rather than another text */
+  keep?: boolean;
+  /** has a key before the surface does; true when it was used */
+  onKey?: (e: KeyboardEvent<HTMLElement>) => boolean;
+} & Omit<ComponentProps<"div">, "onChange">) {
+  const root = useRef<HTMLDivElement>(null);
+  const caret = useRef<HTMLSpanElement>(null);
+  /** the value as this last had or gave it, so what it said itself is not read back as news */
+  const known = useRef(value);
+  /** the text the server sends, so the box has its size and words before the script draws it */
+  const [first] = useState(value);
+
+  const latest = useRef({ onChange, hooks });
+  useLayoutEffect(() => {
+    latest.current = { onChange, hooks };
+  });
+
+  // the surface lives as long as the box does
+  useLayoutEffect(() => {
+    const s = make(root.current!, caret.current!, {
+      changed: (text, how) => (known.current = latest.current.onChange(text, how)),
+      drawn: () => latest.current.hooks?.drawn?.(),
+      paste: (data) => latest.current.hooks?.paste?.(data) ?? false,
+    });
+    surfaceRef.current = s;
+    s.lock(locked);
+    s.load(known.current);
+    if (autoFocus) s.focus();
+    return () => {
+      s.destroy();
+      surfaceRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useLayoutEffect(() => {
+    const s = surfaceRef.current;
+    if (!s) return;
+    s.lock(locked);
+    if (value !== known.current) {
+      known.current = value;
+      s.load(value, keep);
+    }
+  }, [surfaceRef, value, locked, keep]);
+
+  return (
+    <div className="sf">
+      <div
+        {...rest}
+        ref={root}
+        className={cx("sf__text", className)}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-readonly={locked || undefined}
+        // misspellings may be underlined, never changed: the system's autocorrect
+        // would make a lone "i" an "I", and a handle or a term something else
+        autoCorrect="off"
+        onKeyDown={(e) => {
+          const s = surfaceRef.current;
+          // a control standing among the rows has its own keys
+          if (!s || s.busy(e.nativeEvent) || (e.target as Element).closest("[contenteditable=false]")) return;
+          if (!onKey?.(e)) s.key(e.nativeEvent);
+        }}
+      >
+        {first}
+      </div>
+      <span ref={caret} className="sf__caret" aria-hidden />
+    </div>
+  );
+}

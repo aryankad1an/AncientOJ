@@ -43,7 +43,7 @@ const PIECES: { field: DocField; label: string; hint?: string; placeholder: stri
 export function focusPiece(field: DocField) {
   const section = document.getElementById(`doc-${field}`);
   section?.scrollIntoView({ block: "start" });
-  section?.querySelector<HTMLElement>(".mde__doc")?.focus({ preventScroll: true });
+  section?.querySelector<HTMLElement>("[role=textbox]")?.focus({ preventScroll: true });
 }
 
 /** The problem in words. Constraints are declared on their own tab, not here. */

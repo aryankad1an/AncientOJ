@@ -311,12 +311,14 @@ it("opens somebody's project to an operator in the same view, where nothing type
     const panel = document.querySelector<HTMLElement>(".tabs__panel")!;
     expect(panel).toHaveAccessibleName(section);
     for (const box of within(panel).queryAllByRole<HTMLInputElement>("textbox")) {
-      const was = box.value;
+      // a field's value, or an editor's words
+      const held = () => box.value ?? box.textContent;
+      const was = held();
       await user.click(box);
       await user.keyboard("x{Tab}{Backspace}");
-      expect(box.value).toBe(was);
+      expect(held()).toBe(was);
       // an example of what to type would pass for what is there
-      expect(box.placeholder).toBe("");
+      expect(box.placeholder ?? "").toBe("");
       expect(box.closest("[data-tip]")).toHaveAttribute("data-tip", expect.stringMatching(/^read only: only ann/));
     }
     if (section === "Statement")
@@ -464,6 +466,7 @@ it("tells tests apart by what is in them, and shows what the solution printed wh
 
 it("puts a copy under its original and a new test last, open and ready to be written", async () => {
   const user = userEvent.setup();
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   visit("/labs?tab=tests");
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
@@ -478,6 +481,9 @@ it("puts a copy under its original and a new test last, open and ready to be wri
   await user.click(screen.getByRole("button", { name: "type a test" }));
   await user.keyboard("7");
   expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1", "7"]);
+
+  await user.click(screen.getByRole("button", { name: "generate one with a script" }));
+  expect(document.activeElement).toHaveClass("ed__text");
 });
 
 /** The project as the service has it, its tests in place of the draft's. */

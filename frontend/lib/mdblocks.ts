@@ -1,68 +1,14 @@
 /**
- * The live editor's view of a Markdown source: a list of blocks, one of which
- * is being written while the rest are shown as they will be read. Everything
- * here is arithmetic on strings — which lines make a block, what Enter means
- * inside one, and where in the source a click on the rendered text lands — so
- * the editor component only has to keep focus and state.
+ * What a block of Markdown is, what Enter means inside one, and where in its
+ * source a click on it as it reads lands. All arithmetic on strings, for the
+ * Markdown surface.
  */
 import { INLINE, MARK, codeFence, codeText } from "./markdown";
-import { breakQuote, continueList, type Edit } from "./mdedit";
+import { breakQuote, continueList } from "./mdedit";
 import { nestItems } from "./mdlist";
+import type { Edit } from "./surface/text";
 
 const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
-
-/**
- * Splits a source into the blocks a writer thinks in. Blank lines separate
- * them; a heading is always a block of its own; a fence or a `$$` run is one
- * block however many blank lines it holds. Joining the result with blank
- * lines gives back a source that parses to the same page.
- */
-export function segment(src: string): string[] {
-  const lines = src.replace(/\r\n/g, "\n").split("\n");
-  const out: string[] = [];
-  let run: string[] = [];
-  const flush = () => {
-    if (run.length) out.push(run.join("\n"));
-    run = [];
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const t = line.trim();
-
-    if (FENCE.test(line) || (t.startsWith("$$") && !MARK.mathLine.test(line))) {
-      flush();
-      const close = FENCE.test(line) ? (l: string) => FENCE.test(l) : (l: string) => l.includes("$$");
-      const body = [line];
-      while (++i < lines.length) {
-        body.push(lines[i]);
-        if (close(lines[i])) break;
-      }
-      out.push(body.join("\n"));
-      continue;
-    }
-
-    if (t === "") {
-      flush();
-      continue;
-    }
-
-    if (HEADING.test(line)) {
-      flush();
-      out.push(line);
-      continue;
-    }
-
-    run.push(line);
-  }
-
-  flush();
-  return out;
-}
-
-/** Blocks back into one source. Empty ones are the editor's scaffolding, not the text. */
-export const joinBlocks = (blocks: string[]) =>
-  blocks.filter((b) => b.trim() !== "").join("\n\n");
 
 export type Kind = "h2" | "h3" | "h4" | "code" | "math" | "list" | "olist" | "quote" | "table" | "p";
 

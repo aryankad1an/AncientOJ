@@ -4,14 +4,13 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import type { Language } from "@/lib/content";
 import { completions, vocabulary, type Choice, type Suggestions } from "@/lib/completion";
 import type { highlight } from "@/lib/editor";
-import { write } from "@/lib/textarea";
+import type { Surface } from "@/lib/surface/surface";
 
-export function useCompletion({ language, value, index, target, onAccepted }: {
+export function useCompletion({ language, value, index, target }: {
   language: Language;
   value: string;
   index: ReturnType<typeof highlight>;
-  target: RefObject<HTMLTextAreaElement | null>;
-  onAccepted: () => void;
+  target: RefObject<Surface | null>;
 }) {
   const id = useId();
   const [request, setRequest] = useState<{ pos: number; explicit: boolean; text: string } | null>(null);
@@ -24,17 +23,15 @@ export function useCompletion({ language, value, index, target, onAccepted }: {
   function close() { setRequest(null); }
 
   function suggest(explicit = false) {
-    const el = target.current;
-    if (!el || el.selectionStart !== el.selectionEnd) return close();
-    setRequest({ pos: el.selectionStart, text: el.value, explicit });
+    const s = target.current;
+    if (!s?.collapsed) return close();
+    setRequest({ pos: s.sel.head, text: s.text, explicit });
     setPick(0);
   }
 
   function accept(item: Choice) {
-    const el = target.current;
-    if (!menu || !el || el.selectionStart !== menu.pos || el.selectionEnd !== menu.pos || el.value !== value) {
-      return close();
-    }
+    const s = target.current;
+    if (!menu || !s?.collapsed || s.sel.head !== menu.pos || s.text !== value) return close();
     const { start, end } = menu;
     const line = value.lastIndexOf("\n", start - 1) + 1;
     const pad = value.slice(line, start).match(/^[ \t]*/)?.[0] ?? "";
@@ -42,14 +39,12 @@ export function useCompletion({ language, value, index, target, onAccepted }: {
     const body = hasCall ? item.label : item.insert.replaceAll("\n", "\n" + pad);
     const hole = body.indexOf("$");
     const text = body.replace("$", "");
-    write(el, start, end, text);
     const caret = start + (hole < 0 ? text.length : hole) + Number(hasCall);
-    el.setSelectionRange(caret, caret);
+    s.edit({ from: start, to: end, text, select: [caret, caret] });
     close();
-    onAccepted();
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
     if ((e.ctrlKey || e.metaKey) && (e.code === "Space" || e.key === " ")) {
       e.preventDefault();
       suggest(true);

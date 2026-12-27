@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { findMatches, matchNear, type FindOptions, type Match } from "@/lib/editor";
-import { write } from "@/lib/textarea";
+import type { Surface } from "@/lib/surface/surface";
 import { useReadOnly } from "./ReadOnly";
 import { tip } from "./Tip";
 
@@ -13,14 +13,12 @@ export function useFind({
   value,
   target,
   caret,
-  reveal,
 }: {
   value: string;
-  /** the textarea being searched */
-  target: RefObject<HTMLTextAreaElement | null>;
+  /** what is being searched */
+  target: RefObject<Surface | null>;
   /** caret offset, used to start a new search near where you are */
   caret: number;
-  reveal: (offset: number) => void;
 }) {
   const queryRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState({
@@ -51,10 +49,10 @@ export function useFind({
 
   const select = useCallback(
     (m: Match) => {
-      target.current?.setSelectionRange(m.from, m.to);
-      reveal(m.from);
+      target.current?.select(m.from, m.to);
+      target.current?.reveal();
     },
-    [target, reveal],
+    [target],
   );
 
   const step = useCallback(
@@ -79,10 +77,7 @@ export function useFind({
 
   const open = useCallback(() => {
     const el = target.current;
-    const picked =
-      el && el.selectionStart !== el.selectionEnd
-        ? el.value.slice(el.selectionStart, el.selectionEnd)
-        : "";
+    const picked = el ? el.text.slice(el.from, el.to) : "";
     setState((f) => {
       const query = picked && !picked.includes("\n") ? picked : f.query;
       startNear(query, optionsNow.current);
@@ -104,7 +99,8 @@ export function useFind({
     const el = target.current;
     if (!el || matches.length === 0) return;
     const m = matches[index];
-    write(el, m.from, m.to, state.replacement);
+    const end = m.from + state.replacement.length;
+    el.edit({ from: m.from, to: m.to, text: state.replacement, select: [end, end] });
     // the list is rebuilt from the new text; stay on the same ordinal
     setCurrentBoth(index);
     queryRef.current?.focus();
@@ -116,12 +112,12 @@ export function useFind({
     let out = "";
     let i = 0;
     for (const m of matches) {
-      out += el.value.slice(i, m.from) + state.replacement;
+      out += el.text.slice(i, m.from) + state.replacement;
       i = m.to;
     }
-    out += el.value.slice(i);
-    // one write, so the whole replacement is a single undo
-    write(el, 0, el.value.length, out);
+    out += el.text.slice(i);
+    // one change, so the whole replacement is a single undo
+    el.edit({ from: 0, to: el.text.length, text: out, select: [out.length, out.length] });
     setCurrentBoth(0);
     queryRef.current?.focus();
   }, [target, matches, state.replacement, setCurrentBoth]);

@@ -1,45 +1,15 @@
 "use client";
 
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type KeyboardEvent,
-} from "react";
-import { flushSync } from "react-dom";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CompletionMenu, useCompletion } from "./Completions";
+import { EditorSurface } from "./EditorSurface";
 import { FindBar, useFind } from "./FindBar";
 import { useReadOnly } from "./ReadOnly";
 import { spot } from "./Spot";
 import { tip } from "./Tip";
 import type { Language } from "@/lib/content";
-import {
-  bracketAt,
-  highlighter,
-  lineOf,
-  lineStarts,
-  spanRows,
-  visualWidth,
-  type Block,
-} from "@/lib/editor";
-import {
-  copyLines,
-  deleteLines,
-  lineSpan,
-  lineText,
-  moveLines,
-  selectLines,
-  selectNext,
-  shiftLines,
-  smartHome,
-  toggleComment,
-  type Edit,
-} from "@/lib/lineops";
-import { applyEdit, handleEditingKey } from "@/lib/textarea";
+import { bracketAt, highlighter, lineOf, lineStarts, spanRows, visualWidth, type Block } from "@/lib/editor";
+import { CodeSurface } from "@/lib/surface/code";
 
 /** must match --edpad, --edpx and .ed__gut's width in globals.css */
 const PAD = { x: 14, y: 12 };
@@ -71,8 +41,7 @@ export function CodeEditor({
   /** it stands in a page that scrolls: the wheel goes past it until it is clicked into */
   inPage?: boolean;
 }) {
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const typed = useRef<string | null>(null);
+  const surface = useRef<CodeSurface>(null);
   const locked = useReadOnly();
   const scroll = useRef<HTMLDivElement>(null);
   const rule = useRef<HTMLSpanElement>(null);
@@ -84,11 +53,7 @@ export function CodeEditor({
   /* --------------------------------------------------------- derived text */
 
   const lines = useMemo(() => value.split("\n"), [value]);
-  const starts = useMemo(() => {
-    const out = [0];
-    for (let i = 0; i < lines.length - 1; i++) out.push(out[i] + lines[i].length + 1);
-    return out;
-  }, [lines]);
+  const starts = useMemo(() => lineStarts(value), [value]);
 
   /** word → highlight class, built once per language */
   const words = useMemo(() => {
@@ -103,8 +68,17 @@ export function CodeEditor({
   const [tokenise] = useState(highlighter);
   const index = useMemo(() => tokenise(lines, language, words), [tokenise, lines, language, words]);
 
-  /* the canvas is sized to the text, so one scroller moves gutter, marks and textarea together */
+  /* the canvas is sized to the text, so one scroller moves gutter, marks and text together */
   const cols = useMemo(() => lines.reduce((n, l) => Math.max(n, visualWidth(l, TAB)), 0), [lines]);
+
+  // the surface draws with these, in the language the text is in now
+  useLayoutEffect(() => {
+    const s = surface.current;
+    if (!s || s.language === language) return;
+    s.language = language;
+    s.tokens = (rows) => tokenise(rows, language, words).rows;
+    s.draw();
+  }, [language, tokenise, words]);
 
   const pair = useMemo(() => bracketAt(caret.at, index, starts), [caret.at, index, starts]);
 
@@ -171,96 +145,30 @@ export function CodeEditor({
     return () => el.removeEventListener("wheel", onWheel);
   }, [inPage]);
 
-  /* ------------------------------------------------------------ movement */
-
+  /* the caret's place, whatever moved it */
   const track = useCallback(() => {
-    const el = ta.current;
-    if (!el) return;
-    const pos = el.selectionStart;
-    const line = lineOf(el.value === value ? starts : lineStarts(el.value), pos);
-    const col = pos - el.value.lastIndexOf("\n", pos - 1);
-    setCaret(old => old.at === pos && old.line === line + 1 && old.col === col
-      ? old : { line: line + 1, col, at: pos });
-  }, [value, starts]);
-
-  // A press moves the caret at once, and a drag moves it on every frame, but
-  // React's select event waits for the release. Follow the selection itself, in
-  // the frame the browser paints the caret, so the line band, the gutter number
-  // and the bracket marks never trail it. `flushSync`: a state update made
-  // outside React's own events would otherwise be painted a frame late.
-  const follow = useRef(track);
-  useLayoutEffect(() => {
-    follow.current = track;
-  }, [track]);
-  useLayoutEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    let frame = 0;
-    const soon = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => flushSync(follow.current));
-    };
-    const onSelection = () => document.activeElement === el && soon();
-    const onDrag = (e: PointerEvent) => e.buttons && soon();
-    document.addEventListener("selectionchange", onSelection);
-    el.addEventListener("pointerdown", soon);
-    el.addEventListener("pointermove", onDrag);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("selectionchange", onSelection);
-      el.removeEventListener("pointerdown", soon);
-      el.removeEventListener("pointermove", onDrag);
-    };
+    const s = surface.current;
+    if (!s) return;
+    const at = s.sel.head;
+    const before = s.text.slice(0, at).split("\n");
+    const line = before.length;
+    const col = before[line - 1].length + 1;
+    setCaret((old) => (old.at === at && old.line === line && old.col === col ? old : { line, col, at }));
   }, []);
 
-  // Switching drafts, uploading or applying a template replaces the value
-  // without firing an input event. Reset the scroll and active line together.
+  // another text altogether — a draft, an upload, a template — starts at its top
+  const mine = useRef(value);
   useLayoutEffect(() => {
-    const el = ta.current;
-    const edited = typed.current === value;
-    typed.current = null;
-    if (!el || edited) return;
-    el.setSelectionRange(0, 0);
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollLeft = 0;
-    track();
-  }, [track, value]);
-
-  /** Bring an offset into view. The textarea does not scroll — the one scroller does. */
-  const revealAt = useCallback(
-    (offset: number) => {
-      const sc = scroll.current;
-      if (!sc) return;
-      const line = lineOf(starts, offset);
-      const col = offset - starts[line];
-
-      const top = PAD.y + line * cell.h;
-      if (top < sc.scrollTop) sc.scrollTop = top;
-      else if (top + cell.h > sc.scrollTop + sc.clientHeight) {
-        sc.scrollTop = top + cell.h - sc.clientHeight;
-      }
-
-      // the gutter is pinned over the left edge, so the caret has to clear it
-      const left = GUTTER + PAD.x + visualWidth(lines[line].slice(0, col), TAB) * cell.w;
-      if (left - GUTTER < sc.scrollLeft) {
-        sc.scrollLeft = Math.max(left - GUTTER - 4 * cell.w, 0);
-      } else if (left + cell.w > sc.scrollLeft + sc.clientWidth) {
-        sc.scrollLeft = left + cell.w - sc.clientWidth + 4 * cell.w;
-      }
-    },
-    [starts, cell, lines],
-  );
+    if (mine.current !== value && scroll.current) scroll.current.scrollTop = scroll.current.scrollLeft = 0;
+    // the canvas has just been sized to the text, so there is room to bring the caret into
+    else if (surface.current?.focused) surface.current.reveal();
+    mine.current = value;
+  }, [value]);
 
   /* --------------------------------------------------- completion & find */
 
-  const completion = useCompletion({
-    language,
-    target: ta,
-    value,
-    index,
-    onAccepted: track,
-  });
-
-  const find = useFind({ value, target: ta, caret: caret.at, reveal: revealAt });
+  const completion = useCompletion({ language, target: surface, value, index });
+  const find = useFind({ value, target: surface, caret: caret.at });
 
   /* --------------------------------------------------------- decorations */
 
@@ -291,128 +199,33 @@ export function CodeEditor({
 
   /* ------------------------------------------------------------ keyboard */
 
-  /** Makes a line command's edit and keeps the caret in view. */
-  const edit = (el: HTMLTextAreaElement, e: Edit | null) => {
-    if (!e) return;
-    applyEdit(el, e);
-    track();
-    revealAt(e.sel[1]);
-  };
-
-  const select = (el: HTMLTextAreaElement, [a, b]: readonly [number, number]) => {
-    el.setSelectionRange(a, b);
-    track();
-    revealAt(b);
-  };
-
-  /**
-   * The line commands VS Code users reach for without thinking. Ctrl on Windows
-   * and Linux is ⌘ on a Mac, where Ctrl keeps the system's own text keys
-   * (Ctrl+K, Ctrl+D, Ctrl+L). ⌘↵ and ⇧⌘↵ stay run and submit, as on the bar.
-   */
-  const lineCommand = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    const el = e.currentTarget;
-    const { selectionStart: s, selectionEnd: t, value: v } = el;
-    const cmd = mac() ? e.metaKey : e.ctrlKey;
-    const key = e.key.toLowerCase();
-    const vertical = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-
-    let done = true;
-    if (e.altKey && !cmd && vertical) {
-      edit(el, e.shiftKey ? copyLines(v, s, t, vertical) : moveLines(v, s, t, vertical));
-    } else if (cmd && e.shiftKey && key === "k") {
-      edit(el, deleteLines(v, s, t));
-    } else if (cmd && !e.altKey && (e.key === "/" || e.code === "Slash")) {
-      edit(el, toggleComment(v, s, t, language.lineComment));
-    } else if (cmd && !e.shiftKey && (e.key === "]" || e.key === "[")) {
-      edit(el, shiftLines(v, s, t, language.indent, e.key === "]" ? 1 : -1));
-    } else if (cmd && !e.shiftKey && key === "l") {
-      select(el, selectLines(v, s, t));
-    } else if (cmd && !e.shiftKey && key === "d") {
-      const next = selectNext(v, s, t);
-      if (next) select(el, next);
-    } else if (e.key === "Home" && !cmd && !e.altKey) {
-      const to = smartHome(v, el.selectionDirection === "backward" ? s : t);
-      // with Shift the far end stays put, as it does for every other key
-      const anchor = el.selectionDirection === "backward" ? t : s;
-      if (e.shiftKey) el.setSelectionRange(Math.min(to, anchor), Math.max(to, anchor), to < anchor ? "backward" : "forward");
-      else el.setSelectionRange(to, to);
-      track();
-      revealAt(to);
-    } else {
-      done = false;
-    }
-
-    if (done) {
-      e.preventDefault();
-      completion.close();
-    }
-    return done;
-  };
-
-  /* With nothing selected, copy and cut take the whole line, as in VS Code, and
-     pasting that line back puts it above the caret's line rather than inside it. */
-  const lineClip = useRef<string | null>(null);
-
-  const onCopyOrCut = (e: ClipboardEvent<HTMLTextAreaElement>, cut: boolean) => {
-    const el = e.currentTarget;
-    const { selectionStart: s, selectionEnd: t, value: v } = el;
-    if (s !== t) {
-      lineClip.current = null;
-      return;
-    }
-    e.preventDefault();
-    const text = lineText(v, s);
-    e.clipboardData.setData("text/plain", text);
-    lineClip.current = text;
-    if (cut && !locked) edit(el, deleteLines(v, s, t));
-  };
-
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (locked) return;
-    const el = e.currentTarget;
-    const { selectionStart: s, selectionEnd: t, value: v } = el;
-    const text = e.clipboardData.getData("text/plain");
-    if (s !== t || lineClip.current === null || text !== lineClip.current) return;
-    e.preventDefault();
-    const [a] = lineSpan(v, s, s);
-    edit(el, { from: a, to: a, text, sel: [s + text.length, s + text.length] });
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
     const mod = e.metaKey || e.ctrlKey;
+    const used = () => {
+      e.preventDefault();
+      return true;
+    };
 
     if (mod && e.key.toLowerCase() === "f") {
-      e.preventDefault();
       completion.close();
-      return find.open();
+      find.open();
+      return used();
     }
     if (mod && e.key === "Enter") {
-      e.preventDefault();
       completion.close();
       (e.shiftKey ? onSubmit : onRun)?.();
-      return;
+      return used();
     }
-    if (mod && e.key.toLowerCase() === "s") {
-      e.preventDefault(); // the draft is already saved; don't offer the page
-      return;
-    }
+    if (mod && e.key.toLowerCase() === "s") return used(); // the draft is already saved; don't offer the page
 
-    // the rest type something, but for the keys that leave
-    if (!locked && (lineCommand(e) || completion.onKeyDown(e))) return;
-
-    if (e.key === "Escape" && find.isOpen) {
-      e.preventDefault();
-      return find.close();
-    }
-
-    if (e.key === "Escape" && !e.defaultPrevented) {
+    if (!locked && completion.onKeyDown(e)) return true;
+    if (e.key === "Escape") {
+      if (find.isOpen) find.close();
       // Tab indents source. Blurring here lets the next Tab leave the editor.
-      e.currentTarget.blur();
-      return;
+      else surface.current?.root.blur();
+      return used();
     }
-    if (!locked) handleEditingKey(e, e.currentTarget, language.indent);
+    return false;
   };
 
   // plain ASCII, the usual case, is one byte a character; only other text needs encoding
@@ -435,7 +248,7 @@ export function CodeEditor({
 
       <div className="ed__body" data-locked={locked ? "" : undefined} {...tip(locked)}>
         {/* one scroller for everything: the browser moves the gutter, the marks,
-            the highlighting and the caret together, so nothing can lag behind */}
+            the text and the caret together, so nothing can lag behind */}
         <div className="ed__scroll" ref={scroll}>
           <div className="ed__rows">
             <div className="ed__gut" aria-hidden>
@@ -469,15 +282,20 @@ export function CodeEditor({
                 ))}
               </div>
 
-              <pre className="ed__hl" aria-hidden>
-                <Highlight blocks={index.blocks} height={cell.h} />
-              </pre>
-
-              <textarea
-                ref={ta}
-                className="ed__ta"
-                readOnly={!!locked}
+              <EditorSurface
+                surfaceRef={surface}
+                make={(root, mark, hooks) => new CodeSurface(root, mark, hooks, language, (rows) => tokenise(rows, language, words).rows)}
                 value={value}
+                onChange={(text, how) => {
+                  mine.current = text;
+                  onChange(text);
+                  if (how === "type" || how === "erase") completion.suggest();
+                  else completion.close();
+                  return text;
+                }}
+                hooks={{ drawn: track }}
+                locked={!!locked}
+                className="ed__text"
                 aria-label={ariaLabel}
                 aria-describedby={describedBy}
                 aria-autocomplete="list"
@@ -485,31 +303,8 @@ export function CodeEditor({
                 aria-activedescendant={completion.menu ? `${completion.id}-${completion.pick}` : undefined}
                 spellCheck={false}
                 autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                wrap="off"
-                onChange={(e) => {
-                  typed.current = e.target.value;
-                  onChange(e.target.value);
-                  track();
-                  const input = e.nativeEvent as InputEvent;
-                  if (input.isComposing || input.inputType === "insertFromPaste") completion.close();
-                  else completion.suggest();
-                  revealAt(e.target.selectionStart);
-                }}
-                onKeyDown={onKeyDown}
-                onKeyUp={(e) => {
-                  track();
-                  revealAt(e.currentTarget.selectionStart);
-                }}
-                onSelect={track}
-                onCopy={(e) => onCopyOrCut(e, false)}
-                onCut={(e) => onCopyOrCut(e, true)}
-                onPaste={onPaste}
-                onClick={() => {
-                  track();
-                  completion.close();
-                }}
+                onKey={onKey}
+                onMouseDown={completion.close}
                 onBlur={completion.close}
               />
             </div>
@@ -542,19 +337,6 @@ export function CodeEditor({
     </div>
   );
 }
-
-// Let React skip unchanged blocks. The highlighter keeps every block a change
-// did not touch, even when lines above it came or went, so a normal edit only
-// replaces a few dozen lines of token markup, without depending on scroll
-// events to paint the rest.
-const Highlight = memo(function Highlight({ blocks, height }: { blocks: Block[]; height: number }) {
-  return blocks.map((b) => <Lines key={b.id} rows={b.rows} height={height} />);
-});
-
-const Lines = memo(function Lines({ rows, height }: { rows: Block["rows"]; height: number }) {
-  const html = rows.map((r) => r.html).join("\n");
-  return <code style={{ height: rows.length * height }} dangerouslySetInnerHTML={{ __html: html }} />;
-});
 
 const LineNumbers = memo(function LineNumbers({ count }: { count: number }) {
   return Array.from({ length: count }, (_, i) => i + 1).join("\n");
@@ -619,6 +401,3 @@ function canScrollInside(target: EventTarget | null, scroller: HTMLElement, dy: 
   }
   return false;
 }
-
-/** ⌘ is the command key on Apple's systems, Ctrl everywhere else. */
-const mac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);

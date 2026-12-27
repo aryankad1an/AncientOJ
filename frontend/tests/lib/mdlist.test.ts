@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { copied, tabAt, untypeIndent } from "@/lib/mdlist";
 import { enterAt } from "@/lib/mdblocks";
-import type { Edit } from "@/lib/mdedit";
+import type { Edit } from "@/lib/surface/text";
 
 /** The source once an edit is made, the caret shown as `|`. */
 const made = (src: string, e: Edit) => {

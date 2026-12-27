@@ -74,7 +74,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     if (!focus) return;
     const row = document.getElementById(`test-${focus.id}`);
     row?.scrollIntoView({ block: focus.added ? "nearest" : "start" });
-    row?.querySelector<HTMLElement>(focus.added ? "textarea" : ".case__line")?.focus({ preventScroll: true });
+    row?.querySelector<HTMLElement>(focus.added ? "textarea, [role=textbox]" : ".case__line")?.focus({ preventScroll: true });
   }, [focus]);
 
   const toggle = (id: string) =>

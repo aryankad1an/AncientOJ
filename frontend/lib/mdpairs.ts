@@ -4,9 +4,9 @@
  * typing a closing one steps over it. Backspace between two with nothing in
  * them takes both. Arithmetic on the source, as in `mdedit`.
  */
-import { lineKinds } from "./livemd";
+import { lineKinds } from "./mdlines";
 import { MARK } from "./markdown";
-import type { Edit } from "./mdedit";
+import type { Edit } from "./surface/text";
 
 /** The line `at` is on: its number, and its text either side of `at`. */
 function lineAt(src: string, at: number) {

@@ -24,6 +24,7 @@ export { Busy } from "./Busy";
 export { EditableText } from "./EditableText";
 export { PictureSize } from "./PictureSize";
 export { MarkdownEditor } from "./MarkdownEditor";
+export { EditorSurface } from "./EditorSurface";
 export { MarkdownSource } from "./MarkdownSource";
 export { Keys, useModKey } from "./Keys";
 export { ViewSwitch, WRITE_VIEWS } from "./ViewSwitch";

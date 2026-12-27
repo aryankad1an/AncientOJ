@@ -8,6 +8,7 @@ import { HELP, helpTopic } from "@/lib/help";
 import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
+import { put } from "../typing";
 
 const writing = () => render(<HelpView topic={helpTopic("writing")!} />);
 /** One example: the box it is typed in, and the page it makes. */
@@ -37,8 +38,7 @@ describe("the writing help", () => {
   it("nests a list item on Tab, and Escape lets go of the box", () => {
     writing();
     const { box, page } = example("bullet list");
-    act(() => box.focus());
-    getSelection()!.collapse(box.querySelectorAll(".lv")[1].lastChild, 2);
+    put(box, [1, 4]);
     expect(fireEvent.keyDown(box, { key: "Tab" })).toBe(false);
     expect(page().querySelector("li ul")).toHaveTextContent("sweep once");
     fireEvent.keyDown(box, { key: "Escape" });

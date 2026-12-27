@@ -12,6 +12,7 @@ import type { CaseData, RunResult, Submission } from "@/lib/judge";
 import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
 import { cached, later, profile, reader } from "../things";
+import { fill, textIn } from "../typing";
 
 /** The account's templates, as the API keeps them: `kept` is what it holds now. */
 function templateServer(kept: Template[] = []) {
@@ -109,13 +110,13 @@ describe("the workbench", () => {
   it("keeps edits when switching languages before the next draft save", async () => {
     show();
     const editor = screen.getByLabelText("Solution to Sum");
-    fireEvent.change(editor, { target: { value: "int x = 17;" } });
+    fill(editor, "int x = 17;");
     await userEvent.click(screen.getByRole("button", { name: /^C\+\+/ }));
     await userEvent.click(screen.getByRole("option", { name: /Python/ }));
-    expect(editor).toHaveValue(languageById("python3").template);
+    expect(textIn(editor)).toBe(languageById("python3").template);
     await userEvent.click(screen.getByRole("button", { name: /^Python/ }));
     await userEvent.click(screen.getByRole("option", { name: /^C\+\+/ }));
-    expect(editor).toHaveValue("int x = 17;");
+    expect(textIn(editor)).toBe("int x = 17;");
   });
 
   it("keeps templates in the account and asks before replacing a draft or deleting one", async () => {
@@ -123,7 +124,7 @@ describe("the workbench", () => {
     reader(profile());
     const button = (name: string) => screen.getByRole("button", { name });
     const first = show();
-    fireEvent.change(screen.getByLabelText("Solution to Sum"), { target: { value: "int n;" } });
+    fill(screen.getByLabelText("Solution to Sum"), "int n;");
     await userEvent.click(button("templates"));
     await userEvent.type(await screen.findByLabelText("Template name"), "Graph");
     await userEvent.click(button("save"));
@@ -133,18 +134,18 @@ describe("the workbench", () => {
 
     show(problem({ code: "AOJ-P002" }));
     const editor = screen.getByLabelText("Solution to Sum");
-    fireEvent.change(editor, { target: { value: "int m;" } });
+    fill(editor, "int m;");
     await userEvent.click(button("templates"));
     await userEvent.click(await screen.findByRole("button", { name: "Graph" }));
-    expect(editor).toHaveValue("int m;");
+    expect(textIn(editor)).toBe("int m;");
     await userEvent.click(button("replace"));
-    expect(editor).toHaveValue("int n;");
+    expect(textIn(editor)).toBe("int n;");
     await userEvent.click(button("templates"));
     await userEvent.click(await screen.findByRole("button", { name: "delete" }));
     await userEvent.click(button("delete"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Graph" })).toBeNull());
     expect(server.kept).toEqual([]);
-    expect(editor).toHaveValue("int n;");
+    expect(textIn(editor)).toBe("int n;");
   });
 
   it("shows each language its own templates, and stops saving at the account's limit", async () => {
@@ -222,7 +223,7 @@ describe("the workbench", () => {
     // the footer holds the submission alone, whatever has been run since
     expect(button(/^Results/)).toHaveTextContent("Accepted");
     const editor = screen.getByLabelText("Solution to Sum");
-    fireEvent.change(editor, { target: { value: "edited" } });
+    fill(editor, "edited");
     await userEvent.click(button("hide editor"));
     await userEvent.click(button(/Show my submissions/));
     expect(results).toBeVisible();
@@ -230,7 +231,7 @@ describe("the workbench", () => {
     expect(screen.queryByText(saved.source)).toBeNull();
     await userEvent.click(button("View code"));
     expect(screen.getByText(saved.source)).toBeVisible();
-    expect(editor).toHaveValue("edited");
+    expect(textIn(editor)).toBe("edited");
   });
 
   it("restores practice feedback when a failed submission is dismissed", async () => {

@@ -1,0 +1,447 @@
+/**
+ * The Markdown editor's surface. The text is plain Markdown; a line the caret
+ * is on is drawn as it is typed, with its marks dimmed beside the words, and
+ * every other line as it reads, the way Obsidian's live preview does. A table,
+ * a picture, code or display maths reads as one thing until the caret is in it.
+ */
+import { INLINE, MARK, codeFence, listDepth, pictureIn, resizePicture, safeHref, type Size } from "../markdown";
+import { breakAt, enterAt, kindOf, sourceOffset, type Kind } from "../mdblocks";
+import { applyTool, SHORTCUT, type Tool } from "../mdedit";
+import { blockLines, lineKinds, type LineKind } from "../mdlines";
+import { copied, tabAt, untypeIndent } from "../mdlist";
+import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "../mdpairs";
+import { renderMath } from "../tex";
+import { stand } from "./geometry";
+import { Surface, type Drawn, type Hooks, type Key, type Row } from "./surface";
+import { lineEnd, lineStart, type Edit } from "./text";
+
+/** A block drawn as it reads: the host draws the page's own version of `src` into `el`. */
+export type Port = { el: HTMLElement; src: string; picture?: boolean };
+
+type Block = { kind: Kind; first: number; last: number; from: number; to: number };
+type Read = { lines: string[]; starts: number[]; kinds: LineKind[]; depths: number[]; blocks: Block[]; blockOf: (Block | undefined)[] };
+
+/** Drawn as one thing while the caret is elsewhere. */
+const WHOLE = new Set<Kind>(["code", "math", "table"]);
+/** A block the caret can simply carry on in; after anything else a new one starts. */
+const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
+/** Set apart from what is around them by a little more. */
+const APART = new Set<Kind>(["quote", "code", "math", "table"]);
+/** What closes with a line of its own, which text run onto it would break. */
+const CLOSED = new Set<LineKind>(["fence", "code", "math", "table"]);
+
+function read(src: string): Read {
+  const lines = src.split("\n");
+  const starts: number[] = [];
+  let at = 0;
+  for (const l of lines) {
+    starts.push(at);
+    at += l.length + 1;
+  }
+  const kinds: LineKind[] = lines.map(() => "p");
+  const depths: number[] = lines.map(() => 0);
+  const blockOf: (Block | undefined)[] = lines.map(() => undefined);
+  const blocks = blockLines(lines).map(([first, last]) => {
+    const text = lines.slice(first, last + 1).join("\n");
+    const block: Block = { kind: kindOf(text), first, last, from: starts[first], to: starts[last] + lines[last].length };
+    let depth = listDepth();
+    lineKinds(text).forEach((k, i) => {
+      kinds[first + i] = k;
+      blockOf[first + i] = block;
+      if (k === "li" || k === "ol") depths[first + i] = depth(lines[first + i]);
+      else depth = listDepth();
+    });
+    return block;
+  });
+  return { lines, starts, kinds, depths, blocks, blockOf };
+}
+
+/** The room the page leaves between two blocks: its own rhythm (.rt). */
+function between(above: Kind, below: Kind): number {
+  if (above.startsWith("h")) return 10;
+  if (below === "h2") return 30;
+  if (below === "h3") return 24;
+  if (below === "h4") return 20;
+  return APART.has(above) || APART.has(below) ? 18 : 14;
+}
+
+export class MarkdownSurface extends Surface {
+  private last: { src: string; read: Read } | null = null;
+  /** where a dollar's partner has just been written, not the writer's until something is between them */
+  private pair: number | null = null;
+
+  constructor(
+    root: HTMLElement,
+    caret: HTMLElement,
+    hooks: Hooks,
+    private how: {
+      /** every line as it is typed, wherever the caret is */
+      source?: boolean;
+      /** says which blocks are the host's to draw, whenever they change */
+      ports?: (ports: Port[]) => void;
+    } = {},
+  ) {
+    super(root, caret, hooks);
+  }
+
+  /** The text as it reads now: a pair of dollars with nothing in it yet is only the one that was typed. */
+  private get now(): Read {
+    const { head } = this.sel;
+    const src = withoutPartner(this.text, this.collapsed && inEmptyPair(this.text, head) ? head : null);
+    if (this.last?.src !== src) this.last = { src, read: read(src) };
+    return this.last.read;
+  }
+
+  private lineOf(at: number) {
+    return this.text.slice(0, at).split("\n").length - 1;
+  }
+
+  /** The block the caret is in, as text and where it starts, or null on a blank line between two. */
+  private get block() {
+    const line = this.lineOf(this.sel.head);
+    const b = this.now.blockOf[line];
+    if (!b) return null;
+    const from = b.from;
+    // a pair being written is a character longer than it reads
+    const to = lineEnd(this.text, this.text.split("\n").slice(0, b.last).reduce((n, l) => n + l.length + 1, 0));
+    return { kind: b.kind, from, to, text: this.text.slice(from, to) };
+  }
+
+  /** What the caret is in, for the toolbar; null while the focus is elsewhere. */
+  get kind(): Kind | null {
+    return this.focused ? (this.block?.kind ?? "p") : null;
+  }
+
+  /* ------------------------------------------------------------- drawing */
+
+  private touched(from: number, to: number) {
+    if (this.how.source) return true;
+    return !!this.shown && Math.max(this.shown.anchor, this.shown.head) >= from && Math.min(this.shown.anchor, this.shown.head) <= to;
+  }
+
+  /** Whether the selection is in `from`…`to` and nowhere else. */
+  private within(from: number, to: number) {
+    return !this.how.source && Math.min(this.sel.anchor, this.sel.head) >= from && Math.max(this.sel.anchor, this.sel.head) <= to;
+  }
+
+  protected rows(): Row[] {
+    const { kinds, depths, blocks, blockOf } = this.now;
+    const lines = this.text.split("\n");
+    const out: Row[] = [];
+    let at = 0;
+    let above: Kind | null = null;
+    let passed = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const from = at;
+      at += line.length + 1;
+      const block = blockOf[i];
+      if (!block) {
+        const next = blocks.at(passed);
+        const first = !!blockOf[i - 1];
+        // after the last block, the first of several is the gap before what is being begun
+        const parts = above && (next || (first && i + 1 < lines.length));
+        const gap = !this.how.source && parts && !this.touched(from, from + line.length) ? (first ? between(above!, next?.kind ?? "p") : 0) : null;
+        out.push({ sig: `gap ${gap} ${line}`, text: line, gap: gap !== null, make: () => blank(line, gap) });
+        continue;
+      }
+
+      // a block with no blank line before it still has its room
+      const over = !this.how.source && i === block.first && i > 0 && blockOf[i - 1] && above ? between(above, block.kind) : 0;
+      if (i === block.first) {
+        above = block.kind;
+        passed++;
+      }
+      const src = lines.slice(block.first, block.last + 1).join("\n");
+      const picture = i === block.first && block.first === block.last && !!pictureIn(src);
+      const open = this.touched(from, from + line.length);
+
+      if (i === block.first && (WHOLE.has(block.kind) || picture) && !this.touched(from, from + src.length)) {
+        out.push({ sig: `whole ${over} ${src}`, text: src, whole: true, make: () => whole(block.kind, over) });
+        at = from + src.length + 1;
+        i = block.last;
+        continue;
+      }
+      const kind = kinds[i];
+      const shown = WHOLE.has(block.kind) || open;
+      const edge = WHOLE.has(block.kind) ? { first: i === block.first, last: i === block.last } : {};
+      out.push({ sig: `${kind} ${edge.first} ${edge.last} ${depths[i]} ${shown} ${over} ${line}`, text: line, make: () => draw(line, kind, depths[i], shown, over, edge) });
+      if (picture && this.within(from, from + line.length)) out.push({ sig: "picture", text: null, make: panel });
+    }
+    return out;
+  }
+
+  draw() {
+    // the partner of a dollar nothing was put after goes when the caret does
+    const { pair } = this;
+    if (pair !== null && (!this.focused || this.lineOf(this.sel.head) !== this.lineOf(pair) || !this.collapsed)) {
+      this.pair = null;
+      if (inEmptyPair(this.text, pair)) {
+        const past = (at: number) => at - Number(at > pair);
+        return this.edit({ from: pair, to: pair + 1, text: "", select: [past(this.sel.anchor), past(this.sel.head)] });
+      }
+    }
+    super.draw();
+    this.how.ports?.(this.drawnRows.flatMap((d): Port[] => {
+      if (d.whole) return [{ el: d.el, src: d.text! }];
+      return d.text === null ? [{ el: d.el, src: this.block?.text ?? "", picture: true }] : [];
+    }));
+  }
+
+  protected opened(row: Drawn) {
+    return row.el.hasAttribute("data-on");
+  }
+
+  protected inside(row: Drawn, x: number, y: number) {
+    const src = row.text!;
+    const hit = under(x, y);
+    if (!hit || !row.el.contains(hit.node)) return row.from + src.length;
+    const range = document.createRange();
+    range.setStart(row.el, 0);
+    range.setEnd(hit.node, hit.offset);
+    return row.from + sourceOffset(src, range.toString().length);
+  }
+
+  /** The indent of an item inside another is not shown, so no caret stands in it. */
+  protected hold(at: number) {
+    const from = lineStart(this.text, at);
+    const pad = /^[ \t]+/.exec(this.text.slice(from, lineEnd(this.text, at)))?.[0].length ?? 0;
+    return pad > at - from && this.now.depths[this.lineOf(at)] > 0 ? from + pad : at;
+  }
+
+  /* ---------------------------------------------------------------- keys */
+
+  key(e: Key): boolean {
+    const tool = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !this.busy(e) ? SHORTCUT[e.key.toLowerCase()] : undefined;
+    if (!tool) return super.key(e);
+    e.preventDefault();
+    this.tool(tool);
+    return true;
+  }
+
+  /** What a tool of the toolbar does, where the caret is, or at the end of a text nobody has been in. */
+  tool(tool: Tool) {
+    if (!this.visited) this.carryOn();
+    this.focus();
+    this.edit(applyTool(tool, { value: this.text, start: this.from, end: this.to }));
+  }
+
+  protected typing(text: string) {
+    const e = text === "$" ? typeDollar(this.text, this.sel.head) : null;
+    if (e?.text === "$$") this.pair = e.select[0];
+    return e;
+  }
+
+  protected erasing(): Edit | null {
+    const { head } = this.sel;
+    const own = untypeDollar(this.text, head) ?? untypeIndent(this.text, head);
+    if (own) return own;
+    // text does not run onto the line that closes a block above it: the caret goes there
+    const start = lineStart(this.text, head);
+    const line = this.lineOf(head);
+    const { kinds, blockOf, lines } = this.now;
+    const other = head === start && line > 0 && lines[line].trim() !== "" && blockOf[line - 1] !== blockOf[line];
+    return other && blockOf[line - 1] && (CLOSED.has(kinds[line - 1]) || CLOSED.has(kinds[line]))
+      ? { from: head, to: head, text: "", select: [head - 1, head - 1] } : null;
+  }
+
+  protected newline(shift: boolean): Edit | null {
+    const line = lineStart(this.text, this.from);
+    // before an item's marker, the new line goes over the item and its indent
+    if (this.from > line && this.from === this.hold(line)) return { from: line, to: this.to, text: "\n" + this.text.slice(line, this.from), select: [this.from + 1, this.from + 1] };
+    if (!this.collapsed) return this.put("\n");
+    const b = this.block;
+    if (!b) return this.put("\n");
+    const at = this.sel.head - b.from;
+    const act = shift ? breakAt(b.text, at) : enterAt(b.text, at);
+    if (act.k === "newline") return this.put("\n");
+    if (act.k === "edit") {
+      const { from, to, text, select } = act.edit;
+      return { from: b.from + from, to: b.from + to, text, select: [b.from + select[0], b.from + select[1]] };
+    }
+    const head = act.before ? `${act.before}\n\n` : "";
+    return { from: b.from, to: b.to, text: head + act.after, select: [b.from + head.length, b.from + head.length] };
+  }
+
+  protected tab(by: 1 | -1) {
+    return tabAt(this.text, this.from, this.to, by);
+  }
+
+  protected taken() {
+    const what = super.taken();
+    if (!what) return null;
+    const text = copied(this.text, what.from, what.to);
+    return { from: what.to - text.length, to: what.to, text };
+  }
+
+  /* ------------------------------------------------------------- the end */
+
+  /** Opens the end of the text: the last block, or a new one after it where the last is not one to go on in. */
+  carryOn() {
+    const last = this.now.blocks.at(-1);
+    const end = this.text.length;
+    if (last && last.to === end && !CONTINUES.has(last.kind) || (last?.to === end && pictureIn(this.text.slice(last.from)))) this.edit({ from: end, to: end, text: "\n\n", select: [end + 2, end + 2] });
+    else this.select(end);
+    this.focus();
+  }
+
+  protected below() {
+    this.carryOn();
+  }
+
+  /**
+   * Pictures, each a block of its own: where the caret is in a paragraph, after
+   * any other block, or at the end of a text nobody is in. One is left open, to
+   * be given its size; the caret goes on under several.
+   */
+  place(refs: string[]) {
+    const b = this.visited ? this.block : null;
+    const at = !this.visited ? this.text.length : b && b.kind !== "p" ? b.to : this.sel.head;
+    const head = this.text.slice(0, at).trimEnd();
+    const rest = this.text.slice(at).trimStart();
+    const lead = head ? "\n\n" : "";
+    const body = refs.join("\n\n");
+    const one = refs.length === 1;
+    const text = lead + body + (rest || !one ? "\n\n" : "");
+    const caret = head.length + lead.length + body.length + (one ? 0 : 2);
+    this.edit({ from: head.length, to: this.text.length - rest.length, text, select: [caret, caret] });
+  }
+
+  /** The picture the caret is on is given a size. The focus stays in the field it is typed in. */
+  resize(size: Size) {
+    const b = this.block;
+    if (!b) return;
+    const text = resizePicture(b.text, size);
+    this.edit({ from: b.from, to: b.to, text, select: [b.from + text.length, b.from + text.length] });
+  }
+}
+
+/* ------------------------------------------------------------- drawing a row */
+
+const make = (tag: string, cls?: string, text?: string) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+/** A mark's own characters: `**`, `` ` ``, `## `, `](url)`. Dimmed on a line being typed, and only counted on one that reads. */
+const mark = (text: string, shown: boolean) => (shown ? make("span", "mk", text) : stand(make("span"), text.length));
+
+/** A formula, set. */
+function set(src: string, chars: number) {
+  const el = make("span", "mth");
+  // KaTeX's markup: it escapes what was typed and lets nothing through as a link
+  el.innerHTML = renderMath(src, false);
+  return stand(el, chars);
+}
+
+/** One run of text, its marks drawn round the words they mark. */
+function inline(into: HTMLElement, text: string, shown: boolean) {
+  let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const tok = m[0];
+    if (m.index > at) into.append(text.slice(at, m.index));
+    at = m.index + tok.length;
+    const wrap = (n: number, tag: string, cls?: string) =>
+      into.append(mark(tok.slice(0, n), shown), make(tag, cls, tok.slice(n, -n)), mark(tok.slice(-n), shown));
+
+    if (tok.startsWith("`")) wrap(codeFence(tok).length, "code", "code-in");
+    else if (tok.startsWith("**") || tok.startsWith("__")) wrap(2, "strong");
+    else if (tok.startsWith("*")) wrap(1, "em");
+    else if (tok.startsWith("$")) {
+      if (shown) wrap(1, "span", "lv-mx");
+      else into.append(set(tok.slice(1, -1), tok.length));
+    } else if (tok.startsWith("[")) {
+      const split = tok.indexOf("](");
+      if (safeHref(tok.slice(split + 2, -1))) into.append(mark("[", shown), make("span", "lv-a", tok.slice(1, split)), mark(tok.slice(split), shown));
+      else into.append(tok);
+    } else into.append(make("span", "mention", tok));
+  }
+  if (at < text.length) into.append(text.slice(at));
+}
+
+/** The marker a line of this kind opens with, as typed. */
+function markerOf(line: string, kind: LineKind): string {
+  const re = kind.startsWith("h") ? MARK.heading : kind === "ol" ? MARK.number : kind === "li" ? MARK.bullet : kind === "quote" ? MARK.quote : null;
+  return re?.exec(line)?.[0] ?? "";
+}
+
+function row(kind: string, over = 0) {
+  const el = make("div", "lv");
+  el.dataset.k = kind;
+  if (over) el.style.marginTop = `${over}px`;
+  return el;
+}
+
+/** A line of text, as it is typed (`shown`) or as it reads. */
+function draw(line: string, kind: LineKind, depth: number, shown: boolean, over: number, edge: { first?: boolean; last?: boolean }) {
+  const el = row(kind, over);
+  el.toggleAttribute("data-on", shown);
+  el.toggleAttribute("data-first", !!edge.first);
+  el.toggleAttribute("data-last", !!edge.last);
+  if (kind === "fence" || kind === "code" || kind === "table" || (kind === "math" && !MARK.mathLine.test(line))) el.append(line);
+  else if (kind === "math") {
+    const lead = line.indexOf("$$");
+    const tail = line.lastIndexOf("$$");
+    el.append(line.slice(0, lead), mark("$$", true), make("span", "lv-mx", line.slice(lead + 2, tail)), mark("$$", true), line.slice(tail + 2));
+  } else {
+    const mk = markerOf(line, kind);
+    // the indent of an item inside another is drawn as the gutters it goes in by
+    const pad = depth > 0 ? mk.length - mk.trimStart().length : 0;
+    if (pad) {
+      el.style.setProperty("--d", String(depth));
+      el.append(stand(make("span"), pad));
+    }
+    if (mk) {
+      el.dataset.mk = mk.trim();
+      const sign = mark(mk.slice(pad), shown);
+      if (shown && (kind === "li" || kind === "ol")) {
+        sign.classList.add("lv-n");
+        sign.style.setProperty("--n", String(mk.length - pad));
+        sign.style.setProperty("--s", String(mk.length - mk.trimEnd().length));
+      }
+      el.append(sign);
+    }
+    inline(el, line.slice(mk.length), shown);
+  }
+  // an empty line needs something to hold its height
+  if (!el.textContent) el.append(document.createElement("br"));
+  return el;
+}
+
+/** A blank line: `gap` pixels of the page's own room between two blocks, or, where it is being written on, a whole line. */
+function blank(line: string, gap: number | null) {
+  const el = row("p");
+  if (gap !== null) {
+    el.dataset.gap = "";
+    el.style.height = `${gap}px`;
+  } else el.toggleAttribute("data-on", true);
+  el.append(line || document.createElement("br"));
+  return el;
+}
+
+function whole(kind: Kind, over: number) {
+  const el = row(kind, over);
+  el.dataset.whole = "";
+  el.contentEditable = "false";
+  return el;
+}
+
+function panel() {
+  const el = make("div", "mde__pic");
+  el.contentEditable = "false";
+  return el;
+}
+
+/** The text node and offset under a point, in whichever form this browser offers. */
+function under(x: number, y: number): { node: Node; offset: number } | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  const pos = doc.caretPositionFromPoint?.(x, y);
+  if (pos) return { node: pos.offsetNode, offset: pos.offset };
+  const range = document.caretRangeFromPoint?.(x, y);
+  return range ? { node: range.startContainer, offset: range.startOffset } : null;
+}

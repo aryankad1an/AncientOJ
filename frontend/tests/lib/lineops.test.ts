@@ -9,8 +9,8 @@ import {
   shiftLines,
   smartHome,
   toggleComment,
-  type Edit,
 } from "@/lib/lineops";
+import type { Edit } from "@/lib/surface/text";
 
 /** Text with the selection written in: one `|` is a caret, two mark a selection. */
 const parse = (marked: string) => {
@@ -24,7 +24,7 @@ const show = (v: string, [s, t]: readonly [number, number]) =>
   s === t ? v.slice(0, s) + "|" + v.slice(s) : v.slice(0, s) + "|" + v.slice(s, t) + "|" + v.slice(t);
 
 const apply = (v: string, e: Edit | null) =>
-  e && show(v.slice(0, e.from) + e.text + v.slice(e.to), e.sel);
+  e && show(v.slice(0, e.from) + e.text + v.slice(e.to), e.select);
 
 const run = (marked: string, op: (v: string, s: number, t: number) => Edit | null) => {
   const { v, s, t } = parse(marked);

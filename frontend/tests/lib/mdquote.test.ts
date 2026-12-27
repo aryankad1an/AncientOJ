@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { breakAt, enterAt, kindOf, segment } from "@/lib/mdblocks";
-import { applyTool, breakQuote, continueList, type Edit } from "@/lib/mdedit";
+import { breakAt, enterAt, kindOf } from "@/lib/mdblocks";
+import { applyTool, breakQuote, continueList } from "@/lib/mdedit";
+import { blockLines } from "@/lib/mdlines";
+import type { Edit } from "@/lib/surface/text";
 import { parseMarkdown } from "@/lib/markdown";
 
 /** The source with an edit made, and where the caret is left. */
@@ -64,7 +66,7 @@ describe("Shift+Enter in a quote", () => {
 
   it("keeps two paragraphs in the one quote", () => {
     expect(parseMarkdown("> a\n> \n> b")).toEqual([{ k: "quote", s: [{ t: "a\n\nb" }] }]);
-    expect(segment("> a\n> \n> b").map(kindOf)).toEqual(["quote"]);
+    expect(blockLines(["> a", "> ", "> b"])).toEqual([[0, 2]]);
   });
 
   it("splits the line the caret is inside", () => {

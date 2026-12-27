@@ -1142,11 +1142,11 @@ button {
  * iOS Safari zooms the page into any field set under 16px when it takes
  * focus, and leaves it zoomed after. Only iOS does this, and only iOS matches
  * this test, so the small mono fields keep their size everywhere else. The
- * code editor is sized by its own variables, so its overlay stays aligned
- * with its textarea; the entry title is already larger.
+ * code editor is sized by its own variables, so its layers stay aligned; the
+ * entry title is already larger.
  */
 @supports (-webkit-touch-callout: none) {
-  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select):not(.desk__title, .ed__ta) {
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea, select):not(.desk__title) {
     font-size: 16px;
   }
 
@@ -2350,8 +2350,8 @@ button {
 .templates form button { min-height: var(--ctl); }
 @media (pointer: coarse) { .templates li > button { min-height: 44px; } }
 .wb .ed { --edfs: 13.5px; --edlh: 23px; }
-.wb .ed__gut, .wb .ed__hl :is(.t-c, .t-k, .t-t) { color: var(--ink-70); }
-.wb .ed__hl .t-k { font-weight: 700; }
+.wb .ed__gut, .wb .ed__text :is(.t-c, .t-k, .t-t) { color: var(--ink-70); }
+.wb .ed__text .t-k { font-weight: 700; }
 .wb .ed__foot { background: var(--paper); }
 .wb .ed__canvas:focus-within .ed__current {
   position: absolute;
@@ -2359,7 +2359,6 @@ button {
   height: var(--edlh);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.wb .ed__ta:focus-visible { outline: none; }
 .wb .ed__body:focus-within .ed__gut span[data-on] {
   color: var(--paper);
   background: var(--ink);
@@ -2371,7 +2370,7 @@ button {
   font-size: 13px;
   border-bottom: 1px solid var(--line);
 }
-.wb .ed__ta { caret-color: var(--ink); }
+.wb .sf__caret { background: var(--ink); }
 .wb .ed__gut span[data-on] { color: var(--ink); }
 /* beside another window: the language, the file's buttons and the runs on one line */
 @container bench (min-width: 450.02px) and (max-width: 600px) {
@@ -2467,15 +2466,12 @@ button {
   background: var(--paper-2);
 }
 
-/* The overlay and the textarea must agree on every metric that moves a glyph,
-   or the caret drifts — invisible at the margin, obvious by column 80.
-   `.ed__hl code` is listed because the UA stylesheet gives `code` its own
-   `font-family: monospace`, which beats anything inherited. */
+/* The text, the line numbers and the ruler agree on every metric that moves a
+   glyph, or what is drawn on the grid drifts from it: invisible at the margin,
+   obvious by column 80. */
 .ed__rule,
 .ed__gut,
-.ed__hl,
-.ed__hl code,
-.ed__ta {
+.ed__text {
   font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
   font-size: var(--edfs);
   line-height: var(--edlh);
@@ -2503,9 +2499,9 @@ button {
 
 .ed__body { position: relative; flex: 1 1 auto; min-height: 0; }
 .ed__body[data-locked] { background: var(--paper-2); }
-.ed__body[data-locked] :is(.ed__hl, .ed__gut) { opacity: 0.6; }
+.ed__body[data-locked] :is(.ed__text, .ed__gut) { opacity: 0.6; }
 .ed__body[data-locked] .ed__current { display: none; }
-.ed__body[data-locked] .ed__ta { cursor: default; caret-color: transparent; }
+.ed__body[data-locked] .ed__text { cursor: default; }
 
 /* The one scroller, so the browser moves every layer as a unit and nothing
    tears during a momentum scroll. Only the horizontal axis is contained: a
@@ -2524,7 +2520,7 @@ button {
    into; code that fits never takes the wheel. Sideways it always scrolls. */
 .ed[data-in-page]:not([data-in-page="tall"]:focus-within) .ed__scroll,
 .cpane__body[data-in-page]:not(:focus),
-.tst textarea:not(:focus, .ed__ta) {
+.tst textarea:not(:focus) {
   overflow-y: hidden;
   overscroll-behavior-y: auto;
 }
@@ -2563,30 +2559,36 @@ button {
   background: inherit;
 }
 
-/* sized to the text, so none of the three layers scrolls on its own */
+/* sized to the text, so neither layer scrolls on its own */
 .ed__canvas {
   position: relative;
   flex: 1 0 auto;
 }
 
 .ed__deco,
-.ed__hl,
-.ed__ta {
+.ed__canvas > .sf {
   position: absolute;
   inset: 0;
-  margin: 0;
+}
+
+.ed__text {
+  height: 100%;
   padding: var(--edpad) var(--edpx);
-  border: 0;
+  color: var(--ink);
   white-space: pre;
   overflow-wrap: normal;
-  overflow: hidden;
+  cursor: text;
 }
+.ed__ln { height: var(--edlh); contain: layout style; }
+.ed .sf__caret { background: var(--accent); scroll-margin: 12px 32px 12px 68px; }
 
 /* marks are drawn on the monospace grid rather than woven into the token
    markup — nothing can break the highlighting, and a match spanning several
    tokens is still one rectangle */
 .ed__deco {
   z-index: 0;
+  padding: var(--edpad) var(--edpx);
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -2656,38 +2658,17 @@ button {
   .ed__d { animation: none !important; transition: none; }
 }
 
-.ed__hl { z-index: 1; }
-.ed__hl code { display: block; contain: layout style; }
-.ed__ta { z-index: 2; }
-
-.ed__hl {
-  pointer-events: none;
-  color: var(--ink);
-  background: transparent;
-}
-
-.ed__ta {
-  resize: none;
-  outline: none;
-  background: transparent;
-  color: transparent;
-  caret-color: var(--accent);
-}
-
-/* the code underneath must stay legible through a selection */
-.ed__ta::selection {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
-  color: transparent;
-}
+/* the code must stay legible through a selection */
+.ed__text ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 
 /* structure recedes, literals take the accent, your own names stay strongest */
-.ed__hl i { font-style: normal; }
-.ed__hl .t-k { color: var(--ink-50); }
-.ed__hl .t-t { color: var(--ink-50); }
-.ed__hl .t-b { color: var(--ink-70); }
-.ed__hl .t-s { color: var(--accent); }
-.ed__hl .t-n { color: var(--accent); }
-.ed__hl .t-c { color: var(--ink-30); font-style: italic; }
+.ed__text i { font-style: normal; }
+.ed__text .t-k { color: var(--ink-50); }
+.ed__text .t-t { color: var(--ink-50); }
+.ed__text .t-b { color: var(--ink-70); }
+.ed__text .t-s { color: var(--accent); }
+.ed__text .t-n { color: var(--accent); }
+.ed__text .t-c { color: var(--ink-30); font-style: italic; }
 
 /* one per highlight block, so a block's strips sit where its lines do */
 .ed__guides { position: absolute; }
@@ -2939,7 +2920,6 @@ button:hover > .result-chevron { color: var(--ink); }
 }
 
 .res__body::-webkit-scrollbar,
-.ed__ta::-webkit-scrollbar,
 .cpane__body::-webkit-scrollbar,
 .pop__tags::-webkit-scrollbar {
   width: 9px;
@@ -2947,12 +2927,10 @@ button:hover > .result-chevron { color: var(--ink); }
 }
 
 .res__body::-webkit-scrollbar-track,
-.ed__ta::-webkit-scrollbar-track,
 .cpane__body::-webkit-scrollbar-track,
 .pop__tags::-webkit-scrollbar-track { background: transparent; }
 
 .res__body::-webkit-scrollbar-thumb,
-.ed__ta::-webkit-scrollbar-thumb,
 .cpane__body::-webkit-scrollbar-thumb,
 .pop__tags::-webkit-scrollbar-thumb {
   background: var(--line-2);
@@ -2961,7 +2939,6 @@ button:hover > .result-chevron { color: var(--ink); }
 }
 
 .res__body::-webkit-scrollbar-thumb:hover,
-.ed__ta::-webkit-scrollbar-thumb:hover,
 .cpane__body::-webkit-scrollbar-thumb:hover,
 .pop__tags::-webkit-scrollbar-thumb:hover { background: var(--ink-50); background-clip: content-box; }
 
@@ -2975,8 +2952,6 @@ button:hover > .result-chevron { color: var(--ink); }
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-
-.fnc .ed__ta:focus-visible { outline: none; }
 
 .fnc__file:focus-within { border-color: var(--ink-30); }
 
@@ -3922,34 +3897,45 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .mde[data-variant="comment"] .mde__doc { min-height: 104px; }
 .mde[data-variant="entry"] .mde__doc { min-height: clamp(260px, 46dvh, 540px); }
 
-/*
- * The page's own rhythm (.rt), block for block, so what is written is spaced
- * as it will print: 14px between paragraphs, 10px under a heading, 30/24/20
- * above a heading by its level, and a heading under a heading kept close. The
- * block being written carries its kind like every other, so nothing moves as
- * the caret does. Lines inside a paragraph have no gap at all: Enter is a new
- * line, and only a blank line starts a paragraph.
- */
-.mde__doc > :not(:first-child) { margin-top: 14px; }
-.mde__doc > :is([data-kind="quote"], [data-kind="code"], [data-kind="math"]):not(:first-child),
-.mde__doc > :is([data-kind="quote"], [data-kind="code"], [data-kind="math"]) + * { margin-top: 18px; }
-.mde__doc > [data-kind^="h"] + * { margin-top: 10px; }
-.mde__doc > :not([data-kind^="h"]) + [data-kind="h2"] { margin-top: 30px; }
-.mde__doc > :not([data-kind^="h"]) + [data-kind="h3"] { margin-top: 24px; }
-.mde__doc > :not([data-kind^="h"]) + [data-kind="h4"] { margin-top: 20px; }
-
-.mde__blk .rt { max-width: none; }
-.mde__blk .rt > :first-child { margin-top: 0; }
-.mde__blk .rt > :last-child { margin-bottom: 0; }
+/* a block drawn as it reads among the text: the page's own, less the room it leaves round itself */
+.lv[data-whole] { cursor: text; }
+.lv[data-whole] > .rt { max-width: none; }
+.lv[data-whole] > .rt > :first-child { margin-top: 0; }
+.lv[data-whole] > .rt > :last-child { margin-bottom: 0; }
 
 .mde__ph { color: var(--ink-30); }
 
+/* ---------- EDITING SURFACE ---------- */
+
 /*
- * The block being written. Its text is its Markdown, character for character:
- * the marks are there, in `.mk`, printed dimmed on the lines the caret is on
- * and hidden on the others, where a list shows its dash and a formula is set.
- * Every line kind is styled as the page (.rt) prints it, so a block keeps its
- * place when the caret leaves it.
+ * What every editor is typed in (lib/surface). The caret is drawn by the site,
+ * beside the text: the browser's own is never seen, so there is one caret, of
+ * one colour, and none is left behind.
+ */
+.sf { position: relative; min-width: 0; }
+.sf__text { outline: none; caret-color: transparent; }
+.sf__caret {
+  position: absolute;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  visibility: hidden;
+  pointer-events: none;
+  scroll-margin: 96px 24px 32px;
+}
+.sf__caret[data-on] { visibility: visible; }
+.sf__caret[data-beat="a"] { animation: beat-a 1.1s steps(1) infinite; }
+.sf__caret[data-beat="b"] { animation: beat-b 1.1s steps(1) infinite; }
+@keyframes beat-a { 55% { opacity: 0; } }
+@keyframes beat-b { 55% { opacity: 0; } }
+
+/*
+ * Markdown being written. The line the caret is on is its source, its marks
+ * dimmed; every other line is styled as the page (.rt) prints it, so a line
+ * keeps its place when the caret leaves it. The room between blocks is the
+ * page's too, and is worked out in lib/surface/markdown.
  */
 .mde__live {
   position: relative;
@@ -3959,9 +3945,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   line-height: 1.62;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  outline: none;
-  /* one caret everywhere, not the colour of each mark it passes */
-  caret-color: var(--ink);
 }
 
 .mde__live[data-empty]::before {
@@ -3982,10 +3965,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   letter-spacing: 0;
   text-transform: none;
 }
-
-/* off the caret's lines the marks step aside and the line reads as the page */
-.lv:not([data-on]) .mk,
-.lv:not([data-on]) .lv-mx { display: none; }
 
 /* maths while it is written: its source, marked as maths */
 .lv-mx {
@@ -4023,8 +4002,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /*
  * On the caret's line the marker is typed text, in the mono of the numerals so
  * its `--n` characters have a known width, and its `--s` spaces are stretched
- * over the rest of the gutter, so its end is where the words start. It is not a
- * box: a caret going up or down stops in one it passes.
+ * over the rest of the gutter, so its end is where the words start.
  */
 .lv[data-on]:is([data-k="li"], [data-k="ol"]) { text-indent: -26px; }
 .lv[data-on] > .lv-n {
@@ -4033,10 +4011,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   font-size: 11px;
 }
 
-/* an item inside another is a gutter further in for each level; the spaces that say so are never seen, or stopped in */
-.lv[data-d] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
-.lv[data-d]:not([data-on])::before { margin-left: var(--in); }
-.lv > .lv-pad { display: none; }
+/* an item inside another is a gutter further in for each level */
+.lv[style*="--d"] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
+.lv[style*="--d"]:not([data-on])::before { margin-left: var(--in); }
 
 .lv[data-k="li"]:not([data-on])::before {
   content: "";
@@ -4069,55 +4046,23 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 /* code, maths and tables are their text: mono, on the code ground, as one panel */
-.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]) {
+.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):not([data-whole]) {
+  --edge: 1px solid var(--line);
   padding: 0 16px;
-  border-inline: 1px solid var(--line);
+  border-inline: var(--edge);
   background: var(--paper-2);
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   line-height: 1.7;
-  white-space: pre;
-  overflow-x: auto;
 }
+.lv[data-first] { padding-top: 10px !important; border-top: var(--edge); }
+.lv[data-last] { padding-bottom: 10px !important; border-bottom: var(--edge); }
 
-/* the panel's edges: where it starts and ends, first in the block or among others after select all */
-.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):is(:first-child, .lv:not([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]) + *) {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.lv:is([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]):is(:last-child, :has(+ .lv:not([data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]))) {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-/*
- * A blank line that ends a block, in a block holding several (after select
- * all, or Enter on an empty line), is the gap the page leaves between blocks,
- * by the same rules as .mde__doc above: 14px, 18px by a quote or a panel,
- * 30/24/20 above a heading by its level, 10 under one. Where the caret sits
- * alone it stays a whole line, to be typed on.
- */
-.lv[data-gap]:is(:not([data-on]), .lv[data-on] + *) {
-  --gap: 14px;
-  height: var(--gap);
-  min-height: 0;
-  line-height: var(--gap);
-  overflow: hidden;
-}
-
-.lv[data-gap]:is(.lv:is([data-k="quote"], [data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]) + *, :has(+ .lv:is([data-k="quote"], [data-k="code"], [data-k="math"], [data-k="fence"], [data-k="table"]))) { --gap: 18px; }
-.lv[data-gap]:has(+ .lv[data-k="h2"]) { --gap: 30px; }
-.lv[data-gap]:has(+ .lv[data-k="h3"]) { --gap: 24px; }
-.lv[data-gap]:has(+ .lv[data-k="h4"]) { --gap: 20px; }
-.lv[data-gap]:is(.lv:is([data-k="h2"], [data-k="h3"], [data-k="h4"]) + *) { --gap: 10px; }
-.lv[data-gap] + .lv[data-gap] { --gap: 0px; }
+/* the room between two blocks: a blank line, no taller than the page leaves it */
+.lv[data-gap] { min-height: 0; line-height: 1; overflow: hidden; }
 
 /* the fence lines are marks too: dimmed, never hidden, since they hold the block open */
 .lv[data-k="fence"] { color: var(--ink-30); }
-
-/* a formula on a line of its own is set in the middle, as the page sets it */
-.lv[data-k="math"]:not([data-on]):has(> .lv-w) { text-align: center; }
 
 /* ---------- WRITING DESK ---------- */
 
