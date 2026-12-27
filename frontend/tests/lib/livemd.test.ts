@@ -60,6 +60,19 @@ describe("a line the caret comes to", () => {
   });
 });
 
+it("never puts the caret in the hidden indent of a nested item", () => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  paintLive(el, "- a\n    - b");
+  for (const at of [4, 6, 8]) {
+    placeLive(el, at);
+    expect(selectionOf(el)).toEqual({ start: 8, end: 8 });
+  }
+  placeLive(el, 10);
+  expect(selectionOf(el)).toEqual({ start: 10, end: 10 });
+  el.remove();
+});
+
 it("sets an item inside another a level in, and keeps every character", () => {
   const el = document.createElement("div");
   const src = "- a\n    - b\n        - c\n- d";

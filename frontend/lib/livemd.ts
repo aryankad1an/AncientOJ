@@ -160,13 +160,19 @@ export function paintLive(el: HTMLElement, src: string, reads = src) {
         div.dataset.mk = mk.trim();
         const item = kind === "li" || kind === "ol";
         const d = item ? depth(line) : 0;
-        if (d > 0) {
-          // an item inside another: its indent is a mark of its own, as wide as the levels it is under
-          const pad = mk.length - mk.trimStart().length;
+        // an item inside another: its indent is there to be read, and is never shown
+        const pad = d > 0 ? mk.length - mk.trimStart().length : 0;
+        if (pad) {
           div.dataset.d = "";
           div.style.setProperty("--d", String(d));
-          div.append(node("span", "mk lv-pad", mk.slice(0, pad)), mark(mk.slice(pad)));
-        } else div.append(mark(mk));
+          div.append(node("span", "mk lv-pad", mk.slice(0, pad)));
+        }
+        const sign = div.appendChild(mark(mk.slice(pad)));
+        if (item) {
+          sign.classList.add("lv-n");
+          sign.style.setProperty("--n", String(mk.length - pad));
+          sign.style.setProperty("--s", String(mk.length - mk.trimEnd().length));
+        }
       }
       inline(div, line.slice(mk.length));
     }
@@ -290,7 +296,8 @@ export function selectionOf(el: HTMLElement): { start: number; end: number } | n
 /**
  * The DOM point for source offset `pos`. On a boundary between two text
  * nodes the later one is taken, so the caret after `# ` sits in the heading's
- * words, not in its marker; a line with no text takes the caret itself.
+ * words, not in its marker; a line with no text takes the caret itself. An
+ * item's hidden indent takes none: its marker does.
  */
 function pointOf(el: HTMLElement, pos: number): [Node, number] {
   const lines = linesOf(el);
@@ -306,8 +313,9 @@ function pointOf(el: HTMLElement, pos: number): [Node, number] {
       nodes.forEach(collect);
       for (let i = 0; i < texts.length; i++) {
         const l = texts[i].data.length;
-        if (rest < l || (rest === l && !texts[i + 1])) return [texts[i], rest];
-        rest -= l;
+        const shown = !texts[i].parentElement?.classList.contains("lv-pad");
+        if (shown && (rest < l || (rest === l && !texts[i + 1]))) return [texts[i], rest];
+        rest = Math.max(0, rest - l);
       }
       return [nodes[0], 0];
     }

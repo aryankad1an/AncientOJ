@@ -3960,6 +3960,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   outline: none;
+  /* one caret everywhere, not the colour of each mark it passes */
+  caret-color: var(--ink);
 }
 
 .mde__live[data-empty]::before {
@@ -4018,18 +4020,23 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .lv:is([data-k="li"], [data-k="ol"]) + .lv:is([data-k="li"], [data-k="ol"]) { margin-top: 7px; }
 
-.lv[data-on]:is([data-k="li"], [data-k="ol"]) > :is(.mk:first-child, .lv-pad + .mk) {
-  display: inline-block;
-  width: 26px;
-  margin-left: -26px;
-  white-space: pre;
+/*
+ * On the caret's line the marker is typed text, in the mono of the numerals so
+ * its `--n` characters have a known width, and its `--s` spaces are stretched
+ * over the rest of the gutter, so its end is where the words start. It is not a
+ * box: a caret going up or down stops in one it passes.
+ */
+.lv[data-on]:is([data-k="li"], [data-k="ol"]) { text-indent: -26px; }
+.lv[data-on] > .lv-n {
+  word-spacing: calc((26px - var(--n) * 1ch) / var(--s));
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
 }
 
-/* an item inside another is a gutter further in for each level, and its indent fills them */
+/* an item inside another is a gutter further in for each level; the spaces that say so are never seen, or stopped in */
 .lv[data-d] { --in: calc(var(--d) * 26px); padding-left: calc(26px + var(--in)); }
 .lv[data-d]:not([data-on])::before { margin-left: var(--in); }
-.lv[data-d][data-on] > .lv-pad:first-child { width: var(--in); margin-left: calc(-26px - var(--in)); overflow: hidden; vertical-align: bottom; }
-.lv[data-d][data-on] > .lv-pad + .mk { margin-left: 0; }
+.lv > .lv-pad { display: none; }
 
 .lv[data-k="li"]:not([data-on])::before {
   content: "";

@@ -24,7 +24,7 @@ import type { Resolve } from "@/lib/content";
 import { applyTool, SHORTCUT, type Edit, type Tool } from "@/lib/mdedit";
 import { breakAt, enterAt, joinBlocks, kindOf, segment, sourceOffset, type Kind } from "@/lib/mdblocks";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
-import { tabAt } from "@/lib/mdlist";
+import { copied, tabAt, untypeIndent } from "@/lib/mdlist";
 import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "@/lib/mdpairs";
 import { useHistory } from "@/lib/history";
 
@@ -95,6 +95,9 @@ function placeIn(src: string, parts: string[], at: number): [number, number] {
   const last = parts.length - 1;
   return [last, parts[last].length];
 }
+
+/** What Backspace does that the browser would not, or null. */
+const backspace = (src: string, at: number) => untypeDollar(src, at) ?? untypeIndent(src, at);
 
 /** An edit applied to a source, as the new source. */
 const applied = (src: string, e: Edit) => src.slice(0, e.from) + e.text + src.slice(e.to);
@@ -367,8 +370,8 @@ export function MarkdownEditor({
     return true;
   };
 
-  /** `$` typed, or Backspace: what `edit` says it does to a pair of dollars. False when it is the browser's to do. */
-  const dollars = (edit: typeof typeDollar) => {
+  /** `$` typed, or Backspace: what `edit` says it does. False when it is the browser's to do. */
+  const type = (edit: typeof typeDollar) => {
     const at = live.current ? selectionOf(live.current)?.start : undefined;
     if (active === null || at === undefined) return false;
     const act = edit(blocks[active], at);
@@ -390,14 +393,14 @@ export function MarkdownEditor({
     enter: (shift: boolean) => void;
     remember: () => void;
     place: (refs: string[]) => void;
-    dollars: (edit: typeof typeDollar) => boolean;
+    type: (edit: typeof typeDollar) => boolean;
   }>({
     blocks, active, pair, commit, undo, redo,
-    enter: () => {}, remember: () => {}, place: () => {}, dollars: () => false,
+    enter: () => {}, remember: () => {}, place: () => {}, type: () => false,
   });
 
   useLayoutEffect(() => {
-    latest.current = { blocks, active, pair, commit, undo, redo, enter, remember, place, dollars };
+    latest.current = { blocks, active, pair, commit, undo, redo, enter, remember, place, type };
   });
 
   // A block just opened, or brought back by undo, is drawn from its source and
@@ -450,7 +453,7 @@ export function MarkdownEditor({
     live.current = el;
     if (!el) return;
     const onBefore = (e: InputEvent) => {
-      const { undo: back, redo: again, enter: newline, remember: keep, dollars: pairs } = latest.current;
+      const { undo: back, redo: again, enter: newline, remember: keep, type: edited } = latest.current;
       // what is about to go is kept first: a selection typed over or deleted
       // (all of it, after select all), or a word or a line taken at once
       const sel = window.getSelection();
@@ -463,9 +466,9 @@ export function MarkdownEditor({
       else if (e.inputType.startsWith("format")) {
         // nothing is done
       } else {
-        const edit = e.inputType === "deleteContentBackward" ? untypeDollar
+        const edit = e.inputType === "deleteContentBackward" ? backspace
           : e.inputType === "insertText" && e.data === "$" ? typeDollar : null;
-        if (!edit || ranged || !pairs(edit)) return;
+        if (!edit || ranged || !edited(edit)) return;
       }
       e.preventDefault();
     };
@@ -490,6 +493,18 @@ export function MarkdownEditor({
     if (word || now !== doing.current) remember(sel.start - (src.length - blocks[active].length));
     doing.current = now;
     if (put(src, sel.start, sel.end)) mentions.look(src, sel.start);
+  };
+
+  /** A copy is the Markdown itself: what the browser would take leaves out what is hidden. */
+  const copy = (e: ClipboardEvent<HTMLDivElement>) => {
+    const sel = selectionOf(e.currentTarget);
+    if (active === null || !sel || sel.start === sel.end) return;
+    e.preventDefault();
+    const src = blocks[active];
+    const text = copied(src, sel.start, sel.end);
+    e.clipboardData.setData("text/plain", text);
+    const from = sel.end - text.length;
+    if (e.type === "cut") redraw(src.slice(0, from) + src.slice(sel.end), from);
   };
 
   const pasted = (e: ClipboardEvent<HTMLDivElement>) => {
@@ -730,6 +745,8 @@ export function MarkdownEditor({
                 // a composed word (an accent, a kana run) is drawn once it is finished
                 onCompositionEnd={(e) => typed(e.currentTarget, "typing")}
                 onKeyDown={keys}
+                onCopy={copy}
+                onCut={copy}
                 onPaste={pasted}
                 onDrop={(e) => e.preventDefault()}
               />

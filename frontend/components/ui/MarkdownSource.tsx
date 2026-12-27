@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { paintLive, placeLive, readLive, selectionOf, showMarks } from "@/lib/livemd";
-import { tabAt } from "@/lib/mdlist";
+import { copied, tabAt, untypeIndent } from "@/lib/mdlist";
 import { inEmptyPair, typeDollar, untypeDollar, withoutPartner } from "@/lib/mdpairs";
 import { useHistory } from "@/lib/history";
 import { useMentions } from "./MentionMenu";
@@ -106,13 +106,13 @@ export function MarkdownSource({
     redraw(node, src.slice(0, a) + text + src.slice(b), at ?? a + text.length);
   };
 
-  /** The dollars of a formula, in pairs, as in the editor. False when the browser is to do what was typed. */
-  const dollars = (node: HTMLDivElement, e: InputEvent) => {
-    const edit = e.inputType === "deleteContentBackward" ? untypeDollar
-      : e.inputType === "insertText" && e.data === "$" ? typeDollar : null;
+  /** What `$` and Backspace do in the editor, they do here. False when it is the browser's to do. */
+  const edited = (node: HTMLDivElement, e: InputEvent) => {
     const src = drawn.current ?? "";
     const { start, end } = caretIn(node, src);
-    const act = start === end ? edit?.(src, start) : null;
+    if (start !== end) return false;
+    const act = e.inputType === "deleteContentBackward" ? untypeDollar(src, start) ?? untypeIndent(src, start)
+      : e.inputType === "insertText" && e.data === "$" ? typeDollar(src, start) : null;
     if (act) insert(node, act.text, act.from, act.to, act.select[0]);
     return !!act;
   };
@@ -135,7 +135,7 @@ export function MarkdownSource({
       const t = e.inputType;
       if (t === "historyUndo" || t === "historyRedo") step(node, t === "historyUndo");
       else if (t === "insertParagraph" || t === "insertLineBreak") insert(node, "\n");
-      else if (dollars(node, e)) {
+      else if (edited(node, e)) {
         // done
       } else if (t.startsWith("delete")) {
         const sel = selectionOf(node);
@@ -176,6 +176,17 @@ export function MarkdownSource({
     }
   };
 
+  /** A copy is the Markdown itself, hidden indents and all. */
+  const copy = (e: ClipboardEvent<HTMLDivElement>) => {
+    const node = e.currentTarget;
+    const { start, end } = caretIn(node, drawn.current ?? "");
+    if (start === end) return;
+    e.preventDefault();
+    const text = copied(drawn.current ?? "", start, end);
+    e.clipboardData.setData("text/plain", text);
+    if (e.type === "cut") insert(node, "", end - text.length, end);
+  };
+
   const pasted = (e: ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault();
     insert(e.currentTarget, e.clipboardData.getData("text/plain").replace(/\r\n/g, "\n"));
@@ -206,6 +217,8 @@ export function MarkdownSource({
         onFocus={() => (fresh.current = true)}
         onBlur={mentions.close}
         onKeyDown={keys}
+        onCopy={copy}
+        onCut={copy}
         onPaste={pasted}
         onDrop={(e) => e.preventDefault()}
       >

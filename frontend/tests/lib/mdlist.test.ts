@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tabAt } from "@/lib/mdlist";
+import { copied, tabAt, untypeIndent } from "@/lib/mdlist";
 import { enterAt } from "@/lib/mdblocks";
 import type { Edit } from "@/lib/mdedit";
 
@@ -51,4 +51,18 @@ it("brings an empty nested item out a level on Enter", () => {
   const src = "- a\n  - b\n  - ";
   const act = enterAt(src, src.length);
   expect(act.k === "edit" && made(src, act.edit)).toBe("- a\n  - b\n- |");
+});
+
+it("comes out a level on Backspace right before a nested marker, and only there", () => {
+  const src = "- a\n  - b";
+  expect(made(src, untypeIndent(src, 6)!)).toBe("- a\n|- b");
+  expect(untypeIndent(src, 4)).toBeNull();
+  expect(untypeIndent(src, 8)).toBeNull();
+});
+
+it("copies the hidden indent with items, not with words inside one", () => {
+  const src = "- a\n  - b\n  - c";
+  expect(copied(src, 6, src.length)).toBe("  - b\n  - c");
+  expect(copied(src, 6, 9)).toBe("- b");
+  expect(copied(src, 2, 9)).toBe("a\n  - b");
 });

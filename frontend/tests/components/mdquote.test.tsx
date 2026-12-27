@@ -143,6 +143,16 @@ describe("Tab in the editor", () => {
   });
 });
 
+it("cuts the Markdown itself, hidden indents and all", () => {
+  const ed = open("- a\n  - b\n  - c");
+  const [, b, c] = ed.live().querySelectorAll(".lv");
+  getSelection()!.setBaseAndExtent(b.querySelector(".lv-n")!.firstChild!, 0, c.lastChild!, 1);
+  let taken = "";
+  fireEvent(ed.live(), createEvent.cut(ed.live(), { clipboardData: { setData: (_: string, t: string) => void (taken = t) } }));
+  expect(taken).toBe("  - b\n  - c");
+  expect(ed.source()).toBe("- a\n");
+});
+
 describe("select all", () => {
   it("takes the whole text, not the block the caret is in, and settles back into blocks when left", async () => {
     const text = "# One\n\ntwo\n\nthree";
