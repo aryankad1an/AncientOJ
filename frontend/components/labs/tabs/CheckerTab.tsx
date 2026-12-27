@@ -136,6 +136,8 @@ export function CheckerTab({ project }: { project: Project }) {
             <CodeField
               label="Checker"
               kind="checker"
+              // they read streams, which a checker of the older form does not
+              ready={c.reads ? "checker" : undefined}
               // drafts of the one form are no use to the other
               slot={`${project.id}:checker${c.reads && ":streams"}`}
               lang={c.lang}

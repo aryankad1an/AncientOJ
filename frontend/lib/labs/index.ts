@@ -29,5 +29,6 @@ export * from "./model";
 export * from "./notation";
 export * from "./verify";
 export * from "./programs";
+export * from "./library";
 export * from "./validate";
 export * from "./preview";

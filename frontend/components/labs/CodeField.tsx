@@ -3,7 +3,8 @@
 import { useEffect, type ReactNode } from "react";
 import { CodeEditor, ConfirmButton, SelectField, Spot, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
-import { isStarter, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
+import { isStarter, isWritten, readyCode, readyOf, starterOf, type Frame, type ProgramKind, type ReadyKind } from "@/lib/labs";
+import { ReadyMade } from "./ReadyMade";
 import { readStored, writeStored } from "@/lib/drafts";
 
 const LANG_IDS = LANGUAGES.map((l) => l.id);
@@ -27,6 +28,7 @@ export function CodeField({
   lang,
   code,
   frame,
+  ready,
   onRun,
   actions,
   autoFocus = false,
@@ -43,6 +45,8 @@ export function CodeField({
   code: string;
   /** the signature the declared format asks for, when there is one */
   frame?: Frame;
+  /** offers the ready-made programs of this kind */
+  ready?: ReadyKind;
   /** Cmd/Ctrl+Enter, where running it means something */
   onRun?: () => void;
   /** what is done with the program, at the end of the row */
@@ -69,10 +73,16 @@ export function CodeField({
   }, [locked, frame, untouched, code, starter, onChange]);
 
   /* each language keeps its own draft, so switching is not a decision about
-     what to keep — what was written in C++ is still there on the way back */
+     what to keep — what was written in C++ is still there on the way back.
+     A ready-made program nobody has touched is the same one in the next */
   const switchTo = (next: string) => {
     writeStored(cacheKey(slot, lang), code);
-    write({ lang: next, code: readStored(cacheKey(slot, next)) ?? starterOf(kind, next) });
+    const kept = readStored(cacheKey(slot, next));
+    const same = ready && readyOf(ready, lang, code);
+    write({
+      lang: next,
+      code: same && !isWritten(ready, next, kept ?? "") ? readyCode(ready, same, next) : (kept ?? starterOf(kind, next)),
+    });
   };
 
   const file = useFileSource({
@@ -87,6 +97,11 @@ export function CodeField({
         {lead}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
         <span className="fnc__acts">
+          {ready && (
+            <Spot name="ready-made">
+              <ReadyMade kind={ready} lang={lang} code={code} onPick={(next) => write({ code: next })} />
+            </Spot>
+          )}
           <TextButton disabled={locked} onClick={() => file.pick()}>upload file</TextButton>
           <ConfirmButton
             quiet

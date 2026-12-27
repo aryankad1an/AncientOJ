@@ -212,6 +212,10 @@ and offers **retry save** if a request fails.
 | Checker | tokens, or reals within a tolerance; or a custom one in any of the four languages, reading the output and the input, or the answer too |
 | Files | the pictures the statement places, named by the reference that places them |
 
+Test scripts and checkers can start from a ready-made one, in any of the four
+languages. They are all in `frontend/data/library.json`, which the editors'
+"ready-made" menu and the help pages both read.
+
 The labs service checks the project each time it is saved. It looks for missing
 text, a missing sample, empty tests, and pictures the statement places but
 doesn't have. Everything else runs where the problem will be judged.

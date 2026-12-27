@@ -28,6 +28,7 @@ const profile = seed("profile");
 const site = read("site");
 const judge = read("judge");
 const labs = read("labs");
+const library = read("library");
 
 const handles = new Set(people.map((p) => p.handle));
 const slugs = new Set(orgs.items.map((o) => o.slug));
@@ -73,6 +74,16 @@ if (!labs.files?.types?.length || !labs.files?.accept?.length)
     const frame = labs.frames?.[kind]?.[l.id];
     if (!frame) fail("labs", `no ${kind} frame for ${l.id}`);
     else if (!frame.head?.trim()) fail("labs", `the ${kind} frame for ${l.id} opens nothing`);
+  });
+});
+
+/** A ready-made program is offered whatever language the editor is in; the starter's code is the frame's. */
+["generator", "checker"].forEach((kind) => {
+  unique(`library/${kind}`, library[kind].map((r) => r.id));
+  library[kind].forEach((r) => {
+    judge.languages.forEach((l) => {
+      if (!r.starter && !r.code?.[l.id]?.trim()) fail(`library/${kind}`, `${r.id} is missing in ${l.id}`);
+    });
   });
 });
 

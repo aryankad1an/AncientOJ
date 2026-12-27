@@ -237,6 +237,7 @@ export function TestRow({
                     label="Test script"
                     lead={seed}
                     kind="generator"
+                    ready="generator"
                     slot={`${slot}:${test.id}`}
                     lang={test.lang}
                     code={test.code}

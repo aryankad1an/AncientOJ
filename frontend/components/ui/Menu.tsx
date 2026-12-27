@@ -12,6 +12,8 @@ export type MenuOption = {
   meta?: string;
   /** a second line, for a choice whose name does not explain it */
   desc?: string;
+  /** other words the filter finds it by */
+  also?: string;
 };
 
 /** Options given as bare strings are their own label. */
@@ -45,13 +47,68 @@ export function Menu({
   noneLabel = "any",
   allowNone = true,
   searchable,
-  searchLabel = "search",
+  searchLabel,
   width = 240,
   verbatim = false,
   disabled,
 }: MenuProps) {
+  const all: MenuOption[] = useMemo(
+    () => (allowNone ? [{ value: "", label: noneLabel }, ...options] : [...options]),
+    [allowNone, noneLabel, options],
+  );
+  const current = all.find((o) => o.value === value);
+
+  return (
+    <Popover
+      width={width}
+      trigger={({ open, toggle }) => (
+        <BarButton on={value !== ""} expanded={open} disabled={disabled} onClick={toggle}>
+          {/* the mark is its own element so a menu used as a form field can
+              hold it at the right edge rather than trailing the label */}
+          <span className="menu__now" data-verbatim={verbatim || undefined}>
+            {current?.label ?? noneLabel}
+          </span>
+          <span className="menu__caret" data-open={open || undefined} aria-hidden>
+            ▾
+          </span>
+        </BarButton>
+      )}
+    >
+      {(close) => (
+        <MenuPanel
+          value={value}
+          options={all}
+          searchable={searchable ?? options.length > 7}
+          searchLabel={searchLabel}
+          verbatim={verbatim}
+          onChoose={(v) => {
+            onChange(v);
+            close();
+          }}
+        />
+      )}
+    </Popover>
+  );
+}
+
+/** The list a menu opens, for a `Popover` whose button is not the menu's own. It is there only while open. */
+export function MenuPanel({
+  value,
+  options: all,
+  onChoose,
+  searchable: withSearch = false,
+  searchLabel = "search",
+  verbatim = false,
+}: {
+  value: string;
+  options: readonly MenuOption[];
+  onChoose: (v: string) => void;
+  searchable?: boolean;
+  searchLabel?: string;
+  verbatim?: boolean;
+}) {
   const [q, setQ] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => Math.max(all.findIndex((o) => o.value === value), 0));
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
@@ -64,26 +121,14 @@ export function Menu({
     [],
   );
 
-  const all: MenuOption[] = useMemo(
-    () => (allowNone ? [{ value: "", label: noneLabel }, ...options] : [...options]),
-    [allowNone, noneLabel, options],
-  );
-
-  const withSearch = searchable ?? options.length > 7;
-
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return all;
-    return all.filter((o) => o.label.toLowerCase().includes(needle));
+    // each word on its own, in whatever order they come to mind
+    const words = q.toLowerCase().split(/\s+/);
+    return all.filter((o) => {
+      const said = `${o.label} ${o.also ?? ""}`.toLowerCase();
+      return words.every((w) => said.includes(w));
+    });
   }, [all, q]);
-
-  const current = all.find((o) => o.value === value);
-
-  const choose = (v: string, close: () => void) => {
-    onChange(v);
-    setQ("");
-    close();
-  };
 
   const reveal = (i: number) => {
     listRef.current?.querySelectorAll<HTMLElement>(".menu__opt")[i]?.scrollIntoView({
@@ -93,7 +138,7 @@ export function Menu({
   };
 
   /** Arrows move the highlight, enter takes it — no option ever holds focus. */
-  const onKeyDown = (e: KeyboardEvent, close: () => void) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     const last = shown.length - 1;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -111,96 +156,67 @@ export function Menu({
       // space only picks where it is not being typed into the filter
       if (e.key === " " && withSearch) return;
       e.preventDefault();
-      choose(shown[active].value, close);
+      onChoose(shown[active].value);
     }
   };
 
   return (
-    <Popover
-      width={width}
-      trigger={({ open, toggle }) => (
-        <BarButton
-          on={value !== ""}
-          expanded={open}
-          disabled={disabled}
-          onClick={() => {
-            // opening clears the filter, so the highlight is found in the full
-            // list — `shown` still reflects the previous query at this point
-            setQ("");
-            setActive(Math.max(all.findIndex((o) => o.value === value), 0));
-            toggle();
-          }}
-        >
-          {/* the mark is its own element so a menu used as a form field can
-              hold it at the right edge rather than trailing the label */}
-          <span className="menu__now" data-verbatim={verbatim || undefined}>
-            {current?.label ?? noneLabel}
-          </span>
-          <span className="menu__caret" data-open={open || undefined} aria-hidden>
-            ▾
-          </span>
-        </BarButton>
-      )}
+    <div
+      className="menu"
+      /* the panel is the keyboard's home while it is open, whether or not
+         it holds a field — the handler is here so both paths share it */
+      tabIndex={-1}
+      ref={withSearch ? undefined : grabFocus}
+      /* whichever of the two holds focus owns the pointer into the list,
+         so the highlighted option is announced and not merely painted */
+      aria-controls={withSearch ? undefined : listId}
+      aria-activedescendant={
+        withSearch || !shown[active] ? undefined : `${listId}-${active}`
+      }
+      onKeyDown={(e) => onKeyDown(e)}
     >
-      {(close) => (
-        <div
-          className="menu"
-          /* the panel is the keyboard's home while it is open, whether or not
-             it holds a field — the handler is here so both paths share it */
-          tabIndex={-1}
-          ref={withSearch ? undefined : grabFocus}
-          /* whichever of the two holds focus owns the pointer into the list,
-             so the highlighted option is announced and not merely painted */
-          aria-controls={withSearch ? undefined : listId}
-          aria-activedescendant={
-            withSearch || !shown[active] ? undefined : `${listId}-${active}`
-          }
-          onKeyDown={(e) => onKeyDown(e, close)}
-        >
-          {withSearch && (
-            <input
-              className="menu__search mono"
-              // the panel only exists while open, so this focuses on every open
-              autoFocus
-              value={q}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-              aria-controls={listId}
-              aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setActive(0);
-              }}
-            />
-          )}
-
-          <div className="menu__list" id={listId} ref={listRef} role="listbox">
-            {shown.map((o, i) => (
-              <button
-                key={o.value}
-                id={`${listId}-${i}`}
-                type="button"
-                role="option"
-                tabIndex={-1}
-                aria-selected={o.value === value}
-                className="menu__opt mono"
-                data-on={o.value === value}
-                data-active={i === active}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => choose(o.value, close)}
-              >
-                <span className="menu__label" data-verbatim={verbatim || undefined}>
-                  {o.label}
-                  {o.desc && <span className="menu__desc plain">{o.desc}</span>}
-                </span>
-                {o.meta && <span className="menu__meta dim">{o.meta}</span>}
-              </button>
-            ))}
-
-            {shown.length === 0 && <p className="menu__empty mono dim">no match</p>}
-          </div>
-        </div>
+      {withSearch && (
+        <input
+          className="menu__search mono"
+          // the panel only exists while open, so this focuses on every open
+          autoFocus
+          value={q}
+          placeholder={searchLabel}
+          aria-label={searchLabel}
+          aria-controls={listId}
+          aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setActive(0);
+          }}
+        />
       )}
-    </Popover>
+
+      <div className="menu__list" id={listId} ref={listRef} role="listbox">
+        {shown.map((o, i) => (
+          <button
+            key={o.value}
+            id={`${listId}-${i}`}
+            type="button"
+            role="option"
+            tabIndex={-1}
+            aria-selected={o.value === value}
+            className="menu__opt mono"
+            data-on={o.value === value}
+            data-active={i === active}
+            onMouseEnter={() => setActive(i)}
+            onClick={() => onChoose(o.value)}
+          >
+            <span className="menu__label" data-verbatim={verbatim || undefined}>
+              {o.label}
+              {o.desc && <span className="menu__desc plain">{o.desc}</span>}
+            </span>
+            {o.meta && <span className="menu__meta dim">{o.meta}</span>}
+          </button>
+        ))}
+
+        {shown.length === 0 && <p className="menu__empty mono dim">no match</p>}
+      </div>
+    </div>
   );
 }

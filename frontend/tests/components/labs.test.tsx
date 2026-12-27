@@ -1,14 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { expect, it, vi } from "vitest";
+import { CodeField } from "@/components/labs/CodeField";
 import { ProjectRow } from "@/components/labs/ProjectList";
 import { TestRow } from "@/components/labs/TestRow";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { MemberPicker } from "@/components/ui";
 import { api } from "@/lib/api";
 import { FRAMES } from "@/lib/labs/vocab";
-import { test as newTest } from "@/lib/labs";
+import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import { labs, type Summary } from "@/lib/projects/api";
 import { resetBuilds } from "@/lib/projects/build";
@@ -118,4 +119,50 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   expect(screen.getByRole("button", { name: "script" })).toBe(script);
   expect(script).toHaveAttribute("data-on", "true");
   expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);
+});
+
+it("puts a ready-made script in at once, keeps it across languages, and asks before it replaces written code", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  localStorage.clear();
+  const start = { lang: "cpp20", code: starterOf("generator", "cpp20") };
+  const changed = vi.fn<(at: typeof start) => void>();
+  const now = () => changed.mock.lastCall![0];
+  function Field() {
+    const [at, setAt] = useState(start);
+    useEffect(() => changed(at), [at]);
+    return (
+      <CodeField label="Test script" kind="generator" ready="generator" slot="p1:ready" lang={at.lang} code={at.code}
+        onChange={(patch) => setAt((was) => ({ ...was, ...patch }))} />
+    );
+  }
+  render(<Field />);
+  const user = userEvent.setup();
+  const code = (id: string, lang = "cpp20") => LIBRARY.generator.find((r) => r.id === id)!.code![lang];
+  const pick = async (word: string) => {
+    await user.click(screen.getByRole("button", { name: "ready-made" }));
+    // found by what it is for, not only by its name
+    await user.type(screen.getByRole("textbox", { name: "find a script" }), `${word}{Enter}`);
+  };
+
+  await pick("maze");
+  expect(now().code).toBe(code("grid"));
+  // nothing written is lost by going from one ready-made script to another
+  await pick("tree random");
+  expect(now().code).toBe(code("tree"));
+
+  await user.click(screen.getByRole("button", { name: /C\+\+20/ }));
+  await user.click(screen.getByRole("option", { name: "Python 3" }));
+  expect(now()).toEqual({ lang: "python3", code: code("tree", "python3") });
+
+  const mine = "def generate(rnd):\n    print(7)";
+  const file = new File([mine], "mine.py");
+  await user.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, file);
+  await waitFor(() => expect(now().code).toBe(mine));
+  await pick("maze");
+  expect(now().code).toBe(mine);
+  await user.click(screen.getByRole("button", { name: "keep it" }));
+  expect(now().code).toBe(mine);
+  await pick("maze");
+  await user.click(screen.getByRole("button", { name: "replace" }));
+  expect(now().code).toBe(code("grid", "python3"));
 });

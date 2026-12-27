@@ -1,0 +1,582 @@
+{
+  "generator": [
+    {
+      "id": "cases",
+      "group": "Numbers",
+      "title": "Many cases, with a limit on the sum of n",
+      "also": "multiple test cases t sum total limit default array",
+      "line": "`t`, then `t` cases, each `n` and `n` random numbers. The sum of `n` over all cases is at most 100000, every `n` is at least 1, and the cases come in all sizes.",
+      "starter": true,
+      "prints": {
+        "with": "t = 3 and a sum of n up to 12",
+        "text": "3\n3\n5 4 10\n6\n17 10 16 1 16 12\n2\n4 18"
+      }
+    },
+    {
+      "id": "array",
+      "group": "Numbers",
+      "title": "One random array",
+      "also": "numbers list sequence integers negative",
+      "line": "`n`, then `n` random numbers between `low` and `high`.",
+      "prints": {
+        "with": "n = 8, from 1 to 20",
+        "text": "8\n19 5 4 10 2 17 10 16"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (i) cout << ' ';\n        cout << rnd.next(low, high);\n    }\n    cout << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n, low, high = 100000, 1, 1000000000\n    print(n)\n    print(*[rnd.randint(low, high) for _ in range(n)])",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(low, high));\n    System.out.println(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, low, high) = (100000, 1, 1000000000);\n    println!(\"{}\", n);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(low, high).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));\n}"
+      }
+    },
+    {
+      "id": "distinct",
+      "group": "Numbers",
+      "title": "Numbers that are all different",
+      "also": "distinct unique no repeats set",
+      "line": "`n`, then `n` random numbers with no value twice. There must be at least `n` values from `low` to `high`.",
+      "prints": {
+        "with": "n = 8, from 1 to 20",
+        "text": "8\n19 5 4 10 2 17 16 1"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    cout << n << \"\\n\";\n    unordered_set<int> used;\n    while ((int)used.size() < n) {\n        int x = rnd.next(low, high);\n        if (!used.insert(x).second) continue; // it was there already\n        if (used.size() > 1) cout << ' ';\n        cout << x;\n    }\n    cout << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n, low, high = 100000, 1, 1000000000\n    print(n)\n    print(*rnd.sample(range(low, high + 1), n))",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    Set<Integer> used = new HashSet<>();\n    while (used.size() < n) {\n        int x = rnd.next(low, high);\n        if (!used.add(x)) continue; // it was there already\n        sb.append(used.size() > 1 ? \" \" : \"\").append(x);\n    }\n    System.out.println(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, low, high) = (100000, 1, 1000000000);\n    println!(\"{}\", n);\n    let mut used = HashSet::new();\n    let mut a = Vec::new();\n    while a.len() < n {\n        let x = rnd.next(low, high);\n        // false if it was there already\n        if used.insert(x) {\n            a.push(x.to_string());\n        }\n    }\n    println!(\"{}\", a.join(\" \"));\n}"
+      }
+    },
+    {
+      "id": "permutation",
+      "group": "Numbers",
+      "title": "A permutation",
+      "also": "shuffle order 1 to n each once",
+      "line": "`n`, then the numbers from 1 to `n`, each once, in a random order.",
+      "prints": {
+        "with": "n = 8",
+        "text": "8\n1 8 4 2 5 7 6 3"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000;\n    vector<int> p = rnd.perm(n);\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (i) cout << ' ';\n        cout << p[i];\n    }\n    cout << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n = 100000\n    print(n)\n    print(*rnd.perm(n))",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000;\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    int[] p = rnd.perm(n);\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(p[i]);\n    System.out.println(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let n = 100000;\n    println!(\"{}\", n);\n    let p: Vec<String> = rnd.perm(n).iter().map(|x| x.to_string()).collect();\n    println!(\"{}\", p.join(\" \"));\n}"
+      }
+    },
+    {
+      "id": "sorted",
+      "group": "Numbers",
+      "title": "A sorted array, rising or falling",
+      "also": "increasing decreasing ascending descending reverse order worst case",
+      "line": "`n`, then `n` random numbers in order. Set `falling` to false for a rising one. Sorted input finds slow sorts and unbalanced trees.",
+      "prints": {
+        "with": "n = 8, from 1 to 20",
+        "text": "8\n19 17 16 10 10 5 4 2"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    bool falling = true;\n    vector<int> a(n);\n    for (int& x : a) x = rnd.next(low, high);\n    sort(a.begin(), a.end());\n    if (falling) reverse(a.begin(), a.end());\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (i) cout << ' ';\n        cout << a[i];\n    }\n    cout << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n, low, high = 100000, 1, 1000000000\n    falling = True\n    print(n)\n    print(*sorted((rnd.randint(low, high) for _ in range(n)), reverse=falling))",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, low = 1, high = 1000000000;\n    boolean falling = true;\n    int[] a = new int[n];\n    for (int i = 0; i < n; i++) a[i] = rnd.next(low, high);\n    Arrays.sort(a);\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(falling ? a[n - 1 - i] : a[i]);\n    System.out.println(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, low, high) = (100000, 1, 1000000000);\n    let falling = true;\n    let mut a: Vec<i64> = (0..n).map(|_| rnd.next(low, high)).collect();\n    a.sort();\n    if falling {\n        a.reverse();\n    }\n    println!(\"{}\", n);\n    let a: Vec<String> = a.iter().map(|x| x.to_string()).collect();\n    println!(\"{}\", a.join(\" \"));\n}"
+      }
+    },
+    {
+      "id": "largest",
+      "group": "Numbers",
+      "title": "The largest input, every value the same",
+      "also": "equal maximum max overflow long long limit big ties",
+      "line": "`n`, then the largest value `n` times. It finds sums that overflow, and code that is slow when values tie.",
+      "prints": {
+        "with": "n = 5",
+        "text": "5\n1000000000 1000000000 1000000000 1000000000 1000000000"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 200000, value = 1000000000;\n    cout << n << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (i) cout << ' ';\n        cout << value;\n    }\n    cout << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n, value = 200000, 1000000000\n    print(n)\n    print(*[value] * n)",
+        "java17": "void generate(Rng rnd) {\n    int n = 200000, value = 1000000000;\n    StringBuilder sb = new StringBuilder().append(n).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(value);\n    System.out.println(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, value) = (200000, 1000000000);\n    println!(\"{}\", n);\n    println!(\"{}\", vec![value.to_string(); n].join(\" \"));\n}"
+      }
+    },
+    {
+      "id": "queries",
+      "group": "Numbers",
+      "title": "An array and range queries",
+      "also": "l r segment interval subarray sum minimum q",
+      "line": "`n` and `q`, then `n` numbers, then `q` lines with `l` and `r`, where `1 ≤ l ≤ r ≤ n`.",
+      "prints": {
+        "with": "n = 6, q = 3, from 1 to 20",
+        "text": "6 3\n19 5 4 10 2 17\n4 4\n5 6\n4 5"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, q = 100000, low = 1, high = 1000000000;\n    cout << n << ' ' << q << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (i) cout << ' ';\n        cout << rnd.next(low, high);\n    }\n    cout << \"\\n\";\n    while (q--) {\n        int l = rnd.next(1, n), r = rnd.next(1, n);\n        if (l > r) swap(l, r);\n        cout << l << ' ' << r << \"\\n\";\n    }\n}",
+        "python3": "def generate(rnd):\n    n, q, low, high = 100000, 100000, 1, 1000000000\n    print(n, q)\n    print(*[rnd.randint(low, high) for _ in range(n)])\n    for _ in range(q):\n        l, r = sorted((rnd.randint(1, n), rnd.randint(1, n)))\n        print(l, r)",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, q = 100000, low = 1, high = 1000000000;\n    StringBuilder sb = new StringBuilder().append(n).append(' ').append(q).append('\\n');\n    for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(low, high));\n    sb.append('\\n');\n    while (q-- > 0) {\n        int l = rnd.next(1, n), r = rnd.next(1, n);\n        sb.append(Math.min(l, r)).append(' ').append(Math.max(l, r)).append('\\n');\n    }\n    System.out.print(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, q, low, high) = (100000, 100000, 1, 1000000000);\n    println!(\"{} {}\", n, q);\n    let a: Vec<String> = (0..n).map(|_| rnd.next(low, high).to_string()).collect();\n    println!(\"{}\", a.join(\" \"));\n    for _ in 0..q {\n        let (l, r) = (rnd.next(1, n), rnd.next(1, n));\n        println!(\"{} {}\", l.min(r), l.max(r));\n    }\n}"
+      }
+    },
+    {
+      "id": "string",
+      "group": "Text and grids",
+      "title": "A random string",
+      "also": "word letters text characters binary brackets",
+      "line": "`n`, then a word of `n` letters taken from `letters`. A short alphabet, such as `ab`, repeats itself more.",
+      "prints": {
+        "with": "n = 12",
+        "text": "12\nkkzffqlharda"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000;\n    string letters = \"abcdefghijklmnopqrstuvwxyz\";\n    cout << n << \"\\n\" << rnd.word(n, letters) << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n = 100000\n    letters = \"abcdefghijklmnopqrstuvwxyz\"\n    print(n)\n    print(rnd.word(n, letters))",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000;\n    String letters = \"abcdefghijklmnopqrstuvwxyz\";\n    System.out.println(n + \"\\n\" + rnd.word(n, letters));\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let n = 100000;\n    let letters = \"abcdefghijklmnopqrstuvwxyz\";\n    println!(\"{}\\n{}\", n, rnd.word(n, letters));\n}"
+      }
+    },
+    {
+      "id": "grid",
+      "group": "Text and grids",
+      "title": "A grid with walls",
+      "also": "maze matrix map board cells table",
+      "line": "`rows` and `cols`, then the grid. About `walls` cells in a hundred are `#`, and the rest are `.`",
+      "prints": {
+        "with": "5 rows and 9 columns",
+        "text": "5 9\n#..#..##.\n...##.#..\n..#.....#\n....##.#.\n....#...."
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int rows = 1000, cols = 1000, walls = 30;\n    cout << rows << ' ' << cols << \"\\n\";\n    for (int i = 0; i < rows; i++) {\n        string line(cols, '.');\n        for (char& c : line) if (rnd.next(100) < walls) c = '#';\n        cout << line << \"\\n\";\n    }\n}",
+        "python3": "def generate(rnd):\n    rows, cols, walls = 1000, 1000, 30\n    print(rows, cols)\n    for _ in range(rows):\n        print(\"\".join(\"#\" if rnd.randint(0, 99) < walls else \".\" for _ in range(cols)))",
+        "java17": "void generate(Rng rnd) {\n    int rows = 1000, cols = 1000, walls = 30;\n    StringBuilder sb = new StringBuilder().append(rows).append(' ').append(cols).append('\\n');\n    for (int i = 0; i < rows; i++) {\n        for (int j = 0; j < cols; j++) sb.append(rnd.next(100) < walls ? '#' : '.');\n        sb.append('\\n');\n    }\n    System.out.print(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (rows, cols, walls) = (1000, 1000, 30);\n    println!(\"{} {}\", rows, cols);\n    for _ in 0..rows {\n        let line: String = (0..cols).map(|_| if rnd.next(0, 99) < walls { '#' } else { '.' }).collect();\n        println!(\"{}\", line);\n    }\n}"
+      }
+    },
+    {
+      "id": "tree",
+      "group": "Trees and graphs",
+      "title": "A random tree",
+      "also": "nodes edges parent root connected no cycle",
+      "line": "`n`, then the `n - 1` edges of a tree. Every node is joined to an earlier one, which can make no cycle. Then the names and the edges are shuffled.",
+      "prints": {
+        "with": "n = 6",
+        "text": "6\n1 4\n1 3\n1 5\n1 2\n2 6"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000;\n    vector<int> name = rnd.perm(n);\n    vector<pair<int, int>> edges;\n    for (int v = 1; v < n; v++) {\n        int u = rnd.next(v); // any node before v\n        edges.push_back({name[u], name[v]});\n    }\n    rnd.shuffle(edges);\n    cout << n << \"\\n\";\n    for (auto [u, v] : edges) cout << u << ' ' << v << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n = 100000\n    name = rnd.perm(n)\n    # each node is joined to any one before it\n    edges = [(name[rnd.randint(0, v - 1)], name[v]) for v in range(1, n)]\n    rnd.shuffle(edges)\n    print(n)\n    for u, v in edges:\n        print(u, v)",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000;\n    int[] name = rnd.perm(n);\n    List<String> edges = new ArrayList<>();\n    for (int v = 1; v < n; v++) {\n        int u = rnd.next(v); // any node before v\n        edges.add(name[u] + \" \" + name[v]);\n    }\n    rnd.shuffle(edges);\n    System.out.println(n);\n    if (n > 1) System.out.println(String.join(\"\\n\", edges));\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let n: usize = 100000;\n    let name = rnd.perm(n);\n    let mut edges = Vec::new();\n    for v in 1..n {\n        let u = rnd.next(0, v - 1) as usize; // any node before v\n        edges.push((name[u], name[v]));\n    }\n    rnd.shuffle(&mut edges);\n    println!(\"{}\", n);\n    for (u, v) in edges {\n        println!(\"{} {}\", u, v);\n    }\n}"
+      }
+    },
+    {
+      "id": "path",
+      "group": "Trees and graphs",
+      "title": "A path or a star",
+      "also": "tree deep chain line depth recursion degree centre",
+      "line": "`n`, then the edges of the deepest tree there is, a path. Set `star` to true for the widest: one node joined to all the others. Paths find recursion that goes too deep.",
+      "prints": {
+        "with": "n = 5",
+        "text": "5\n5 2\n3 1\n1 4\n2 3"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000;\n    bool star = false;\n    vector<int> name = rnd.perm(n);\n    vector<pair<int, int>> edges;\n    for (int v = 1; v < n; v++) edges.push_back({name[star ? 0 : v - 1], name[v]});\n    rnd.shuffle(edges);\n    cout << n << \"\\n\";\n    for (auto [u, v] : edges) cout << u << ' ' << v << \"\\n\";\n}",
+        "python3": "def generate(rnd):\n    n = 100000\n    star = False\n    name = rnd.perm(n)\n    edges = [(name[0 if star else v - 1], name[v]) for v in range(1, n)]\n    rnd.shuffle(edges)\n    print(n)\n    for u, v in edges:\n        print(u, v)",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000;\n    boolean star = false;\n    int[] name = rnd.perm(n);\n    List<String> edges = new ArrayList<>();\n    for (int v = 1; v < n; v++) edges.add(name[star ? 0 : v - 1] + \" \" + name[v]);\n    rnd.shuffle(edges);\n    System.out.println(n);\n    if (n > 1) System.out.println(String.join(\"\\n\", edges));\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let n: usize = 100000;\n    let star = false;\n    let name = rnd.perm(n);\n    let mut edges: Vec<(i64, i64)> = (1..n).map(|v| (name[if star { 0 } else { v - 1 }], name[v])).collect();\n    rnd.shuffle(&mut edges);\n    println!(\"{}\", n);\n    for (u, v) in edges {\n        println!(\"{} {}\", u, v);\n    }\n}"
+      }
+    },
+    {
+      "id": "graph",
+      "group": "Trees and graphs",
+      "title": "A connected graph, with or without weights",
+      "also": "undirected weighted edges simple no loops no multiple edges shortest path",
+      "line": "`n` and `m`, then `m` edges. A tree comes first, so every node can be reached, then edges that are not there yet. No edge is repeated or joins a node to itself. Set `heaviest` to 0 to print no weights. `m` goes from `n - 1` to `n(n - 1) / 2`.",
+      "prints": {
+        "with": "n = 5, m = 6, weights up to 20",
+        "text": "5 6\n5 1 17\n2 4 10\n5 2 12\n1 4 5\n5 3 12\n1 3 8"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, m = 200000, heaviest = 1000000000;\n    vector<int> name = rnd.perm(n);\n    set<pair<int, int>> used;\n    vector<pair<int, int>> edges;\n    auto add = [&](int u, int v) {\n        if (u != v && used.insert({min(u, v), max(u, v)}).second) edges.push_back({name[u], name[v]});\n    };\n    for (int v = 1; v < n; v++) add(rnd.next(v), v);\n    while ((int)edges.size() < m) {\n        int u = rnd.next(n), v = rnd.next(n);\n        add(u, v);\n    }\n    rnd.shuffle(edges);\n    cout << n << ' ' << m << \"\\n\";\n    for (auto [u, v] : edges) {\n        cout << u << ' ' << v;\n        if (heaviest) cout << ' ' << rnd.next(1, heaviest);\n        cout << \"\\n\";\n    }\n}",
+        "python3": "def generate(rnd):\n    n, m, heaviest = 100000, 200000, 1000000000\n    name = rnd.perm(n)\n    edges = [(rnd.randint(0, v - 1), v) for v in range(1, n)]\n    used = set(edges)\n    while len(edges) < m:\n        u, v = sorted((rnd.randint(0, n - 1), rnd.randint(0, n - 1)))\n        if u != v and (u, v) not in used:\n            used.add((u, v))\n            edges.append((u, v))\n    rnd.shuffle(edges)\n    print(n, m)\n    for u, v in edges:\n        if heaviest:\n            print(name[u], name[v], rnd.randint(1, heaviest))\n        else:\n            print(name[u], name[v])",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, m = 200000, heaviest = 1000000000;\n    int[] name = rnd.perm(n);\n    Set<Long> used = new HashSet<>();\n    List<String> edges = new ArrayList<>();\n    for (int v = 1; edges.size() < m; v++) {\n        // the first n - 1 make a tree, and the rest go anywhere\n        int a = v < n ? rnd.next(v) : rnd.next(n), b = v < n ? v : rnd.next(n);\n        if (a == b || !used.add((long) Math.min(a, b) * n + Math.max(a, b))) continue;\n        edges.add(name[a] + \" \" + name[b] + (heaviest > 0 ? \" \" + rnd.next(1, heaviest) : \"\"));\n    }\n    rnd.shuffle(edges);\n    System.out.println(n + \" \" + m);\n    if (m > 0) System.out.println(String.join(\"\\n\", edges));\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, m, heaviest) = (100000, 200000, 1000000000);\n    let name = rnd.perm(n);\n    let mut used = HashSet::new();\n    let mut edges = Vec::new();\n    let mut v = 1;\n    while edges.len() < m {\n        // the first n - 1 make a tree, and the rest go anywhere\n        let (a, b) = if v < n { (rnd.next(0, v - 1), v) } else { (rnd.next(0, n - 1), rnd.next(0, n - 1)) };\n        v += 1;\n        if a != b && used.insert((a.min(b), a.max(b))) {\n            edges.push((name[a as usize], name[b as usize]));\n        }\n    }\n    rnd.shuffle(&mut edges);\n    println!(\"{} {}\", n, m);\n    for (a, b) in edges {\n        if heaviest > 0 {\n            println!(\"{} {} {}\", a, b, rnd.next(1, heaviest));\n        } else {\n            println!(\"{} {}\", a, b);\n        }\n    }\n}"
+      }
+    },
+    {
+      "id": "dag",
+      "group": "Trees and graphs",
+      "title": "A directed graph with no cycle",
+      "also": "dag acyclic topological order dependencies",
+      "line": "`n` and `m`, then `m` edges, each from the first node to the second. Every edge goes forward in a hidden order, so none can close a cycle. No edge is repeated. `m` is at most `n(n - 1) / 2`.",
+      "prints": {
+        "with": "n = 5, m = 6",
+        "text": "5 6\n5 4\n2 4\n3 1\n2 1\n3 4\n2 3"
+      },
+      "code": {
+        "cpp20": "void generate(Rng& rnd) {\n    int n = 100000, m = 200000;\n    vector<int> name = rnd.perm(n); // the hidden order\n    set<pair<int, int>> used;\n    cout << n << ' ' << m << \"\\n\";\n    while ((int)used.size() < m) {\n        int u = rnd.next(n), v = rnd.next(n);\n        if (u > v) swap(u, v);\n        if (u == v || !used.insert({u, v}).second) continue;\n        cout << name[u] << ' ' << name[v] << \"\\n\";\n    }\n}",
+        "python3": "def generate(rnd):\n    n, m = 100000, 200000\n    name = rnd.perm(n)  # the hidden order\n    used = set()\n    print(n, m)\n    while len(used) < m:\n        u, v = sorted((rnd.randint(0, n - 1), rnd.randint(0, n - 1)))\n        if u != v and (u, v) not in used:\n            used.add((u, v))\n            print(name[u], name[v])",
+        "java17": "void generate(Rng rnd) {\n    int n = 100000, m = 200000;\n    int[] name = rnd.perm(n); // the hidden order\n    Set<Long> used = new HashSet<>();\n    StringBuilder sb = new StringBuilder().append(n).append(' ').append(m).append('\\n');\n    while (used.size() < m) {\n        int a = rnd.next(n), b = rnd.next(n);\n        int u = Math.min(a, b), v = Math.max(a, b);\n        if (u == v || !used.add((long) u * n + v)) continue;\n        sb.append(name[u]).append(' ').append(name[v]).append('\\n');\n    }\n    System.out.print(sb);\n}",
+        "rust": "fn generate(rnd: &mut Rng) {\n    let (n, m) = (100000, 200000);\n    let name = rnd.perm(n); // the hidden order\n    let mut used = HashSet::new();\n    println!(\"{} {}\", n, m);\n    while used.len() < m {\n        let (a, b) = (rnd.next(0, n - 1), rnd.next(0, n - 1));\n        let (u, v) = (a.min(b), a.max(b));\n        if u != v && used.insert((u, v)) {\n            println!(\"{} {}\", name[u as usize], name[v as usize]);\n        }\n    }\n}"
+      }
+    }
+  ],
+  "checker": [
+    {
+      "id": "tokens",
+      "group": "Comparing with the expected output",
+      "title": "The same words, in the same order",
+      "also": "tokens exact equal default compare",
+      "line": "Print the numbers, smallest first. Spaces and line breaks do not matter.",
+      "starter": true,
+      "tries": {
+        "input": "3\n3 1 2",
+        "expected": "1 2 3",
+        "right": [
+          {
+            "text": "1\n2\n3",
+            "why": "line breaks do not matter"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "3 2 1",
+            "why": "another order"
+          },
+          {
+            "text": "1 2",
+            "why": "one missing"
+          },
+          {
+            "text": "1 2 3 4",
+            "why": "one too many"
+          }
+        ]
+      }
+    },
+    {
+      "id": "order",
+      "group": "Comparing with the expected output",
+      "title": "The same words, in any order",
+      "also": "sorted multiset set list unordered",
+      "line": "Print all the numbers, in any order.",
+      "tries": {
+        "input": "3\n3 1 2",
+        "expected": "1 2 3",
+        "right": [
+          {
+            "text": "3 1 2",
+            "why": "another order"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "1 2 2",
+            "why": "3 is missing"
+          },
+          {
+            "text": "1 2 3 3",
+            "why": "one too many"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    vector<string> want, out;\n    string word;\n    while (ans >> word) want.push_back(word);\n    while (cin >> word) out.push_back(word);\n    sort(want.begin(), want.end());\n    sort(out.begin(), out.end());\n    return out == want;\n}",
+        "python3": "def check(inp, ans):\n    return sorted(sys.stdin.read().split()) == sorted(ans.read().split())",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    return words(new Scanner(System.in)).equals(words(ans));\n}\n\nList<String> words(Scanner in) {\n    List<String> all = new ArrayList<>();\n    while (in.hasNext()) all.add(in.next());\n    Collections.sort(all);\n    return all;\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut out: Vec<&str> = out.split_whitespace().collect();\n    let mut want: Vec<&str> = ans.split_whitespace().collect();\n    out.sort();\n    want.sort();\n    out == want\n}"
+      }
+    },
+    {
+      "id": "decimals",
+      "group": "Comparing with the expected output",
+      "title": "Decimal numbers, nearly equal",
+      "also": "real float double tolerance epsilon precision error",
+      "line": "Print the numbers, each within 0.000001 of the expected one, or within a millionth of it when it is large.",
+      "tries": {
+        "input": "2\n1 3",
+        "expected": "0.333333333 2000000",
+        "right": [
+          {
+            "text": "0.3333333 2000001",
+            "why": "both near enough"
+          },
+          {
+            "text": "3.33333333e-1 2000000.0",
+            "why": "written another way"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "0.3334 2000000",
+            "why": "too far off"
+          },
+          {
+            "text": "0.333333333",
+            "why": "one missing"
+          },
+          {
+            "text": "0.333333333 2000000 1",
+            "why": "one too many"
+          },
+          {
+            "text": "nan nan",
+            "why": "not numbers"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    double eps = 1e-6, want, x;\n    while (ans >> want) {\n        if (!(cin >> x)) return false; // too few, or not a number\n        if (!(abs(x - want) <= eps * max(1.0, abs(want)))) return false;\n    }\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "def check(inp, ans):\n    eps = 1e-6\n    want = [float(w) for w in ans.read().split()]\n    try:\n        out = [float(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if len(out) != len(want):\n        return False\n    return all(abs(x - w) <= eps * max(1.0, abs(w)) for x, w in zip(out, want))",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    double eps = 1e-6;\n    Scanner out = new Scanner(System.in);\n    while (ans.hasNextDouble()) {\n        double want = ans.nextDouble();\n        if (!out.hasNextDouble()) return false; // too few, or not a number\n        if (!(Math.abs(out.nextDouble() - want) <= eps * Math.max(1.0, Math.abs(want)))) return false;\n    }\n    return !out.hasNext();\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let eps = 1e-6;\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let numbers = |text: &str| -> Option<Vec<f64>> { text.split_whitespace().map(|w| w.parse().ok()).collect() };\n    let (Some(out), Some(want)) = (numbers(&out), numbers(ans)) else { return false }; // not a number\n    out.len() == want.len() && out.iter().zip(&want).all(|(x, w)| (x - w).abs() <= eps * w.abs().max(1.0))\n}"
+      }
+    },
+    {
+      "id": "pair",
+      "group": "Any valid answer",
+      "title": "Any pair of positions",
+      "also": "two sum indices index i j",
+      "line": "Given `n` numbers and `x`, print the positions of any two that add up to `x`, or -1 if there are none.",
+      "tries": {
+        "input": "4 7\n3 4 5 2",
+        "expected": "1 2",
+        "right": [
+          {
+            "text": "3 4",
+            "why": "another pair"
+          },
+          {
+            "text": "2 1",
+            "why": "the same pair, turned round"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "1 3",
+            "why": "they add up to 8"
+          },
+          {
+            "text": "1 9",
+            "why": "there is no position 9"
+          },
+          {
+            "text": "1 1",
+            "why": "the same position twice"
+          },
+          {
+            "text": "-1",
+            "why": "there is a pair"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    int n;\n    long long x;\n    inp >> n >> x;\n    vector<long long> a(n + 1);\n    for (int i = 1; i <= n; i++) inp >> a[i];\n\n    int want, i, j;\n    string extra;\n    ans >> want;\n    if (!(cin >> i)) return false; // nothing, or not a number\n    if (want == -1) return i == -1 && !(cin >> extra);\n    if (!(cin >> j) || cin >> extra) return false;\n    if (i < 1 || i > n || j < 1 || j > n || i == j) return false;\n    return a[i] + a[j] == x;\n}",
+        "python3": "def check(inp, ans):\n    n, x, *a = map(int, inp.read().split())\n    try:\n        out = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if ans.read().split() == [\"-1\"]:\n        return out == [-1]\n    if len(out) != 2:\n        return False\n    i, j = out\n    if not (1 <= i <= n and 1 <= j <= n) or i == j:\n        return False\n    return a[i - 1] + a[j - 1] == x",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int n = inp.nextInt();\n    long x = inp.nextLong();\n    long[] a = new long[n + 1];\n    for (int i = 1; i <= n; i++) a[i] = inp.nextLong();\n\n    Scanner out = new Scanner(System.in);\n    if (!out.hasNextInt()) return false; // nothing, or not a number\n    int i = out.nextInt();\n    if (ans.nextInt() == -1) return i == -1 && !out.hasNext();\n    if (!out.hasNextInt()) return false;\n    int j = out.nextInt();\n    if (out.hasNext()) return false;\n    if (i < 1 || i > n || j < 1 || j > n || i == j) return false;\n    return a[i] + a[j] == x;\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let input: Vec<i64> = inp.split_whitespace().map(|w| w.parse().unwrap()).collect();\n    let (n, x, a) = (input[0], input[1], &input[2..]);\n\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let out: Option<Vec<i64>> = out.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(out) = out else { return false }; // not a number\n    if ans.trim() == \"-1\" {\n        return out == [-1];\n    }\n    let [i, j] = out[..] else { return false };\n    if i < 1 || i > n || j < 1 || j > n || i == j {\n        return false;\n    }\n    a[i as usize - 1] + a[j as usize - 1] == x\n}"
+      }
+    },
+    {
+      "id": "permutation",
+      "group": "Any valid answer",
+      "title": "Any permutation that fits a rule",
+      "also": "order arrangement rearrange each once construct",
+      "line": "Print the numbers from 1 to `n` so that no two neighbours differ by 1, or -1 if there is no such order.",
+      "tries": {
+        "input": "4",
+        "expected": "2 4 1 3",
+        "right": [
+          {
+            "text": "3 1 4 2",
+            "why": "another order"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "1 2 3 4",
+            "why": "1 and 2 are neighbours"
+          },
+          {
+            "text": "2 4 1 1",
+            "why": "1 is there twice"
+          },
+          {
+            "text": "2 4 1 3 5",
+            "why": "one too many"
+          },
+          {
+            "text": "-1",
+            "why": "there is one"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    int n, want;\n    inp >> n;\n    ans >> want;\n    string extra;\n    if (want == -1) return cin >> want && want == -1 && !(cin >> extra);\n\n    vector<int> p(n);\n    vector<bool> seen(n + 1);\n    for (int i = 0; i < n; i++) {\n        if (!(cin >> p[i])) return false; // too few, or not a number\n        if (p[i] < 1 || p[i] > n || seen[p[i]]) return false; // not a permutation\n        seen[p[i]] = true;\n        if (i > 0 && abs(p[i] - p[i - 1]) == 1) return false; // the rule\n    }\n    return !(cin >> extra);\n}",
+        "python3": "def check(inp, ans):\n    n = int(inp.read())\n    try:\n        p = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if ans.read().split() == [\"-1\"]:\n        return p == [-1]\n    if sorted(p) != list(range(1, n + 1)):\n        return False  # not a permutation\n    return all(abs(a - b) != 1 for a, b in zip(p, p[1:]))  # the rule",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int n = inp.nextInt();\n    Scanner out = new Scanner(System.in);\n    if (ans.nextInt() == -1) return out.hasNextInt() && out.nextInt() == -1 && !out.hasNext();\n\n    int[] p = new int[n];\n    boolean[] seen = new boolean[n + 1];\n    for (int i = 0; i < n; i++) {\n        if (!out.hasNextInt()) return false; // too few, or not a number\n        p[i] = out.nextInt();\n        if (p[i] < 1 || p[i] > n || seen[p[i]]) return false; // not a permutation\n        seen[p[i]] = true;\n        if (i > 0 && Math.abs(p[i] - p[i - 1]) == 1) return false; // the rule\n    }\n    return !out.hasNext();\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let n: i64 = inp.trim().parse().unwrap();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let p: Option<Vec<i64>> = out.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(p) = p else { return false }; // not a number\n    if ans.trim() == \"-1\" {\n        return p == [-1];\n    }\n    let mut sorted = p.clone();\n    sorted.sort();\n    if !sorted.into_iter().eq(1..=n) {\n        return false; // not a permutation\n    }\n    p.windows(2).all(|w| w[0].abs_diff(w[1]) != 1) // the rule\n}"
+      }
+    },
+    {
+      "id": "route",
+      "group": "Any valid answer",
+      "title": "Any shortest path in a graph",
+      "also": "route walk nodes edges bfs dijkstra",
+      "line": "Print a shortest path from node 1 to node `n`: how many nodes it has, then the nodes. Print -1 if there is none.",
+      "tries": {
+        "input": "4 5\n1 2\n1 3\n2 4\n3 4\n2 3",
+        "expected": "3\n1 2 4",
+        "right": [
+          {
+            "text": "3\n1 3 4",
+            "why": "the other way round"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "4\n1 2 3 4",
+            "why": "longer than it need be"
+          },
+          {
+            "text": "3\n1 4 4",
+            "why": "there is no edge from 1 to 4"
+          },
+          {
+            "text": "3\n1 2 3",
+            "why": "it does not end at 4"
+          },
+          {
+            "text": "3\n1 2 4 4",
+            "why": "one too many"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    int n, m;\n    inp >> n >> m;\n    set<pair<int, int>> edges;\n    while (m--) {\n        int u, v;\n        inp >> u >> v;\n        edges.insert({u, v});\n        edges.insert({v, u});\n    }\n\n    int want, k;\n    string extra;\n    ans >> want; // the length of a shortest path\n    if (!(cin >> k) || k != want) return false;\n    if (k == -1) return !(cin >> extra);\n\n    int at = 0;\n    for (int i = 0; i < k; i++) {\n        int next;\n        if (!(cin >> next)) return false; // too few, or not a number\n        if (i == 0 ? next != 1 : !edges.count({at, next})) return false;\n        at = next;\n    }\n    return at == n && !(cin >> extra);\n}",
+        "python3": "def check(inp, ans):\n    n, m, *ends = map(int, inp.read().split())\n    edges = set()\n    for u, v in zip(ends[::2], ends[1::2]):\n        edges.add((u, v))\n        edges.add((v, u))\n\n    want = int(ans.read().split()[0])  # the length of a shortest path\n    try:\n        out = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if want == -1:\n        return out == [-1]\n    if not out or out[0] != want or len(out) != want + 1:\n        return False\n    path = out[1:]\n    if path[0] != 1 or path[-1] != n:\n        return False\n    return all(step in edges for step in zip(path, path[1:]))",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int n = inp.nextInt(), m = inp.nextInt();\n    Set<Long> edges = new HashSet<>();\n    while (m-- > 0) {\n        long u = inp.nextInt(), v = inp.nextInt();\n        edges.add(u * (n + 1) + v);\n        edges.add(v * (n + 1) + u);\n    }\n\n    int want = ans.nextInt(); // the length of a shortest path\n    Scanner out = new Scanner(System.in);\n    if (!out.hasNextInt() || out.nextInt() != want) return false;\n    if (want == -1) return !out.hasNext();\n\n    long at = 0;\n    for (int i = 0; i < want; i++) {\n        if (!out.hasNextInt()) return false; // too few, or not a number\n        long next = out.nextInt();\n        if (next < 1 || next > n) return false;\n        if (i == 0 ? next != 1 : !edges.contains(at * (n + 1) + next)) return false;\n        at = next;\n    }\n    return at == n && !out.hasNext();\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let input: Vec<i64> = inp.split_whitespace().map(|w| w.parse().unwrap()).collect();\n    let n = input[0];\n    let mut edges = HashSet::new();\n    for e in input[2..].chunks(2) {\n        edges.insert((e[0], e[1]));\n        edges.insert((e[1], e[0]));\n    }\n\n    // the length of a shortest path\n    let want: i64 = ans.split_whitespace().next().unwrap().parse().unwrap();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let out: Option<Vec<i64>> = out.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(out) = out else { return false }; // not a number\n    if want == -1 {\n        return out == [-1];\n    }\n    if out.first() != Some(&want) || out.len() as i64 != want + 1 {\n        return false;\n    }\n    let path = &out[1..];\n    path[0] == 1 && path[path.len() - 1] == n && path.windows(2).all(|w| edges.contains(&(w[0], w[1])))\n}"
+      }
+    },
+    {
+      "id": "yesno",
+      "group": "Any valid answer",
+      "title": "Yes or no, then an example",
+      "also": "upper lower case letters possible impossible construct subset",
+      "line": "Print YES, then how many of the `n` numbers add up to `s` and their positions, or print NO. Capital and small letters are the same.",
+      "tries": {
+        "input": "4 9\n5 2 4 7",
+        "expected": "YES\n2\n1 3",
+        "right": [
+          {
+            "text": "yes\n2\n4 2",
+            "why": "other letters, other positions"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "YES\n2\n1 2",
+            "why": "they add up to 7"
+          },
+          {
+            "text": "YES",
+            "why": "no example given"
+          },
+          {
+            "text": "NO",
+            "why": "there is a way"
+          },
+          {
+            "text": "YES\n2\n1 3 4",
+            "why": "one too many"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "string lower(string s) {\n    for (char& c : s) c = tolower(c);\n    return s;\n}\n\nbool check(istream& inp, istream& ans) {\n    int n;\n    long long s;\n    inp >> n >> s;\n    vector<long long> a(n + 1);\n    for (int i = 1; i <= n; i++) inp >> a[i];\n\n    string want, said, extra;\n    ans >> want;\n    cin >> said;\n    if (lower(said) != lower(want)) return false;\n    if (lower(said) == \"no\") return !(cin >> extra);\n\n    int k;\n    if (!(cin >> k) || k < 1 || k > n) return false;\n    vector<bool> used(n + 1);\n    while (k--) {\n        int i;\n        if (!(cin >> i) || i < 1 || i > n || used[i]) return false;\n        used[i] = true;\n        s -= a[i];\n    }\n    return s == 0 && !(cin >> extra);\n}",
+        "python3": "def check(inp, ans):\n    n, s, *a = map(int, inp.read().split())\n    want = ans.read().split()[0].lower()\n    out = sys.stdin.read().split()\n    if not out or out[0].lower() != want:\n        return False\n    if want == \"no\":\n        return len(out) == 1\n    try:\n        k, *chosen = map(int, out[1:])\n    except ValueError:\n        return False  # nothing after YES, or not a number\n    if k < 1 or len(chosen) != k or len(set(chosen)) != k:\n        return False\n    if not all(1 <= i <= n for i in chosen):\n        return False\n    return sum(a[i - 1] for i in chosen) == s",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int n = inp.nextInt();\n    long s = inp.nextLong();\n    long[] a = new long[n + 1];\n    for (int i = 1; i <= n; i++) a[i] = inp.nextLong();\n\n    Scanner out = new Scanner(System.in);\n    String want = ans.next();\n    if (!out.hasNext() || !out.next().equalsIgnoreCase(want)) return false;\n    if (want.equalsIgnoreCase(\"no\")) return !out.hasNext();\n\n    if (!out.hasNextInt()) return false;\n    int k = out.nextInt();\n    if (k < 1 || k > n) return false;\n    boolean[] used = new boolean[n + 1];\n    while (k-- > 0) {\n        if (!out.hasNextInt()) return false; // too few, or not a number\n        int i = out.nextInt();\n        if (i < 1 || i > n || used[i]) return false;\n        used[i] = true;\n        s -= a[i];\n    }\n    return s == 0 && !out.hasNext();\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let input: Vec<i64> = inp.split_whitespace().map(|w| w.parse().unwrap()).collect();\n    let (n, s, a) = (input[0], input[1], &input[2..]);\n    let want = ans.split_whitespace().next().unwrap().to_lowercase();\n\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut words = out.split_whitespace();\n    if words.next().map(|w| w.to_lowercase()) != Some(want.clone()) {\n        return false;\n    }\n    if want == \"no\" {\n        return words.next().is_none();\n    }\n    let numbers: Option<Vec<i64>> = words.map(|w| w.parse().ok()).collect();\n    let Some(numbers) = numbers else { return false }; // not a number\n    let Some((&k, chosen)) = numbers.split_first() else { return false };\n    let different: HashSet<&i64> = chosen.iter().collect();\n    if k < 1 || chosen.len() as i64 != k || different.len() != chosen.len() {\n        return false;\n    }\n    chosen.iter().all(|i| (1..=n).contains(i)) && chosen.iter().map(|&i| a[i as usize - 1]).sum::<i64>() == s\n}"
+      }
+    },
+    {
+      "id": "best",
+      "group": "Any valid answer",
+      "title": "Any answer as good as yours",
+      "also": "optimal maximum minimum value score knapsack compare",
+      "line": "Print how many of the `n` things to take, then which, so that they weigh at most `w` and are worth the most.",
+      "tries": {
+        "input": "3 5\n2 3\n3 4\n5 7",
+        "expected": "2\n1 2",
+        "right": [
+          {
+            "text": "1\n3",
+            "why": "other things, the same value of 7"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "1\n2",
+            "why": "worth only 4"
+          },
+          {
+            "text": "2\n2 3",
+            "why": "too heavy"
+          },
+          {
+            "text": "2\n1 1",
+            "why": "the same thing twice"
+          },
+          {
+            "text": "0",
+            "why": "worth nothing"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// the value of an answer, or -1 if it is not a valid one\nlong long value(istream& in, long long room, const vector<pair<long long, long long>>& things) {\n    int n = things.size(), k;\n    if (!(in >> k) || k < 0 || k > n) return -1;\n    long long total = 0;\n    vector<bool> taken(n + 1);\n    while (k--) {\n        int i;\n        if (!(in >> i) || i < 1 || i > n || taken[i]) return -1;\n        taken[i] = true;\n        room -= things[i - 1].first;\n        total += things[i - 1].second;\n    }\n    string extra;\n    return room < 0 || in >> extra ? -1 : total;\n}\n\nbool check(istream& inp, istream& ans) {\n    int n;\n    long long w;\n    inp >> n >> w;\n    vector<pair<long long, long long>> things(n);\n    for (auto& [weight, worth] : things) inp >> weight >> worth;\n    long long out = value(cin, w, things);\n    return out >= 0 && out >= value(ans, w, things);\n}",
+        "python3": "def value(text, n, room, things):\n    \"\"\"The value of an answer, or -1 if it is not a valid one.\"\"\"\n    try:\n        k, *chosen = map(int, text.split())\n    except ValueError:\n        return -1  # nothing, or not a number\n    if len(chosen) != k or len(set(chosen)) != k:\n        return -1\n    if not all(1 <= i <= n for i in chosen):\n        return -1\n    if sum(things[i - 1][0] for i in chosen) > room:\n        return -1\n    return sum(things[i - 1][1] for i in chosen)\n\n\ndef check(inp, ans):\n    n, w, *rest = map(int, inp.read().split())\n    things = list(zip(rest[::2], rest[1::2]))\n    out = value(sys.stdin.read(), n, w, things)\n    return out >= 0 and out >= value(ans.read(), n, w, things)",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int n = inp.nextInt();\n    long w = inp.nextLong();\n    long[] weight = new long[n + 1], worth = new long[n + 1];\n    for (int i = 1; i <= n; i++) {\n        weight[i] = inp.nextLong();\n        worth[i] = inp.nextLong();\n    }\n    long out = value(new Scanner(System.in), w, weight, worth);\n    return out >= 0 && out >= value(ans, w, weight, worth);\n}\n\n// the value of an answer, or -1 if it is not a valid one\nlong value(Scanner in, long room, long[] weight, long[] worth) {\n    int n = weight.length - 1;\n    if (!in.hasNextInt()) return -1;\n    int k = in.nextInt();\n    if (k < 0 || k > n) return -1;\n    long total = 0;\n    boolean[] taken = new boolean[n + 1];\n    while (k-- > 0) {\n        if (!in.hasNextInt()) return -1;\n        int i = in.nextInt();\n        if (i < 1 || i > n || taken[i]) return -1;\n        taken[i] = true;\n        room -= weight[i];\n        total += worth[i];\n    }\n    return room < 0 || in.hasNext() ? -1 : total;\n}",
+        "rust": "// the value of an answer, if it is a valid one\nfn value(text: &str, room: i64, things: &[&[i64]]) -> Option<i64> {\n    let numbers: Option<Vec<i64>> = text.split_whitespace().map(|w| w.parse().ok()).collect();\n    let numbers = numbers?;\n    let (&k, chosen) = numbers.split_first()?;\n    let different: HashSet<&i64> = chosen.iter().collect();\n    if chosen.len() as i64 != k || different.len() != chosen.len() {\n        return None;\n    }\n    let (mut weight, mut total) = (0, 0);\n    for &i in chosen {\n        if i < 1 || i > things.len() as i64 {\n            return None;\n        }\n        weight += things[i as usize - 1][0];\n        total += things[i as usize - 1][1];\n    }\n    if weight <= room { Some(total) } else { None }\n}\n\nfn check(inp: &str, ans: &str) -> bool {\n    let input: Vec<i64> = inp.split_whitespace().map(|w| w.parse().unwrap()).collect();\n    let things: Vec<&[i64]> = input[2..].chunks(2).collect();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let out = value(&out, input[1], &things);\n    out.is_some() && out >= value(ans, input[1], &things)\n}"
+      }
+    },
+    {
+      "id": "cases",
+      "group": "Any valid answer",
+      "title": "Many cases in one file",
+      "also": "multiple test cases t loop each",
+      "line": "For each of `t` numbers, print two numbers above 0 that add up to it.",
+      "tries": {
+        "input": "3\n5\n2\n10",
+        "expected": "1 4\n1 1\n1 9",
+        "right": [
+          {
+            "text": "2 3\n1 1\n5 5",
+            "why": "other numbers"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "1 4\n0 2\n1 9",
+            "why": "0 is not above 0"
+          },
+          {
+            "text": "1 4\n1 1\n1 8",
+            "why": "the last is wrong"
+          },
+          {
+            "text": "1 4\n1 1",
+            "why": "a case is missing"
+          },
+          {
+            "text": "1 4\n1 1\n1 9\n1 1",
+            "why": "one too many"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "bool check(istream& inp, istream& ans) {\n    int t;\n    inp >> t;\n    while (t--) {\n        long long n, a, b;\n        inp >> n;\n        if (!(cin >> a >> b)) return false; // too few, or not a number\n        if (a < 1 || b < 1 || a > n || b > n || a + b != n) return false;\n    }\n    string extra;\n    return !(cin >> extra); // only once every case is read\n}",
+        "python3": "def check(inp, ans):\n    t, *cases = map(int, inp.read().split())\n    try:\n        out = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if len(out) != 2 * t:\n        return False\n    for i, n in enumerate(cases):\n        a, b = out[2 * i], out[2 * i + 1]\n        if a < 1 or b < 1 or a + b != n:\n            return False\n    return True",
+        "java17": "boolean check(Scanner inp, Scanner ans) {\n    int t = inp.nextInt();\n    Scanner out = new Scanner(System.in);\n    while (t-- > 0) {\n        long n = inp.nextLong();\n        long[] pair = new long[2];\n        for (int i = 0; i < 2; i++) {\n            if (!out.hasNextLong()) return false; // too few, or not a number\n            pair[i] = out.nextLong();\n            if (pair[i] < 1 || pair[i] > n) return false;\n        }\n        if (pair[0] + pair[1] != n) return false;\n    }\n    return !out.hasNext(); // only once every case is read\n}",
+        "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let cases: Vec<i64> = inp.split_whitespace().skip(1).map(|w| w.parse().unwrap()).collect();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let out: Option<Vec<i64>> = out.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(out) = out else { return false }; // not a number\n    out.len() == 2 * cases.len()\n        && out.chunks(2).zip(&cases).all(|(p, n)| p.iter().all(|x| (1..=*n).contains(x)) && p[0] + p[1] == *n)\n}"
+      }
+    }
+  ]
+}
