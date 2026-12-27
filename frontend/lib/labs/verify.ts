@@ -1,60 +1,14 @@
-/** The verifiers: what is wrong with the ranges, the format, the sums and the facts, said as what to do. */
-import type { Bound, Fact, Field, SumRule } from "./model";
-import { INT, MIN_INT, MAX_INT, nameList, repeatAt, whole } from "./quantities";
+/** The format verifier: what is wrong with the declared input format, said as what to do. */
+import type { Bound, Field } from "./model";
+import { INT, nameList, repeatAt } from "./quantities";
 import { ALPHABETS } from "./vocab";
 
 /** One thing wrong, said as the thing to do about it. */
 export type Issue = { where: string; text: string };
 
-/** A quantity's name: `n`, or `a[i]` / `a[i][j]` for any element. */
-const NAME = /^[A-Za-z][A-Za-z0-9_]{0,15}(\[[A-Za-z][A-Za-z0-9_]{0,7}\]){0,2}$/;
-
-/** The constraint verifier: bounds impossible to satisfy, ambiguous, or unsafe to generate from. */
-export function verifyBounds(bounds: Bound[]): Issue[] {
-  const out: Issue[] = [];
-  const seen = new Map<string, number>();
-
-  bounds.forEach((b, i) => {
-    const where = b.name.trim() || `range ${i + 1}`;
-    const name = b.name.trim();
-
-    if (name === "") out.push({ where, text: "give the quantity a name" });
-    else if (!NAME.test(name))
-      out.push({
-        where,
-        text: "a letter, then letters, digits or _ — with [i] for an element",
-      });
-    else if (seen.has(name))
-      out.push({
-        where,
-        text: `already declared as range ${(seen.get(name) ?? 0) + 1}`,
-      });
-    else seen.set(name, i);
-
-    if (b.lo.trim() === "") out.push({ where, text: "type a lower bound" });
-    else if (whole(b.lo) === null)
-      out.push({ where, text: "the lower bound is not a whole number" });
-
-    if (b.hi.trim() === "") out.push({ where, text: "type an upper bound" });
-    else if (whole(b.hi) === null)
-      out.push({ where, text: "the upper bound is not a whole number" });
-
-    const lo = whole(b.lo);
-    const hi = whole(b.hi);
-    if (lo !== null && hi !== null) {
-      if (lo > hi) out.push({ where, text: "the lower bound is above the upper one" });
-      if (lo < MIN_INT || lo > MAX_INT || hi < MIN_INT || hi > MAX_INT)
-        out.push({ where, text: "outside signed 64-bit range" });
-    }
-  });
-
-  return out;
-}
-
 /** The format verifier. A format naming an undeclared quantity cannot be validated. */
 export function verifyFormat(format: Field[], bounds: Bound[]): Issue[] {
   const out: Issue[] = [];
-  /* a half-typed range is the constraints tab's business; reporting it twice sends the setter to the wrong tab */
   const declared = new Set(bounds.map((b) => b.name.trim()).filter(Boolean));
   const known = new Set<string>();
 
@@ -123,31 +77,4 @@ export function verifyFormat(format: Field[], bounds: Bound[]): Issue[] {
   });
 
   return out;
-}
-
-/** The sum verifier. A sum means something only when the file holds several tests. */
-export function verifySums(sums: SumRule[], bounds: Bound[]): Issue[] {
-  const out: Issue[] = [];
-  const declared = new Set(bounds.map((b) => b.name.trim()).filter(Boolean));
-
-  sums.forEach((s, i) => {
-    const where = s.over.trim() ? `sum of ${s.over.trim()}` : `sum ${i + 1}`;
-    const over = s.over.trim();
-
-    if (over === "") out.push({ where, text: "say which quantity is being summed" });
-    else if (!declared.has(over)) out.push({ where, text: `${over} is not declared as a range` });
-
-    if (s.limit.trim() === "") out.push({ where, text: "type the limit the sum may not exceed" });
-    else if (whole(s.limit) === null) out.push({ where, text: "the limit is not a whole number" });
-  });
-
-  return out;
-}
-
-/** A stated fact has to say something; an empty one prints as a blank line. */
-export function verifyFacts(facts: Fact[]): Issue[] {
-  return facts.flatMap((f, i) => f.text.trim() ? [] : [{
-    where: `fact ${i + 1}`,
-    text: "write it out, or remove the row",
-  }]);
 }

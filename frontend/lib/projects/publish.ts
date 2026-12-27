@@ -48,10 +48,10 @@ export async function publish(id: string): Promise<string> {
   return problem.code;
 }
 
-/** Is it only that a test has changed since it was run? Publishing runs it. */
+/** Is it only that a test has yet to be run, or has changed since it was? Publishing runs it. */
 function onlyToRun({ section, where }: Issue, { tests }: Project, builds: Builds) {
   const t = section === "tests" ? tests[Number(/^test (\d+)$/.exec(where)?.[1]) - 1] : undefined;
-  return !!t && testState(builds[t.id]) === "waiting" && !tooLongForSample(t, builds[t.id]);
+  return !!t && (t.origin === "script" ? t.code : t.input).trim() !== "" && testState(builds[t.id]) === "waiting" && !tooLongForSample(t, builds[t.id]);
 }
 
 /** The one way to publish an open project, whichever button asks; `say` is told how it went. */
@@ -63,7 +63,7 @@ export function usePublish(project: Stored, checks: Checks, builds: Builds, say:
   /** Answers whether it is the checks that stand in the way. */
   const go = async (): Promise<boolean> => {
     if (blocking) {
-      say(`Not published: ${blocking} ${blocking === 1 ? "thing" : "things"} to fix first`, true);
+      say("Not published: fix the warnings first", true);
       return true;
     }
     setBusy(true);
@@ -72,7 +72,7 @@ export function usePublish(project: Stored, checks: Checks, builds: Builds, say:
       return false;
     } catch (e) {
       const unready = e instanceof ApiError && e.status === 409;
-      say(unready ? "Not published: the checks say what is left to fix" : `Not published. ${reason(e)}`, true);
+      say(unready ? "Not published: fix the warnings first" : `Not published. ${reason(e)}`, true);
       return unready;
     } finally {
       setBusy(false);

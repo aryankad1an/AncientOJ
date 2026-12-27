@@ -19,6 +19,8 @@ export function Popover({
   align = "start",
   width,
   arrow = false,
+  open: shown,
+  onOpen,
 }: {
   /** rendered with the open state so the trigger can show it */
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
@@ -27,8 +29,13 @@ export function Popover({
   width?: number;
   /** points the panel back at the control that opened it */
   arrow?: boolean;
+  /** whether it is open, where something besides its own button opens it; `onOpen` is then told of every change */
+  open?: boolean;
+  onOpen?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = shown ?? own;
+  const setOpen = onOpen ?? setOwn;
   /** true when the panel would run off the bottom and there is room above */
   const [up, setUp] = useState(false);
   /** which edge of the trigger the panel actually hangs from */
@@ -78,7 +85,7 @@ export function Popover({
     setUp(false);
     setSide(align);
     setShift(0);
-  }, [align]);
+  }, [align, setOpen]);
 
   /* focus returns to the trigger; on the way out of open, so every way of dismissing is covered */
   const wasOpen = useRef(false);
@@ -106,7 +113,7 @@ export function Popover({
 
   return (
     <div className="pop" ref={root}>
-      {trigger({ open, toggle: () => setOpen((o) => !o) })}
+      {trigger({ open, toggle: () => (open ? close() : setOpen(true)) })}
 
       {open && (
         <>

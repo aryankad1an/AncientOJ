@@ -27,7 +27,7 @@
         },
         {
           "title": "3. Statement",
-          "body": "There are four boxes. Say things once, in short sentences.\n\n- **Statement**: what is given, and what to find.\n- **Input format**: what each line of the input holds.\n- **Output format**: what to print. If several answers are right, say so here.\n- **Notes**: optional. A good place to explain a sample.\n\nThey are written in Markdown, with maths between dollar signs. [Writing on the blog](/help/writing) shows all of it. Here is a small one:",
+          "body": "There are four boxes. Say things once, in short sentences.\n\n- **Statement**: what is given, and what to find.\n- **Input format**: what each line of the input holds, and how big every number can be. Readers choose their algorithm by this, so do not leave one out.\n- **Output format**: what to print. If several answers are right, say so here.\n- **Notes**: optional. A good place to explain a sample.\n\nThey are written in Markdown, with maths between dollar signs. [Writing on the blog](/help/writing) shows all of it. Here is a small one:",
           "shows": [
             {
               "label": "statement",
@@ -35,20 +35,17 @@
             },
             {
               "label": "input format",
-              "text": "The first line contains $n$.\nThe second line contains $n$ integers $a_1, \\dots, a_n$."
+              "text": "The first line contains $n$ ($1 \\le n \\le 10^5$).\nThe second line contains $n$ integers $a_1, \\dots, a_n$ ($1 \\le a_i \\le 10^9$)."
             },
             {
               "label": "output format",
               "text": "Print one integer: the largest number."
             }
-          ]
+          ],
+          "after": "\nWith many test cases in one file, limit their total too: \"the sum of $n$ over all test cases does not exceed $10^5$\".\n"
         },
         {
-          "title": "4. Constraints",
-          "body": "Say how big every number can be. Readers choose their algorithm by this, so do not leave one out.\n\nFor the problem above: `n` is from 1 to 100000, and `a[i]` is from 1 to 1000000000.\n\nYou can also limit a **sum** over test cases, or state a **fact**, such as \"all numbers are different\". Make sure your tests keep to what you say here."
-        },
-        {
-          "title": "5. Solution",
+          "title": "4. Solution",
           "body": "Write a whole program that solves the problem, just as you would submit it. It reads the input and prints the answer.\n\nThis matters twice. It **works out the expected output** of your tests, so you do not have to, and it shows that the problem can be solved within the limits.",
           "code": {
             "cpp20": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    long long best = LLONG_MIN;\n    for (int i = 0; i < n; i++) {\n        long long a;\n        cin >> a;\n        best = max(best, a);\n    }\n    cout << best << \"\\n\";\n}",
@@ -56,16 +53,16 @@
           }
         },
         {
-          "title": "6. Tests",
+          "title": "5. Tests",
           "body": "A test is an **input** and the **output** it should give.\n\n- **Input**: type it, or choose **script** and let a small program print a large one. See [Writing a test script](/help/scripts).\n- **Expected output**: leave it on **from solution**, and your solution fills it in when you press **run**.\n- **Sample**: turn this on to print the test in the statement as an example. A sample's files can be 1 kB at most.\n\nA good set of tests has:\n\n1. one or two small samples\n2. the smallest input allowed, such as `n = 1`\n3. the largest input allowed, so slow solutions fail\n4. special cases: all numbers equal, already sorted, negative numbers\n5. a few random ones"
         },
         {
-          "title": "7. Checker",
+          "title": "6. Checker",
           "body": "The checker decides if an output is right. The usual one compares it with the expected output word by word, and ignores extra spaces and line breaks.\n\n- One right answer: keep **tokens**.\n- Answers with decimals: choose **reals**, and how far off an answer may be.\n- Several right answers: choose **your own checker**. See [Writing a checker](/help/checkers)."
         },
         {
-          "title": "8. Publish",
-          "body": "The list on the left has a ✓ beside every section that is ready. **Review checks** says what is missing from the others, and takes you to it.\n\nThen press **publish**. Your problem gets a code such as `AOJ-P012` and is public at once. It is marked *unreviewed* until an operator has looked at it.\n\nChanged something later? Press **publish edits**. Until you do, readers see the old version."
+          "title": "7. Publish",
+          "body": "The list on the left has a ✓ beside every section that is ready. The warning sign at the top counts what is missing from the others. Click it to see the list, and click a line to go there.\n\nThen press **publish**. Your problem gets a code such as `AOJ-P012` and is public at once. It is marked *unreviewed* until an operator has looked at it.\n\nChanged something later? Press **publish edits**. Until you do, readers see the old version."
         },
         {
           "title": "If something is wrong",
@@ -100,6 +97,14 @@
         {
           "title": "The same test every time",
           "body": "`rnd` starts from a number called the **seed**. The same seed always gives the same values, so your test never changes by itself.\n\n- Leave the seed empty, and each test gets one of its own.\n- Type another number, or press **random**, to get a different test from the same script.\n\nTake every random value from `rnd`. Do not use `rand()`, the clock, or Python's own `random`: those would change the test on every run."
+        },
+        {
+          "title": "Example: many cases in one test",
+          "body": "This is what a new script starts as. It prints `t` cases, and the **sum of n** over all of them is never more than 100000. Each `n` is chosen from what is left, less 1 for every case still to come, so no case is left without an `n`.",
+          "code": {
+            "cpp20": "void generate(Rng& rnd) {\n    int t = rnd.next(1, 10000);\n    cout << t << \"\\n\";\n    int used = 0;\n    while (t--) {\n        int n = rnd.next(1, 100000 - used - t);\n        used += n;\n        cout << n << \"\\n\";\n        for (int i = 0; i < n; i++) cout << rnd.next(1, 1000000000) << \" \";\n        cout << \"\\n\";\n    }\n}",
+            "python3": "def generate(rnd):\n    t = rnd.randint(1, 10000)\n    print(t)\n    used = 0\n    for left in range(t - 1, -1, -1):\n        n = rnd.randint(1, 100000 - used - left)\n        used += n\n        print(n)\n        print(*[rnd.randint(1, 10 ** 9) for _ in range(n)])"
+          }
         },
         {
           "title": "Example: a permutation",
@@ -139,7 +144,7 @@
         },
         {
           "title": "Remember",
-          "body": "- Print exactly what your **input format** says, and nothing else. A stray \"done\" becomes part of the test.\n- Keep every number inside your **constraints**.\n- A script may run for 10 seconds and use 512 MB.\n- If it crashes or does not compile, the reason shows where its output would be."
+          "body": "- Print exactly what your **input format** says, and nothing else. A stray \"done\" becomes part of the test.\n- Keep every number inside the limits your input format gives.\n- A script may run for 10 seconds and use 512 MB.\n- If it crashes or does not compile, the reason shows where its output would be."
         }
       ]
     },

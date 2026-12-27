@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AddRow, BarButton, SectionBar, Segmented, TextButton, TextLink, useReadOnly } from "../../ui";
+import { AddRow, BarButton, SectionBar, SelectField, Spot, TextButton, TextLink, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
+import { CODE } from "../CodeField";
 import { TestRow } from "../TestRow";
 import { LABS, isStarter, newId, starterOf, test as newTest, type Origin, type Test } from "@/lib/labs";
-import { cannotRun, openTests, patchProject, solutionStopped, startBuild, testState, tooLongForSample, useBuild, type Project } from "@/lib/projects";
+import { cannotRun, openTests, patchProject, solutionStopped, startBuild, testState, useBuild, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
 
-const FILTERS = ["all", "samples", "failed", "not run"] as const;
-type Filter = (typeof FILTERS)[number];
+/** What the list can be narrowed to; not narrowed, it is all of them. */
+const FILTERS = ["samples", "failed", "not run"] as const;
+type Filter = "all" | (typeof FILTERS)[number];
 
 /**
  * The test set. One list: a sample is a test that is also printed in the
@@ -36,9 +38,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     failed: of("failed"),
     "not run": of("waiting"),
   };
-  const samples = groups.samples.length;
-  /* the one offered while the statement has none */
-  const fit = tests.findIndex((t) => !tooLongForSample(t, built[t.id]));
   const [filter, setFilter] = useState<Filter>("all");
   /* a test run or fixed while the list is narrowed stays until the list is asked for again,
      rather than going from under the reader */
@@ -58,7 +57,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   useEffect(() => {
     openTests.set(project.id, open);
   }, [project.id, open]);
-  /* a test jumped to goes to the top; one just added only comes into view, with the rest above it,
+  /* a test jumped to goes to the top, with the caret in its script if it has one; one just added only comes into view, with the rest above it,
      and is ready to be written */
   const [focus, setFocus] = useState<{ id: string; added?: boolean } | null>(target ?? null);
   const [lastTarget, setLastTarget] = useState(target);
@@ -74,7 +73,8 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     if (!focus) return;
     const row = document.getElementById(`test-${focus.id}`);
     row?.scrollIntoView({ block: focus.added ? "nearest" : "start" });
-    row?.querySelector<HTMLElement>(focus.added ? "textarea, [role=textbox]" : ".case__line")?.focus({ preventScroll: true });
+    const into = focus.added ? "textarea, [role=textbox]" : CODE;
+    (row?.querySelector<HTMLElement>(into) ?? row?.querySelector<HTMLElement>(".case__line"))?.focus({ preventScroll: true });
   }, [focus]);
 
   const toggle = (id: string) =>
@@ -105,6 +105,29 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
         actions={
           <>
             <TextLink href="/help/scripts">help with scripts</TextLink>
+            {visible.some((t) => open.has(t.id)) && (
+              <TextButton onClick={() => setOpen(new Set())}>collapse all</TextButton>
+            )}
+            {filter !== "all" && visible.length > 0 && (
+              <TextButton
+                onClick={() => void startBuild(project.id, visible.map((t) => t.id))}
+                disabled={cannotRun(project, running)}
+              >
+                {visible.length === 1 ? "run this one" : `run these ${visible.length}`}
+              </TextButton>
+            )}
+            {!!tests.length && (
+              <Spot name="test-filter">
+                <SelectField
+                  value={filter === "all" ? "" : filter}
+                  options={FILTERS}
+                  labels={Object.fromEntries(FILTERS.map((f) => [f, `${f} · ${groups[f].length}`]))}
+                  noneLabel={`all tests · ${tests.length}`}
+                  width={180}
+                  onChange={(v) => show((v || "all") as Filter)}
+                />
+              </Spot>
+            )}
             <BarButton
               on
               onClick={() => void startBuild(project.id)}
@@ -124,42 +147,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
       />
 
       <BuildNote id={project.id} />
-      {!samples && tests.length > 0 && (
-        <p className="strip mono plain">
-          The statement has no sample yet.{" "}
-          {fit < 0 ? (
-            "These tests are too long to be one, so add a small test."
-          ) : (
-            <TextButton disabled={locked} onClick={() => patchTest(tests[fit].id, { sample: true })}>show test {fit + 1} as one</TextButton>
-          )}
-        </p>
-      )}
-
       <div className="tst">
-        {!!tests.length && (
-          <div className="tst__tools">
-            <Segmented
-              options={FILTERS}
-              spots={{ failed: "test-filter" }}
-              value={filter}
-              onChange={show}
-              label={(v) => `${v} · ${groups[v].length}`}
-            />
-            <span className="tst__end">
-              {filter !== "all" && visible.length > 0 && (
-                <TextButton
-                  onClick={() => void startBuild(project.id, visible.map((t) => t.id))}
-                  disabled={cannotRun(project, running)}
-                >
-                  {visible.length === 1 ? "run this one" : `run these ${visible.length}`}
-                </TextButton>
-              )}
-              {visible.some((t) => open.has(t.id)) && (
-                <TextButton onClick={() => setOpen(new Set())}>collapse all</TextButton>
-              )}
-            </span>
-          </div>
-        )}
         {tests.length > 0 && !visible.length && (
           <p role="status" className="mono dim plain tst__empty">
             {filter === "samples"

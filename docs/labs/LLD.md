@@ -21,9 +21,10 @@
 > - The bar's button publishes: it saves, runs the tests that have changed,
 >   then publishes. It asks first where that changes how the problem stands
 >   (a first publication, one taken out, or one already approved). Where
->   something has to be put right it opens the Checks page (`tab=checks`),
->   which lists what each section still needs, with a link to it, and has the
->   same button.
+>   something has to be put right it opens the warnings: one list, behind a
+>   mark on the bar that counts them, with a link from each to its place. The
+>   Checks page (`tab=checks`) says which sections are ready, and has the same
+>   button.
 > - A project is renamed by clicking its name in the bar.
 > - A build keeps each test's last result on screen until the new one is in,
 >   and marks only the tests it was asked for.
@@ -327,8 +328,8 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 - `lib/projects/publish.ts`: `publish(id)` flushes, runs the tests that have
   changed, reads the project back, renders `toProblem`, and posts `{doc}`.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
-  shows the save state and the publish control; `ChecksTab` lists what is
-  left to do and publishes; `TestsTab`, `TestRow`, `SolutionTab`,
+  shows the save state and the publish control; `Warnings` lists what is
+  left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestRow`, `SolutionTab`,
   `CheckerTab` read `useBuild`.
 - `ProblemTable`: `show` in the URL (`all`, or absent for approved);
   `ProblemRow` and `ProblemHead` mark unreviewed; `ProblemView` gives

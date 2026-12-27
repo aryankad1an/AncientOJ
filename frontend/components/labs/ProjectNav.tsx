@@ -58,7 +58,7 @@ export function ProjectNav({
         <span className="rail__cap">Sections</span>
       </button>
       {TABS.map((t, i) => {
-        const issue = report?.issues.find((x) => x.section === t.id);
+        const issue = pending.has(t.id);
         const state = !report ? "" : issue ? "needs work" : "ready";
         return (
           <button
@@ -68,7 +68,7 @@ export function ProjectNav({
             data-on={tab === t.id}
             aria-current={tab === t.id ? "page" : undefined}
             aria-label={state ? `${t.label}, ${state}` : t.label}
-            {...tip(issue ? `${t.label} — ${issue.text}` : t.label, !issue)}
+            {...tip(t.label, true)}
             onClick={() => onPick(t.id)}
           >
             <span className="rail__n">{String(i + 1).padStart(2, "0")}</span>

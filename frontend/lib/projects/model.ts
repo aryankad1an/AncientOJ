@@ -3,7 +3,6 @@ import type { ProjectFile } from "../files";
 import { today } from "../content";
 import {
   LABS,
-  bound,
   field,
   newId,
   starterOf,
@@ -53,9 +52,9 @@ export type Project = {
   };
   /** pictures the statement places, kept with the project and named by it */
   files: ProjectFile[];
+  /** ranges, sums and facts an older project declared: kept, and printed until its setter takes them out */
   bounds: Bound[];
   sums: SumRule[];
-  /** what a range cannot say: a permutation, a palindrome, a connected tree */
   facts: Fact[];
   /** optional — an empty format declares nothing and validates everything */
   format: Field[];
@@ -95,7 +94,7 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
     },
     doc: { statement: "", input: "", output: "", notes: "" },
     files: [],
-    bounds: [bound({ name: "n", lo: "1", hi: "", note: "" })],
+    bounds: [],
     sums: [],
     facts: [],
     format: [field({ kind: "ints", names: "n" })],

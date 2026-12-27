@@ -9,7 +9,7 @@
       "id": "problem",
       "label": "Problem",
       "hint": "a statement, the tests behind it, and the checker that judges them",
-      "desc": "statement, constraints, samples, tests, checker"
+      "desc": "statement, samples, tests, checker"
     }
   ],
   "tabs": [
@@ -20,10 +20,6 @@
     {
       "id": "statement",
       "label": "Statement"
-    },
-    {
-      "id": "constraints",
-      "label": "Constraints"
     },
     {
       "id": "solution",

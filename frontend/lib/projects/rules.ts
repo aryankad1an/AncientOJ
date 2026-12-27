@@ -41,12 +41,9 @@ const docBlocks = (p: Project): Block[] => {
   return DOC_FIELDS.flatMap((f) => parseMarkdown(p.doc[f], resolve));
 };
 
-/** The names the statement places, each once: those a file answers to, and those none does. */
-export function placedFiles(p: Project): { used: Set<string>; missing: Set<string> } {
-  const placed = { used: new Set<string>(), missing: new Set<string>() };
-  for (const b of docBlocks(p)) if (b.k === "img") placed[b.src ? "used" : "missing"].add(b.name);
-  return placed;
-}
+/** The names of the pictures kept with the project that the statement places. */
+export const placedFiles = (p: Project): Set<string> =>
+  new Set(docBlocks(p).flatMap((b) => (b.k === "img" && b.src ? [b.name] : [])));
 
 /* ------------------------------------------------------------------ tests */
 

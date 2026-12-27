@@ -5,7 +5,10 @@ export type Origin = "manual" | "script";
 
 /* ------------------------------------------------------------------ model */
 
-/** One declared range, e.g. `n` from 1 to 200000. */
+/**
+ * One declared range, e.g. `n` from 1 to 200000. Ranges, sums and facts are
+ * written in the input format now: these are what older projects declared.
+ */
 export type Bound = {
   id: string;
   name: string;
@@ -66,13 +69,6 @@ export type Test = {
 
 export const newId = () => Math.random().toString(36).slice(2, 9);
 
-const EMPTY_BOUND: Omit<Bound, "id"> = {
-  name: "",
-  lo: "1",
-  hi: "",
-  note: "",
-};
-
 const EMPTY_FIELD: Omit<Field, "id"> = {
   kind: "ints",
   names: "",
@@ -99,11 +95,6 @@ export const seedOf = (typed: string) => typed.replace(/\D/g, "").replace(/^0+(?
 
 export const randomSeed = () => String(1 + Math.floor(Math.random() * 999_999));
 
-export const bound = (b: Partial<Bound> = {}): Bound => ({
-  id: newId(),
-  ...EMPTY_BOUND,
-  ...b,
-});
 export const field = (f: Partial<Field> = {}): Field => ({
   id: newId(),
   ...EMPTY_FIELD,
@@ -113,15 +104,4 @@ export const test = (t: Partial<Test> = {}): Test => ({
   id: newId(),
   ...EMPTY_TEST,
   ...t,
-});
-export const sumRule = (s: Partial<SumRule> = {}): SumRule => ({
-  id: newId(),
-  over: "",
-  limit: "",
-  ...s,
-});
-export const fact = (f: Partial<Fact> = {}): Fact => ({
-  id: newId(),
-  text: "",
-  ...f,
 });

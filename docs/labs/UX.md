@@ -21,9 +21,10 @@
 > - The bar's button publishes: it saves, runs the tests that have changed,
 >   then publishes. It asks first where that changes how the problem stands
 >   (a first publication, one taken out, or one already approved). Where
->   something has to be put right it opens the Checks page (`tab=checks`),
->   which lists what each section still needs, with a link to it, and has the
->   same button.
+>   something has to be put right it opens the warnings: one list, behind a
+>   mark on the bar that counts them, with a link from each to its place. The
+>   Checks page (`tab=checks`) says which sections are ready, and has the same
+>   button.
 > - A project is renamed by clicking its name in the bar.
 > - A build keeps each test's last result on screen until the new one is in,
 >   and marks only the tests it was asked for.
@@ -62,8 +63,9 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Project bar, build/preview switch | `PageBar`, `Segmented`, `BarButton`, unchanged |
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
 | Save state | the existing `mono dim plain` span in the bar: "saved as you type", "saving…", or in accent "not saved: {reason}" |
-| Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the Checks page if something is left to fix |
-| Checks, not ready | `ChecksTab`: a row per section with what it still needs, and "fix" opening it there |
+| Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the warnings if something is left to fix |
+| Warnings | `Warnings`: an `IconButton` in the bar with a `Count`, opening a `Popover` with every warning of every section, and "fix" opening its place |
+| Checks, not ready | `ChecksTab`: a row per section with how many warnings it has, which opens them |
 | Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and the bar's publish button |
 | Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `ConfirmButton` "unpublish" |
 | Section rail, panels | unchanged |
@@ -84,7 +86,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Element | Rendered by |
 | --- | --- |
 | Run all | `BarButton on` "run all" in the section's bar, which reads "3 of 5 passed", or the step it is on while running. The word is "run" everywhere; "build" is the service's |
-| Narrowing the list | `Segmented`: all, samples, failed, not run, each with its count. A test never run, or changed since, is "not run", not "failed". A narrowed list offers "run these 3" |
+| Narrowing the list | `SelectField` beside "run all": all tests, samples, failed, not run, each with its count. A test never run, or changed since, is "not run", not "failed". A narrowed list offers "run these 3" |
 | A test's line | `TestRow`: its number, its input and its expected output on one line each, and the result. A script's row adds its size. At its end, open or not, are "sample", duplicate and delete. Long files are cut, and phones put the output under the input |
 | The result | "running…", "empty", "not run", "changed · run again", the verdict via `VerdictMark` with its time or reason, or what stopped it |
 | An open test | input (typed or script) beside expected output (from solution or typed), with "run" at the top right of either kind. Cmd/Ctrl+Enter runs it. Any number can be open: each has an accent rule down its side and a gap after it, and its line, with its number and result, stays pinned while its contents scroll (not on a phone, where it is too tall) |

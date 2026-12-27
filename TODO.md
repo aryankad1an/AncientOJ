@@ -29,7 +29,9 @@ Labs from first draft to published problem.
 
 - [ ] **Input validation, back on.** It is switched off; its code is kept
   (marked as unused in `labs/src` and dormant in `FormatTab`). It returns with
-  its tab in `frontend/data/labs.json` and its step in `labs/src/build.rs`.
+  its tab in `frontend/data/labs.json` and its step in `labs/src/build.rs`. It
+  reads the ranges older projects declared, and no page declares them any more,
+  so it also needs a way to do that.
 
 ## Sections still to build
 

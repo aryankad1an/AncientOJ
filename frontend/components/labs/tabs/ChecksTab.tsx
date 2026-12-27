@@ -1,45 +1,43 @@
 "use client";
 
-import { BarButton, Block, DefList, Loading, SectionBar } from "../../ui";
+import { BarButton, Block, DefList, Loading, SectionBar, TextButton } from "../../ui";
 import { UNCHANGED } from "../PublishState";
-import { firstLine } from "@/lib/firstline";
 import { TABS, checkerLabel } from "@/lib/labs";
-import { toChecker, useBuild, type Checks, type Issue, type Publishing, type Stored } from "@/lib/projects";
+import { toChecker, useBuild, warningsOf, type Checks, type Publishing, type Stored } from "@/lib/projects";
 
 /**
- * Everything between the project and publishing, section by section, and the
- * button that publishes it. A problem is shown at once, marked unreviewed
- * until an operator approves it.
+ * Which sections are ready, what publishing will do, and the button that does
+ * it. What is wrong with the others is said in one place, the warnings on the
+ * project's bar. A problem is shown at once, marked unreviewed until an
+ * operator approves it.
  */
 export function ChecksTab({
   project,
   checks,
   publishing,
   behind,
-  onPick,
+  onPublish,
+  onWarnings,
 }: {
   project: Stored;
   checks: Checks;
   publishing: Publishing;
   /** there are edits the public page does not have */
   behind: boolean;
-  /** opens the section an issue names */
-  onPick: (section: string, test?: string) => void;
+  onPublish: () => void;
+  /** opens the list of what is left to fix */
+  onWarnings: () => void;
 }) {
   const { running } = useBuild(project.id);
-  const { busy, blocking, go } = publishing;
+  const { busy, blocking } = publishing;
   const { report, fresh, failed, retry } = checks;
   const { published } = project;
   const live = !!published && !published.withdrawn;
   const current = live && !behind;
 
-  const open = (i: Issue) => {
-    const match = i.section === "tests" && /^test (\d+)$/.exec(i.where);
-    onPick(i.section, match ? project.tests[Number(match[1]) - 1]?.id : undefined);
-  };
-
-  const of = (section: string) => report?.issues.filter((i) => i.section === section) ?? [];
-  const left = report?.issues.length ?? 0;
+  const warnings = warningsOf(report);
+  const left = warnings.length;
+  const counted = (n: number) => `${n} ${n === 1 ? "warning" : "warnings"}`;
   const samples = project.tests.filter((t) => t.sample).length;
 
   return (
@@ -54,15 +52,15 @@ export function ChecksTab({
               : !fresh
                 ? "checking…"
                 : left
-                  ? `${left} ${left === 1 ? "thing" : "things"} to fix`
+                  ? counted(left)
                   : "all passed"
         }
         actions={
           project.role === "owner" && (
             <BarButton
               on={!current}
-              onClick={() => void go()}
-              disabled={busy ? "it is being published" : current ? UNCHANGED : blocking > 0 && "fix what is listed below first"}
+              onClick={onPublish}
+              disabled={busy ? "it is being published" : current ? UNCHANGED : blocking > 0 && "fix the warnings first"}
             >
               {busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish"}
             </BarButton>
@@ -110,33 +108,21 @@ export function ChecksTab({
             </Block>
           )}
           <ul className="chk">
-            {TABS.map((t, n) => {
-              const issues = of(t.id);
+            {TABS.map((t, i) => {
+              const n = warnings.filter((w) => w.section === t.id).length;
               return (
-                <li key={t.id} className="chk__row" data-bad={issues.length > 0 || undefined}>
+                <li key={t.id} className="chk__row" data-bad={n > 0 || undefined}>
                   <span className="mono chk__name">
-                    <span className="chk__n">{String(n + 1).padStart(2, "0")}</span>
+                    <span className="chk__n">{String(i + 1).padStart(2, "0")}</span>
                     {t.label}
                   </span>
-                  {issues.length === 0 ? (
+                  {n === 0 ? (
                     <span className="mono plain chk__ok">
                       <span aria-hidden>✓ </span>ready
                     </span>
                   ) : (
-                    <span className="chk__issues">
-                      {issues.map((i, k) => (
-                        <button key={k} type="button" className="chk__go" onClick={() => open(i)}>
-                          <span>
-                            {i.where.toLowerCase() !== t.label.toLowerCase() && (
-                              <span className="mono plain chk__where">{i.where}</span>
-                            )}
-                            {firstLine(i.text)}
-                          </span>
-                          <span className="mono plain chk__fix" aria-hidden>
-                            {project.role === "viewer" ? "open →" : "fix →"}
-                          </span>
-                        </button>
-                      ))}
+                    <span className="chk__ok">
+                      <TextButton onClick={onWarnings}>{counted(n)}<span className="sr-only"> in {t.label}</span></TextButton>
                     </span>
                   )}
                 </li>

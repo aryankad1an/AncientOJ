@@ -28,6 +28,7 @@ export function CodeEditor({
   ariaLabel = "Solution source",
   describedBy,
   inPage = false,
+  autoFocus = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -40,6 +41,8 @@ export function CodeEditor({
   describedBy?: string;
   /** it stands in a page that scrolls: the wheel goes past it until it is clicked into */
   inPage?: boolean;
+  /** it has the caret as it appears, for one that was just asked for */
+  autoFocus?: boolean;
 }) {
   const surface = useRef<CodeSurface>(null);
   const locked = useReadOnly();
@@ -301,6 +304,7 @@ export function CodeEditor({
                 }}
                 hooks={{ drawn: track }}
                 locked={locked}
+                autoFocus={autoFocus}
                 className="ed__text"
                 aria-label={ariaLabel}
                 aria-describedby={describedBy}

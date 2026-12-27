@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   BarButton,
   Block,
@@ -42,6 +43,8 @@ export function CheckerTab({ project }: { project: Project }) {
   const shown = toChecker(project);
   const { running } = useBuild(project.id);
   const locked = useReadOnly();
+  /* a checker of your own, just chosen, is there to be written */
+  const [asked, setAsked] = useState(false);
 
   return (
     <>
@@ -73,15 +76,16 @@ export function CheckerTab({ project }: { project: Project }) {
               disabled={locked}
               label={(v) => (v === OWN ? "your own checker" : builtinById(v).label)}
               value={c.mode === "custom" ? OWN : c.builtin}
-              onChange={(v) =>
+              onChange={(v) => {
+                setAsked(v === OWN);
                 set(
                   v !== OWN
                     ? { mode: "builtin", builtin: v }
                     : isStarter("checker", c.code)
                       ? { mode: "custom", ...fresh }
                       : { mode: "custom" },
-                )
-              }
+                );
+              }}
             />
           </FormRow>
 
@@ -137,6 +141,7 @@ export function CheckerTab({ project }: { project: Project }) {
               lang={c.lang}
               code={c.code}
               frame={checkerFrame(c.reads, c.lang)}
+              autoFocus={asked}
               onRun={() => {
                 if (!cannotRun(project, running)) void startBuild(project.id);
               }}

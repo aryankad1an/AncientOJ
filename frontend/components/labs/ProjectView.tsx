@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ProblemStatement } from "../ProblemStatement";
+import { ProblemStatement, type Piece } from "../ProblemStatement";
 import { BackLink, BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
+import { CODE } from "./CodeField";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishState, UNCHANGED } from "./PublishState";
 import { Overview } from "./tabs/Overview";
 import { focusPiece, StatementTab } from "./tabs/StatementTab";
 import { FilesTab } from "./tabs/FilesTab";
-import { ConstraintsTab } from "./tabs/ConstraintsTab";
 import { FormatTab } from "./tabs/FormatTab";
 import { SolutionTab } from "./tabs/SolutionTab";
 import { TestsTab } from "./tabs/TestsTab";
 import { CheckerTab } from "./tabs/CheckerTab";
 import { ChecksTab } from "./tabs/ChecksTab";
+import { Warnings } from "./Warnings";
 import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
@@ -27,7 +28,6 @@ import {
   usePublish,
   useReadiness,
   useSaveState,
-  type DocField,
   type Stored,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
@@ -42,7 +42,6 @@ const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   overview: Overview,
   statement: StatementTab,
   files: FilesTab,
-  constraints: ConstraintsTab,
   /* input validation is off for now: its section comes back with its tab in data/labs.json */
   format: FormatTab,
   solution: SolutionTab,
@@ -99,15 +98,22 @@ function Open({ project }: { project: Stored }) {
   const prev = checking ? undefined : TABS[index - 1];
   const next = checking ? undefined : TABS[index + 1];
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
-  const publish = () => void publishing.go().then((unready) => unready && pick(CHECKS));
+  const [warned, setWarned] = useState(false);
+  const publish = () =>
+    void publishing.go().then((unready) => {
+      if (!unready) return;
+      // it may have been found out only by asking
+      checks.retry();
+      setWarned(true);
+    });
   /* new edits to a problem nobody has approved go straight out; what changes how it stands is asked first */
   const asks = !publishing.blocking && (!live || published.approved);
   const publishWord = publishing.busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish";
   const panel = useRef<HTMLDivElement>(null);
-  const [piece, setPiece] = useState<DocField>();
+  const [piece, setPiece] = useState<Piece>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
-  const pick = (section: string, test?: string, field?: DocField) => {
-    setPiece(field);
+  const pick = (section: string, test?: string, of?: Piece) => {
+    setPiece(of);
     setTarget(test ? { id: test } : null);
     set({ tab: section === TABS[0].id ? null : section, view: null });
   };
@@ -118,7 +124,11 @@ function Open({ project }: { project: Stored }) {
     }
     if (tab === "tests" && target && view === "build") return;
     window.scrollTo(0, 0);
-    panel.current?.focus({ preventScroll: true });
+    // the page may have moved on by itself, under somebody typing in what stays
+    if (document.activeElement?.matches("input, textarea, [role=textbox]")) return;
+    // a section that is one program is there to be written; the tests are a list, and may have several
+    const code = tab === "tests" ? null : panel.current?.querySelector<HTMLElement>(CODE);
+    (code ?? panel.current)?.focus({ preventScroll: true });
   }, [tab, view, target, piece]);
 
   return (
@@ -129,6 +139,7 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
+            <Warnings project={project} checks={checks} open={warned} onOpen={setWarned} onPick={pick} />
             <Segmented
               options={VIEWS}
               spots={{ preview: "lab-preview" }}
@@ -209,7 +220,7 @@ function Open({ project }: { project: Stored }) {
         <div ref={panel} tabIndex={-1} className="lab-preview" role="region" aria-label="Problem preview">
           <ProblemStatement
             problem={toProblem(project, published?.code ?? PREVIEW_CODE, project.owner, builds)}
-            onEdit={viewing ? undefined : (section, field) => pick(section, undefined, field)}
+            onEdit={viewing ? undefined : (section, of) => pick(section, undefined, of)}
           />
         </div>
       ) : (
@@ -225,7 +236,7 @@ function Open({ project }: { project: Stored }) {
           />
           <div className="tabs__panel" data-untold={viewing || undefined} ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
             {checking ? (
-              <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPick={pick} />
+              <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPublish={publish} onWarnings={() => setWarned(true)} />
             ) : tab === "tests" ? (
               <TestsTab project={project} target={target} />
             ) : (

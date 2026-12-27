@@ -7,7 +7,6 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde::Serialize;
 
-use super::verify::{verify_bounds, verify_facts, verify_sums};
 use crate::model::{Doc, Test};
 use crate::vocab::{self, is_starter};
 
@@ -70,6 +69,11 @@ pub fn missing_pictures(doc: &Doc, files: &[String]) -> Vec<String> {
     out
 }
 
+/// Has the test something to run: an input typed out, or a script?
+fn written(t: &Test) -> bool {
+    !if t.scripted() { &t.code } else { &t.input }.trim().is_empty()
+}
+
 /// Has the test a file: typed out, or printed by its script at the last build?
 fn has_input(t: &Test, built: &HashMap<String, Built>) -> bool {
     if t.scripted() {
@@ -114,24 +118,12 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
                     && !doc.doc.output.trim().is_empty()
             }
             "files" => missing_pictures(doc, files).is_empty(),
-            "constraints" => {
-                !doc.bounds.is_empty()
-                    && verify_bounds(&doc.bounds).is_empty()
-                    && verify_sums(&doc.sums, &doc.bounds).is_empty()
-                    && verify_facts(&doc.facts).is_empty()
-            }
             "solution" => !is_starter("solution", &doc.solution.code),
             "tests" => {
                 !doc.tests.is_empty()
                     && has_sample(doc, built)
                     && !invalid
-                    && doc.tests.iter().all(|t| {
-                        if t.scripted() {
-                            !t.code.trim().is_empty()
-                        } else {
-                            !t.input.trim().is_empty()
-                        }
-                    })
+                    && doc.tests.iter().all(written)
             }
             "checker" => {
                 if checker.mode == "custom" {
@@ -167,13 +159,23 @@ fn why(id: &str) -> &'static str {
     match id {
         "overview" => "give it a title, 100–10000 ms and 16–1024 MB",
         "statement" => "write the statement, the input and the output",
-        "files" => "the statement places a picture that is not in Files",
-        "constraints" => "fix the ranges, sums or facts the verifier reports",
         "solution" => "write the reference solution",
-        "tests" => "every test needs an input or a script, at least one sample, and a valid file",
         "checker" => "pick a shipped checker and give the reals a tolerance, or write your own",
         _ => "not done",
     }
+}
+
+/// What the set of tests is missing as a whole; what one of them is missing is
+/// said of that test.
+fn unready_tests(doc: &Doc) -> Vec<String> {
+    let mut out = Vec::new();
+    if doc.tests.is_empty() {
+        out.push("this problem has no tests".into());
+    }
+    if !doc.tests.iter().any(|t| t.sample) {
+        out.push("this problem has no sample: turn “sample” on in a small test’s row".into());
+    }
+    out
 }
 
 /// Everything between a project and publishing: the sections, then every
@@ -182,10 +184,20 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
     let mut out: Vec<Missing> = review(doc, files, built)
         .into_iter()
         .filter(|s| !s.done)
-        .map(|s| Missing {
-            text: why(&s.id).into(),
-            section: s.id,
-            at: s.label,
+        .flat_map(|s| {
+            let said = match s.id.as_str() {
+                "files" => missing_pictures(doc, files)
+                    .iter()
+                    .map(|name| format!("the statement places {name}, which is not in Files"))
+                    .collect(),
+                "tests" => unready_tests(doc),
+                id => vec![why(id).to_string()],
+            };
+            said.into_iter().map(move |text| Missing {
+                section: s.id.clone(),
+                at: s.label.clone(),
+                text,
+            })
         })
         .collect();
     let test = |at: String, text: String| Missing {
@@ -202,6 +214,10 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
         }
         if too_long(t, built.get(&t.id)) {
             out.push(test(at.clone(), "too long to be a sample: turn “sample” off, or make it smaller".into()));
+        }
+        if !written(t) {
+            out.push(test(at, if t.scripted() { "has no script" } else { "has no input" }.into()));
+            continue;
         }
         let Some(b) = built.get(&t.id) else {
             out.push(test(at, "not run yet".into()));
@@ -234,7 +250,6 @@ mod tests {
         d.doc.statement = "Add.".into();
         d.doc.input = "n".into();
         d.doc.output = "the sum".into();
-        d.bounds[0].hi = "100".into();
         d.solution = Program { lang: "python3".into(), code: "print(1)".into() };
         d.tests[0].input = "5".into();
         d
@@ -298,6 +313,26 @@ mod tests {
     }
 
     #[test]
+    fn readiness_says_that_there_is_no_sample_and_which_test_is_empty() {
+        let mut d = ready_doc();
+        let built = built_ok(&d);
+        d.tests[0].sample = false;
+        let got = readiness(&d, &[], &built);
+        assert!(got.len() == 1 && got[0].at == "Tests" && got[0].text.contains("no sample"), "{got:?}");
+        d.tests[0].sample = true;
+        d.tests[0].input = " \n".into();
+        let got: Vec<_> = readiness(&d, &[], &HashMap::new()).into_iter().map(|m| (m.at, m.text)).collect();
+        assert_eq!(got, [("test 1".into(), "has no input".into())]);
+    }
+
+    #[test]
+    fn ranges_left_half_typed_by_an_older_project_do_not_hold_it_back() {
+        let mut d = ready_doc();
+        d.bounds.push(crate::model::Bound { name: "n".into(), lo: "1".into(), ..Default::default() });
+        assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
+    }
+
+    #[test]
     fn a_sample_the_page_would_cut_short_is_not_ready_and_a_long_test_is() {
         let mut d = ready_doc();
         let mut built = built_ok(&d);
@@ -318,5 +353,7 @@ mod tests {
         d.doc.statement = "See ![a tree](tree.png) and ![](x.svg \"cap\").".into();
         d.doc.notes = "![](fig.png) and ![](tree.png \"cap\" =300x) again, ![](map.png =20x30)".into();
         assert_eq!(missing_pictures(&d, &["x.svg".into()]), ["tree.png", "fig.png", "map.png"]);
+        let got = readiness(&d, &["x.svg".into(), "fig.png".into(), "map.png".into()], &built_ok(&d));
+        assert!(got.len() == 1 && got[0].text.contains("tree.png"), "{got:?}");
     }
 }

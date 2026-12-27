@@ -61,8 +61,9 @@ they keep everything in one browser and fake every run. This makes them real.
 
 ### Sections
 A project has the sections the screens already have, in this order:
-Overview, Statement, Constraints, Solution, Tests, Checker, Input validation,
-Files. Each keeps what it does today, and adds:
+Overview, Statement, Solution, Tests, Checker, Files. (Constraints had a section
+until 2026-12-27; they are written in the input format now. Input validation is
+off.) Each keeps what it does today, and adds:
 
 - S1. **Overview.** Coauthors are picked from real accounts by handle, as the
   blog's mentions are. The organisation can only be one the author is in.
@@ -70,7 +71,7 @@ Files. Each keeps what it does today, and adds:
 - S3. **Files.** Pictures are kept with the project in the account, not in the
   browser. The same limits apply: 400 kB a picture, 1.5 MB a project, the
   same five kinds.
-- S4. **Constraints** and **Input validation.** The checks stay live as the
+- S4. **Input validation** (off for now). The checks stay live as the
   author types. The same checks run again on the server before publishing, so
   a problem cannot be published around them.
 - S5. **Solution.** The reference solution can be **run** against every test.
@@ -144,6 +145,6 @@ Polygon packages.
 
 ## Done when
 R1–A4 each have tests. In a browser, a member creates a project, writes a
-statement, constraints, a solution, a scripted test and a written sample,
+statement, a solution, a scripted test and a written sample,
 builds them on the judge, publishes, and solves the new problem from
 `/problemset`. An operator approves it, and it shows under the default filter.

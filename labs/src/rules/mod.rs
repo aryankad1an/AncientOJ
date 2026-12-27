@@ -5,6 +5,7 @@
 pub mod review;
 #[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub mod validate;
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub mod verify;
 
 use std::collections::HashMap;
@@ -25,6 +26,7 @@ pub fn is_int(s: &str) -> bool {
 }
 
 /// The whole number a setter typed, `1e5` and `2E9` included, or None.
+#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
 pub fn whole(raw: &str) -> Option<i128> {
     static R: OnceLock<Regex> = OnceLock::new();
     let v = raw.trim();

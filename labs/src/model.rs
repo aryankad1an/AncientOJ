@@ -145,6 +145,8 @@ pub struct Checker {
 pub struct Doc {
     pub meta: Meta,
     pub doc: Prose,
+    /// ranges, sums and facts are written in the input format now: these are
+    /// what older projects declared, kept and printed as they were
     pub bounds: Vec<Bound>,
     pub sums: Vec<SumRule>,
     pub facts: Vec<Fact>,
@@ -190,12 +192,6 @@ impl Doc {
                 ..Meta::default()
             },
             doc: Prose::default(),
-            bounds: vec![Bound {
-                id: new_id(7),
-                name: "n".into(),
-                lo: "1".into(),
-                ..Bound::default()
-            }],
             format: vec![Field {
                 id: new_id(7),
                 names: "n".into(),

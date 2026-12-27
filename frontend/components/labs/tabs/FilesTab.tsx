@@ -25,7 +25,6 @@ export function FilesTab({ project }: { project: Project }) {
 
   const { used: taken, of } = fileRoom(project);
   const placed = useMemo(() => placedFiles(project), [project]);
-  const missing = [...placed.missing];
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
@@ -67,15 +66,6 @@ export function FilesTab({ project }: { project: Project }) {
         <div className="strip">
           <span className="mono acc">{error}</span>
           <BarButton onClick={() => setError(null)}>dismiss</BarButton>
-        </div>
-      )}
-
-      {missing.length > 0 && (
-        <div className="strip">
-          <span className="mono acc">
-            The statement places {missing.join(", ")}, which {missing.length === 1 ? "is" : "are"} not here
-            yet.
-          </span>
         </div>
       )}
 
@@ -126,7 +116,7 @@ export function FilesTab({ project }: { project: Project }) {
         ) : (
           <ul className="fls__list">
             {project.files.map((f) => {
-              const used = placed.used.has(f.name);
+              const used = placed.has(f.name);
               return (
                 <li key={f.id} className="fls__row">
                   <span className="fls__thumb">

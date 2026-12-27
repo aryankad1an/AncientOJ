@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
@@ -22,7 +22,7 @@ function draft(): Stored {
     owner: "ann",
     role: "owner",
     done: 2,
-    of: 7,
+    of: 6,
     published: null,
     revision: 1,
     tests: [newTest({ id: "a", sample: true, input: "3" }), newTest({ id: "b", input: "1" })],
@@ -85,12 +85,19 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   const user = userEvent.setup();
   render(<ProjectView project={{ ...draft(), role: "coauthor" }} />);
   expect(screen.queryByRole("button", { name: "publish" })).toBeNull();
-  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
+  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "5");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: /test 2.*not run yet/ }));
+  await user.click(await screen.findByRole("button", { name: "1 warning" }));
+  await user.click(screen.getByRole("button", { name: /test 2.*not run yet/ }));
   expect(screen.getByRole("button", { name: "Collapse test 2" })).toHaveFocus();
 });
+
+/** Picks what the list of tests is narrowed to, from the one control on the section's bar. */
+async function narrow(user: ReturnType<typeof userEvent.setup>, to: string) {
+  await user.click(within(document.querySelector<HTMLElement>(".sbar")!).getByRole("button", { expanded: false }));
+  await user.click(screen.getByRole("option", { name: to }));
+}
 
 it("keeps the original numbers and open rows when filtering a test plan", async () => {
   const user = userEvent.setup();
@@ -99,9 +106,9 @@ it("keeps the original numbers and open rows when filtering a test plan", async 
   // left for another section and come back to
   first.unmount();
   render(<TestsTab project={draft()} />);
-  await user.click(screen.getByRole("button", { name: /samples · 1/ }));
+  await narrow(user, "samples · 1");
   expect(screen.queryByRole("button", { name: "Collapse test 2" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: /all · 2/ }));
+  await narrow(user, "all tests · 2");
   expect(screen.getByRole("button", { name: "Collapse test 2" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "collapse all" }));
   expect(screen.getByRole("button", { name: "Expand test 2" })).toBeVisible();
@@ -134,23 +141,6 @@ it("discards a cancelled rename, rejects whitespace and retries the exact failed
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(save.mock.calls.map((c) => c[1])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
   expect(screen.getByRole("heading", { level: 1, name: "Trees" })).toBeVisible();
-});
-
-it("marks the actual empty fact even when another fact precedes it", async () => {
-  visit("/labs?project=h&tab=constraints");
-  render(
-    <ProjectView
-      project={{
-        ...draft(),
-        facts: [
-          { id: "a", text: "The graph is connected." },
-          { id: "b", text: "" },
-        ],
-      }}
-    />,
-  );
-  const issues = screen.getByRole("region", { name: "Fact issues" });
-  expect(within(issues).getByText("fact 2")).toBeVisible();
 });
 
 it("takes a preview edit straight to the requested Markdown editor", async () => {
@@ -215,7 +205,7 @@ it("publishes edits from the bar: runs the test that changed, then sends the sta
   expect(screen.getByRole("button", { name: "publish edits" })).toBeDisabled();
 });
 
-it("says what stands in the way of publishing and opens the checks, known or found out by asking", async () => {
+it("opens the warnings when they stand in the way of publishing, known or found out by asking", async () => {
   const user = userEvent.setup();
   const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
@@ -228,18 +218,19 @@ it("says what stands in the way of publishing and opens the checks, known or fou
   const page = render(<><LiveProject /><Toaster /></>);
   await screen.findByRole("button", { name: "Statement, needs work" });
   await user.click(screen.getByRole("button", { name: "publish edits" }));
-  expect(screen.getByText("Not published: 1 thing to fix first")).toBeVisible();
-  expect(within(screen.getByRole("region", { name: "Checks" })).getByRole("button", { name: "publish edits" })).toBeDisabled();
+  expect(screen.getByText("Not published: fix the warnings first")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Warnings" })).getByRole("button", { name: /write it/ })).toBeVisible();
   expect(send).not.toHaveBeenCalled();
   page.unmount();
 
   visit("/labs");
-  ready.mockResolvedValue({ ready: true, issues: [] });
+  ready.mockResolvedValueOnce({ ready: true, issues: [] });
   render(<><LiveProject /><Toaster /></>);
   await screen.findByRole("button", { name: "Statement, ready" });
   await user.click(screen.getByRole("button", { name: "publish edits" }));
-  expect(await screen.findByText("Not published: the checks say what is left to fix")).toBeVisible();
-  expect(screen.getByRole("region", { name: "Checks" })).toBeVisible();
+  expect(await screen.findByText("Not published: fix the warnings first")).toBeVisible();
+  // the report it had said there was nothing, so another is asked for
+  expect(await within(screen.getByRole("region", { name: "Warnings" })).findByRole("button", { name: /write it/ })).toBeVisible();
 });
 
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
@@ -306,7 +297,7 @@ it("opens somebody's project to an operator in the same view, where nothing type
   expect(screen.getByRole("link", { name: "← P003" })).toHaveAttribute("href", "/problemset/AOJ-P003");
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
 
-  for (const section of ["Overview", "Statement", "Constraints", "Solution", "Tests", "Checker", "Files"]) {
+  for (const section of ["Overview", "Statement", "Solution", "Tests", "Checker", "Files"]) {
     await user.click(screen.getByRole("button", { name: new RegExp(`^${section}, `) }));
     const panel = document.querySelector<HTMLElement>(".tabs__panel")!;
     expect(panel).toHaveAccessibleName(section);
@@ -454,12 +445,13 @@ it("tells tests apart by what is in them, and shows what the solution printed wh
   await waitFor(() => expect(row(1)).toHaveTextContent("2 ↵ 1 241AC"));
 
   // a test that has not been run is not one that failed
-  await userEvent.click(screen.getByRole("button", { name: "failed · 1" }));
+  const user = userEvent.setup();
+  await narrow(user, "failed · 1");
   expect([row(1), row(3)]).toEqual([null, null]);
   await userEvent.click(row(2)!);
   expect(screen.getByLabelText("printed by your solution instead")).toHaveTextContent("-1");
 
-  await userEvent.click(screen.getByRole("button", { name: "not run · 1" }));
+  await narrow(user, "not run · 1");
   await userEvent.click(screen.getByRole("button", { name: "run this one" }));
   await waitFor(() => expect(run).toHaveBeenCalledWith("h", ["c"]));
 });
@@ -476,7 +468,7 @@ it("puts a copy under its original and a new test last, open and ready to be wri
   expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1"]);
   expect(inputs()[1]).toHaveFocus();
   // the statement still shows the one sample
-  expect(screen.getByRole("button", { name: "samples · 1" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "sample", pressed: true, hidden: true })).toHaveLength(1);
 
   await user.click(screen.getByRole("button", { name: "type a test" }));
   await user.keyboard("7");
@@ -512,7 +504,6 @@ it("offers no test the statement could not print whole as a sample, and lets go 
     .toHaveAttribute("aria-description", expect.stringMatching(/^too long to be a sample/));
   await user.click(rows()[0].getByRole("button", { name: "sample" }));
   expect(rows()[0].getByRole("button", { name: "sample" })).toBeDisabled();
-  expect(screen.getByText(/These tests are too long to be one/)).toBeVisible();
 });
 
 it("starts a script's random values from the seed it is given, and a copy from its own", async () => {
@@ -592,4 +583,71 @@ it("offers a checker on streams no draft that was written to read lines", async 
   await user.click(screen.getByRole("option", { name: "Python 3" }));
   await waitFor(() => expect(save).toHaveBeenCalledWith("h",
     { checker: { ...own, lang: "python3", code: starterOf("checker", "python3") } }, false));
+});
+
+it("keeps every warning folded behind one mark that counts them, with the same one said once for many tests", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(labs, "readiness").mockResolvedValue({
+    ready: false,
+    issues: [
+      { section: "overview", where: "Overview", text: "give it a title" },
+      { section: "tests", where: "Tests", text: "this problem has no sample" },
+      { section: "tests", where: "test 1", text: "not run yet" },
+      { section: "tests", where: "test 2", text: "not run yet" },
+    ],
+  });
+  visit("/labs?project=h&tab=tests");
+  render(<ProjectView project={draft()} />);
+  const mark = await screen.findByRole("button", { name: "3 warnings" });
+  expect(screen.queryByText(/no sample/)).toBeNull();
+  await user.click(mark);
+  const lines = within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("button");
+  expect(lines.map((l) => l.textContent)).toEqual([
+    "Overviewgive it a titlefix →", "Teststhis problem has no samplefix →", "tests 1, 2not run yetfix →",
+  ]);
+  await user.click(lines[0]);
+  expect(screen.queryByRole("region", { name: "Warnings" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
+});
+
+it("puts the caret in the program of a section or a script as it is switched to, and leaves a field being typed in", async () => {
+  const user = userEvent.setup();
+  open([newTest({ id: "a", sample: true, input: "3" }), newTest({ id: "b", origin: "script", code: "print(1)", sample: true })]);
+  render(<LiveProject />);
+  await screen.findByRole("button", { name: "Collapse test 1" });
+  // a script that was there already takes nothing as the list opens
+  expect(screen.getByRole("textbox", { name: "Test script" })).not.toHaveFocus();
+  await user.click(screen.getAllByRole("button", { name: "script" })[0]);
+  expect(screen.getAllByRole("textbox", { name: "Test script" })[0]).toHaveFocus();
+
+  await user.click(screen.getByRole("button", { name: /^Solution, / }));
+  expect(screen.getByRole("textbox", { name: "Reference solution" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "preview" }));
+  await user.click(screen.getByRole("button", { name: "edit" }));
+  expect(screen.getByRole("textbox", { name: "Reference solution" })).toHaveFocus();
+
+  await user.click(screen.getByRole("button", { name: /^Checker, / }));
+  await user.click(screen.getByRole("button", { name: "your own checker" }));
+  expect(screen.getByRole("textbox", { name: "Checker" })).toHaveFocus();
+
+  // back in the history, under somebody renaming the project
+  await user.click(screen.getByRole("button", { name: "Histogram" }));
+  const name = screen.getByRole("textbox", { name: "Project name" });
+  act(() => visit("/labs?project=h&tab=solution"));
+  expect(screen.getByRole("textbox", { name: "Reference solution" })).toBeVisible();
+  expect(name).toHaveFocus();
+});
+
+it("prints the ranges an older project declared until they are taken out", async () => {
+  const user = userEvent.setup();
+  visit("/labs?project=h&view=preview");
+  const bounds = [{ id: "b", name: "n", lo: "1", hi: "9", note: "" }];
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), bounds });
+  const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: "edit constraints" }));
+  await user.click(screen.getByRole("button", { name: "take out" }));
+  await user.click(screen.getAllByRole("button", { name: "take out" }).at(-1)!);
+  expect(screen.queryByRole("region", { name: "Constraints" })).toBeNull();
+  await waitFor(() => expect(save).toHaveBeenCalledWith("h", { bounds: [], sums: [], facts: [] }, false));
 });

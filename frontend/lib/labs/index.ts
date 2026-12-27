@@ -1,5 +1,5 @@
 /**
- * The tools a problem is built with: the constraint verifier, the input
+ * The tools a problem is built with: the format verifier, the input
  * validator, the program frames and the rest. Every rule lives in these
  * modules; the UI renders what they return and holds no parsing of its own.
  * The frame tables and the quantity readers' internals stay behind this index.

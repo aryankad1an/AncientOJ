@@ -9,6 +9,9 @@ import { readStored, writeStored } from "@/lib/drafts";
 const LANG_IDS = LANGUAGES.map((l) => l.id);
 const LANG_LABELS = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
 
+/** An editor of a program that can be written in, wherever it stands on the page. */
+export const CODE = ".fnc__edit [role=textbox]:not([aria-readonly])";
+
 /** What is written stays with the language it was written in, and with the project. */
 const cacheKey = (slot: string, lang: string) => `aoj:labs:code:${slot}:${lang}`;
 
@@ -26,6 +29,7 @@ export function CodeField({
   frame,
   onRun,
   actions,
+  autoFocus = false,
   onChange,
 }: {
   label: string;
@@ -43,6 +47,8 @@ export function CodeField({
   onRun?: () => void;
   /** what is done with the program, at the end of the row */
   actions?: ReactNode;
+  /** the caret goes to the editor as it appears, where whoever asked for it can write */
+  autoFocus?: boolean;
   /** one patch, so the language and the code it belongs to never disagree */
   onChange: (patch: CodePatch) => void;
 }) {
@@ -115,6 +121,7 @@ export function CodeField({
             language={languageById(lang)}
             ariaLabel={label}
             inPage
+            autoFocus={autoFocus && !locked}
           />
         </div>
       </div>

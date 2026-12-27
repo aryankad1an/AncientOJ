@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { labs, type Readiness, type Stored } from "./api";
+import { labs, type Issue, type Readiness, type Stored } from "./api";
 import type { SaveState } from "./store";
 
 /**
@@ -48,6 +48,22 @@ export function useReadiness(project: Stored, save: SaveState, running: boolean)
       setAsked((n) => n + 1);
     },
   };
+}
+
+/** A line of the warnings; `test` is where in the list the first test it is about stands. */
+export type Warning = Issue & { test?: number };
+
+/** What a report found, with the tests that have the same thing wrong said in one line. */
+export function warningsOf(report: Readiness | null): Warning[] {
+  const out: (Warning & { of: number[] })[] = [];
+  for (const issue of report?.issues ?? []) {
+    const n = issue.section === "tests" ? Number(/^test (\d+)$/.exec(issue.where)?.[1] ?? 0) : 0;
+    const same = n > 0 && out.find((w) => w.of.length > 0 && w.text === issue.text);
+    if (!same) out.push({ ...issue, of: n ? [n] : [], test: n ? n - 1 : undefined });
+    else if (!same.of.includes(n)) same.of.push(n);
+  }
+  return out.map(({ of, ...w }) =>
+    of.length > 1 ? { ...w, where: of.length > 5 ? `${of.length} tests` : `tests ${of.join(", ")}` } : w);
 }
 
 export type Checks = ReturnType<typeof useReadiness>;

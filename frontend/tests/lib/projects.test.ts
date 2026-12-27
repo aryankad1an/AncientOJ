@@ -231,11 +231,11 @@ it("places a picture by the name it was kept under, not the one it was sent with
   expect(got).toEqual({ names: ["tree-2.png"], saved: [] });
 });
 
-it("names each picture the statement places once, however often it does", () => {
+it("tells the pictures the statement places from those it does not have", () => {
   const p = stored();
   const doc = { ...p.doc, statement: "![](a.png)\n\n![](b.png)\n\n![](b.png)", notes: "![](a.png)" };
   const files = [{ id: "f", name: "a.png", type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "/a" }];
-  expect(placedFiles({ ...p, doc, files })).toEqual({ used: new Set(["a.png"]), missing: new Set(["b.png"]) });
+  expect(placedFiles({ ...p, doc, files })).toEqual(new Set(["a.png"]));
 });
 
 it("takes no report from before a build for one of the project after it", async () => {

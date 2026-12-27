@@ -210,9 +210,14 @@
       "text": "This shows the problem as solvers will see it."
     },
     {
+      "id": "warnings",
+      "at": "warnings",
+      "text": "Everything to put right before you publish is listed here. Each line takes you to the place."
+    },
+    {
       "id": "checks",
       "at": "checks",
-      "text": "Not sure what is left to do? This lists it, and takes you to each thing."
+      "text": "This shows which sections are ready, and what will happen when you publish."
     },
     {
       "id": "publish-checks",
@@ -240,16 +245,6 @@
       "text": "Add a picture here, or drop or paste one straight into the text. It is kept under Files for you."
     },
     {
-      "id": "reorder",
-      "at": "reorder",
-      "text": "Drag this handle to change the order the constraints are printed in."
-    },
-    {
-      "id": "sum-limit",
-      "at": "sum-limit",
-      "text": "Many cases in one test? Limit their total here, such as the sum of n."
-    },
-    {
       "id": "solution-answers",
       "at": "solution-run",
       "text": "Your solution works out the expected output of every test, so you only write the input."
@@ -262,7 +257,7 @@
     {
       "id": "add-script",
       "at": "add-script",
-      "text": "A big test is easier made than typed. A short script can print it for you."
+      "text": "A big test is easier made than typed. The script you start with prints many cases, with the sum of n kept under a limit."
     },
     {
       "id": "sample-toggle",
@@ -283,7 +278,7 @@
     {
       "id": "test-filter",
       "at": "test-filter",
-      "text": "Click here to see only the tests that need you."
+      "text": "Show only the samples, the tests that failed or the ones not run yet. You can then run just those."
     },
     {
       "id": "checker",

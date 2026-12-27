@@ -197,23 +197,23 @@ project list includes work you own and work you help write. Search by name,
 filter by publication status or sort by recent edits. Your filters stay in the
 address when you open a project and return to the list.
 
-The section list shows which parts are ready. Select an issue in **Project
-checks** to open the section or test that needs work. Switch between **Edit**
+The section list shows which parts are ready. The warning sign on the project's
+bar counts what is left to fix. Open it and select a line to go to the section
+or test that needs work. Switch between **Edit**
 and **Preview** to see the problem as a reader would. Labs saves as you type
 and offers **retry save** if a request fails.
 
 | Section | What it holds |
 | --- | --- |
 | Overview | title, source (AncientOJ unless set elsewhere first), limits, and the co-authors credited |
-| Statement | statement, input and output format, notes: each in the blog's Markdown editor, maths between `$` signs, pictures chosen, pasted or dropped |
-| Constraints | a range per quantity, plus sums over all test cases |
+| Statement | statement, input format (with how big each number can be), output format, notes: each in the blog's Markdown editor, maths between `$` signs, pictures chosen, pasted or dropped |
 | Solution | the reference solution, which answers every test |
 | Tests | samples, tests typed in and tests a script prints, each built on the judge |
 | Checker | tokens, or reals within a tolerance; or a custom one in any of the four languages, reading the output and the input, or the answer too |
 | Files | the pictures the statement places, named by the reference that places them |
 
-The browser checks what it can while you type, in `frontend/lib/labs/`. It looks
-for contradictions in the constraints, and for pictures the statement places but
+The labs service checks the project each time it is saved. It looks for missing
+text, a missing sample, empty tests, and pictures the statement places but
 doesn't have. Everything else runs where the problem will be judged.
 
 The labs service wraps each program in a harness that reads its input. It

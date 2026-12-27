@@ -29,13 +29,13 @@ const boundLine = (b: Bound) =>
 
 /* LaTeX, so the words set upright and the quantity italic */
 const sumLine = (s: SumRule) =>
-  `\\text{the sum of } ${mathName(s.over.trim()) || "…"} \\text{ over all test cases does not exceed } ${notate(s.limit)}`;
+  `\\text{the sum of } ${mathName(s.over.trim())} \\text{ over all test cases does not exceed } ${notate(s.limit)}`;
 
-/** The ranges, the sums and the stated facts, as the statement prints them. */
+/** The ranges, the sums and the stated facts, as the statement prints them. One left half typed is not printed. */
 export const constraintLines = (bounds: Bound[], sums: SumRule[] = [], facts: Fact[] = []) => [
   ...bounds
-    .filter((b) => b.name.trim() !== "")
+    .filter((b) => b.name.trim() !== "" && whole(b.lo) !== null && whole(b.hi) !== null)
     .map((b) => (b.note.trim() ? `${boundLine(b)} — ${b.note.trim()}` : boundLine(b))),
-  ...sums.filter((s) => s.over.trim() !== "" && s.limit.trim() !== "").map(sumLine),
+  ...sums.filter((s) => s.over.trim() !== "" && whole(s.limit) !== null).map(sumLine),
   ...facts.map((f) => f.text.trim()).filter(Boolean),
 ];

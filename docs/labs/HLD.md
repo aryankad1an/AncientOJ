@@ -61,9 +61,8 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - **Reads, never writes, two of the API's tables**: `users` (handle to id for
   coauthors, and handles to show) and `problems` (whether a published problem
   is approved, for the shelf).
-- **The rules.** The constraint, format, sum and fact verifiers and the input
-  validator are ported from `frontend/lib/labs` to Rust. The browser keeps its
-  copy for feedback as the setter types. The server's copy decides whether a
+- **The rules.** The format verifier and the input validator are ported from
+  `frontend/lib/labs` to Rust. The browser keeps its copy for feedback as the setter types. The server's copy decides whether a
   test is valid and whether a project can be published.
 - **Programs.** A setter writes a function. Labs wraps it in a harness for
   its language (C++20, Python 3, Java 17, Rust) and sends the whole program to

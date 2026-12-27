@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { firstLine } from "@/lib/firstline";
 import {
   BarButton,
@@ -110,6 +110,8 @@ export function TestRow({
       </BarButton>
     </span>
   );
+  /* a script just asked for is there to be written; one that was there already is not */
+  const [asked, setAsked] = useState(false);
   const way = (
     <div className="tst__way">
       <span className="mono dim">Input</span>
@@ -118,14 +120,15 @@ export function TestRow({
         value={scripted ? "script" : "manual"}
         disabled={readOnly}
         label={originLabel}
-        onChange={(origin: Origin) =>
+        onChange={(origin: Origin) => {
+          setAsked(origin === "script");
           onChange(
             // a script nobody has written starts from today's starter, which says what `rnd` can do
             origin === "script" && isStarter("generator", test.code)
               ? { origin, code: starterOf("generator", test.lang) }
               : { origin },
-          )
-        }
+          );
+        }}
       />
     </div>
   );
@@ -239,6 +242,7 @@ export function TestRow({
                     code={test.code}
                     onRun={idle ? undefined : onRun}
                     actions={run}
+                    autoFocus={asked}
                     onChange={onChange}
                   />
                 ) : (

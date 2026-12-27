@@ -3,18 +3,21 @@ import { ProblemHead } from "./ProblemHead";
 import { JUDGE, type FullProblem } from "@/lib/content";
 import { spans } from "@/lib/markdown";
 
+/** What of the statement section an edit goes to. */
+export type Piece = "statement" | "input" | "output" | "notes" | "constraints";
+
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({
   problem,
   onEdit,
 }: {
   problem: FullProblem;
-  onEdit?: (section: string, field?: "input" | "output" | "notes" | "statement") => void;
+  onEdit?: (section: string, piece?: Piece) => void;
 }) {
-  const edit = (section: string, field?: "input" | "output" | "notes" | "statement") =>
+  const edit = (section: string, piece?: Piece) =>
     onEdit && (
-      <TextButton onClick={() => onEdit(section, field)}>
-        edit <span className="sr-only">{field ?? section}</span>
+      <TextButton onClick={() => onEdit(section, piece)}>
+        edit <span className="sr-only">{piece ?? section}</span>
       </TextButton>
     );
   return (
@@ -44,20 +47,19 @@ export function ProblemStatement({
         <RichText blocks={problem.output} />
       </LabelledSection>
 
-      <LabelledSection
-        label="Constraints"
-        meta={
-          onEdit ? (
+      {/* a problem from Labs says them in its input format, unless it is an older one */}
+      {problem.constraints.length > 0 && (
+        <LabelledSection
+          label="Constraints"
+          meta={
             <>
-              {problem.constraints.length} {edit("constraints")}
+              {problem.constraints.length} {edit("statement", "constraints")}
             </>
-          ) : (
-            problem.constraints.length
-          )
-        }
-      >
-        <Constraints lines={problem.constraints} />
-      </LabelledSection>
+          }
+        >
+          <Constraints lines={problem.constraints} />
+        </LabelledSection>
+      )}
 
       <LabelledSection
         label="Samples"

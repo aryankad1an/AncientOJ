@@ -64,7 +64,6 @@ export { ReadOnly, useReadOnly } from "./ReadOnly";
 export { VerdictMark } from "./Verdict";
 export { SplitPane } from "./SplitPane";
 export { Resizer, clampPct } from "./Resizer";
-export { useReorder, Grip } from "./Reorder";
 export { useFileSource, DropZones, DropZone } from "./FileDrop";
 export { FilterBar, Field, ToggleChip, SelectField, SearchField, TagPicker, useTagFilter } from "./FilterBar";
 export { FormRow, FormGrid, FormFoot, TextField, TextArea, NumberField, PasswordField, StaticField } from "./Form";

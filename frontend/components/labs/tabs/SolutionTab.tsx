@@ -46,8 +46,6 @@ export function SolutionTab({ project }: { project: Project }) {
           hint={
             locked && !written
               ? "No solution is kept with this problem."
-              : project.tests.length === 0
-              ? "Add a test in Tests to run your solution."
               : "Your solution generates expected answers unless a test supplies its own."
           }
           onRun={() => {
