@@ -5520,22 +5520,26 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__cols,
 .tst .case__line {
   display: grid;
-  grid-template-columns: var(--num) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.9fr) var(--acts) 16px;
+  /* a result is a few words, so what is left over goes to the files */
+  grid-template-columns: var(--num) minmax(0, 1.8fr) minmax(0, 1fr) minmax(144px, 0.7fr) var(--acts) 16px;
   align-items: center;
   gap: 4px 16px;
 }
-@media (min-width: 700px) and (max-width: 899px) {
+@media (min-width: 700px) and (max-width: 1080px) {
   .tst__cols,
   .tst .case__line {
-    grid-template-columns: var(--num) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) var(--acts) 16px;
+    grid-template-columns: var(--num) minmax(0, 1.4fr) minmax(0, 1fr) 128px var(--acts) 16px;
     column-gap: 12px;
   }
+  /* where the columns are narrow, what a script's file is goes under its text, not beside it */
+  .tst__in:has(> .case__tag) { display: grid; gap: 2px; }
+  .tst__in > .case__tag { padding: 0; border: 0; font-size: 11px; line-height: 1.3; }
 }
 /* a laptop's half: two lines, what goes in over what comes out, and what can be done to it beside both */
 @media (min-width: 540px) and (max-width: 699px) {
   .tst__cols { display: none; }
   .tst .case__line {
-    grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, auto) var(--acts) 16px;
+    grid-template-columns: var(--num) minmax(72px, 1fr) minmax(0, auto) var(--acts) 16px;
     grid-template-areas: "n in in acts go" "n out res acts go";
   }
   .tst .case__line > :first-child { grid-area: n; align-self: start; }
@@ -5545,7 +5549,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst .case__nums { grid-area: res; }
   .tst .case__line > .result-chevron { grid-area: go; }
 }
-.tst__cols { padding: 8px var(--gut); font-size: 11px; border-bottom: 1px solid var(--line); }
+.tst__cols { padding: 8px var(--gut); font-size: 11px; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .tst .case + .case { border-top: 1px solid var(--line); }
 .tst .case__line { width: 100%; text-align: left; min-height: 48px; }
 .tst .case[data-open] .case__line { background: var(--paper-2); }
@@ -5604,7 +5608,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   pointer-events: none;
 }
 .tst__acts > * { pointer-events: auto; }
-.tst__acts > .spot > .seg { margin-right: 4px; }
+/* the room after a row's first is kept by the next one: a tip's wrapper round the first has no box to hold it */
+.tst__acts > :nth-child(2) { margin-left: 4px; }
 .tst .case__line > .result-chevron { grid-column: -2; }
 .tst__in { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tst__in > .case__tag { flex: none; padding-block: 0; }
@@ -5617,7 +5622,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst__cols { display: none; }
   .tst__col > .tst__way { gap: 8px; }
   .tst .case__line {
-    grid-template-columns: var(--num) minmax(0, 1fr) minmax(0, auto) 16px;
+    grid-template-columns: var(--num) minmax(72px, 1fr) minmax(0, auto) 16px;
     grid-template-areas: "n in in go" "n out res go";
     padding-bottom: 52px;
   }
