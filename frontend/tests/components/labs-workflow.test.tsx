@@ -642,10 +642,11 @@ it("selects no test the strip does not show", async () => {
   render(<LiveProject />);
   await user.click(await screen.findByRole("button", { name: "select" }));
   expect(screen.getByRole("button", { name: "delete" })).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "done" }));
+  await user.click(screen.getByRole("button", { name: "select" }));
+  expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
   await narrow(user, "samples · 2");
   await user.click(screen.getByRole("button", { name: "select" }));
-  await user.click(screen.getByRole("button", { name: "select all" }));
+  await user.click(screen.getByRole("button", { name: "all" }));
   await user.click(screen.getByRole("button", { name: "delete" }));
   await slide("delete");
   await user.click(screen.getByRole("button", { name: "show all" }));

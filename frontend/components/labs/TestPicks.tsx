@@ -11,8 +11,8 @@ const few = (names: string[], most = 8) =>
 
 const NONE = "select a test first";
 
-/** What can be done with the tests selected in the strip, all at once. */
-export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
+/** What can be done with the tests selected in the strip, all at once; the strip stands it beside them. */
+export function TestPicks({ project, picks, of, onAll, onDelete }: {
   project: { id: string; name: string };
   picks: Listed[];
   /** how many there are to select */
@@ -20,7 +20,6 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
   /** selects every one, or, once every one is, none */
   onAll: () => void;
   onDelete: () => void;
-  onDone: () => void;
 }) {
   const [saving, setSaving] = useState(false);
   const none = !picks.length && NONE;
@@ -46,8 +45,9 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
   };
 
   return (
-    <div className="tpicks" role="group" aria-label="Selected tests">
-      <BarButton onClick={onAll}>{picks.length === of ? "select none" : "select all"}</BarButton>
+    <>
+      <span className="sr-only" role="status">{picks.length} of {of} selected</span>
+      <BarButton onClick={onAll} title={picks.length === of ? "select none of them" : "select every test in the strip"}>{picks.length === of ? "none" : "all"}</BarButton>
       <BarButton onClick={() => void save()} disabled={none || (saving && "the files are on their way")} title="one zip, with each test’s input and output">
         {saving ? "zipping…" : "download"}
       </BarButton>
@@ -63,10 +63,10 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
           </>
         }
         confirm="delete"
+        align="start"
       >
         delete
       </ConfirmButton>
-      <BarButton on onClick={onDone}>done</BarButton>
-    </div>
+    </>
   );
 }

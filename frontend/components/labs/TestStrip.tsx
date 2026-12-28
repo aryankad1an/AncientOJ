@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { spot, tip } from "../ui";
 import { size } from "@/lib/bytes";
 import { languageById, verdictLabel, type VerdictCode } from "@/lib/content";
@@ -68,7 +68,7 @@ const past = (from: number, to: number, lo: number, hi: number) =>
  * Cmd or Ctrl a click selects a test in place of opening it, with Shift all up
  * to it, and from then on every click does until the selecting is done.
  */
-export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMarkDone, end }: {
+export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMarkDone, beside, actions, end }: {
   /** in the order they stand in, samples first */
   tests: Listed[];
   /** the open test's id */
@@ -80,6 +80,9 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
   onMark: (id: string, range: boolean) => void;
   onMarkAll: () => void;
   onMarkDone: () => void;
+  /** what can be done with the selected ones, shown right beside this one of them; "" while there is none */
+  beside: string;
+  actions: ReactNode;
   /** what stands right under the last test, in view however far the strip is scrolled */
   end: ReactNode;
 }) {
@@ -103,6 +106,31 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
     ro.observe(el);
     return () => ro.disconnect();
   }, [at]);
+
+  /* the actions follow their test as the strip scrolls, and stop at its ends */
+  const selecting = !!picked && tests.length > 0;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const strip = el?.parentElement;
+    if (!selecting || !el || !strip) return;
+    const place = () => {
+      const near = beside ? [...el.querySelectorAll<HTMLElement>(".tsq")].find((x) => x.dataset.id === beside) : strip.querySelector(".tstrip__end [aria-pressed]");
+      if (!near) return;
+      const [a, b, s] = [el, near, strip].map((x) => x.getBoundingClientRect());
+      const within = (at: number, lo: number, hi: number) => (beside ? Math.min(Math.max(at, lo + 20), hi - 20) : at);
+      const flat = getComputedStyle(el).display === "flex";
+      const at = flat ? within((b.left + b.right) / 2, a.left, a.right) - s.left : within((b.top + b.bottom) / 2, a.top, a.bottom) - s.top;
+      strip.style.setProperty("--at", `${at}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(strip);
+    el.addEventListener("scroll", place, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", place);
+    };
+  }, [selecting, beside, tests.length]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && picked) return onMarkDone();
@@ -154,6 +182,12 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
         {group("Samples", tests.filter((p) => p.test.sample))}
         {group("Tests", tests.filter((p) => !p.test.sample))}
       </div>
+      {selecting && (
+        <div className="tpicks" role="group" aria-label="Selected tests" data-none={!beside || undefined}
+          onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onMarkDone()}>
+          {actions}
+        </div>
+      )}
       <div className="tstrip__end">{end}</div>
     </div>
   );

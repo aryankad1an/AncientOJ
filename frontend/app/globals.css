@@ -5603,20 +5603,37 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tsq[aria-current]:is([data-look="wrong"], [data-look="stopped"])::after { background: var(--accent); }
 .tsq[aria-current][data-look="right"]::after { background: var(--accepted); }
 
-/* while tests are being selected, those that are stand out with a ring and the rest step back */
+/* while tests are being selected, those that are have a ring */
 .tstrip__list { user-select: none; }
-.tsq[aria-pressed] { transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease), opacity var(--t-1) var(--ease), outline-color var(--t-1) var(--ease), transform var(--t-tap) var(--ease); }
-.tsq[aria-pressed="false"]:not(:hover, :focus-visible) { opacity: 0.5; }
+.tsq[aria-pressed] { transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease), outline-color var(--t-1) var(--ease), transform var(--t-tap) var(--ease); }
 .tsq[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 0; }
 
-/* what is done to them is lit, and all else a project can be asked for steps back until it is pointed at */
-.tpicks { display: flex; flex-wrap: wrap; gap: 8px; }
-.tpicks .seg > button:not([data-on="true"], :disabled) { color: var(--ink); border-color: var(--ink); }
-.tpicks .seg > button { font-weight: 700; }
-.lab-project .sbar:has(.tpicks) { background: var(--paper-2); box-shadow: inset 0 -2px 0 var(--accent); }
-.lab-project .sbar:has(.tpicks) .sbar__meta { color: var(--ink); font-weight: 700; }
-.lab-project :is(.subbar > .bar, .rail > *, .tstrip__end, .tst__open) { transition: opacity var(--t-2) var(--ease); }
-.lab-project:has(.tpicks) :is(.subbar > .bar, .rail > *, .tstrip__end, .tst__open):not(:hover, :focus-within) { opacity: 0.4; }
+/* what can be done to them, right beside the last one marked and pointing at it */
+.tstrip:has(.tpicks) { z-index: 7; }
+.tpicks {
+  position: absolute;
+  left: calc(100% + 1px);
+  top: var(--at, 0px);
+  transform: translateY(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--ink-30);
+  background: var(--paper-2);
+  box-shadow: 0 12px 32px -12px var(--shadow);
+}
+.tpicks::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border: solid var(--ink-30);
+  border-width: 0 0 1px 1px;
+  transform: rotate(45deg);
+}
 
 /* the open test: its name and what is done to it, its two files, how it went */
 .tst .sp__main { --gut: clamp(16px, 4cqi, 24px); }
@@ -5714,6 +5731,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tstrip__group + .tstrip__group { margin: 0 0 0 10px; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid var(--line); }
   .tsq { flex: none; width: auto; min-width: 48px; }
   .tstrip__end { grid-template-columns: repeat(3, 1fr); }
+  /* under the row of tests, where it covers none of what is next to it */
+  .tpicks { position: relative; left: auto; top: auto; transform: none; margin: 0 10px 10px; box-shadow: none; }
+  .tpicks > * { flex: 1; }
+  .tpicks .seg, .tpicks .seg > button { width: 100%; justify-content: center; }
+  .tpicks::before { left: calc(var(--at, 0px) - 15px); top: -6px; border-width: 1px 0 0 1px; }
+  .tpicks[data-none]::before { content: none; }
 }
 
 /* ---------- STATE BOX ---------- */

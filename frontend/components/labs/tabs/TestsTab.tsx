@@ -54,7 +54,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   /* the tests selected in the strip; null while none are being selected */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const lastMark = useRef("");
+  const [lastMark, setLastMark] = useState("");
   const show = (next: Filter) => {
     setPicked(null);
     setFilter(next);
@@ -103,11 +103,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     const at = (x: string) => order.findIndex((p) => p.test.id === x);
     const next = new Set(picks.map((p) => p.test.id));
     if (range) {
-      const from = at(lastMark.current) < 0 || !picked ? i : at(lastMark.current);
+      const from = at(lastMark) < 0 || !picked ? i : at(lastMark);
       const [a, b] = [from, at(id)].sort((x, y) => x - y);
       order.slice(a, b + 1).forEach((p) => next.add(p.test.id));
     } else if (!next.delete(id)) next.add(id);
-    lastMark.current = id;
+    setLastMark(id);
     setPicked(next.size ? next : null);
   };
   const markAll = () => setPicked(new Set(picks.length === order.length ? [] : order.map((p) => p.test.id)));
@@ -158,16 +158,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     <>
       <SectionBar
         label="Tests"
-        actions={picked && order.length ? (
-          <TestPicks
-            project={project}
-            picks={picks}
-            of={order.length}
-            onAll={markAll}
-            onDelete={() => remove(picks.map((p) => p.test.id))}
-            onDone={() => selecting(false)}
-          />
-        ) : (
+        actions={
           <>
             <TextLink href="/help/scripts">help with scripts</TextLink>
             {nextFailed && (
@@ -203,11 +194,9 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
               {running && !only ? "running…" : "run all"}
             </BarButton>
           </>
-        )}
+        }
         meta={
-          picked && order.length
-            ? <span role="status">{picks.length} of {order.length} selected</span>
-            : running && !only
+          running && !only
             ? buildStep(build)
             : tests.length === 0
               ? "none yet"
@@ -234,6 +223,16 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
             onMark={mark}
             onMarkAll={markAll}
             onMarkDone={() => selecting(false)}
+            beside={(picks.find((p) => p.test.id === lastMark) ?? picks.at(-1))?.test.id ?? ""}
+            actions={
+              <TestPicks
+                project={project}
+                picks={picks}
+                of={order.length}
+                onAll={markAll}
+                onDelete={() => remove(picks.map((p) => p.test.id))}
+              />
+            }
             end={
               <>
                 {adds}
