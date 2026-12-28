@@ -62,6 +62,7 @@ export function CodeEditor({
   const words = useMemo(() => {
     const m = new Map<string, string>();
     language.builtins.forEach((w) => m.set(w, "b"));
+    language.functions.forEach((w) => m.set(w, "f"));
     language.types.forEach((w) => m.set(w, "t"));
     language.keywords.forEach((w) => m.set(w, "k"));
     return m;
@@ -397,7 +398,8 @@ const Strips = memo(function Strips({ rows, before, end, cell }: {
   return groups.map(({ start, rows, depth }) => (
     <span key={start} className="ed__guide" style={{
       top: start * cell.h, height: rows * cell.h,
-      width: depth * TAB * cell.w, backgroundSize: `${TAB * cell.w}px 100%`,
+      // up to the last line and not to the code: a width rounded up would draw one more, through it
+      width: (depth * TAB - 1) * cell.w, backgroundSize: `${TAB * cell.w}px 100%`,
     }} />
   ));
 });

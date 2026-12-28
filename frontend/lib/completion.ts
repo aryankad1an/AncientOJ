@@ -107,7 +107,7 @@ export function vocabulary(lang: Language) {
     label: s.trigger, detail: s.label, insert: s.body, kind: "snippet",
   }));
   if (calls[lang.id]) items.push(...operations(calls[lang.id], "function"));
-  for (const [kind, names] of [["keyword", lang.keywords], ["type", lang.types], ["library", lang.builtins]] as const) {
+  for (const [kind, names] of [["keyword", lang.keywords], ["type", lang.types], ["library", lang.builtins], ["library", lang.functions]] as const) {
     for (const label of names) items.push({ label, kind, detail: kind, insert: label });
   }
   return items;

@@ -24,12 +24,15 @@
         "signed", "size_t", "string", "uint64_t", "unsigned", "vector"
       ],
       "builtins": [
-        "accumulate", "array", "back", "begin", "cerr", "cin", "cout", "deque",
-        "emplace_back", "end", "endl", "erase", "find", "front", "insert",
-        "lower_bound", "make_pair", "map", "max_element", "max", "min_element",
-        "min", "pair", "pop_back", "priority_queue", "push_back", "queue", "resize",
-        "reverse", "set", "size", "sort", "stack", "swap", "tuple",
-        "unordered_map", "unordered_set", "upper_bound"
+        "array", "cerr", "cin", "cout", "deque", "endl", "map", "pair",
+        "priority_queue", "queue", "set", "stack", "tuple", "unordered_map",
+        "unordered_set"
+      ],
+      "functions": [
+        "accumulate", "back", "begin", "emplace_back", "end", "erase", "find",
+        "front", "insert", "lower_bound", "make_pair", "max_element", "max",
+        "min_element", "min", "pop_back", "push_back", "resize", "reverse",
+        "size", "sort", "swap", "upper_bound"
       ],
       "snippets": [
         { "trigger": "fori", "label": "for (int i …)", "body": "for (int i = 0; i < $; i++) {\n    \n}" },
@@ -55,10 +58,13 @@
       ],
       "types": ["bool", "bytes", "dict", "float", "int", "list", "set", "str", "tuple"],
       "builtins": [
-        "abs", "all", "any", "bisect", "deque", "enumerate", "filter", "heapq",
-        "input", "isinstance", "iter", "join", "len", "map", "max", "min", "next",
-        "open", "print", "range", "repr", "reversed", "round", "setrecursionlimit",
-        "sorted", "split", "stdin", "stdout", "sum", "zip"
+        "bisect", "deque", "heapq", "stdin", "stdout"
+      ],
+      "functions": [
+        "abs", "all", "any", "enumerate", "filter", "input", "isinstance",
+        "iter", "join", "len", "map", "max", "min", "next", "open", "print",
+        "range", "repr", "reversed", "round", "setrecursionlimit", "sorted",
+        "split", "sum", "zip"
       ],
       "snippets": [
         { "trigger": "readints", "label": "read ints", "body": "n, *rest = map(int, sys.stdin.buffer.read().split())" },
@@ -88,8 +94,10 @@
       "builtins": [
         "ArrayList", "Arrays", "BufferedReader", "Collections", "HashMap",
         "HashSet", "InputStreamReader", "List", "Map", "Math", "PriorityQueue",
-        "Set", "StringBuilder", "StringTokenizer", "System", "TreeMap", "TreeSet"
+        "Set", "StringBuilder", "StringTokenizer", "System", "TreeMap",
+        "TreeSet"
       ],
+      "functions": [],
       "snippets": [
         { "trigger": "fori", "label": "for (int i …)", "body": "for (int i = 0; i < $; i++) {\n    \n}" },
         { "trigger": "br", "label": "buffered reader", "body": "BufferedReader br = new BufferedReader(new InputStreamReader(System.in));" },
@@ -113,7 +121,8 @@
         "bool", "char", "f64", "i32", "i64", "String", "u32", "u64", "usize",
         "Vec", "Option", "Result"
       ],
-      "builtins": [
+      "builtins": [],
+      "functions": [
         "collect", "expect", "filter", "fold", "iter", "len", "map", "next",
         "parse", "print", "println", "push", "sort", "sort_unstable", "sum",
         "unwrap", "with_capacity", "writeln"

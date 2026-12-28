@@ -31,6 +31,21 @@ function carryOf(token: string): Carry {
   return "";
 }
 
+/** `\n`, `\x41`, `\u{1f600}`: what a string or character writes with a backslash, found in escaped HTML */
+const ESCAPE = /\\(?:u\{[^}]*\}|u[\da-fA-F]{4}|x[\da-fA-F]{1,2}|[0-7]{1,3}|&\w+;|.)/g;
+
+/**
+ * The class a listed word is painted with, if it is the language's here. After
+ * a dot or an arrow it is a member, painted as any other member is, and the
+ * name of a library function that is not called is a name of your own.
+ */
+function kindOf(kind: string | undefined, before: string, after: string) {
+  if (!kind || kind === "k") return kind;
+  if (/(?:^|[^.])\.\s*$/.test(before)) return;
+  if (kind !== "f") return kind;
+  return /^!?\s*\(/.test(after) && !/->\s*$/.test(before) ? "b" : undefined;
+}
+
 type Name = { word: string; at: number; call: boolean };
 type Span = { from: number; to: number };
 
@@ -51,7 +66,10 @@ function tokenize(text: string, open: Carry, re: RegExp, words: Map<string, stri
   const names: Name[] = [];
   const ignored: Span[] = [];
   // every line is self-contained, so the editor can repaint blocks of lines independently
-  const wrap = (kind: string, s: string) => `<i class="t-${kind}">${escapeHtml(s)}</i>`;
+  const wrap = (kind: string, s: string) => {
+    const inner = escapeHtml(s);
+    return `<i class="t-${kind}">${kind === "s" ? inner.replace(ESCAPE, '<i class="t-e">$&</i>') : inner}</i>`;
+  };
   let html = "";
   let start = 0;
 
@@ -76,7 +94,7 @@ function tokenize(text: string, open: Carry, re: RegExp, words: Map<string, stri
       carry = carryOf(token);
     } else if (num) html += `<i class="t-n">${num}</i>`;
     else {
-      const kind = words.get(word);
+      const kind = kindOf(words.get(word), text.slice(Math.max(m.index - 8, 0), m.index), text.slice(re.lastIndex, re.lastIndex + 8));
       if (!kind) names.push({ word, at: m.index, call: text[re.lastIndex] === "(" });
       html += kind ? `<i class="t-${kind}">${word}</i>` : word;
     }

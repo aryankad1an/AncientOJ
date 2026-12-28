@@ -3,6 +3,9 @@
    ========================================================== */
 
 :root {
+  /* code, with an & that does not read as an 8 */
+  --font-code: var(--font-amp), var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
   /*
    * Two inks and one accent. --ink-70 carries prose, --ink-50 the mono labels,
    * --ink-30 rules and numerals — decoration, never a sentence.
@@ -1542,7 +1545,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   overflow-x: auto;
   border: 1px solid var(--line);
   background: var(--paper-2);
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-code);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -1551,7 +1554,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   padding: 1px 5px;
   border: 1px solid var(--line);
   background: var(--paper-2);
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-code);
   font-size: 0.86em;
 }
 
@@ -2299,7 +2302,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   padding: 12px;
   max-height: 260px;
   overflow: auto;
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-code);
   font-size: 12px;
   line-height: 1.65;
   white-space: pre;
@@ -2421,28 +2424,13 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .templates form button { min-height: var(--ctl); }
 @media (pointer: coarse) { .templates li > button { min-height: 44px; } }
 .wb .ed { --edfs: 13.5px; --edlh: 23px; }
-.wb .ed__gut, .wb .ed__text :is(.t-c, .t-k, .t-t) { color: var(--ink-70); }
-.wb .ed__text .t-k { font-weight: 700; }
 .wb .ed__foot { background: var(--paper); }
-.wb .ed__canvas:focus-within .ed__current {
-  position: absolute;
-  inset-inline: 0;
-  height: var(--edlh);
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-.wb .ed__body:focus-within .ed__gut span[data-on] {
-  color: var(--paper);
-  background: var(--ink);
-  box-shadow: 3px 0 var(--ink), -3px 0 var(--ink);
-}
 .wb__notice {
   padding: 6px var(--gut);
   color: var(--ink-70);
   font-size: 13px;
   border-bottom: 1px solid var(--line);
 }
-.wb .ed { --caret: var(--ink); }
-.wb .ed__gut span[data-on] { color: var(--ink); }
 /* beside another window: the language, the file's buttons and the runs on one line */
 @container bench (min-width: 450.02px) and (max-width: 600px) {
   .wb .bar__field > .mono { display: none; }
@@ -2525,7 +2513,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* ---------- EDITOR ---------- */
 
 .ed {
-  --caret: var(--accent);
+  /* ink, as the line it is on: the accent is for literals, and a caret beside one would be lost */
+  --caret: var(--ink);
   --edfs: 12.5px;
   --edlh: 21px;
   --edpad: 12px;
@@ -2544,7 +2533,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .ed__rule,
 .ed__gut,
 .ed__text {
-  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-code);
   font-size: var(--edfs);
   line-height: var(--edlh);
   letter-spacing: 0;
@@ -2618,7 +2607,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   width: 54px;
   padding: var(--edpad) 11px var(--edpad) 0;
   text-align: right;
-  color: var(--ink-30);
+  color: var(--ink-70);
   background: var(--paper-2);
   border-right: 1px solid var(--line);
   user-select: none;
@@ -2628,8 +2617,20 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .ed__gut span[data-on] {
   position: absolute;
   right: 11px;
-  color: var(--accent);
+  color: var(--ink);
   background: inherit;
+}
+/* the line being written: a tint across the code, and its number turned over */
+.ed__body:focus-within .ed__gut span[data-on] {
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: 3px 0 var(--ink), -3px 0 var(--ink);
+}
+.ed__canvas:focus-within .ed__current {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--edlh);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
 /* sized to the text, so neither layer scrolls on its own */
@@ -2734,14 +2735,15 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* the code must stay legible through a selection */
 .ed__text ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 
-/* structure recedes, literals take the accent, your own names stay strongest */
+/* keywords carry the structure, in bold; the language's own words recede, literals take the
+   accent, what is escaped in one stands out of it, and your own names stay strongest */
 .ed__text i { font-style: normal; }
-.ed__text .t-k { color: var(--ink-50); }
-.ed__text .t-t { color: var(--ink-50); }
-.ed__text .t-b { color: var(--ink-70); }
+.ed__text .t-k { color: var(--ink-70); font-weight: 700; }
+.ed__text :is(.t-t, .t-b) { color: var(--ink-70); }
 .ed__text .t-s { color: var(--accent); }
 .ed__text .t-n { color: var(--accent); }
-.ed__text .t-c { color: var(--ink-30); font-style: italic; }
+.ed__text .t-e { color: color-mix(in srgb, var(--accent) 45%, var(--ink)); }
+.ed__text .t-c { color: var(--ink-70); font-family: var(--font-amp), var(--font-mono-italic), var(--font-mono), monospace; font-style: italic; }
 
 /* one per highlight block, so a block's strips sit where its lines do */
 .ed__guides { position: absolute; }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Playfair_Display, Space_Mono } from "next/font/google";
+import localFont from "next/font/local";
 // before the site's own styles, so they can tune it
 import "katex/dist/katex.min.css";
 import "./globals.css";
@@ -37,6 +38,31 @@ const mono = Space_Mono({
   display: "swap",
 });
 
+/** comments in code; fetched only by a page that shows one */
+const monoItalic = Space_Mono({
+  subsets: ["latin"],
+  weight: "400",
+  style: "italic",
+  variable: "--font-mono-italic",
+  display: "swap",
+  preload: false,
+  // the upright mono stands in until it is here, not a font of another width
+  adjustFontFallback: false,
+});
+
+/** The & in code: Space Mono draws it like an 8. KaTeX's typewriter face has a plain one, brought to the same width. */
+const amp = localFont({
+  src: "../node_modules/katex/dist/fonts/KaTeX_Typewriter-Regular.woff2",
+  variable: "--font-amp",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "unicode-range", value: "U+26" },
+    { prop: "size-adjust", value: "116.57%" },
+  ],
+});
+
 export const metadata: Metadata = {
   title: SITE.name,
   description: SITE.description,
@@ -44,7 +70,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${brand.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${brand.variable} ${mono.variable} ${monoItalic.variable} ${amp.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>

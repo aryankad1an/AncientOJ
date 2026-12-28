@@ -182,7 +182,10 @@ export type Language = {
   template: string;
   keywords: string[];
   types: string[];
+  /** library names that are not called: types, modules and streams */
   builtins: string[];
+  /** library functions */
+  functions: string[];
   snippets: Snippet[];
 };
 
