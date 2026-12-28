@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Masthead } from "@/components/Masthead";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
 import { HELP, helpTopic } from "@/lib/help";
-import { LIBRARY } from "@/lib/labs";
+import { LIBRARY, TABS } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
@@ -202,4 +204,20 @@ describe("the guides", () => {
       page.unmount();
     }
   });
+});
+
+it("is opened by the masthead at what the section of a project is about", () => {
+  const place = (tab: string) => {
+    visit(`/labs?project=h&tab=${tab}`);
+    const { unmount } = render(<ThemeProvider><Masthead /></ThemeProvider>);
+    const href = screen.getAllByRole("link", { name: "Help" })[0].getAttribute("href")!;
+    unmount();
+    return href;
+  };
+  for (const tab of [...TABS.map((t) => t.id), "checks"]) {
+    const [topic, part] = place(tab).replace("/help/", "").split("#");
+    expect(helpTopic(topic), tab).not.toBeNull();
+    if (part) expect(helpTopic(topic)!.sections!.map((s) => s.id), tab).toContain(part);
+  }
+  expect([place("tests"), place("checker"), place("overview")]).toEqual(["/help/scripts", "/help/checkers", "/help/problems#overview"]);
 });

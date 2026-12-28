@@ -102,13 +102,7 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   expect(opened()).toBe("T1");
 });
 
-/** Picks what the list of tests is narrowed to, from the one control on the section's bar. */
-async function narrow(user: ReturnType<typeof userEvent.setup>, to: string) {
-  await user.click(within(document.querySelector<HTMLElement>(".sbar")!).getByRole("button", { expanded: false }));
-  await user.click(screen.getByRole("option", { name: to }));
-}
-
-it("names samples and tests apart, keeps the names in a narrowed strip, and comes back to the open test", async () => {
+it("names samples and tests apart, and comes back to the open test", async () => {
   const user = userEvent.setup();
   const tests = [newTest({ id: "x", input: "0" }), ...draft().tests, newTest({ id: "c", input: "5", sample: true })];
   const first = render(<TestsTab project={{ ...draft(), tests }} />);
@@ -118,10 +112,6 @@ it("names samples and tests apart, keeps the names in a narrowed strip, and come
   // left for another section and come back to
   first.unmount();
   render(<TestsTab project={{ ...draft(), tests }} />);
-  expect(opened()).toBe("T2");
-  await narrow(user, "samples · 2");
-  expect(strip()).toEqual(["S1", "S2"]);
-  await narrow(user, "all tests · 4");
   expect(opened()).toBe("T2");
   expect(screen.getByLabelText("Test input")).toHaveValue("1");
 });
@@ -490,13 +480,14 @@ it("takes right and wrong from the checker alone, and leads from one failed test
     // the same two files, turned down for one test and accepted for the other
     tests: [madeOf("a", "41"), { ...other, id: "b", verdict: "WA" }, { ...other, id: "c" }, { ...other, id: "f", output: "1\n4", outputBytes: 3 }],
   });
-  const run = vi.spyOn(labs, "build").mockReturnValue(new Promise(() => {}));
   const user = userEvent.setup();
   render(<TestsTab project={{ ...draft(), tests, checker: { ...draft().checker, mode: "custom", lang: "cpp20" } }} />);
   await waitFor(() => expect(square("T1")).toHaveAccessibleName("T1, correct answer: the checker returned true"));
   expect([...document.querySelectorAll<HTMLElement>(".tsq")].map((el) => el.dataset.look))
     .toEqual(["right", "wrong", "right", "waiting", "none", "right"]);
 
+  // a test that has not been run is not one that failed
+  expect(screen.getByRole("group", { name: "All the tests" })).toHaveTextContent("3 of 6 passed");
   await user.click(screen.getByRole("button", { name: "next failed →" }));
   expect(opened()).toBe("T2");
   expect(screen.queryByRole("button", { name: "next failed →" })).toBeNull();
@@ -507,13 +498,6 @@ it("takes right and wrong from the checker alone, and leads from one failed test
   // spaces alone are not another answer
   await user.click(square("T6")!);
   expect(screen.getByText("Correct answer").closest(".sbox")).not.toHaveTextContent("accepted it");
-
-  // a test that has not been run is not one that failed
-  await narrow(user, "failed · 1");
-  expect(strip()).toEqual(["T2"]);
-  await narrow(user, "not run · 2");
-  await user.click(screen.getByRole("button", { name: "run these 2" }));
-  await waitFor(() => expect(run).toHaveBeenCalledWith("h", ["d", "e"]));
 });
 
 it("puts a copy after its original and a new test last, open and ready to be written", async () => {
@@ -639,7 +623,7 @@ it("selects tests with a modifier, a range with Shift, and deletes just those", 
   expect(screen.getByRole("button", { name: "run all" })).toBeVisible();
 });
 
-it("selects no test the strip does not show", async () => {
+it("ends the selecting with a cross, or with a click on anything else", async () => {
   const user = userEvent.setup();
   open([newTest({ id: "a", input: "1", sample: true }), newTest({ id: "b", input: "2" }), newTest({ id: "c", input: "3", sample: true })]);
   render(<LiveProject />);
@@ -659,13 +643,6 @@ it("selects no test the strip does not show", async () => {
   await user.click(screen.getByRole("textbox", { name: "Test input" }));
   expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
   expect(screen.getByRole("textbox", { name: "Test input" })).toHaveFocus();
-  await narrow(user, "samples · 2");
-  await user.click(screen.getByRole("button", { name: "select" }));
-  await user.click(screen.getByRole("button", { name: "all" }));
-  await user.click(screen.getByRole("button", { name: "delete" }));
-  await slide("delete");
-  await user.click(screen.getByRole("button", { name: "show all" }));
-  expect(strip()).toEqual(["T1"]);
 });
 
 it("says in a toast what went wrong with the tests it ran, and nothing about a build it only read", async () => {

@@ -9,6 +9,7 @@ import { spot } from "./Spot";
 import { tip } from "./Tip";
 import type { Language } from "@/lib/content";
 import { bracketAt, highlighter, lineOf, lineStarts, spanRows, visualWidth, type Block } from "@/lib/editor";
+import { canScrollInside } from "@/lib/scroll";
 import { CodeSurface } from "@/lib/surface/code";
 
 /** must match --edpad, --edpx and .ed__gut's width in globals.css */
@@ -403,12 +404,3 @@ const Strips = memo(function Strips({ rows, before, end, cell }: {
     }} />
   ));
 });
-
-/** Something between the pointer and the editor's scroller that can still move that way, such as the completion list. */
-function canScrollInside(target: EventTarget | null, scroller: HTMLElement, dy: number) {
-  for (let n = target instanceof Element ? target : null; n && n !== scroller; n = n.parentElement) {
-    if (n.scrollHeight <= n.clientHeight || !/(auto|scroll)/.test(getComputedStyle(n).overflowY)) continue;
-    if (dy < 0 ? n.scrollTop > 0 : n.scrollTop < n.scrollHeight - n.clientHeight - 1) return true;
-  }
-  return false;
-}

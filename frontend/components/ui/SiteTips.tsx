@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { usePathname } from "next/navigation";
 import { useModKey } from "./Keys";
 import { TextButton } from "./TextButton";
+import { TextLink } from "./TextLink";
 import { toast } from "./Toast";
 import { CALM_MS, EVERY_MS, READ_MS, WRITING_MS, dueTip, keepTips, markSeen, placeOf, tipsKept, useTipsOn, type SiteTip } from "@/lib/tips";
 
@@ -146,7 +147,10 @@ export function SiteTips() {
             {at && <path className="stip__arrow" d={at.arrow} />}
           </svg>
           <div className="stip__box" ref={box} role="dialog" aria-label="Tip" style={at ? { left: at.left, top: at.top } : undefined}>
-            <p>{says}</p>
+            <p>
+              {says}
+              {tip.more && <> <span onClick={() => { markSeen(tip.id); show(null); }}><TextLink href={tip.more.href}>{tip.more.label}</TextLink></span></>}
+            </p>
             <div className="stip__acts">
               <TextButton onClick={() => { markSeen(tip.id); show(null); }}>got it</TextButton>
               {more && <TextButton onClick={() => { markSeen(tip.id); show(dueTip()); }}>next tip</TextButton>}

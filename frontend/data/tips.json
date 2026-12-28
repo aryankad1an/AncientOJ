@@ -1,6 +1,15 @@
 {
   "tips": [
     {
+      "id": "script-help",
+      "at": "add-script",
+      "text": "First time writing a test script? Help has ready ones to copy, and every call you can use.",
+      "more": {
+        "href": "/help/scripts",
+        "label": "help with scripts"
+      }
+    },
+    {
       "id": "custom-input",
       "at": "custom-input",
       "text": "Click here to run your code on input of your own. What it prints shows beside it."
@@ -318,11 +327,6 @@
       "text": "The same seed always makes the same test. Click here for a different one."
     },
     {
-      "id": "test-filter",
-      "at": "test-filter",
-      "text": "Show only the samples, the tests that failed or the ones not run yet. You can then run just those."
-    },
-    {
       "id": "lab-templates",
       "at": "lab-templates",
       "text": "Start from a template here, such as a random tree. You can save up to 10 of your own in each project."
@@ -330,12 +334,20 @@
     {
       "id": "validator",
       "at": "validator",
-      "text": "Write a function here that says if a test is valid. It then checks every test you run, so a wrong one never reaches a reader."
+      "text": "Write a function here that says if a test is valid. It then checks every test you run, so a wrong one never reaches a reader.",
+      "more": {
+        "href": "/help/validators",
+        "label": "how to write one"
+      }
     },
     {
       "id": "checker",
       "at": "checker",
-      "text": "More than one right answer? Write your own checker here, and accept them all."
+      "text": "More than one right answer? Write your own checker here, and accept them all.",
+      "more": {
+        "href": "/help/checkers",
+        "label": "how to write one"
+      }
     },
     {
       "id": "staff-project",
@@ -365,12 +377,17 @@
     {
       "id": "nav-help",
       "at": "nav-help",
-      "text": "Stuck on something? Help goes step by step, with examples you can copy."
+      "text": "Stuck on something? Help opens at what you are working on, step by step, with examples you can copy."
     },
     {
       "id": "theme",
       "at": "theme",
       "text": "Click here to change between the light and the dark page."
+    },
+    {
+      "id": "footer",
+      "at": "home",
+      "text": "Looking for the site's status or its code? Reach the end of any page, then keep scrolling."
     }
   ]
 }

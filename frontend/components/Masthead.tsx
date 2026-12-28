@@ -1,20 +1,36 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, type ComponentProps } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Wordmark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { Count } from "./ui/Count";
 import { Going } from "./ui/Going";
 import { spot } from "./ui/Spot";
 import { NAV } from "@/lib/content";
+import { helpAbout } from "@/lib/help";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
 import { useMe } from "@/lib/session";
 import { revealChosen } from "@/lib/strip";
 
 /** How often a signed-in page asks what is unread. */
 export const UNREAD_POLL = 60_000;
+
+/** The way to Help opens it at what the page it is on is about. */
+function HelpLink(props: ComponentProps<typeof Link>) {
+  return <Link {...props} href={helpAbout(usePathname(), useSearchParams())} />;
+}
+
+/** One way in the masthead. The address's query is not known while a page is made ahead of time, so Help waits for it. */
+function Way(props: ComponentProps<typeof Link>) {
+  if (props.href !== "/help") return <Link {...props} />;
+  return (
+    <Suspense fallback={<Link {...props} />}>
+      <HelpLink {...props} />
+    </Suspense>
+  );
+}
 
 export function Masthead() {
   const path = usePathname();
@@ -68,13 +84,13 @@ export function Masthead() {
   return (
     <header className="mast">
       <div className="mast__in pad">
-        <Link href="/" aria-label="AncientOJ — home">
+        <Link href="/" aria-label="AncientOJ — home" {...spot("home")}>
           <Wordmark size={20} />
         </Link>
 
         <nav className="nav">
           {items.map((n) => (
-            <Link
+            <Way
               key={n.href}
               href={n.href}
               className="nav__item mono"
@@ -86,7 +102,7 @@ export function Masthead() {
               {label(n)}
               {count(n.href)}
               <Going />
-            </Link>
+            </Way>
           ))}
           <span className="nav__tgl" {...spot("theme")}>
             <ThemeToggle />
@@ -100,7 +116,7 @@ export function Masthead() {
 
       <nav ref={strip} className="mobnav mono">
         {items.map((n) => (
-          <Link
+          <Way
             key={n.href}
             href={n.href}
             data-on={on(n.href)}
@@ -111,7 +127,7 @@ export function Masthead() {
             {label(n)}
             {count(n.href)}
             <Going />
-          </Link>
+          </Way>
         ))}
       </nav>
     </header>

@@ -85,6 +85,8 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+/* what lies under the end of a page has a spring of its own (`PullUp`) */
+@media (pointer: fine) { html { overscroll-behavior-y: none; } }
 
 body {
   margin: 0;
@@ -226,6 +228,28 @@ button {
 
 .block { padding: 20px var(--gut) 30px; }
 
+
+/* one narrow line along the foot of a section, and of the window while the section scrolls */
+:root { --stbar: 30px; }
+@media (pointer: coarse) { :root { --stbar: 44px; } }
+.stbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: var(--stbar);
+  padding-left: 12px;
+  border-top: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink-70);
+  white-space: nowrap;
+}
+.stbar__says { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.stbar__end { flex: none; align-self: stretch; display: flex; margin-left: auto; }
+.stbar__end .seg { padding: 0; }
+.stbar__end .seg > button { height: 100%; min-height: 0; margin: 0; padding-block: 0; border-width: 0 0 0 1px; }
 
 /* ---------- HELP ---------- */
 
@@ -1239,12 +1263,11 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* ---------- FOOTER ---------- */
 
-.foot {
-  margin-top: auto;
-  border-top: 1px solid var(--line-2);
-}
+/* out of sight under the end of the page: `PullUp` gives it its height */
+.foot { flex: none; margin-top: auto; height: 0; overflow: clip; }
 
 .foot__in {
+  border-top: 1px solid var(--line-2);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2033,7 +2056,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .backlink { white-space: nowrap; }
 .backlink:hover { color: var(--accent); }
 
-.pv ~ .foot { display: none; }
+/* pulled up, it comes in front of the results, which are pinned to the foot of the window */
+.pv ~ .foot { position: relative; z-index: 50; background: var(--paper); }
 .pv .dim, .pv .tags, .pv .cpane__copy { color: var(--ink-70); }
 .pv .cpane__copy { opacity: 1; }
 .pv .cpane__save { display: grid; place-items: center; color: var(--ink-50); }
@@ -5545,7 +5569,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * does not scroll: see the frame at the end of this part.
  */
 .tst {
-  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head)));
+  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--stbar)));
   display: grid;
   min-height: var(--tall);
   grid-template-columns: 108px minmax(0, 1fr);
@@ -5787,14 +5811,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 /*
- * The frame: the page is as tall as the window, so its bars, its footer, the
- * strip and a script's editor each keep their own part of it, and only the open test
+ * The frame: the page is as tall as the window, so its bars, the strip
+ * and a script's editor each keep their own part of it, and only the open test
  * scrolls, inside its part. What comes and goes over them, like the line about a
  * run, takes its room from the frame. A shorter window scrolls as a page does.
  */
 @media (min-width: 1001px) and (min-height: 600px) {
   .wrap:has(.tst) { height: 100dvh; min-height: 0; }
-  .wrap:has(.tst) > .foot { flex: none; margin-top: 0; }
   .lab-project:has(.tst) { min-height: 0; }
   .lab-project:has(.tst) > :not(.wsp) { flex: none; }
   .wsp:has(.tst) { min-height: 0; grid-template-rows: minmax(0, 1fr); }

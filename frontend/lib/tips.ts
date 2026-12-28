@@ -10,8 +10,9 @@ import data from "@/data/tips.json";
 import { readStored, writeStored } from "./drafts";
 
 /** `text` may hold `{mod}`, which is ⌘ or ctrl, whichever the reader has. `keys` is one about
- * the keyboard, which a touch screen is not told of. The first in the list are shown first. */
-export type SiteTip = { id: string; at: string; text: string; keys?: boolean };
+ * the keyboard, which a touch screen is not told of. `more` is the page that says the rest. The
+ * first in the list are shown first. */
+export type SiteTip = { id: string; at: string; text: string; keys?: boolean; more?: { href: string; label: string } };
 export const TIPS: SiteTip[] = data.tips;
 
 /** the page has to have been left alone this long */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BarButton, SectionBar, SelectField, Spot, TextButton, TextLink, useReadOnly } from "../../ui";
+import { BarButton, Spot, StatusBar, TextButton, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { shelfOf } from "../LabTemplates";
@@ -12,10 +12,6 @@ import { LABS, builtinById, isStarter, newId, starterOf, test as newTest, testNa
 import { languageById } from "@/lib/content";
 import { cannotRun, openTest, patchProject, solutionStopped, startBuild, testState, useBuild, type Project } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
-
-/** What the strip can be narrowed to; not narrowed, it is all of them. */
-const FILTERS = ["samples", "failed", "not run"] as const;
-type Filter = "all" | (typeof FILTERS)[number];
 
 /** Where the caret goes once a test is open: into what is written there, or to its square. */
 type Focus = { id: string; to: "write" | "script" | "square" };
@@ -48,29 +44,13 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   const stopped = (t: Test) =>
     (only ? only.includes(t.id) : solutionStopped(stop) && !built[t.id]?.verdict && !built[t.id]?.fault &&
       !!(t.origin === "script" ? t.code : t.input).trim()) ? stop : "";
-  const of = (state: ReturnType<typeof testState>) => tests.filter((t) => testState(built[t.id]) === state);
-  const groups: Record<Filter, Test[]> = {
-    all: tests,
-    samples: tests.filter((t) => t.sample),
-    failed: of("failed"),
-    "not run": of("waiting"),
-  };
-  const [filter, setFilter] = useState<Filter>("all");
-  /* a test run, fixed or unmarked while the strip is narrowed stays until the strip is asked for
-     again, rather than going from under the reader */
-  const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
   /* the tests selected in the strip; null while none are being selected */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [lastMark, setLastMark] = useState("");
-  const show = (next: Filter) => {
-    setPicked(null);
-    setFilter(next);
-    setListed(new Set(next === "all" ? [] : groups[next].map((t) => t.id)));
-  };
 
+  const passed = tests.filter((t) => testState(built[t.id]) === "passed").length;
   const names = testNames(tests);
-  const visible = tests.filter((t) => groups[filter].includes(t) || listed.has(t.id));
-  const order = [...visible.filter((t) => t.sample), ...visible.filter((t) => !t.sample)].map((t) => ({
+  const order = [...tests.filter((t) => t.sample), ...tests.filter((t) => !t.sample)].map((t) => ({
     test: t,
     name: names.get(t.id)!,
     build: built[t.id],
@@ -87,7 +67,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     if (target) {
       setAt(target.id);
       setFocus({ id: target.id, to: "script" });
-      setFilter("all");
     }
   }
   const i = Math.max(0, order.findIndex((p) => p.test.id === at));
@@ -105,7 +84,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setAt(id);
     toTop(box.current);
   };
-  /* only what the strip shows is ever selected, so nothing out of sight is deleted */
   const picks = picked ? order.filter((p) => picked.has(p.test.id)) : [];
   const mark = (id: string, range: boolean) => {
     const at = (x: string) => order.findIndex((p) => p.test.id === x);
@@ -135,7 +113,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   const setTests = (next: Test[]) => patchProject(project.id, { tests: next });
   /** Puts a test in the list, open, with the caret in it. */
   const insert = (made: Test, at = tests.length) => {
-    show("all");
+    setPicked(null);
     setTests([...tests.slice(0, at), made, ...tests.slice(at)]);
     pick(made.id);
     setFocus({ id: made.id, to: "write" });
@@ -163,54 +141,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
 
   return (
     <>
-      <SectionBar
-        label="Tests"
-        actions={
-          <>
-            <TextLink href="/help/scripts">help with scripts</TextLink>
-            {nextFailed && (
-              <Spot name="next-failed">
-                <TextButton onClick={() => pick(nextFailed.test.id)}>next failed →</TextButton>
-              </Spot>
-            )}
-            {filter !== "all" && visible.length > 0 && (
-              <TextButton
-                onClick={() => void startBuild(project.id, visible.map((t) => t.id))}
-                disabled={cannotRun(project, running)}
-              >
-                {visible.length === 1 ? "run this one" : `run these ${visible.length}`}
-              </TextButton>
-            )}
-            {!!tests.length && (
-              <Spot name="test-filter">
-                <SelectField
-                  value={filter === "all" ? "" : filter}
-                  options={FILTERS}
-                  labels={Object.fromEntries(FILTERS.map((f) => [f, `${f} · ${groups[f].length}`]))}
-                  noneLabel={`all tests · ${tests.length}`}
-                  width={180}
-                  onChange={(v) => show((v || "all") as Filter)}
-                />
-              </Spot>
-            )}
-            <BarButton
-              on
-              onClick={() => void startBuild(project.id)}
-              disabled={cannotRun(project, running)}
-            >
-              {running && !only ? "running…" : "run all"}
-            </BarButton>
-          </>
-        }
-        meta={
-          running && !only
-            ? buildStep(build)
-            : tests.length === 0
-              ? "none yet"
-              : `${of("passed").length} of ${tests.length} passed`
-        }
-      />
-
       <BuildNote id={project.id} />
       {tests.length === 0 ? (
         <div className="tst__none">
@@ -245,7 +175,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
               <>
                 {adds}
                 <Spot name={!!order[1] && "test-select"}>
-                  <BarButton onClick={() => selecting(!picked)} pressed={!!picked} on={!!picked} disabled={!order.length && "no test is shown"} title="select tests, to download or delete them together">
+                  <BarButton onClick={() => selecting(!picked)} pressed={!!picked} on={!!picked} title="select tests, to download or delete them together">
                     select
                   </BarButton>
                 </Spot>
@@ -253,37 +183,43 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
             }
           />
           <div className="tst__open">
-            {open ? (
-              <TestPanel
-                {...open}
-                slot={`${project.id}:test`}
-                files={`/api/labs/projects/${project.id}/build/${openId}`}
-                locked={running}
-                full={full}
-                hasSolution={hasSolution}
-                checker={checkerName(project.checker)}
-                templates={shelfOf("generator", project)}
-                onChange={(patch) => setTests(tests.map((x) => (x.id === openId ? { ...x, ...patch } : x)))}
-                onScript={() => setFocus({ id: openId, to: "write" })}
-                onRun={() => void startBuild(project.id, [openId])}
-                onCopy={() => insert({ ...open.test, id: newId(), sample: false, note: "", seed: "" }, tests.indexOf(open.test) + 1)}
-                onRemove={() => remove([openId])}
-                onSolution={() => go({ tab: "solution" })}
-                onValidator={() => go({ tab: "validator" })}
-                onChecker={() => go({ tab: "checker" })}
-              />
-            ) : (
-              <p role="status" className="mono dim plain tst__empty">
-                {filter === "samples"
-                  ? "No test is shown in the statement yet. Open one and turn on “sample”."
-                  : filter === "failed"
-                    ? "No test has failed."
-                    : "Every test has been run."}{" "}
-                <TextButton onClick={() => show("all")}>show all</TextButton>
-              </p>
-            )}
+            <TestPanel
+              {...open}
+              slot={`${project.id}:test`}
+              files={`/api/labs/projects/${project.id}/build/${openId}`}
+              locked={running}
+              full={full}
+              hasSolution={hasSolution}
+              checker={checkerName(project.checker)}
+              templates={shelfOf("generator", project)}
+              onChange={(patch) => setTests(tests.map((x) => (x.id === openId ? { ...x, ...patch } : x)))}
+              onScript={() => setFocus({ id: openId, to: "write" })}
+              onRun={() => void startBuild(project.id, [openId])}
+              onCopy={() => insert({ ...open.test, id: newId(), sample: false, note: "", seed: "" }, tests.indexOf(open.test) + 1)}
+              onRemove={() => remove([openId])}
+              onSolution={() => go({ tab: "solution" })}
+              onValidator={() => go({ tab: "validator" })}
+              onChecker={() => go({ tab: "checker" })}
+            />
           </div>
         </div>
+      )}
+      {!!tests.length && (
+        <StatusBar
+          label="All the tests"
+          says={running && !only ? buildStep(build) : `${passed} of ${tests.length} passed`}
+          end={
+            <BarButton on onClick={() => void startBuild(project.id)} disabled={cannotRun(project, running)}>
+              {running && !only ? "running…" : "run all"}
+            </BarButton>
+          }
+        >
+          {nextFailed && (
+            <Spot name="next-failed">
+              <TextButton onClick={() => pick(nextFailed.test.id)}>next failed →</TextButton>
+            </Spot>
+          )}
+        </StatusBar>
       )}
     </>
   );

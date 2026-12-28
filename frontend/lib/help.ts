@@ -44,6 +44,25 @@ export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 
 export const helpHref = (topic: string) => `/help/${topic}`;
 
+/** The help on each section of a project: the guide to its program, or its part of the guide to a problem. */
+const LAB_HELP: Record<string, string> = {
+  overview: "problems#overview",
+  statement: "problems#statement",
+  solution: "problems#solution",
+  tests: "scripts",
+  validator: "validators",
+  checker: "checkers",
+  files: "problems#statement",
+  checks: "problems#publish",
+};
+
+/** Where Help opens from a page: at what that page is about, or at its beginning. */
+export function helpAbout(path: string, query: { get: (key: string) => string | null }): string {
+  if (!path.startsWith("/labs")) return "/help";
+  const section = query.get("project") ? (query.get("tab") ?? "overview") : "";
+  return helpHref(LAB_HELP[section] ?? "problems");
+}
+
 /** Words of a question that say nothing of what it is about. */
 const SMALL = new Set("a an and any are as at be can do does for from get give how i in into is it make me my need of on or print show that the there this to want what when where which with write".split(" "));
 

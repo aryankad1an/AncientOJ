@@ -7,8 +7,8 @@ import { Segmented } from "@/components/ui/BarButton";
 import { Spot } from "@/components/ui/Spot";
 import { CALM_MS, EVERY_MS, READ_MS, TIPS, WRITING_MS } from "@/lib/tips";
 
-/** as they read in a browser that is not on a Mac */
-const [first, second] = TIPS.map((t) => ({ ...t, text: t.text.replaceAll("{mod}", "ctrl") }));
+/** two that are alone in their place, as they read in a browser that is not on a Mac */
+const [first, second] = TIPS.filter((t) => TIPS.filter((o) => o.at === t.at).length === 1).map((t) => ({ ...t, text: t.text.replaceAll("{mod}", "ctrl") }));
 
 const touch = (on: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: on && q === "(pointer: coarse)" }));
 
@@ -123,6 +123,18 @@ it("goes on to the next at once when asked, and shows no more once told not to",
   fireEvent.click(screen.getByRole("button", { name: "no more tips" }));
   wait(EVERY_MS * 3);
   expect(shown()).toBeNull();
+});
+
+it("leads to the page that says more, and counts as read by whoever goes there", () => {
+  const { at, more } = TIPS.find((t) => t.more)!;
+  render(<><Spot name={at}><button>one</button></Spot><SiteTips /></>);
+  wait(CALM_MS + 1000);
+  const link = screen.getByRole("link", { name: more!.label });
+  expect(link).toHaveAttribute("href", more!.href);
+  fireEvent.click(link);
+  expect(screen.queryByRole("link", { name: more!.label })).toBeNull();
+  wait(EVERY_MS + CALM_MS);
+  expect(screen.queryByRole("link", { name: more!.label })).toBeNull();
 });
 
 it("tells a touch screen nothing about keys", () => {

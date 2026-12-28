@@ -1,10 +1,11 @@
 import { Wordmark } from "./Logo";
-import { TextLink } from "./ui";
+import { PullUp, TextLink } from "./ui";
 import { SITE } from "@/lib/content";
 
+/** Under the end of every page: the licence, the status page and the code. */
 export function Footer() {
   return (
-    <footer className="foot">
+    <PullUp className="foot">
       <div className="foot__in mono">
         <Wordmark size={14} />
         <span className="dim">
@@ -15,6 +16,6 @@ export function Footer() {
           <TextLink href={SITE.repo}>GitHub</TextLink>
         </span>
       </div>
-    </footer>
+    </PullUp>
   );
 }
