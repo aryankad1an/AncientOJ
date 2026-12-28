@@ -21,6 +21,11 @@ const BACK = { pull: 1100, damp: 66 };
 /** steps it is worked out in, a second */
 const STEP = 1 / 240;
 
+/** Scrolling over code is reading it, whether or not it has more to show: it never pulls. */
+const CODE = ".ed, .cpane__body";
+const held = (at: EventTarget | null) =>
+  (at instanceof Element && !!at.closest(CODE)) || canScrollInside(at, root(), 1);
+
 const root = () => document.documentElement;
 const atEnd = () => root().scrollHeight - window.innerHeight - window.scrollY < 2;
 
@@ -100,7 +105,7 @@ export function PullUp({ className, children }: { className: string; children: R
       if (e.deltaY < 0) return close();
       if (up) return;
       const now = performance.now();
-      if (!atEnd() || canScrollInside(e.target, root(), e.deltaY)) {
+      if (!atEnd() || held(e.target)) {
         came = now;
         return;
       }
@@ -116,7 +121,7 @@ export function PullUp({ className, children }: { className: string; children: R
     /* a finger's own bounce shows the give; what is left to do is to stay, or not */
     let from: number | null = null;
     const down = (e: TouchEvent) => {
-      from = e.touches.length === 1 && atEnd() && !canScrollInside(e.target, root(), 1) ? e.touches[0].clientY : null;
+      from = e.touches.length === 1 && atEnd() && !held(e.target) ? e.touches[0].clientY : null;
     };
     const lift = (e: TouchEvent) => {
       if (from === null) return;

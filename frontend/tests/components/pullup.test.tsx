@@ -73,6 +73,17 @@ it("leaves the wheel to what is under the pointer while that can still scroll", 
   expect(height()).toBe(0);
 });
 
+it("is not pulled by a wheel or a finger over code, even where the code has nothing more to show", () => {
+  const height = show();
+  const code = screen.getByLabelText("code");
+  code.parentElement!.classList.add("ed");
+  wheel(HARD * 2, code);
+  fireEvent.touchStart(code, { touches: [{ clientY: 400 }] });
+  fireEvent.touchEnd(code, { changedTouches: [{ clientY: 100 }] });
+  wait(3000);
+  expect(height()).toBe(0);
+});
+
 it("comes up for a keyboard that goes to a link in it, and is gone on another page", () => {
   const height = show();
   act(() => screen.getByRole("link", { name: "Status" }).focus());
