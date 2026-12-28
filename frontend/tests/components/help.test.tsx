@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { Masthead } from "@/components/Masthead";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { HelpPages } from "@/components/help/HelpPages";
 import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
@@ -195,7 +196,8 @@ describe("the guides", () => {
 
   it("links from each page to the others, and to no page that is not there", () => {
     for (const topic of HELP) {
-      const page = render(<HelpView topic={topic} />);
+      visit(`/help/${topic.id}`);
+      const page = render(<><HelpPages /><HelpView topic={topic} /></>);
       const nav = within(screen.getByRole("navigation", { name: "Help pages" }));
       expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(HELP.map((t) => `/help/${t.id}`));
       expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);

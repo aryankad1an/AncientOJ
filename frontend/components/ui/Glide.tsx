@@ -1,14 +1,10 @@
 "use client";
 
 import { Component, createRef, type ReactNode } from "react";
+import { msOf, still } from "@/lib/motion";
 
 /** Where each named part stood, and a copy of a pane that is about to go. */
 type Before = { parts: Map<string, DOMRect>; pane: HTMLElement | null; down: number[]; at: DOMRect };
-
-/** A duration as CSS has it, in ms: the build writes `320ms` as `.32s`. */
-const msOf = (css: string) => parseFloat(css) * (/\dms\s*$/.test(css) ? 1 : 1000) || 320;
-
-const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Carries a `SplitPane` inside it from closed to open and back in one motion.

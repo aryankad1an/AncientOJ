@@ -47,6 +47,7 @@
   --t-tap: 90ms;          /* a press answers before the finger is up */
   --t-1: 140ms;           /* colour on a small control */
   --t-2: 220ms;           /* a rule drawing, a fill wiping */
+  --t-slide: 260ms;       /* the bar of a switch, from one choice to another */
   --t-3: 320ms;           /* a row's full width */
   --t-4: 460ms;           /* an arrival */
   --step: 32ms;           /* one beat of a stagger */
@@ -295,7 +296,7 @@ button {
 .guide :is(.guide__part, .row--x) { scroll-margin-top: calc(var(--mast) + var(--pbar)); }
 /* on a phone the row of pages is as tall as what a link leads to, so it goes by with the page */
 @media (max-width: 539px) {
-  article:has(> .guide) > .subbar { position: static; }
+  .subbar:has(+ article > .guide) { position: static; }
   .guide :is(.guide__part, .row--x) { scroll-margin-top: var(--mast); }
 }
 .guide__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; align-items: start; }
@@ -4825,7 +4826,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .prj__meter { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; }
   .prj__meter .stepmeter { flex: 1; }
   .shelf .bar .seg > button { padding-inline: 7px; }
-  .shelf .bar > .seg:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .shelf .bar > .seg:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .shelf .bar > .seg > button { justify-content: center; }
 }
 
@@ -6462,6 +6463,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .seg > :is(button, a)[data-on="true"]:hover:not(:disabled)::before { background: var(--accent); }
 
 /*
+ * One of several is chosen: the fill is a bar that slides to the choice, under
+ * the words, and the cell takes over as it lands. See `useSlide`.
+ */
+.seg--one { position: relative; isolation: isolate; }
+.seg--one > :is(button, a)::before { transition: background var(--t-1) var(--ease); }
+.seg__bar { position: absolute; z-index: -1; display: none; background: var(--bar, var(--ink)); transform-origin: 0 0; transition: background var(--t-1) var(--ease); }
+.seg[data-sliding] > .seg__bar { display: block; }
+.seg[data-sliding] > :is(button, a)::before { visibility: hidden; }
+.seg[data-sliding] > :is(button, a) { transition-duration: var(--t-slide), var(--t-slide), var(--t-slide), var(--t-tap); }
+.seg[data-sliding]:has(> [data-on="true"]:hover:not(:disabled)) { --bar: var(--accent); }
+
+/*
  * Two places deliberately refuse the fill: the pager, which is unboxed, and a
  * menu used as a form field, where "on" only means the field holds a value.
  */
@@ -7077,6 +7090,11 @@ html[data-shift]::after {
 .pager .seg > :is(button, a)[data-on="true"]::after,
 .pager .seg > :is(button, a):hover::after,
 .mobnav a[data-on="true"]::after { transform: scaleX(1); }
+
+/* its rule slides along to the page that was picked */
+.pager .seg--one > .seg__bar { background: linear-gradient(var(--accent), var(--accent)) bottom / 100% 1px no-repeat; }
+.pager .seg[data-sliding] > [data-on]::after { visibility: hidden; }
+.pager .seg--one > :is(button, a):not(:hover)::after { transition-duration: 0s; }
 
 /* the drawn rule replaces the painted one */
 .pager .seg > :is(button, a)[data-on="true"],

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { spot } from "./Spot";
 import { tip, type Why } from "./Tip";
+import { useSlide } from "./useSlide";
 
 /** Every bar control is one of these, so they share a height. Use it rather than rolling another button. */
 export function BarButton({
@@ -109,9 +110,10 @@ export function Segmented<T extends string>({
     setPicked(null);
   }
   const on = picked ?? value;
+  const { box, bar } = useSlide();
 
   return (
-    <div className="seg">
+    <div className="seg seg--one" ref={box}>
       {options.map((o) =>
         href ? (
           <Link
@@ -133,6 +135,7 @@ export function Segmented<T extends string>({
           </button>
         ),
       )}
+      <i className="seg__bar" ref={bar} aria-hidden />
     </div>
   );
 }
