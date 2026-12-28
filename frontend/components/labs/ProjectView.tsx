@@ -44,7 +44,9 @@ const RAIL_KEY = "aoj:labs:rail";
 const VIEWS = ["build", "preview"] as const;
 const LEVELS = ["error", "warning"] as const;
 
-const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
+/** `onPick` opens another section, or one piece of the statement in it. */
+type Pick = (section: string, test?: string, of?: Piece) => void;
+const PANELS: Record<string, (p: { project: Stored; onPick: Pick }) => ReactNode> = {
   overview: Overview,
   statement: StatementTab,
   files: FilesTab,
@@ -123,7 +125,7 @@ function Open({ project }: { project: Stored }) {
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<Piece>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
-  const pick = (section: string, test?: string, of?: Piece) => {
+  const pick: Pick = (section, test, of) => {
     setPiece(of);
     setTarget(test ? { id: test } : null);
     set({ tab: section === TABS[0].id ? null : section, view: null });
@@ -245,7 +247,7 @@ function Open({ project }: { project: Stored }) {
             ) : tab === "tests" ? (
               <TestsTab project={project} target={target} />
             ) : (
-              <Panel project={project} />
+              <Panel project={project} onPick={pick} />
             )}
           </div>
         </div>

@@ -149,7 +149,7 @@ def _shape(db: Session, p: Problem) -> dict:
                    "added": p.added.isoformat(), "url": f"/api/problems/{p.code}/files/{name}"}
                   for name, type_, size in files],
         "format": [],
-        "validator": {**blank, "reads": "stdin"}, "solution": {"lang": "cpp20", "code": solution},
+        "validator": {**blank, "reads": "stdin", "on": False}, "solution": {"lang": "cpp20", "code": solution},
         "tests": [_test(p.code, t) for t in _tests(db, p)],
         "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
                     "eps": str(p.checker.get("eps", "1e-6")), "reads": "answer"},

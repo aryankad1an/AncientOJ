@@ -334,7 +334,7 @@
     {
       "id": "validator",
       "at": "validator",
-      "text": "Write a function here that says if a test is valid. It then checks every test you run, so a wrong one never reaches a reader.",
+      "text": "Turn this on to check every test with a function of yours. It starts with a sample, and your input format stays beside the code.",
       "more": {
         "href": "/help/validators",
         "label": "how to write one"

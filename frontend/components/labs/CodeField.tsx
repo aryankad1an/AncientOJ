@@ -79,7 +79,9 @@ export function CodeField({
      A default template nobody has touched is the same one in the next */
   const switchTo = (next: string) => {
     writeStored(cacheKey(slot, lang), code);
-    const kept = readStored(cacheKey(slot, next));
+    // a starter nobody has written in is no draft, and may be from before the one of today
+    const draft = readStored(cacheKey(slot, next));
+    const kept = draft !== null && !isStarter(kind, draft) ? draft : null;
     const same = templates && readyOf(templates.kind, lang, code);
     write({
       lang: next,

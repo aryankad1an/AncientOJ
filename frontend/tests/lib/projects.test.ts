@@ -305,7 +305,8 @@ it("ignores an older build read and resumes polling after a transient error", as
 });
 
 it("agrees with Labs about which edits and undos need a rebuild", async () => {
-  const project = { ...stored(), tests: [newTest({ id: "a" }), newTest({ id: "b" })] };
+  const base = stored();
+  const project = { ...base, validator: { ...base.validator, on: true }, tests: [newTest({ id: "a" }), newTest({ id: "b" })] };
   server(({ operation }) => operation === "project" ? json(project)
     : json({ state: "done", tests: [{ id: "a", stale: false, verdict: "AC" }] }));
   await loadProject("p1");

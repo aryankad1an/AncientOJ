@@ -53,7 +53,7 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     if !t.seed.is_empty() {
         what["test"]["seed"] = json!(t.seed);
     }
-    if doc.validator.written() {
+    if doc.validator.runs() {
         what["validator"] = json!({"lang": doc.validator.lang, "code": doc.validator.code});
     }
     let digest = Sha256::digest(what.to_string().as_bytes());
@@ -281,7 +281,7 @@ fn check(tests: &[&Test], rows: &mut [BuildRow]) {
 async fn validate(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [BuildRow]) -> Result<(), Stop> {
     let v = &doc.validator;
     let filled: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].valid == Some(true)).collect();
-    if !v.written() || filled.is_empty() {
+    if !v.runs() || filled.is_empty() {
         return Ok(());
     }
     store::step(db, project, "validate", 0).await?;
@@ -412,6 +412,7 @@ mod tests {
             serde_json::from_str(include_str!("../data/build-edits.json")).unwrap();
         let mut doc = Doc::blank();
         doc.tests.push(Doc::blank().tests.remove(0));
+        doc.validator.on = Some(true);
         let id = &doc.tests[0].id;
         let fingerprint_of = |d: &Doc| fingerprint(d, d.tests.iter().find(|t| &t.id == id).unwrap());
         let before = fingerprint_of(&doc);
@@ -439,9 +440,9 @@ mod tests {
         d.tests[0].note = "explains the sample".into();
         d.tests[0].sample = false;
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
-        // a validator nobody has written changes nothing either, in whatever language
+        // a validator that is off changes nothing either, whatever is written in it
         d.validator.lang = "rust".into();
-        d.validator.code = crate::vocab::starter("validator", "rust");
+        d.validator.code = "fn valid() -> bool { false }".into();
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);

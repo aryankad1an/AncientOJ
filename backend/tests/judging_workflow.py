@@ -70,20 +70,25 @@ def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
 def test_every_shipped_validator_says_of_its_tests_what_the_help_does(ann, gql, lang):
     project = gql(ann, "createProject", name="Validated")
     pid = project["id"]
-    mark = "#" if lang == "python3" else "//"
-    # one that starts as it is counts as none, so the starter is run with a line of its own
-    starting = {"id": "starter", "code": {lang: f"{starter('validator', lang)}\n{mark} mine\n"},
-                "reads": {"right": [{"text": "5"}], "wrong": [{"text": "0"}, {"text": "5 6"}, {"text": "x"}]}}
+    # what the editor starts with is run as it stands once it is switched on
+    starting = {"id": "starter", "code": {lang: starter("validator", lang)},
+                "reads": {"right": [{"text": "3\n4 9 2"}],
+                          "wrong": [{"text": t} for t in ("0", "3\n4 9", "3\n4 9 2 7", "2\n5 0", "2\n5 x")]}}
     for v in [starting, *VALIDATORS]:
         said = [(t["text"], ok) for ok, key in ((True, "right"), (False, "wrong")) for t in v["reads"][key]]
         gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch={
             "solution": {"lang": "python3", "code": "print(1)"},
-            "validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin"},
+            "validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": True},
             "tests": [{**project["tests"][0], "id": str(i), "input": f"{text}\n"} for i, (text, _) in enumerate(said)],
         })
         got = built(gql, ann, pid)["tests"]
         assert [(t["valid"], t["fault"], t["verdict"]) for t in got] == [
             (True, None, "AC") if ok else (False, "the validator returned false", None) for _, ok in said], v["id"]
+    # switched off, it is kept and asked nothing
+    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"],
+        patch={"validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": False}})
+    assert {t["fault"] for t in built(gql, ann, pid)["tests"]} == {None}
+    assert gql(ann, "project", id=pid)["validator"]["code"] == v["code"][lang]
     # a crash is not taken for a no
     crash = {"cpp20": "bool valid() { throw 1; }", "python3": "def valid():\n    return 1 // 0",
              "java17": "boolean valid() { return new int[0][0] == null || new int[0].length / 0 == 1; }",

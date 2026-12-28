@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BarButton, Spot, StatusBar, TextButton, useReadOnly } from "../../ui";
+import { BarButton, Spot, StatusAction, StatusBar, TextButton, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { shelfOf } from "../LabTemplates";
@@ -209,9 +209,9 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
           label="All the tests"
           says={running && !only ? buildStep(build) : `${passed} of ${tests.length} passed`}
           end={
-            <BarButton on onClick={() => void startBuild(project.id)} disabled={cannotRun(project, running)}>
+            <StatusAction onClick={() => void startBuild(project.id)} disabled={cannotRun(project, running)} busy={running && !only}>
               {running && !only ? "running…" : "run all"}
-            </BarButton>
+            </StatusAction>
           }
         >
           {nextFailed && (

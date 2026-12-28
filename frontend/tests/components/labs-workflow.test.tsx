@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
-import { labs, resetBuilds, resetProjects, useProject, type Readiness, type Stored, type TestBuild } from "@/lib/projects";
+import { labs, patchProject, resetBuilds, resetProjects, useProject, type Readiness, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
-import { LIBRARY, starterOf, test as newTest, type Test } from "@/lib/labs";
+import { starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
@@ -767,20 +767,36 @@ it("shows a test the validator turned down as one of its own, and the way to the
   expect(screen.getByRole("region", { name: "Validator" })).toHaveTextContent("2 tests are not valid");
 });
 
-it("starts a validator from before there was a step to run it again, and saves what it reads with an edit", async () => {
+it("switches the validator on with the sample to write in and the input format beside it, and keeps what is written once off", async () => {
   const user = userEvent.setup();
-  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), validator: { lang: "python3", code: "def valid(n):\n    return n > 0", reads: "" } });
+  const code = "def valid():\n    return True";
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), doc: { ...draft().doc, input: "One number, **n**." },
+    validator: { lang: "python3", code: "def valid(n):\n    return n > 0", reads: "" } });
   const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  const sent = (validator: object) => waitFor(() => expect(save.mock.lastCall![2]).toEqual({ validator }));
   visit("/labs?project=h&tab=validator");
   render(<LiveProject />);
-  const code = await screen.findByRole("textbox", { name: "Validator program" });
-  expect(code).toHaveTextContent("def valid():");
-  expect(screen.getByRole("button", { name: "run all tests" })).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "templates" }));
-  await user.click(screen.getByRole("option", { name: /^A tree/ }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith("h", 1,
-    { validator: { lang: "python3", code: LIBRARY.validator.find((r) => r.id === "tree")!.code!.python3, reads: "stdin" } }, false));
-  expect(screen.getByRole("button", { name: "run all tests" })).toBeEnabled();
+  // one from before there was a step to run it counts as off
+  await screen.findByRole("group", { name: /^Check every test/ });
+  const run = () => screen.getByRole("button", { name: "run all tests" });
+  expect(run()).toBeDisabled();
+  expect(screen.queryByRole("textbox", { name: "Validator program" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "on" }));
+  const sample = starterOf("validator", "python3");
+  await sent({ lang: "python3", code: sample, reads: "stdin", on: true });
+  expect(run()).toBeEnabled();
+  expect(screen.getByRole("textbox", { name: "Validator program" })).toHaveFocus();
+  expect(screen.getByRole("complementary", { name: "Input format" })).toHaveTextContent("One number, n.");
+
+  act(() => patchProject("h", { validator: { lang: "python3", code, reads: "stdin", on: true } }));
+  await user.click(screen.getByRole("button", { name: "off" }));
+  await sent({ lang: "python3", code, reads: "stdin", on: false });
+  await user.click(screen.getByRole("button", { name: "on" }));
+  await sent({ lang: "python3", code, reads: "stdin", on: true });
+
+  await user.click(screen.getByRole("button", { name: "edit →" }));
+  expect(await screen.findByRole("textbox", { name: "Input format" })).toHaveFocus();
 });
 
 it("has no mark while there is nothing wrong, and does not open its list by itself when there is again", async () => {

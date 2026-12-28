@@ -210,8 +210,8 @@ type Prose { statement: String!, input: String!, output: String!, notes: String!
 input ProseInput { statement: String!, input: String!, output: String!, notes: String! }
 type FormatField { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
 input FormatFieldInput { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
-type Validator { lang: String!, code: String!, reads: String! }
-input ValidatorInput { lang: String!, code: String!, reads: String }
+type Validator { lang: String!, code: String!, reads: String!, on: Boolean }
+input ValidatorInput { lang: String!, code: String!, reads: String, on: Boolean }
 type Program { lang: String!, code: String! }
 input ProgramInput { lang: String!, code: String! }
 type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String! }

@@ -62,12 +62,15 @@ pub struct Validator {
     /// `stdin`: the test is on its standard input. Empty, it is from before there
     /// was a step to run it, was handed something else, and counts as none.
     pub reads: String,
+    /// Switched on or off by the setter. Absent in one from before there was a
+    /// switch, which counted from the first change to what it started as.
+    pub on: Option<bool>,
 }
 
 impl Validator {
-    /// Is there one? The step is optional: left as it starts out, tests go unchecked.
-    pub fn written(&self) -> bool {
-        self.reads == "stdin" && !vocab::is_starter("validator", &self.code)
+    /// Are the tests checked with it? Switched off, its code is only kept.
+    pub fn runs(&self) -> bool {
+        self.reads == "stdin" && self.on.unwrap_or_else(|| !vocab::is_starter("validator", &self.code))
     }
 }
 
@@ -193,6 +196,7 @@ impl Doc {
                 lang: "cpp20".into(),
                 code: vocab::starter("validator", "cpp20"),
                 reads: "stdin".into(),
+                on: Some(false),
             },
             solution: Program {
                 lang: "cpp20".into(),

@@ -398,7 +398,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
         **summary, "revision": 1, "files": [], "tests": [], "format": [],
         "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
         "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
-        "validator": {**program, "reads": "stdin"}, "solution": program,
+        "validator": {**program, "reads": "stdin", "on": True}, "solution": program,
         "checker": {**program, "mode": "builtin", "builtin": "ints", "eps": "", "reads": "answer"},
         "templates": [{"id": "s1", "kind": "generator", "name": "Seven", "about": "", **program}],
     }

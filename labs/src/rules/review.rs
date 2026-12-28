@@ -297,14 +297,14 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             }));
         }
     }
-    if !doc.validator.written() {
+    if !doc.validator.runs() {
         out.push(Missing {
             level: Level::Warning,
             code: "optional",
             test_id: None,
             section: "validator".into(),
             at: "Validator".into(),
-            text: "there is none, so nothing checks that the tests follow the input format".into(),
+            text: "it is off, so nothing checks that the tests follow the input format".into(),
         });
     }
     out
@@ -342,7 +342,7 @@ mod tests {
         d.doc.output = "the sum".into();
         d.solution = Program { lang: "python3".into(), code: "print(1)".into() };
         d.tests[0].input = "5".into();
-        d.validator.code = "bool valid() { return true; } // mine".into();
+        d.validator.on = Some(true);
         d
     }
 
@@ -374,6 +374,19 @@ mod tests {
         assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
         d.checker.code = "\n".into();
         assert_eq!(readiness(&d, &[], &built_ok(&d)).len(), 1);
+    }
+
+    #[test]
+    fn a_validator_from_before_the_switch_is_on_once_it_was_written() {
+        let old = crate::vocab::labs().frames["validatorOld"]["cpp20"].body.clone();
+        let mut v = Doc::blank().validator;
+        v.on = None;
+        v.code = format!("{}\n{old}", crate::vocab::labs().frames["validatorOld"]["cpp20"].head);
+        assert!(!v.runs());
+        v.code.push_str("\n// mine");
+        assert!(v.runs());
+        v.reads.clear();
+        assert!(!v.runs());
     }
 
     #[test]

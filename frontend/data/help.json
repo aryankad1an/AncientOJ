@@ -72,7 +72,7 @@
           "id": "validator",
           "title": "5. Validator",
           "also": "validate input check limits range format valid invalid optional function stdin",
-          "body": "A validator is a small program that makes sure every test keeps to the **input format** you wrote. It finds a number out of range or a missing line before a reader does.\n\nIt is **optional**. Without one there is a warning, and you can still publish. See [Writing a validator](/help/validators)."
+          "body": "A validator is a small program that makes sure every test keeps to the **input format** you wrote. It finds a number out of range or a missing line before a reader does.\n\nIt is **optional**, and **off** until you turn it on. While it is off there is a warning, and you can still publish. See [Writing a validator](/help/validators)."
         },
         {
           "id": "checker",
@@ -154,13 +154,13 @@
           "id": "need",
           "title": "Do you need one?",
           "also": "optional why when warning skip publish",
-          "body": "No, but it is worth having. Your statement promises things about the input: how many numbers there are, how large they get, that a graph is a tree. If a test breaks a promise, right solutions fail on it, and nobody can tell why.\n\nA validator checks those promises on every test, each time the tests are run.\n\nLeave it as it is and nothing is checked. There is a **warning** at the top of the project, and you can publish all the same."
+          "body": "No, but it is worth having. Your statement promises things about the input: how many numbers there are, how large they get, that a graph is a tree. If a test breaks a promise, right solutions fail on it, and nobody can tell why.\n\nA validator checks those promises on every test, each time the tests are run.\n\nIt starts switched **off**, and nothing is checked. There is a **warning** at the top of the project, and you can publish all the same. Switching it off later keeps what you wrote."
         },
         {
           "id": "start",
           "title": "In short",
           "also": "begin first add new how to",
-          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project.\n2. Press **templates** and pick the one closest to your input format.\n3. Change the limits at the top to those in your statement.\n4. Press **run all tests**. Every test should pass.",
+          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project and switch it **on**. It starts with a sample for `n` and then `n` numbers.\n2. For another shape of input, press **templates** and pick the closest one.\n3. Change the limits at the top to those in your statement. Your **input format** is shown beside the code.\n4. Press **run all tests**. Every test should pass.",
           "example": {
             "kind": "validator",
             "id": "array"

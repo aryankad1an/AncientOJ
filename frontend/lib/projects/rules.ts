@@ -60,8 +60,8 @@ export function readOnlyWhy(p: Project & Partial<Pick<Stored, "role" | "owner">>
 export const cannotRun = (p: Project, running: boolean) =>
   readOnlyWhy(p) ? readOnlyWhy(p) : running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
 
-/** Has the project a validator? One nobody has written is no validator, as `Validator::written` in labs has it. */
-export const validates = ({ validator: v }: Pick<Project, "validator">) => v.reads === "stdin" && !isStarter("validator", v.code);
+/** Are the tests checked with a validator? As `Validator::runs` in labs has it. */
+export const validates = ({ validator: v }: Pick<Project, "validator">) => v.reads === "stdin" && (v.on ?? !isStarter("validator", v.code));
 
 /** What the last build made of each test, by id. */
 export type Builds = Record<string, TestBuild>;
