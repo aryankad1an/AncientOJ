@@ -1,10 +1,14 @@
 """Mentions offered as you type, alerts for what happens to you, and messages."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Event
+
 import pytest
 from sqlalchemy import func, select, text
 
 from app.models.tables import Alert, Chat, Message
-from app.services import inbox
+from app.core.db import SessionLocal
+from app.services import inbox, profiles
 
 
 def write(client, body, title="Hello"):
@@ -365,3 +369,52 @@ def test_a_conversation_reads_its_index(ann, db):
         )
     )
     assert "ix_messages_pair" in plan and "Sort" not in plan
+
+
+@pytest.mark.parametrize("opposite", [True, False])
+def test_concurrent_sends_keep_both_messages_and_the_latest_preview(ann, bob, db, opposite):
+    barrier = Barrier(2, timeout=5)
+
+    def deliver(sender, recipient, body):
+        with SessionLocal() as session:
+            user = profiles.get(session, sender)
+            barrier.wait()
+            return inbox.send(session, user, recipient, body)
+
+    with ThreadPoolExecutor(2) as workers:
+        first = workers.submit(deliver, "ann", "bob", "a")
+        sender, recipient = ("bob", "ann") if opposite else ("ann", "bob")
+        second = workers.submit(deliver, sender, recipient, "b")
+        messages = [first.result(), second.result()]
+    for handle, unread in (("ann", int(opposite)), ("bob", 2 - int(opposite))):
+        [chat] = inbox.chats(db, profiles.get(db, handle), None)
+        assert int(chat.last.id) == max(int(m.id) for m in messages)
+        assert chat.unread == unread
+
+
+def test_arrival_during_first_read_remains_unread(ann, bob, db, monkeypatch):
+    started = Event()
+    lock = inbox._lock_pair
+
+    def entering(session, left, right):
+        if session is not db:
+            started.set()
+        lock(session, left, right)
+
+    def incoming():
+        with SessionLocal() as other:
+            inbox.send(other, profiles.get(other, "bob"), "ann", "after opening")
+
+    monkeypatch.setattr(inbox, "_lock_pair", entering)
+    user = profiles.get(db, "ann")
+    execute = db.execute
+    with ThreadPoolExecutor(1) as pool:
+        def before_clear(statement, *args, **kwargs):
+            if getattr(statement, "is_update", False):
+                pool.submit(incoming)
+                assert started.wait(5)
+            return execute(statement, *args, **kwargs)
+
+        monkeypatch.setattr(db, "execute", before_clear)
+        assert inbox.thread(db, user, "bob", None).items == []
+    assert inbox.unread(db, user).messages == 1

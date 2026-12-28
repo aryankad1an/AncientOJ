@@ -183,6 +183,12 @@ def _peer(db: Session, viewer: User, handle: str) -> User:
     return peer
 
 
+def _lock_pair(db: Session, left: int, right: int) -> None:
+    """One transaction at a time per thread, even before either Chat row exists."""
+    low, high = sorted((left, right))
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"chat:{low}:{high}", 0))))
+
+
 def send(db: Session, viewer: User, handle: str, body: str) -> MessageOut:
     peer = _peer(db, viewer, handle)
     key = str(viewer.id)
@@ -190,6 +196,8 @@ def send(db: Session, viewer: User, handle: str, body: str) -> MessageOut:
         raise TooMany("that is a lot of messages at once; wait a minute")
     sends.fail(key)
 
+    # Allocate message IDs in preview order, before touching either side’s row.
+    _lock_pair(db, viewer.id, peer.id)
     m = Message(sender_id=viewer.id, recipient_id=peer.id, body=body)
     db.add(m)
     db.flush()
@@ -230,6 +238,8 @@ def thread(db: Session, viewer: User, handle: str, before: int | None) -> ChatPa
     page. Opening it reads it."""
     peer = _peer(db, viewer, handle)
     low, high = sorted((viewer.id, peer.id))
+    if before is None:
+        _lock_pair(db, low, high)
     q = (
         select(Message)
         .where(

@@ -10,7 +10,7 @@ import { useMentions } from "@/components/ui/MentionMenu";
 import { ApiError, api, type Alert, type Chat, type Message, type Who } from "@/lib/api";
 import { refreshUnread } from "@/lib/inbox";
 import { visit } from "../navigation";
-import { comment, pageOf, post, profile, reader } from "../things";
+import { comment, later, pageOf, post, profile, reader } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -383,6 +383,32 @@ describe("the conversations", () => {
     expect(screen.getByRole("link", { name: /Cy Twombly/ })).toHaveAttribute("href", "/inbox/messages/cy");
   });
 
+  it("pages through conversations beyond the first 50 without duplicating peers", async () => {
+    const chats = Array.from({ length: 50 }, (_, i) => chat("pal" + i, { last: line(String(51 - i), "hi") }));
+    const load = vi.spyOn(api, "chats").mockResolvedValue([chats[0], chat("oldest")]);
+    render(<ChatsView chats={chats} />);
+    await userEvent.click(button("older"));
+    expect(load).toHaveBeenCalledWith("2");
+    expect(await screen.findByText(/@oldest/)).toBeVisible();
+    expect(document.querySelectorAll(".feed > .row")).toHaveLength(51);
+    expect(screen.queryByRole("button", { name: "older" })).toBeNull();
+  });
+
+  it.each([49, 50, 51, 101])("keeps all %i peers reachable when the oldest moves to the top", async (count) => {
+    const all = Array.from({ length: count }, (_, i) => chat("pal" + i, { last: line(String(count - i), "hi") }));
+    const moved = [chat("pal" + (count - 1), { last: line("200", "just in") }), ...all.slice(0, -1)];
+    vi.spyOn(api, "chats").mockImplementation(async (before) =>
+      moved.filter((c) => !before || Number(c.last.id) < Number(before)).slice(0, 50));
+    render(<ChatsView chats={all.slice(0, 50)} />);
+    for (let page = 0; page < 3 && screen.queryByRole("button", { name: "older" }); page++) {
+      await userEvent.click(button("older"));
+    }
+    const peers = [...document.querySelectorAll(".feed > .row a")].map((a) => a.getAttribute("href"));
+    expect(peers).toHaveLength(count);
+    expect(new Set(peers).size).toBe(count);
+    if (count >= 50) expect(peers[0]).toBe("/inbox/messages/pal" + (count - 1));
+  });
+
   it("say how to start one", () => {
     render(<ChatsView chats={[]} />);
     expect(screen.getByText(/from their profile/)).toBeInTheDocument();
@@ -391,6 +417,45 @@ describe("the conversations", () => {
 
 describe("a conversation", () => {
   const page = (items: Message[], more = false) => ({ peer: who("bob"), items, more });
+
+  it.each([true, false])("merges overlapping sends and polls, poll first = %s", async (pollFirst) => {
+    vi.useFakeTimers();
+    try {
+      const ack = later<Message>();
+      const sent = line("9007199254740993", "third", true);
+      vi.spyOn(api, "send").mockReturnValue(ack.promise);
+      vi.spyOn(api, "chat").mockResolvedValue(page([line("9007199254740992", "second"), sent]));
+      render(<ThreadView page={page([line("1", "first")])} />);
+      const box = screen.getByLabelText("Message to bob");
+      fireEvent.change(box, { target: { value: "third" } });
+      fireEvent.click(button("send"));
+      fireEvent.change(box, { target: { value: "unsent" } });
+      if (pollFirst) await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+      await act(async () => ack.answer(sent));
+      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+      expect(box).toHaveValue("unsent");
+      expect([...document.querySelectorAll(".chat__body")].map((m) => m.textContent))
+        .toEqual(["first", "second", "third"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fills a gap when more than a page arrives between polls", async () => {
+    vi.useFakeTimers();
+    try {
+      const ask = vi.spyOn(api, "chat")
+        .mockResolvedValueOnce(page([line("4", "four")], true))
+        .mockResolvedValueOnce(page([line("2", "two"), line("3", "three")], true))
+        .mockResolvedValueOnce(page([line("1", "one")]));
+      render(<ThreadView page={page([line("1", "one")])} />);
+      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+      expect(ask).toHaveBeenLastCalledWith("bob", "2");
+      expect(document.querySelectorAll(".chat__line")).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("shows its lines on their writers' sides, set as Markdown", () => {
     render(<ThreadView page={page([line("1", "**hi**"), line("2", "hey", true)])} />);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUnfolded } from "./PostRow";
@@ -30,7 +30,7 @@ import {
   When,
   spot,
 } from "./ui";
-import { api, type Alert, type AlertPage, type Chat, type ChatPage } from "@/lib/api";
+import { api, type Alert, type AlertPage, type Chat, type ChatPage, type Message } from "@/lib/api";
 import { entryHref, type Comment, type Post } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
@@ -222,8 +222,41 @@ export function AlertsView({ page }: { page: AlertPage }) {
 /** Whose name a conversation goes by: their full name, or their handle. */
 const nameOf = (w: Chat["peer"]) => `${w.firstName} ${w.lastName}`.trim() || w.handle;
 
+const CHATS_PER_PAGE = 50;
+
+function mergeChats(current: Chat[], incoming: Chat[]) {
+  const rows = new Map(current.map((chat) => [chat.peer.handle, chat]));
+  for (const chat of incoming) {
+    const previous = rows.get(chat.peer.handle);
+    if (!previous || compareIds(previous.last.id, chat.last.id) <= 0) rows.set(chat.peer.handle, chat);
+  }
+  return [...rows.values()].sort((a, b) => compareIds(b.last.id, a.last.id));
+}
+
 /** Your conversations, the latest first; the ones with unread lines say how many. */
 export function ChatsView({ chats }: { chats: Chat[] }) {
+  const [loaded, setLoaded] = useState<Chat[]>([]);
+  const [cursor, setCursor] = useState(chats.length === CHATS_PER_PAGE ? chats.at(-1)?.last.id : undefined);
+  const going = useSend();
+  const rows = mergeChats(chats, loaded);
+  const load = () => going.send(async () => {
+    const next = await api.chats(cursor);
+    // An unseen peer can move above the cursor while we're paging. Read back
+    // from the top until we meet the part we already have.
+    const newest = rows[0].last.id;
+    let before: string | undefined;
+    const added = [...next];
+    do {
+      const head = await api.chats(before);
+      added.push(...head);
+      const last = head.at(-1)?.last.id;
+      if (head.length < CHATS_PER_PAGE || !last || compareIds(last, newest) <= 0 || last === before) break;
+      before = last;
+    } while (true);
+    setLoaded(mergeChats(rows, added));
+    setCursor(next.length === CHATS_PER_PAGE ? next.at(-1)?.last.id : undefined);
+  });
+
   useEffect(() => {
     refreshUnread();
   }, []);
@@ -231,7 +264,7 @@ export function ChatsView({ chats }: { chats: Chat[] }) {
   return (
     <>
       <Feed>
-        {chats.map((c) => (
+        {rows.map((c) => (
           <FeedRow
             key={c.peer.handle}
             marked={c.unread > 0}
@@ -245,12 +278,23 @@ export function ChatsView({ chats }: { chats: Chat[] }) {
             right={<When iso={c.last.date} />}
           />
         ))}
-        {chats.length === 0 && (
+        {rows.length === 0 && (
           <FeedEmpty>No messages yet. Write to somebody from their profile.</FeedEmpty>
         )}
       </Feed>
+      <FeedMore more={!!cursor} busy={going.busy} error={going.error} onMore={load} />
     </>
   );
+}
+
+// IDs are decimal database integers and can exceed Number.MAX_SAFE_INTEGER.
+const compareIds = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a === b ? 0 : 1);
+
+function mergeMessages(current: Message[], incoming: Message[]) {
+  const all = new Map(current.map((message) => [message.id, message]));
+  for (const message of incoming) all.set(message.id, message);
+  if (all.size === current.length) return current;
+  return [...all.values()].sort((a, b) => compareIds(a.id, b.id));
 }
 
 /**
@@ -262,6 +306,7 @@ export function ThreadView({ page }: { page: ChatPage }) {
   const [lines, setLines] = useState(page.items);
   const [more, setMore] = useState(page.more);
   const [draft, setDraft] = useState("");
+  const draftVersion = useRef(0);
   const writing = useSend();
   const going = useSend();
 
@@ -270,38 +315,55 @@ export function ThreadView({ page }: { page: ChatPage }) {
     refreshUnread();
   }, []);
 
-  // new lines from the other side, added after whatever is already here
+  // Only a continuous page advances the poll cursor. A send can acknowledge a later
+  // message while an earlier one is still missing from the browser.
   useEffect(() => {
+    let through = page.items.at(-1)?.id;
+    let live = true;
+    let polling = false;
     const look = async () => {
-      if (document.hidden) return;
+      if (document.hidden || polling) return;
+      polling = true;
       try {
-        const latest = await api.chat(handle);
-        setLines((was) => {
-          const last = Number(was[was.length - 1]?.id ?? 0);
-          const fresh = latest.items.filter((m) => Number(m.id) > last);
-          return fresh.length ? [...was, ...fresh] : was;
-        });
+        let batch = await api.chat(handle);
+        const incoming = [...batch.items];
+        while (live && batch.more && batch.items.length) {
+          const before = batch.items[0].id;
+          if (through && compareIds(before, through) <= 0) break;
+          batch = await api.chat(handle, before);
+          if (batch.items.length && compareIds(batch.items[0].id, before) >= 0) return;
+          incoming.push(...batch.items);
+        }
+        if (!live) return;
+        through = incoming.reduce((last, m) => !last || compareIds(m.id, last) > 0 ? m.id : last, through);
+        setLines((was) => mergeMessages(was, incoming));
         refreshUnread();
       } catch {
         /* the next look will do */
+      } finally {
+        polling = false;
       }
     };
     const timer = setInterval(look, THREAD_POLL);
-    return () => clearInterval(timer);
-  }, [handle]);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [handle, page.items]);
 
   const older = () =>
     going.send(async () => {
       const page = await api.chat(handle, lines[0].id);
-      setLines((was) => [...page.items, ...was]);
+      setLines((was) => mergeMessages(was, page.items));
       setMore(page.more);
     });
 
   const say = (text: string) =>
     writing.send(async () => {
+      const sent = draftVersion.current;
       const m = await api.send(handle, text);
-      setLines((was) => [...was, m]);
-      setDraft("");
+      setLines((was) => mergeMessages(was, [m]));
+      if (sent === draftVersion.current) setDraft("");
     });
 
   return (
@@ -328,7 +390,7 @@ export function ThreadView({ page }: { page: ChatPage }) {
           noun="message"
           placeholder={`Write to ${nameOf(page.peer)}…`}
           value={draft}
-          onChange={setDraft}
+          onChange={(text) => { draftVersion.current++; setDraft(text); }}
           onSubmit={say}
           submitLabel="send"
           busy={writing.busy}
