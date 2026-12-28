@@ -12,6 +12,8 @@ export function BarButton({
   children,
   disabled,
   title,
+  label,
+  hush = false,
   expanded,
   pressed,
   submit = false,
@@ -23,6 +25,10 @@ export function BarButton({
   disabled?: Why;
   /** what it does, or its shortcut: said when it is pointed at, unless `disabled` says why it cannot be used */
   title?: string;
+  /** its name, for one that shows a mark in place of a word */
+  label?: string;
+  /** says nothing when pointed at, for one whose word is plain where it stands; a screen reader is still told why it cannot be used */
+  hush?: boolean;
   /** set when the button opens something, so it reports that state */
   expanded?: boolean;
   /** set when the button stays down, so its state is not colour alone */
@@ -32,13 +38,14 @@ export function BarButton({
   /** a disabled button takes no focus; this lets the box around it, so a keyboard can ask why too */
   focusable?: boolean;
 }) {
-  const says = tip(disabled || title);
+  const says = hush ? { "aria-description": disabled || undefined } : tip(disabled || title);
   return (
     <div className="seg" {...(focusable && disabled ? { tabIndex: 0, ...says } : null)}>
       <button
         type={submit ? "submit" : "button"}
         data-on={on}
         data-open={expanded}
+        aria-label={label}
         aria-expanded={expanded}
         aria-pressed={pressed}
         onClick={onClick}

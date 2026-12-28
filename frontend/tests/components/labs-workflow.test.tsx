@@ -644,6 +644,12 @@ it("selects no test the strip does not show", async () => {
   expect(screen.getByRole("button", { name: "delete" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "select" }));
   expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "select" }));
+  // their words are plain: nothing is said on hover, not even by one that cannot be used yet
+  expect(screen.getByRole("group", { name: "Selected tests" }).querySelector("[data-tip]")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "stop selecting" }));
+  expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
+  expect(document.querySelector(".tsq[aria-current]")).toHaveFocus();
   await narrow(user, "samples · 2");
   await user.click(screen.getByRole("button", { name: "select" }));
   await user.click(screen.getByRole("button", { name: "all" }));

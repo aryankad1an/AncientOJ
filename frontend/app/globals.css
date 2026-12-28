@@ -5754,8 +5754,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tstrip__end { grid-template-columns: repeat(3, 1fr); }
   /* under the row of tests, where it covers none of what is next to it */
   .tpicks { position: relative; left: auto; top: auto; transform: none; margin: 0 10px 10px; box-shadow: none; }
-  .tpicks > * { flex: 1; }
+  .tpicks > * { flex: auto; }
   .tpicks .seg, .tpicks .seg > button { width: 100%; justify-content: center; }
+  .tpicks .seg > button { padding-inline: 8px; }
+  .tpicks > .seg { width: auto; }
+  .tpicks > .seg:last-child { flex: none; width: 44px; }
   .tpicks::before { left: calc(var(--at, 0px) - 15px); top: -6px; border-width: 1px 0 0 1px; }
   .tpicks[data-none]::before { content: none; }
 }

@@ -231,6 +231,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 of={order.length}
                 onAll={markAll}
                 onDelete={() => remove(picks.map((p) => p.test.id))}
+                onDone={() => selecting(false)}
               />
             }
             end={

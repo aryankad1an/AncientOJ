@@ -21,6 +21,7 @@ export function ConfirmButton({
   onConfirm,
   children = "remove",
   title,
+  hush,
   question,
   detail,
   confirm = "remove",
@@ -34,6 +35,8 @@ export function ConfirmButton({
   /** what the button says */
   children?: string;
   title?: string;
+  /** a boxed button that says nothing when pointed at, but that it is read only: see `BarButton` */
+  hush?: boolean;
   /** the question, above the slide, as a sentence; defaults to the button's words, asked */
   question?: string;
   /** one line naming what is about to go */
@@ -50,7 +53,8 @@ export function ConfirmButton({
   /** which edge of the button the question hangs from */
   align?: "start" | "end";
 }) {
-  const disabled = useReadOnly() || unready;
+  const readOnly = useReadOnly();
+  const disabled = readOnly || unready;
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
   return (
@@ -68,7 +72,7 @@ export function ConfirmButton({
             {children}
           </TextButton>
         ) : (
-          <BarButton on={on} disabled={disabled} title={title} expanded={open} onClick={toggle}>
+          <BarButton on={on} disabled={disabled} title={title} hush={hush && !readOnly} expanded={open} onClick={toggle}>
             {children}
           </BarButton>
         )
