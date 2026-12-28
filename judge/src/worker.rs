@@ -97,7 +97,7 @@ pub fn spawn(n: usize, pool: Arc<Pool>) {
                                     s.apply(Event::Broken("judge error: the worker failed".into()))
                                 });
                             }
-                            store.update(id, |s| s.finish());
+                            store.finish(id, |s| s.finish());
                         }
                         Work::Execute(ex) => {
                             let store = &pool.executions;
@@ -109,7 +109,7 @@ pub fn spawn(n: usize, pool: Arc<Pool>) {
                                     e.broken = Some("judge error: the worker failed".into())
                                 });
                             }
-                            store.update(id, |e| e.status = Status::Done);
+                            store.finish(id, |e| e.status = Status::Done);
                         }
                     }
                 }

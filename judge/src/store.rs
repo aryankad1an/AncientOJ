@@ -80,7 +80,7 @@ struct Kept<T> {
     order: VecDeque<String>,
 }
 
-/// The last `keep` of something, queued, running or done.
+/// Active jobs are bounded by the queue and worker count. Only finished jobs age out.
 pub struct Store<T> {
     kept: Mutex<Kept<T>>,
     keep: usize,
@@ -98,9 +98,15 @@ impl<T: Clone> Store<T> {
     }
 
     pub fn insert(&self, id: &str, v: T) {
+        lock(&self.kept).map.insert(id.to_string(), v);
+    }
+
+    /// Publish completion and apply retention together, so readers cannot take a partial result.
+    pub fn finish(&self, id: &str, f: impl FnOnce(&mut T)) {
         let mut k = lock(&self.kept);
+        let Some(job) = k.map.get_mut(id) else { return };
+        f(job);
         k.order.push_back(id.to_string());
-        k.map.insert(id.to_string(), v);
         while k.order.len() > self.keep {
             if let Some(old) = k.order.pop_front() {
                 k.map.remove(&old);
@@ -274,7 +280,7 @@ mod tests {
         let s = Store::new(5);
         s.insert("a", Execution::new("a".into()));
         assert!(matches!(s.take("a"), Some(Err(Status::Queued))));
-        s.update("a", |e| e.status = Status::Done);
+        s.finish("a", |e| e.status = Status::Done);
         assert!(matches!(s.take("a"), Some(Ok(_))));
         assert!(s.take("a").is_none());
     }
@@ -285,7 +291,14 @@ mod tests {
         for id in ["a", "b", "c"] {
             s.insert(id, Solution::new(id.into(), Lang::Cpp20, 1));
         }
-        assert!(s.get("a").is_none());
-        assert!(s.get("b").is_some() && s.get("c").is_some());
+        s.finish("b", |s| s.finish());
+        s.finish("c", |s| s.finish());
+        // Even a refused queue insertion cannot evict a result.
+        s.insert("d", Solution::new("d".into(), Lang::Cpp20, 1));
+        s.remove("d");
+        assert!(s.get("a").is_some() && s.get("b").is_some());
+        s.finish("a", |s| s.finish());
+        assert!(s.get("b").is_none());
+        assert!(s.get("a").is_some() && s.get("c").is_some());
     }
 }
