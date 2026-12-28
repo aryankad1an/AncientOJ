@@ -1,0 +1,59 @@
+# Every suite in the README, on every pull request and on main.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # writes the types of Next's routes, which tsc reads
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run data:check
+      - run: npm test
+
+  # each builds what it needs in Docker, against a database of its own
+  services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [backend/test.sh, judge/test.sh, labs/test.sh]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: ${{ matrix.suite }}
+
+  # the one check a merge waits for: it passes only when every suite did
+  passed:
+    if: always()
+    needs: [frontend, services]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.frontend.result }}" = success && test "${{ needs.services.result }}" = success

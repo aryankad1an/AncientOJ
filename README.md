@@ -17,9 +17,9 @@ whatever we merge into `main`.
    closes.
 3. A maintainer reviews it and merges it. The change then goes live on the site.
 
-We plan to add CI that runs the tests below on every pull request. After that,
-a merge to `main` will deploy the site by itself, within minutes. Until then,
-the maintainer deploys `main` by hand after each merge.
+Every pull request runs the tests below by itself (`.github/workflows/tests.yml`).
+We plan to have a merge to `main` deploy the site by itself too. Until then, the
+maintainer deploys `main` by hand after each merge.
 
 [`TODO.md`](TODO.md) lists what we still need to build. Each item there makes a
 good first issue.
