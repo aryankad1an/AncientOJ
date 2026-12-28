@@ -3,14 +3,14 @@ import { CONTROLS_NOW, DESIGNS, GAPS } from "@/components/prototypes/designs";
 import { Sketch } from "@/components/prototypes/Sketch";
 import "@/components/prototypes/prototypes.css";
 
-export const metadata = { title: "The Tests page, five ways — AncientOJ", robots: { index: false } };
+export const metadata = { title: "The Tests page, tidied, and five other shapes — AncientOJ", robots: { index: false } };
 
-/** Where the prototypes start from: the five of them, then what is wrong with the page as it is. */
+/** Where the prototypes start from: each of them, then what is wrong with the page as it is. */
 export default function PrototypesPage() {
   return (
     <main className="px pad">
       <header className="px-head">
-        <h1>The Tests page, five ways</h1>
+        <h1>The Tests page, tidied, and five other shapes for it</h1>
         <p>Each one works on made-up tests and saves nothing. The strip at the foot of a prototype goes to the next, or to a set with failures or with 40 tests.</p>
       </header>
       <ol className="px-designs">
@@ -31,10 +31,17 @@ export default function PrototypesPage() {
         ))}
       </ol>
       <section className="px-gaps" aria-labelledby="gaps">
-        <h2 id="gaps">What is wrong today, and what all five do about it</h2>
+        <h2 id="gaps">What is wrong today, and what is done about it</h2>
         <ul>
           {GAPS.map((g) => (
-            <li key={g.gap}><h3>{g.gap}</h3><p>{g.now}</p><p className="px-fix">{g.fix}</p></li>
+            <li key={g.gap}>
+              <h3>{g.gap}</h3>
+              <p>{g.now}</p>
+              <dl className="px-fix">
+                <dt className="mono dim">Tidied</dt><dd>{g.tidied}</dd>
+                <dt className="mono dim">The other five</dt><dd>{g.fix}</dd>
+              </dl>
+            </li>
           ))}
         </ul>
       </section>

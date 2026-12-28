@@ -2,6 +2,16 @@ import type { DesignId } from "./designs";
 
 /** A layout in a few strokes: `f` is filled, `l` a line, `b` a box. One accent mark is where "run" is. */
 const DRAWN: Record<DesignId, React.ReactNode> = {
+  tidied: (
+    <>
+      <path d="M0 20h240M10 10h50M196 10h34M26 20v130M0 34h26M0 48h26M0 62h26M0 76h26M26 38h214M54 38v112M54 54h186M148 54v96" />
+      <path className="px-words" d="M34 29h30" />
+      <path className="px-bold" d="M34 48h12M34 58h12M34 68h12M34 78h12M62 46h10M78 46h38" />
+      <path d="M200 25h32v8h-32zM62 62h30M156 62h30M62 104h30" />
+      <path className="px-run" d="M214 42h18v8h-18z" />
+      <path className="px-area" d="M62 68h78v28H62zM62 110h78v28H62zM156 68h76v74h-76z" />
+    </>
+  ),
   ledger: (
     <>
       <path d="M0 26h240M12 13h40M150 13h24M184 13h24" />

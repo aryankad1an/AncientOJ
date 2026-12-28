@@ -1,8 +1,17 @@
 /** What can be pressed or typed in on the page as it is, with one test open: all but the tests and the sections. */
 export const CONTROLS_NOW = 31;
 
-/** The five prototypes of the Tests page: what each one is, and what it gives up. `controls` is counted as above. */
+/** The prototypes of the Tests page: what each one is, and what it gives up. `controls` is counted as above. */
 export const DESIGNS = [
+  {
+    id: "tidied",
+    name: "Tidied",
+    controls: "26",
+    idea: "The same page, with what repeats taken out.",
+    how: "The site's own bars, strip, boxes and colours, from the same parts. Its strip at the foot goes to the page as it is today and back.",
+    best: "anyone who knows the page already: nothing has to be learnt again",
+    cost: "the script stays on the right, and the strip still names tests T1 to T6",
+  },
   {
     id: "ledger",
     name: "Ledger",
@@ -52,18 +61,18 @@ export const DESIGNS = [
 
 export type DesignId = (typeof DESIGNS)[number]["id"];
 
-/** What is wrong with the page as it is, and what every prototype does about it. */
-export const GAPS: { gap: string; now: string; fix: string }[] = [
-  { gap: "Bars on bars", now: "Project, section, test and field each have a bar, and each file a heading of its own. The first line of a test starts about 40% of the way down the window.", fix: "Two levels at most." },
-  { gap: "“Test” on repeat", now: "“Tests”, “All tests · 7” and “Test 1” within a few lines, beside T1 to T6.", fix: "The section is named once. A test is its number." },
-  { gap: "No main button", now: "Seven things are filled at once: Edit, T1, Run all, Script, From solution, C++20 and Run.", fix: "Only running is filled. What is chosen is underlined." },
-  { gap: "Two runs", now: "“Run all” stands right over “Run” and looks the same.", fix: "Run all is quiet, and stands with the set." },
-  { gap: "One result, five times", now: "7 of 7 passed, a tick and a green edge on each square, AC, and a box under the output.", fix: "Once for the set, once for the test." },
-  { gap: "Green means two things", now: "On the sections it is “ready to publish”; a few pixels away, on the tests, it is “correct”.", fix: "Only results are green. A section that needs work has a dot." },
-  { gap: "Script ×4, typed ×3", now: "+ Script, Script, printed by the script, help with scripts; + Typed, Typed, Typed.", fix: "Asked once, where the input is." },
-  { gap: "Nameless tests", now: "T1 to T6 look alike. What one covers, its size and its time show only once it is open.", fix: "Each is known by its script's first comment, or by how its input begins." },
-  { gap: "Backwards", now: "The script is on the right and what it prints is on the left.", fix: "The script comes first." },
-  { gap: "Nameless sections", now: "Folded, the rail is a column of bare numbers.", fix: "Sections are always words." },
-  { gap: "Hidden reasons", now: "“Sample” and “Publish edits” are greyed out, and say why only on hover.", fix: "Publish shows when there is something to publish. Sample says why it cannot." },
-  { gap: "Cut in half", now: "A long file ends through the middle of a line of digits.", fix: "It fades out, and says how much there is." },
+/** What is wrong with the page as it is, what the five other shapes do about it, and what the tidied page does. */
+export const GAPS: { gap: string; now: string; fix: string; tidied: string }[] = [
+  { gap: "Bars on bars", now: "Project, section, test and field each have a bar, and each file a heading of its own. The first line of a test starts about 40% of the way down the window.", fix: "Two levels at most.", tidied: "A file's two headings are one line, and the script's controls are on that line too." },
+  { gap: "“Test” on repeat", now: "“Tests”, “All tests · 7” and “Test 1” within a few lines, beside T1 to T6.", fix: "The section is named once. A test is its number.", tidied: "The list says “all · 7” and the open test is “T3”, as on its square." },
+  { gap: "No main button", now: "Seven things are filled at once: Edit, T1, Run all, Script, From solution, C++20 and Run.", fix: "Only running is filled. What is chosen is underlined.", tidied: "Run is the one filled button in the section. A chosen option stays filled, as everywhere on the site." },
+  { gap: "Two runs", now: "“Run all” stands right over “Run” and looks the same.", fix: "Run all is quiet, and stands with the set.", tidied: "Run all is an outline. Run is always at the end of the test's bar." },
+  { gap: "One result, five times", now: "7 of 7 passed, a tick and a green edge on each square, AC, and a box under the output.", fix: "Once for the set, once for the test.", tidied: "The box under a right answer goes. It is there when it has something to add." },
+  { gap: "Green means two things", now: "On the sections it is “ready to publish”; a few pixels away, on the tests, it is “correct”.", fix: "Only results are green. A section that needs work has a dot.", tidied: "A section that is ready has a grey tick." },
+  { gap: "Script ×4, typed ×3", now: "+ Script, Script, printed by the script, help with scripts; + Typed, Typed, Typed.", fix: "Asked once, where the input is.", tidied: "One “+ add”. Typed or script is chosen over the input, and nowhere else." },
+  { gap: "Nameless tests", now: "T1 to T6 look alike. What one covers, its size and its time show only once it is open.", fix: "Each is known by its script's first comment, or by how its input begins.", tidied: "The open test's bar has its script's first comment. The strip is as it was." },
+  { gap: "Backwards", now: "The script is on the right and what it prints is on the left.", fix: "The script comes first.", tidied: "Left as it is." },
+  { gap: "Nameless sections", now: "Folded, the rail is a column of bare numbers.", fix: "Sections are always words.", tidied: "Left as it is: unfolded, they have their names." },
+  { gap: "Hidden reasons", now: "“Sample” and “Publish edits” are greyed out, and say why only on hover.", fix: "Publish shows when there is something to publish. Sample says why it cannot.", tidied: "Publish shows when there is something to publish. Sample is as it was." },
+  { gap: "Cut in half", now: "A long file ends through the middle of a line of digits.", fix: "It fades out, and says how much there is.", tidied: "It ends between two lines." },
 ];

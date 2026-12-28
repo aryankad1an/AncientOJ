@@ -29,6 +29,8 @@ export type T = {
   outputBytes: number;
   /** the answer typed by hand */
   expected: string;
+  /** printed under a sample */
+  note: string;
   look: Look;
   /** what went wrong, or why there is no result */
   said: string;
@@ -93,7 +95,7 @@ const program = (about: string, { t, n, high = 1_000_000_000, step = 1 }: Shape)
 
 const BLANK: Omit<T, "id"> = {
   sample: false, origin: "typed", lang: "cpp20", seed: "", code: "", input: "", inputBytes: 0,
-  answer: "solution", output: "", outputBytes: 0, expected: "", look: "empty", said: "", ms: 0,
+  answer: "solution", output: "", outputBytes: 0, expected: "", note: "", look: "empty", said: "", ms: 0,
 };
 
 const typed = (id: string, input: string, output: string, more: Partial<T> = {}): T =>
