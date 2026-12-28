@@ -11,13 +11,13 @@ export const HARD = 220;
 /** what still comes of the scroll that arrived at the end counts for this much of that */
 const ARRIVING = 0.35;
 /** a wheel this long at rest has let go */
-export const REST_MS = 150;
+export const REST_MS = 120;
 /** a finger's way past the end that does the same */
 const DRAG = 90;
-/** The elastic it hangs on: taut under the hand, loose enough to go past its place and settle as it comes out, and quick back in. */
+/** The elastic it hangs on: taut under the hand, a touch past its place as it comes out, and straight back in. */
 const HELD = { pull: 700, damp: 50 };
-const OUT = { pull: 210, damp: 12 };
-const BACK = { pull: 320, damp: 30 };
+const OUT = { pull: 280, damp: 22 };
+const BACK = { pull: 1100, damp: 66 };
 /** steps it is worked out in, a second */
 const STEP = 1 / 240;
 

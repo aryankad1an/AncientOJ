@@ -29,12 +29,12 @@ function show() {
 it("follows the pull and jumps back in when let go too soon", () => {
   const height = show();
   wheel(HARD * 0.8);
-  wait(140);
+  wait(REST_MS - 10);
   const pulled = height();
   expect(pulled).toBeGreaterThan(FULL * SNAP * 0.6);
   expect(pulled).toBeLessThan(FULL * SNAP);
-  wait(REST_MS + 1000);
-  expect(height()).toBe(0);
+  wait(REST_MS + 200);
+  expect(height()).toBeLessThan(1);
 });
 
 it("springs past its place and settles once it is pulled far enough, and stays until scrolled back", () => {
@@ -45,7 +45,8 @@ it("springs past its place and settles once it is pulled far enough, and stays u
     wait(16);
     most = Math.max(most, height());
   }
-  expect(most).toBeGreaterThan(FULL * 1.1);
+  expect(most).toBeGreaterThan(FULL * 1.02);
+  expect(most).toBeLessThan(FULL * 1.1);
   expect(height()).toBe(FULL);
   wheel(-20);
   wait(3000);
