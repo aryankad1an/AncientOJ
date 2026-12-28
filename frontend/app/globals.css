@@ -5787,14 +5787,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 /*
- * The frame: the page is as tall as the window, so its bars, the strip and a
- * script's editor each keep their own part of it, and only the open test
+ * The frame: the page is as tall as the window, so its bars, its footer, the
+ * strip and a script's editor each keep their own part of it, and only the open test
  * scrolls, inside its part. What comes and goes over them, like the line about a
  * run, takes its room from the frame. A shorter window scrolls as a page does.
  */
 @media (min-width: 1001px) and (min-height: 600px) {
   .wrap:has(.tst) { height: 100dvh; min-height: 0; }
-  .wrap:has(.tst) > .foot { display: none; }
+  .wrap:has(.tst) > .foot { flex: none; margin-top: 0; }
   .lab-project:has(.tst) { min-height: 0; }
   .lab-project:has(.tst) > :not(.wsp) { flex: none; }
   .wsp:has(.tst) { min-height: 0; grid-template-rows: minmax(0, 1fr); }
