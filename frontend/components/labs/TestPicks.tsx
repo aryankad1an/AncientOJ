@@ -46,7 +46,7 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
   };
 
   return (
-    <>
+    <div className="tpicks" role="group" aria-label="Selected tests">
       <BarButton onClick={onAll}>{picks.length === of ? "select none" : "select all"}</BarButton>
       <BarButton onClick={() => void save()} disabled={none || (saving && "the files are on their way")} title="one zip, with each test’s input and output">
         {saving ? "zipping…" : "download"}
@@ -67,6 +67,6 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
         delete
       </ConfirmButton>
       <BarButton on onClick={onDone}>done</BarButton>
-    </>
+    </div>
   );
 }

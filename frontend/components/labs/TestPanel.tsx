@@ -7,6 +7,7 @@ import {
   Busy,
   ConfirmButton,
   DataPane,
+  Glide,
   IconButton,
   Segmented,
   SplitPane,
@@ -61,8 +62,6 @@ type Props = Listed & {
   /** opens the section the reference solution, or the checker, is written in */
   onSolution: () => void;
   onChecker: () => void;
-  /** the ways to the tests beside it */
-  turn: ReactNode;
 };
 
 /**
@@ -70,7 +69,7 @@ type Props = Listed & {
  * them, and, where a script writes the input, the script at the right.
  */
 export function TestPanel(props: Props) {
-  const { test, name, build, building, failed, locked, onChange, onRun, turn } = props;
+  const { test, name, build, building, failed, locked, onChange, onRun } = props;
   const mod = useModKey();
   const readOnly = useReadOnly();
   const scripted = test.origin === "script";
@@ -93,86 +92,89 @@ export function TestPanel(props: Props) {
   };
 
   return (
-    <SplitPane
-      open={scripted}
-      stack
-      main={
-        <div className="tst__main" key={test.id} role="group" aria-label={name} onKeyDown={onKeyDown}>
-          <div className="tst__head">
-            <h2 className="tst__name">{name}</h2>
-            <span className="mono tst__status">
-              <Status build={build} building={building} failed={failed} empty={empty} />
-            </span>
-            <span className="tst__acts">
-              <Spot name={!tooLong && "sample-toggle"}>
-                <ToggleChip
-                  on={test.sample}
-                  onChange={(sample) => onChange({ sample })}
-                  disabled={readOnly || (tooLong && !test.sample && TOO_LONG)}
-                  title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
-                >
-                  sample
-                </ToggleChip>
-              </Spot>
-              <IconButton icon="duplicate" label={`Duplicate ${name}`} onClick={props.onCopy} disabled={props.full} />
-              <ConfirmButton
-                icon="delete"
-                title={`Delete ${name}`}
-                onConfirm={props.onRemove}
-                question={`Delete ${name}?`}
-                detail={test.sample ? "The statement stops printing it, and the samples after it move up by one." : "The tests after it move up by one."}
-                confirm="delete"
-              />
-            </span>
-          </div>
-          <Busy on={building} label={`Running ${name}`}>
-            <div className="tst__body">
-              <div className="tst__files">
-                <Input {...props} />
-                <Expected {...props} run={!scripted && run} />
-              </div>
-              <Result {...props} />
-              {test.sample && (
-                <label className="tst__field">
-                  <span className="mono dim">Explanation, printed under the sample (optional)</span>
-                  <TextArea rows={2} maxLength={LAB_LIMITS.note} value={test.note} onChange={(v) => onChange({ note: v })} placeholder="Why this input gives this output" />
-                </label>
-              )}
+    <Glide open={scripted}>
+      <SplitPane
+        open={scripted}
+        stack
+        main={
+          <div className="tst__main" key={test.id} role="group" aria-label={name} onKeyDown={onKeyDown}>
+            <div className="tst__head">
+              <h2 className="tst__name">{name}</h2>
+              <span className="mono tst__status">
+                <Status build={build} building={building} failed={failed} empty={empty} />
+              </span>
+              <span className="tst__acts" data-glide="acts">
+                <Spot name={!tooLong && "sample-toggle"}>
+                  <ToggleChip
+                    on={test.sample}
+                    onChange={(sample) => onChange({ sample })}
+                    disabled={readOnly || (tooLong && !test.sample && TOO_LONG)}
+                    title={tooLong ? TOO_LONG : "a sample is printed in the statement as a worked example"}
+                  >
+                    sample
+                  </ToggleChip>
+                </Spot>
+                <IconButton icon="duplicate" label={`Duplicate ${name}`} onClick={props.onCopy} disabled={props.full} />
+                <ConfirmButton
+                  icon="delete"
+                  title={`Delete ${name}`}
+                  onConfirm={props.onRemove}
+                  question={`Delete ${name}?`}
+                  detail={test.sample ? "The statement stops printing it, and the samples after it move up by one." : "The tests after it move up by one."}
+                  confirm="delete"
+                />
+              </span>
             </div>
-          </Busy>
-          {turn}
-        </div>
-      }
-      side={
-        scripted && (
-          <div className="tst__code">
-            <CodeField
-              key={test.id}
-              label="Test script"
-              lead={
-                <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
-                  <label>
-                    <span className="mono dim">Seed</span>
-                    <TextField variant="mono" inputMode="numeric" value={test.seed} onChange={(v) => onChange({ seed: seedOf(v) })} placeholder="auto" />
-                  </label>
-                  <Spot name="seed">
-                    <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
-                  </Spot>
+            <Busy on={building} label={`Running ${name}`}>
+              <div className="tst__body">
+                <div className="tst__files">
+                  <Input {...props} />
+                  <Expected {...props} run={!scripted && run} />
                 </div>
-              }
-              kind="generator"
-              templates={props.templates}
-              slot={`${props.slot}:${test.id}`}
-              lang={test.lang}
-              code={test.code}
-              onRun={idle ? undefined : onRun}
-              actions={run}
-              onChange={onChange}
-            />
+                <div className="tst__rest" data-glide="rest">
+                  <Result {...props} />
+                  {test.sample && (
+                    <label className="tst__field">
+                      <span className="mono dim">Explanation, printed under the sample (optional)</span>
+                      <TextArea rows={2} maxLength={LAB_LIMITS.note} value={test.note} onChange={(v) => onChange({ note: v })} placeholder="Why this input gives this output" />
+                    </label>
+                  )}
+                </div>
+              </div>
+            </Busy>
           </div>
-        )
-      }
-    />
+        }
+        side={
+          scripted && (
+            <div className="tst__code">
+              <CodeField
+                key={test.id}
+                label="Test script"
+                lead={
+                  <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
+                    <label>
+                      <span className="mono dim">Seed</span>
+                      <TextField variant="mono" inputMode="numeric" value={test.seed} onChange={(v) => onChange({ seed: seedOf(v) })} placeholder="auto" />
+                    </label>
+                    <Spot name="seed">
+                      <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
+                    </Spot>
+                  </div>
+                }
+                kind="generator"
+                templates={props.templates}
+                slot={`${props.slot}:${test.id}`}
+                lang={test.lang}
+                code={test.code}
+                onRun={idle ? undefined : onRun}
+                actions={run}
+                onChange={onChange}
+              />
+            </div>
+          )
+        }
+      />
+    </Glide>
   );
 }
 
@@ -229,7 +231,7 @@ function Expected({ test, build, failed, files, hasSolution, onChange, onSolutio
   const crash = failureOf(test, build, failed);
   const stale = !!build?.stale;
   return (
-    <div className="tst__col">
+    <div className="tst__col" data-glide="expected">
       <div className="tst__way">
         <span className="mono dim">Expected output</span>
         <Segmented

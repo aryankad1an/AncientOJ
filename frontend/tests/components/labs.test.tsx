@@ -90,7 +90,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
     const [test, setTest] = useState(newTest({ id: "a", input: "1\n", code: `${old.head}\n${old.body}\n${old.tail}` }));
     return (
       <TestPanel test={test} name="T1" slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
-        hasSolution checker="yours" templates={none} turn={null} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
+        hasSolution checker="yours" templates={none} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
         onScript={nothing} onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} onChecker={nothing} />
     );
   }

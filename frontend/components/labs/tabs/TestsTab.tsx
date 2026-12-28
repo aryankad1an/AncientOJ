@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BackLink, BarButton, SectionBar, SelectField, Spot, TextButton, TextLink, useReadOnly } from "../../ui";
+import { BarButton, SectionBar, SelectField, Spot, TextButton, TextLink, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { shelfOf } from "../LabTemplates";
@@ -85,7 +85,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   }
   const i = Math.max(0, order.findIndex((p) => p.test.id === at));
   const open = order[i];
-  const [prev, next] = [order[i - 1], order[i + 1]];
   const failing = order.filter((p) => p !== open && (p.failed || testState(p.build) === "failed"));
   const nextFailed = failing.find((p) => order.indexOf(p) > i) ?? failing[0];
   const openId = open?.test.id ?? "";
@@ -264,12 +263,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 onRemove={() => remove([openId])}
                 onSolution={() => go({ tab: "solution" })}
                 onChecker={() => go({ tab: "checker" })}
-                turn={(prev || next) && (
-                  <nav className="tst__turn" aria-label="Adjacent tests">
-                    {prev && <BackLink onClick={() => pick(prev.test.id)}>{prev.name}</BackLink>}
-                    {next && <BackLink dir="on" onClick={() => pick(next.test.id)}>{next.name}</BackLink>}
-                  </nav>
-                )}
               />
             ) : (
               <p role="status" className="mono dim plain tst__empty">

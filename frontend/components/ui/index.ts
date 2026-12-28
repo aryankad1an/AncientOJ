@@ -63,6 +63,7 @@ export { Spot, spot } from "./Spot";
 export { ReadOnly, useReadOnly } from "./ReadOnly";
 export { VerdictMark } from "./Verdict";
 export { SplitPane } from "./SplitPane";
+export { Glide } from "./Glide";
 export { Resizer, clampPct } from "./Resizer";
 export { useFileSource, DropZones, DropZone } from "./FileDrop";
 export { FilterBar, Field, ToggleChip, SelectField, SearchField, TagPicker, useTagFilter } from "./FilterBar";

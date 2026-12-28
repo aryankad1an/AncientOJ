@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement, type Piece } from "../ProblemStatement";
-import { BackLink, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
+import { EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
 import { CODE } from "./CodeField";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishButton } from "./PublishButton";
@@ -98,8 +98,6 @@ function Open({ project }: { project: Stored }) {
   const view = get("view") === "preview" ? "preview" : "build";
   const Panel = PANELS[tab] ?? Overview;
   const index = TABS.findIndex((t) => t.id === tab);
-  const prev = checking ? undefined : TABS[index - 1];
-  const next = checking ? undefined : TABS[index + 1];
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
   const warnings = warningsOf(checks.report, project.tests);
   const [warned, setWarned] = useState(false);
@@ -240,18 +238,6 @@ function Open({ project }: { project: Stored }) {
             ) : (
               <Panel project={project} />
             )}
-            <nav className="lab-foot" aria-label="Adjacent sections">
-              {prev && <BackLink onClick={() => pick(prev.id)}>{prev.label}</BackLink>}
-              {next ? (
-                <BackLink dir="on" onClick={() => pick(next.id)}>
-                  {next.label}
-                </BackLink>
-              ) : (
-                <BackLink dir="on" onClick={() => set({ view: "preview" })}>
-                  preview problem
-                </BackLink>
-              )}
-            </nav>
           </div>
         </div>
       )}

@@ -2165,6 +2165,19 @@ button {
 }
 
 
+/* a split that moves as one; the copy of a side that is going slides out over what takes its room */
+.glide { position: relative; overflow-x: clip; }
+.glide__gone {
+  --gut: 16px;
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--paper);
+  border-left: 1px solid var(--line-2);
+}
+.glide__gone > .sp__side-in { width: 100%; opacity: 1; transform: none; }
+
+
 /* ---------- LABELLED SECTION ---------- */
 
 /* A section's name over its text, a hairline above each. */
@@ -4878,7 +4891,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .frm__hint, .lab-project .grp__note, .lab-project .plain { font-size: 12px; letter-spacing: 0; }
 .lab-project .grp__head { padding-bottom: 8px; }
 .lab-project .grp__h { font: 700 12px var(--font-mono), monospace; }
-.lab-foot, .lab-jumps {
+.lab-jumps {
   display: flex;
   gap: 8px 18px;
   align-items: center;
@@ -4886,13 +4899,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   padding: 12px var(--gut);
   border-bottom: 1px solid var(--line);
 }
-.lab-foot { border-top: 1px solid var(--line); border-bottom: 0; }
 @media (min-width: 900px) {
   .lab-jumps { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 5; background: var(--paper); }
 }
-.lab-foot > :last-child { margin-left: auto; }
-.lab-foot .backlink, .lab-jumps .txtbtn { padding-block: 8px; }
-.lab-foot .backlink:hover { color: var(--accent); }
+.lab-jumps .txtbtn { padding-block: 8px; }
 /* the row of jumps is pinned over the pieces it jumps to */
 .lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 76px); }
 .lab-project .mdws { max-width: 960px; }
@@ -5086,7 +5096,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     min-width: 0;
     border-left: 1px solid var(--line-2);
   }
-  .tabs__panel > .lab-foot { margin-top: auto; }
   .wsp[data-moved][data-rail="shut"] .tabs__panel { animation: rail-shut var(--fold) var(--ease); }
   .wsp[data-moved][data-rail="open"] .tabs__panel { animation: rail-open var(--fold) var(--ease); }
 
@@ -5511,7 +5520,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * last, and no taller than that room: from there it scrolls by itself.
  */
 .tst {
-  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head) - 56px));
+  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head)));
   display: grid;
   min-height: var(--tall);
   grid-template-columns: 108px minmax(0, 1fr);
@@ -5600,6 +5609,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tsq[aria-pressed="false"]:not(:hover, :focus-visible) { opacity: 0.5; }
 .tsq[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 0; }
 
+/* what is done to them is lit, and all else a project can be asked for steps back until it is pointed at */
+.tpicks { display: flex; flex-wrap: wrap; gap: 8px; }
+.tpicks .seg > button:not([data-on="true"], :disabled) { color: var(--ink); border-color: var(--ink); }
+.tpicks .seg > button { font-weight: 700; }
+.lab-project .sbar:has(.tpicks) { background: var(--paper-2); box-shadow: inset 0 -2px 0 var(--accent); }
+.lab-project .sbar:has(.tpicks) .sbar__meta { color: var(--ink); font-weight: 700; }
+.lab-project :is(.subbar > .bar, .rail > *, .tstrip__end, .tst__open) { transition: opacity var(--t-2) var(--ease); }
+.lab-project:has(.tpicks) :is(.subbar > .bar, .rail > *, .tstrip__end, .tst__open):not(:hover, :focus-within) { opacity: 0.4; }
+
 /* the open test: its name and what is done to it, its two files, how it went */
 .tst .sp__main { --gut: clamp(16px, 4cqi, 24px); }
 .tst__head {
@@ -5609,8 +5627,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   gap: 6px 14px;
   min-height: 48px;
   padding: 6px var(--gut);
-  border-bottom: 1px solid var(--line);
+  position: relative;
 }
+/* it runs on under the script, so it is not cut short while that slides in */
+.tst__head::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100vw; border-bottom: 1px solid var(--line); pointer-events: none; }
 .tst__name { margin: 0; font: 400 24px/1.2 var(--font-brand), Georgia, serif; letter-spacing: -0.02em; font-variant-numeric: lining-nums; }
 .tst__status { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tst__status > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5630,8 +5650,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__field { display: grid; gap: 6px; min-width: 0; }
 .tst__run { margin-left: auto; }
 .fnc__acts > .tst__run { margin-left: 0; }
-.tst__turn { display: flex; padding: 10px var(--gut); border-top: 1px solid var(--line); }
-.tst__turn > [data-dir="on"] { margin-left: auto; }
+.tst__rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.tst__rest:empty { display: none; }
 
 /* what a program prints is set as what is typed beside it is */
 .tst .cpane__body { min-height: 88px; font-size: 13px; }
@@ -5641,6 +5661,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* a script's editor fills the side it is given, from its controls to its foot */
 .tst .sp[data-open="true"] .sp__side { top: calc(var(--sp-top) + var(--strip, 0px)); height: var(--tall); }
+/* `Glide` moves the side, at the size it will have; nothing here grows into place */
+.tst .sp__side { background: var(--paper); }
+.tst :is(.sp__side, .sp__bar, .sp__side-in) { transition: none; }
+.tst .sp[data-open="false"] .sp__side-in { opacity: 1; transform: none; }
 /* the side hides what slides past its edge; an open menu may be wider than it */
 .tst .sp__side:has(.pop__panel) { overflow: visible; }
 .tst__code { height: 100%; min-height: 0; display: flex; flex-direction: column; }
@@ -5686,7 +5710,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst__open { border-left: 0; border-top: 1px solid var(--line-2); }
   .tstrip { position: static; max-height: none; }
   .tstrip__list { display: flex; overflow: auto hidden; }
-  .tstrip__group { display: flex; }
+  .tstrip__group { flex: none; display: flex; }
   .tstrip__group + .tstrip__group { margin: 0 0 0 10px; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid var(--line); }
   .tsq { flex: none; width: auto; min-width: 48px; }
   .tstrip__end { grid-template-columns: repeat(3, 1fr); }
