@@ -4,9 +4,11 @@ asking and passes a member's calls on, and asks it for what publishing needs."""
 from functools import cache
 
 import httpx
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.errors import NotFound, Refusal, Unavailable
+from app.core.errors import Conflict, NotFound, Refusal, Unavailable
 
 DOWN = "the labs service is not running; try again shortly"
 # what only the API asks for, on its own behalf, when it publishes
@@ -63,3 +65,18 @@ def internal(method: str, path: str, member: int, json: dict | None = None) -> d
     if r.status_code >= 400:
         raise _refused(r)
     return r.json() if r.content else None
+
+
+def record_publication(db: Session, project: str, owner: int, code: str, revision: int) -> None:
+    """Commit the Labs marker with the public rows in their shared PostgreSQL database.
+
+    The compare-and-set also covers edits made during package assembly, including file
+    and coauthor changes. A stale package rolls the entire publication back.
+    """
+    changed = db.execute(text("""
+        UPDATE labs.projects
+        SET published_code = :code, published_at = updated_at
+        WHERE id = :project AND owner_id = :owner AND revision = :revision
+    """), dict(code=code, project=project, owner=owner, revision=revision))
+    if changed.rowcount != 1:
+        raise Conflict("the project changed during publication. Reload and review it before publishing")

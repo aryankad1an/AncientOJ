@@ -13,15 +13,15 @@ export const POLL_EVERY = 600;
 export const POLL_FIRST = 200;
 
 /** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it. */
-const termsOf = (p: Project, id: string) => {
-  const t = p.tests.find((x) => x.id === id);
+const termsOf = (p: Project, t: Project["tests"][number]) => {
   const { checker: c, solution: s, meta } = p;
-  return t && [
+  return [
     t.origin, t.input, t.answer, t.expected, t.lang, t.code, t.seed,
     s.lang, s.code, c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
   ];
 };
-type Terms = NonNullable<ReturnType<typeof termsOf>>;
+type Terms = ReturnType<typeof termsOf>;
+const indexedTerms = (p: Project) => new Map(p.tests.map((test) => [test.id, termsOf(p, test)]));
 const same = (a: Terms, b: Terms) => a.every((x, i) => x === b[i]);
 
 /**
@@ -74,8 +74,9 @@ const keeping = (build: Build, last: Build | null | undefined): Build =>
 /** What each test was built from, where Labs' word on what is stale was about the project the page holds. */
 function builtFrom(build: Build, project: Project, last: Held["terms"]): Held["terms"] {
   const terms = new Map<string, Terms>();
+  const current = indexedTerms(project);
   for (const { id, stale } of build.tests) {
-    const now = termsOf(project, id);
+    const now = current.get(id);
     const was = last.get(id);
     if (!stale && now) terms.set(id, now);
     else if (was && now && !same(was, now)) terms.set(id, was);
@@ -87,9 +88,10 @@ function builtFrom(build: Build, project: Project, last: Held["terms"]): Held["t
 function beside(build: Build, project: Project | null, terms: Held["terms"]): Build {
   if (!project) return build;
   let moved = false;
+  const current = indexedTerms(project);
   const tests = build.tests.map((t) => {
     const was = terms.get(t.id);
-    const now = was && termsOf(project, t.id);
+    const now = was && current.get(t.id);
     const stale = was && now ? !same(was, now) : t.stale;
     if (stale === t.stale) return t;
     moved = true;

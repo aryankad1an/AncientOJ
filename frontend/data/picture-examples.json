@@ -1,0 +1,10 @@
+[
+  { "text": "See ![a](a.png) and ![b](b.png =20x30) here.\n![c](c.png \"A caption\" =300x)", "pictures": ["a.png", "b.png", "c.png"] },
+  { "text": "```md\n![example](tree.png)\n```\n![](real.png)\n```\n![](unclosed.png)", "pictures": ["real.png"] },
+  { "text": "```\n![](one.png)\n```\n```\n![](two.png)\n```", "pictures": [] },
+  { "text": "$$ ![](one.png) $$\n![](between.png)\n$$\n![](inside.png)\nx $$ ![](closing.png)\n![](after.png)", "pictures": ["between.png", "after.png"] },
+  { "text": "| ![](head.png) | n |\n| --- | :-: |\n| ![](cell.png) | 1 |\n![](under.png)", "pictures": ["under.png"] },
+  { "text": "a | b ![](bar.png)\nnot a table", "pictures": ["bar.png"] },
+  { "text": "## ![](heading.png)\n- ![](bullet.png)\n  2) ![](number.png)\n> ![](quote.png)\n#### ![](prose.png)", "pictures": ["prose.png"] },
+  { "text": "![split\n](two-lines.png)\r\n  ![](indented.png)\r\n", "pictures": ["indented.png"] }
+]

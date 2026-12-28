@@ -87,7 +87,7 @@ def markdown(blocks: list[dict] | None) -> str:
 def _tests(db: Session, p: Problem) -> list:
     t = ProblemTest
     return db.execute(
-        select(t.id, t.sample, t.name, t.note,
+        select(t.id, t.sample, t.generated, t.name, t.note,
                func.left(t.input, START).label("input"), func.octet_length(t.input).label("input_bytes"),
                func.left(t.answer, START).label("answer"), func.octet_length(t.answer).label("answer_bytes"))
         .where(t.problem_id == p.id).order_by(t.sample.desc(), t.position)
@@ -101,7 +101,7 @@ def _written(code: str, name: str) -> setters.Written | None:
 
 
 def _test(code: str, t) -> dict:
-    written = _written(code, t.name)
+    written = _written(code, t.name) if t.generated else None
     typed = not (written and written.code) and max(t.input_bytes, t.answer_bytes) <= START
     solved = bool(setters.solution(code))
     if typed:
@@ -109,13 +109,21 @@ def _test(code: str, t) -> dict:
     elif written and written.code:
         script = written.code
     else:
-        script = MADE if problems.MADE.fullmatch(t.name) else LONG
+        script = MADE if t.generated else LONG
     return {
         "id": f"t{t.id}", "sample": t.sample, "note": t.note or "", "seed": written.seed if written else "",
         "origin": "manual" if typed else "script", "input": t.input if typed else "",
         "answer": "custom" if typed and not solved else "solution", "expected": t.answer if typed and not solved else "",
         "lang": "python3", "code": script,
     }
+
+
+def standing(db: Session, me: User, code: str) -> dict:
+    return _publication(_find(db, me, code))
+
+
+def _publication(p: Problem) -> dict:
+    return {"code": p.code, "approved": p.approved, "withdrawn": p.withdrawn, "edited": False}
 
 
 def project(db: Session, me: User, code: str) -> dict:
@@ -133,7 +141,7 @@ def _shape(db: Session, p: Problem) -> dict:
     return {
         "id": p.code, "name": p.title, "kind": "problem", "created": added, "updated": added,
         "title": p.title, "owner": owner, "role": "viewer", "done": 7 if solution else 6, "of": 7, "revision": 1,
-        "published": {"code": p.code, "approved": p.approved, "withdrawn": p.withdrawn, "edited": False},
+        "published": _publication(p),
         "meta": {"title": p.title, "origin": _line(p.doc.get("origin", [])), "timeMs": p.time_ms,
                  "memoryMb": p.memory_mb, "coauthors": problems._coauthors(db, [p.id]).get(p.id, [])},
         "doc": {key: markdown(p.doc.get(key)) for key in ("statement", "input", "output", "notes")},
@@ -202,10 +210,11 @@ def adopt(db: Session, code: str) -> str:
     stored = [(t.input.split(), t.answer.split()) for t in problems.tests_of(db, p)]
     pictures = db.scalars(select(ProblemFile).where(ProblemFile.problem_id == p.id)).all()
 
-    pid = labs.internal("POST", "/projects", owner, {"name": p.title})["id"]
+    created = labs.internal("POST", "/projects", owner, {"name": p.title})
+    pid = created["id"]
     at = f"/projects/{pid}"
     try:
-        labs.internal("PATCH", at, owner, {key: shape[key] for key in KEYS})
+        labs.internal("PATCH", at, owner, {"revision": created["revision"], **{k: shape[k] for k in KEYS}})
         for f in pictures:
             data = base64.b64encode(f.data).decode()
             labs.internal("POST", f"{at}/files", owner, {"name": f.name, "type": f.type, "data": data})
@@ -220,7 +229,7 @@ def adopt(db: Session, code: str) -> str:
             raise Conflict("Labs makes other tests of it than it has, so it was left as it is")
         p.project_id, p.source = pid, "adopted"
         db.flush()
-        labs.internal("PUT", f"{at}/published", owner, {"code": p.code, "at": package["at"]})
+        labs.record_publication(db, pid, owner, p.code, package["revision"])
         db.commit()
     except Exception:
         db.rollback()

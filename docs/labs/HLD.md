@@ -98,12 +98,13 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - **Publishing.** `POST /labs/projects/{id}/publish` is the API's own route.
   It takes the statement as the page renders it (the browser owns the
   Markdown and LaTeX parsers), asks labs for the package, and writes the
-  problem, its tests, coauthors and pictures in one transaction. Then it tells
-  labs the code. `DELETE …/publish` unpublishes.
+  problem, tests, coauthors, pictures and Labs publication marker in one
+  transaction. The browser, package and saved project must agree on the
+  revision. `DELETE …/publish` unpublishes.
 - **Problems gain:** where they came from (`seed` or `labs`, and the
   project), whether they are approved, the checker program (never sent to a
   reader), and their pictures. Loading the seed only touches seed problems.
-- **Approval.** `PUT /problems/{code}/approval`, operators only.
+- **Approval.** `PUT /problems/{code}/approval`, operators only, for the reviewed edition.
 - **Listing** carries `approved` on each problem. The filter lives on the page.
 - **Judging** sends the judge the full checker: `exact`, `tokens`, `ints`,
   `yesno`, `float` with its tolerance, or `custom` with the program. A problem
@@ -131,7 +132,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 
 ## Contracts (summary; LLD has them field by field)
 - labs: projects (list, create, read, patch, duplicate, remove), files (add,
-  read, remove), build (start, read), package, published (set, clear), users
+  read, remove), build (start, read), package, publication status, users
   (who can be credited).
 - api: the gateway, publish and unpublish, approval, `approved` on problems,
   problem pictures.
@@ -152,8 +153,10 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   pictures point.
 - **Harnesses in labs, not the judge.** The judge stays a runner of whole
   programs. Only labs knows what a generator or validator function is.
-- **Last write wins** for two people editing one project at once. A revision
-  number is kept, so this can become a conflict check later.
+- **Concurrent edits.** Each save checks its base revision under the project
+  lock. On conflict the editor keeps pending edits and offers to merge changes
+  to independent sections. An overlapping section requires manual review.
+  Editors can download their copy before reloading.
 - **Publishing is immediate; approval only filters.** A solver can reach an
   unreviewed problem by turning the filter off.
 

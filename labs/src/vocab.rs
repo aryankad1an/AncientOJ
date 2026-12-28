@@ -111,8 +111,7 @@ pub fn starter(kind: &str, lang: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Is this program still one of the starters its kind has ever had? Matched on
-/// the part below the signature, which the format renames.
+/// Only a complete shipped program is safe to treat as untouched.
 pub fn is_starter(kind: &str, code: &str) -> bool {
     let written = code.trim();
     if written.is_empty() {
@@ -123,11 +122,7 @@ pub fn is_starter(kind: &str, code: &str) -> bool {
         .iter()
         .filter(|(k, _)| k.starts_with(kind))
         .flat_map(|(_, by_lang)| by_lang.values())
-        .any(|f| {
-            let below = format!("{}\n{}", f.body, f.tail);
-            let below = below.trim();
-            !below.is_empty() && written.ends_with(below)
-        })
+        .any(|f| written == join(f).trim())
 }
 
 #[allow(dead_code)] // input validation is off for now: see `check` in build.rs
@@ -158,6 +153,7 @@ mod tests {
         for kind in ["checker", "validator", "generator", "solution"] {
             for lang in LANGUAGES {
                 let s = starter(kind, lang);
+                assert!(!is_starter(kind, &format!("// mine\n{s}")), "{kind} {lang}");
                 assert!(is_starter(kind, &s), "{kind} {lang}");
                 assert!(!is_starter(kind, &format!("{s}\n// mine")), "{kind} {lang}");
             }

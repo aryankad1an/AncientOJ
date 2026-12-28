@@ -32,6 +32,7 @@ class User(Base):
     handle: Mapped[str] = mapped_column(String(24))
     # not asked for or read: accounts go by their handle
     email: Mapped[str | None] = mapped_column(String(254))
+    is_tester: Mapped[bool] = mapped_column(server_default=text("false"))
     # none on a sample person nobody has claimed: they cannot sign in
     password_hash: Mapped[str | None] = mapped_column(Text)
     first_name: Mapped[str] = mapped_column(String(40))
@@ -250,6 +251,7 @@ class Problem(Base):
     # "adopted", loaded from seed/ once and its project's since
     source: Mapped[str] = mapped_column(String(8), server_default="seed")
     project_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    edition: Mapped[int] = mapped_column(server_default="1")
     # a Labs problem is in the problemset at once, and shown as unreviewed until
     # an operator approves it
     approved: Mapped[bool] = mapped_column(server_default=text("true"))
@@ -294,6 +296,7 @@ class ProblemTest(Base):
     problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
     # the order tests are judged in, from 1
     position: Mapped[int]
+    generated: Mapped[bool] = mapped_column(server_default=text("false"))
     sample: Mapped[bool] = mapped_column(server_default=text("false"))
     name: Mapped[str] = mapped_column(String(64))
     input: Mapped[str] = mapped_column(Text)
@@ -350,6 +353,7 @@ class Submission(Base):
     source: Mapped[str] = mapped_column(Text)
     verdict: Mapped[str] = mapped_column(String(16))
     report: Mapped[dict] = mapped_column(JSONB)
+    judge_job: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
 
     __table_args__ = (
         Index("uq_submission_request", "user_id", "request_id", unique=True),

@@ -21,6 +21,7 @@ import {
   PREVIEW_CODE,
   buildTrouble,
   flush,
+  mergeProject,
   onBuildEnd,
   patchProject,
   readOnlyWhy,
@@ -100,7 +101,7 @@ function Open({ project }: { project: Stored }) {
   const prev = checking ? undefined : TABS[index - 1];
   const next = checking ? undefined : TABS[index + 1];
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
-  const warnings = warningsOf(checks.report);
+  const warnings = warningsOf(checks.report, project.tests);
   const [warned, setWarned] = useState(false);
   /* the last one put right takes the list with it: the next to turn up does not open it by itself */
   const [some, setSome] = useState(false);
@@ -188,6 +189,10 @@ function Open({ project }: { project: Stored }) {
             "Saved"
           ) : save === "saving" ? (
             "Saving…"
+          ) : save.conflict ? (
+            <TextButton onClick={() => void mergeProject(id).catch((e) => toast(e.message, { error: true }))}>
+              merge changes
+            </TextButton>
           ) : (
             <TextButton onClick={() => void flush(project.id).catch(() => {})}>retry save</TextButton>
           )}
@@ -197,6 +202,15 @@ function Open({ project }: { project: Stored }) {
       {typeof save === "object" && (
         <div className="strip" role="alert">
           <span className="mono acc plain">Changes couldn’t be saved. {save.failed}</span>
+          {save.conflict && (
+            <TextButton onClick={() => {
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(new Blob([JSON.stringify(project, null, 2)], { type: "application/json" }));
+              link.download = `project-${id}.json`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            }}>download my copy</TextButton>
+          )}
         </div>
       )}
 

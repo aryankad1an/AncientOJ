@@ -28,6 +28,7 @@ type Query {
   projects: [ProjectSummary!]!
   project(id: ID!): Project!
   projectBuild(id: ID!): Build!
+  projectStanding(id: ID!): Publication
   projectReadiness(id: ID!): Readiness!
 }
 
@@ -54,19 +55,19 @@ type Mutation {
   """Opening the newest page also marks the conversation read."""
   openChat(handle: String!, before: ID): ChatPage!
   sendMessage(handle: String!, body: String!): Message!
-  approveProblem(code: String!, approved: Boolean!): Problem!
+  approveProblem(code: String!, approved: Boolean!, edition: Int!): Problem!
   addTemplate(input: TemplateInput!): Template!
   removeTemplate(id: ID!): Boolean!
   run(input: RunInput!): Run!
   submit(input: SubmitInput!): Submission!
   createProject(name: String!, kind: String = "problem"): Project!
-  patchProject(id: ID!, patch: ProjectPatch!): Revision!
+  patchProject(id: ID!, revision: Int!, patch: ProjectPatch!): Revision!
   duplicateProject(id: ID!): Project!
   removeProject(id: ID!): Boolean!
   uploadProjectFile(id: ID!, input: FileInput!): ProjectFile!
-  dropProjectFile(id: ID!, file: ID!): Boolean!
+  dropProjectFile(id: ID!, file: ID!): Int!
   buildProject(id: ID!, tests: [ID!]): Build!
-  publishProject(id: ID!, doc: DocumentInput!): Problem!
+  publishProject(id: ID!, revision: Int!, doc: DocumentInput!): Problem!
   unpublishProject(id: ID!): Boolean!
 }
 
@@ -123,6 +124,7 @@ type ProblemSummary {
   approved: Boolean!, withdrawn: Boolean!
 }
 type Problem {
+  edition: Int!
   code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
   approved: Boolean!, withdrawn: Boolean!, judgeable: Boolean!, limits: Limits!
@@ -173,7 +175,7 @@ type Project {
   tests: [ProjectTest!]!, checker: Checker!, templates: [ProjectTemplate!]!
 }
 type Revision { revision: Int!, updated: String! }
-type ProjectFile { id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
+type ProjectFile { revision: Int, id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
 input FileInput { name: String!, type: String!, w: Int!, h: Int!, data: String! }
 input ProjectPatch {
   name: String, meta: MetaInput, doc: ProseInput
@@ -183,7 +185,7 @@ input ProjectPatch {
 input DocumentInput {
   origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, notes: [JSON!]!
 }
-type Issue { section: String!, where: String!, text: String! }
+type Issue { code: String, testId: ID, section: String!, where: String!, text: String! }
 type Readiness { ready: Boolean!, issues: [Issue!]! }
 type Build { state: String!, step: String!, done: Int!, of: Int!, message: String, tests: [TestBuild!]! }
 type TestBuild {

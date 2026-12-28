@@ -5,7 +5,7 @@
     python -m app.cli pin CODE [--off]       pin an entry to the top of the home page, or unpin it
     python -m app.cli operator HANDLE [--off]
                                              let somebody feature and pin from the site, or stop them
-    python -m app.cli testers [COUNT] [--off]
+    python -m app.cli testers [COUNT] [--off | --preview]
                                              make tester_001 … (300 unless told), accounts to
                                              mention while trying things out; --off removes them
     python -m app.cli problems [-q]          load the problemset from seed/, again if it is there
@@ -58,7 +58,9 @@ def main() -> int:
     operator.add_argument("--off", action="store_true")
     made = sub.add_parser("testers")
     made.add_argument("count", nargs="?", type=int, default=300)
-    made.add_argument("--off", action="store_true")
+    cleanup = made.add_mutually_exclusive_group()
+    cleanup.add_argument("--off", action="store_true")
+    cleanup.add_argument("--preview", action="store_true", help="list accounts eligible for cleanup")
     sub.add_parser("problems").add_argument("-q", "--quiet", action="store_true")
     sub.add_parser("adopt").add_argument("code")
     tests = sub.add_parser("tests")
@@ -96,7 +98,9 @@ def main() -> int:
                 added = problems.add_tests(db, args.code, args.dir)
                 print(f"{added} tests added to {problems.code_of(args.code)}")
             elif args.what == "testers":
-                if args.off:
+                if args.preview:
+                    print("\n".join(testers.preview(db)))
+                elif args.off:
                     print(f"{testers.remove(db)} testers removed")
                 elif not 1 <= args.count <= testers.MOST:
                     print(f"make between 1 and {testers.MOST}", file=sys.stderr)
@@ -104,7 +108,7 @@ def main() -> int:
                 else:
                     made = testers.make(db, args.count)
                     last = testers.handle(args.count)
-                    print(f"{made} testers made; tester_001 to {last} are there to mention")
+                    print(f"{made} testers made through {last}")
             elif args.what == "operator":
                 user = profiles.get(db, args.handle)
                 user.operator = not args.off

@@ -9,7 +9,7 @@ import { useJudgeRunner, type Action, type RunKind } from "@/lib/runner";
 import { useSolutionDraft } from "@/lib/solution";
 import { useMe, refreshSession, useSend } from "@/lib/session";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
 import { BarButton, ConfirmButton, PageBar, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
@@ -123,7 +123,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
               </div>
             )}
             <ProjectLink code={problem.code} />
-            {!problem.withdrawn && <Approval problem={problem} />}
+            {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
             <Spot name="editor-toggle">
               <ToggleChip on={solving} onChange={setSolving}>
                 {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
@@ -186,12 +186,13 @@ function Approval({ problem }: { problem: FullProblem }) {
     send(async () => {
       setApproved(on);
       try {
-        const got = await api.approveProblem(problem.code, on);
+        const got = await api.approveProblem(problem.code, on, problem.edition);
         setApproved(got.approved !== false);
         toast(on ? "Approved: it is in the problemset" : "Back to unreviewed");
         refresh();
       } catch (e) {
         setApproved(!on);
+        if (e instanceof ApiError && e.status === 409) refresh();
         toast(e instanceof Error ? e.message : "That did not go through");
         throw e;
       }

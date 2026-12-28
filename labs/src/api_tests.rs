@@ -46,6 +46,19 @@ async fn service_with(judge: &str) -> Option<Router> {
     })))
 }
 
+/// Publication belongs to the API transaction. Set up its committed state for read tests.
+async fn published(id: &str, code: &str) {
+    let url = std::env::var("LABS_TEST_DATABASE_URL").unwrap();
+    let db = sqlx::PgPool::connect(&url).await.unwrap();
+    sqlx::query("UPDATE labs.projects SET published_code = $1, published_at = updated_at WHERE id = $2")
+        .bind(code)
+        .bind(id)
+        .execute(&db)
+        .await
+        .unwrap();
+    db.close().await;
+}
+
 struct Ask<'a> {
     app: &'a Router,
     user: Option<i64>,
@@ -79,6 +92,17 @@ impl<'a> Ask<'a> {
     }
 
     async fn go(&self, method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let mut body = body;
+        if method == "PATCH" {
+            if let Some(Value::Object(ref mut fields)) = body {
+                if !fields.contains_key("revision") {
+                    let (_, bytes, _) = self.raw("GET", path, None).await;
+                    if let Ok(row) = serde_json::from_slice::<Value>(&bytes) {
+                        fields.insert("revision".into(), row["revision"].clone());
+                    }
+                }
+            }
+        }
         let (status, bytes, _) = self.raw(method, path, body).await;
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
     }
@@ -188,10 +212,10 @@ async fn a_build_is_read_by_the_start_of_its_files_and_packaged_with_the_whole_o
     assert_eq!(pkg["tests"][1]["input"].as_str(), Some("7".repeat(5000).as_str()));
     assert_eq!(pkg["tests"][1]["answer"], pkg["tests"][1]["input"]);
 
-    // saved after it was packaged and before it was public, an edit is still one to publish
+    let saved = ann.go("GET", &format!("/projects/{id}"), None).await.1;
+    assert_eq!(pkg["revision"], saved["revision"]);
+    published(&id, "AOJ-P901").await;
     ann.go("PATCH", &format!("/projects/{id}"), Some(json!({"name": "renamed"}))).await;
-    let named = json!({"code": "AOJ-P901", "at": pkg["at"]});
-    assert_eq!(inside.go("PUT", &format!("/projects/{id}/published"), Some(named)).await.0, StatusCode::NO_CONTENT);
     assert_eq!(ann.go("GET", &format!("/projects/{id}"), None).await.1["published"]["edited"], json!(true));
 }
 
@@ -205,8 +229,7 @@ async fn a_project_keeps_ten_templates_and_keeping_one_is_no_edit_to_publish() {
     let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
     let (_, pkg) = inside.go("GET", &format!("/projects/{id}/package"), None).await;
     assert!(pkg.get("templates").is_none(), "{pkg}");
-    let named = json!({"code": "AOJ-P901", "at": pkg["at"]});
-    inside.go("PUT", &format!("/projects/{id}/published"), Some(named)).await;
+    published(&id, "AOJ-P901").await;
 
     let path = format!("/projects/{id}");
     let made = |n: usize| json!({"id": format!("t{n}"), "kind": "generator", "name": format!("T{n}"), "about": "", "lang": "python3", "code": "x"});
@@ -336,7 +359,7 @@ async fn a_coauthor_writes_the_project_but_only_the_owner_credits_deletes_or_pub
 
     let bob_inside = Ask { internal: true, ..Ask::new(&app, BOB) };
     assert_eq!(bob_inside.go("GET", &format!("{path}/package"), None).await.0, StatusCode::FORBIDDEN);
-    assert_eq!(bob_inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P900", "at": p["updated"]}))).await.0, StatusCode::FORBIDDEN);
+
 }
 
 #[tokio::test]
@@ -363,15 +386,13 @@ async fn an_operator_reads_a_published_project_and_changes_nothing_of_it() {
     let (ann, opal, cat) = (Ask::new(&app, ANN), Ask::new(&app, OPAL), Ask::new(&app, CAT));
     let picture = json!({"name": "a.png", "type": "image/png", "data": "AAAA"});
     let file = ann.go("POST", &format!("{path}/files"), Some(picture.clone())).await.1["id"].as_str().unwrap().to_string();
-    let reads = ["".to_string(), "/build".into(), "/build?progress=true".into(), "/readiness".into(), format!("/files/{file}")];
+    let reads = ["".to_string(), "/build".into(), "/build?progress=true".into(), "/readiness".into(), "/standing".into(), format!("/files/{file}")];
 
     // a draft is its writers' alone
     for read in &reads {
         assert_eq!(opal.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::NOT_FOUND, "{read}");
     }
-    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
-    let edition = json!({"code": "AOJ-P901", "at": "2100-01-01T00:00:00Z"});
-    inside.go("PUT", &format!("{path}/published"), Some(edition.clone())).await;
+    published(&id, "AOJ-P901").await;
     for read in &reads {
         assert_eq!(opal.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::OK, "{read}");
         assert_eq!(cat.raw("GET", &format!("{path}{read}"), None).await.0, StatusCode::NOT_FOUND, "{read}");
@@ -392,7 +413,6 @@ async fn an_operator_reads_a_published_project_and_changes_nothing_of_it() {
     }
     let trusted = Ask { internal: true, ..Ask::new(&app, OPAL) };
     assert_eq!(trusted.raw("GET", &format!("{path}/package"), None).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(trusted.raw("PUT", &format!("{path}/published"), Some(edition)).await.0, StatusCode::NOT_FOUND);
     let after = ann.go("GET", &path, None).await.1;
     assert_eq!((&after["name"], &after["revision"]), (&seen["name"], &seen["revision"]));
 }
@@ -403,22 +423,15 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     let id = created(&app, ANN, "published").await;
     let path = format!("/projects/{id}");
     let ann = Ask::new(&app, ANN);
-    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
-
-    // the publishing route is the API's own, not the member's
-    let edition = async || {
-        let saved = ann.go("GET", &path, None).await.1["updated"].clone();
-        Some(json!({"code": "AOJ-P901", "at": saved}))
-    };
-    assert_eq!(ann.go("PUT", &format!("{path}/published"), edition().await).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(inside.go("PUT", &format!("{path}/published"), edition().await).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(ann.go("PUT", &format!("{path}/published"), None).await.0, StatusCode::NOT_FOUND);
+    published(&id, "AOJ-P901").await;
     let (_, p) = ann.go("GET", &path, None).await;
     // test.sh files AOJ-P901 as approved and in the problemset
     assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false, "edited": false}));
     // an edit is not public until it is published in its turn
     ann.go("PATCH", &path, Some(json!({"name": "renamed"}))).await;
     assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(true));
-    inside.go("PUT", &format!("{path}/published"), edition().await).await;
+    published(&id, "AOJ-P901").await;
     assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(false));
 
     let (status, said) = ann.go("DELETE", &path, None).await;
@@ -432,10 +445,7 @@ async fn a_withdrawn_project_keeps_its_code_and_may_be_deleted() {
     let id = created(&app, ANN, "withdrawn").await;
     let path = format!("/projects/{id}");
     let ann = Ask::new(&app, ANN);
-    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
-
-    // test.sh files AOJ-P902 as withdrawn by the API
-    inside.go("PUT", &format!("{path}/published"), Some(json!({"code": "AOJ-P902", "at": "2100-01-01T00:00:00Z"}))).await;
+    published(&id, "AOJ-P902").await;
     let (_, p) = ann.go("GET", &path, None).await;
     assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true, "edited": false}));
     let (_, shelf) = ann.go("GET", "/projects", None).await;
@@ -471,12 +481,17 @@ async fn a_picture_is_kept_under_a_free_name_and_served_as_one_that_runs_nothing
     let (_, second) = ann.go("POST", &files, Some(png)).await;
     assert_eq!((first["name"].as_str(), second["name"].as_str()), (Some("tree.png"), Some("tree-2.png")));
 
+    assert_eq!(first["revision"], 2);
+    assert_eq!(second["revision"], 3);
     let file = format!("{files}/{}", first["id"].as_str().unwrap());
     let (status, bytes, headers) = ann.raw("GET", &file, None).await;
     assert_eq!((status, bytes.as_slice()), (StatusCode::OK, b"\x89PNG-ish".as_slice()));
     assert!(headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("sandbox"));
     assert_eq!(Ask::new(&app, CAT).raw("GET", &file, None).await.0, StatusCode::NOT_FOUND);
 
+    let (status, deleted) = ann.go("DELETE", &file, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(deleted["revision"], 4);
     let script = json!({"name": "x.html", "type": "text/html", "data": B64.encode(b"<script>")});
     assert_eq!(ann.go("POST", &files, Some(script)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
 }
@@ -560,4 +575,18 @@ async fn a_long_file_is_answered_by_its_start_and_downloads_whole() {
         assert_eq!(ann.go("GET", &format!("{path}/{file}"), None).await.0, StatusCode::NOT_FOUND, "{file}");
     }
     assert_eq!(Ask::new(&app, CAT).go("GET", &format!("{path}/big/input"), None).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn stale_writes_cannot_replace_a_saved_section() {
+    let Some(app) = service().await else { return };
+    let ann = Ask::new(&app, ANN);
+    let id = created(&app, ANN, "concurrent").await;
+    let path = format!("/projects/{id}");
+    let (_, original) = ann.go("GET", &path, None).await;
+    let patch = |text| Some(json!({"revision": original["revision"], "doc": {"input": text}}));
+    assert_eq!(ann.go("PATCH", &path, patch("first")).await.0, StatusCode::OK);
+    assert_eq!(ann.go("PATCH", &path, patch("stale")).await.0, StatusCode::CONFLICT);
+    assert_eq!(ann.go("GET", &path, None).await.1["doc"]["input"], "first");
+    assert_eq!(ann.go("GET", &format!("{path}/standing"), None).await.1, Value::Null);
 }

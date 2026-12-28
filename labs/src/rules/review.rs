@@ -20,6 +20,9 @@ pub struct Section {
 /// One thing between a project and publishing, and the section it is fixed in.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Missing {
+    pub code: &'static str,
+    #[serde(rename = "testId")]
+    pub test_id: Option<String>,
     pub section: String,
     #[serde(rename = "where")]
     pub at: String,
@@ -48,11 +51,45 @@ pub fn picture_refs(text: &str) -> Vec<String> {
     let re = MD.get_or_init(|| {
         Regex::new(r#"!\[([^\[\]]{0,500})\]\(([^)\s]{1,2000})(?:\s{1,20}"([^"]{0,500})")?(?:\s{1,20}=\d{0,4}x\d{0,4})?\)"#).unwrap()
     });
-    re.captures_iter(text)
+    prose_lines(text)
+        .into_iter()
+        .flat_map(|line| re.captures_iter(line))
         .filter_map(|c| c.get(2))
         .map(|m| m.as_str().trim().to_string())
         .filter(|n| !n.is_empty())
         .collect()
+}
+
+/// The lines whose pictures the page draws. In code, display maths, tables, headings, lists and
+/// quotes it leaves the Markdown as typed. This is `parseMarkdown`'s walk in
+/// frontend/lib/markdown.ts; frontend/data/picture-examples.json holds the two to the same answers.
+fn prose_lines(text: &str) -> Vec<&str> {
+    static OTHER: OnceLock<Regex> = OnceLock::new();
+    static MATHS: OnceLock<Regex> = OnceLock::new();
+    static RULE: OnceLock<Regex> = OnceLock::new();
+    let other = OTHER.get_or_init(|| Regex::new(r"^(?:#{1,3}\s+|\s*[-*+]\s+|\s*[0-9]+[.)]\s+|>)").unwrap());
+    let maths = MATHS.get_or_init(|| Regex::new(r"^\s*\$\$.*\$\$\s*$").unwrap());
+    let rule = RULE.get_or_init(|| {
+        let cell = r"\s*(?::?-{2,}:?|:-:?|-:)\s*";
+        Regex::new(&format!(r"^\s*\|?(?:{cell}\|)+{cell}\|?\s*$|^\s*\|{cell}\|\s*$")).unwrap()
+    });
+    let mut out = Vec::new();
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            lines.by_ref().find(|l| l.trim().starts_with("```"));
+        } else if trimmed.starts_with("$$") {
+            if !maths.is_match(line) {
+                lines.by_ref().find(|l| l.contains("$$"));
+            }
+        } else if line.contains('|') && lines.peek().is_some_and(|next| rule.is_match(next.trim())) {
+            while lines.next_if(|l| l.contains('|') && !l.trim().is_empty()).is_some() {}
+        } else if !other.is_match(line) {
+            out.push(line);
+        }
+    }
+    out
 }
 
 pub fn missing_pictures(doc: &Doc, files: &[String]) -> Vec<String> {
@@ -194,46 +231,49 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
                 id => vec![why(id).to_string()],
             };
             said.into_iter().map(move |text| Missing {
+                code: "section",
+                test_id: None,
                 section: s.id.clone(),
                 at: s.label.clone(),
                 text,
             })
         })
         .collect();
-    let test = |at: String, text: String| Missing {
-        section: "tests".into(),
-        at,
-        text,
-    };
     let mut ids = HashSet::new();
     for (i, t) in doc.tests.iter().enumerate() {
-        let at = format!("test {}", i + 1);
+        let test = |code: &'static str, text: String| Missing {
+            code,
+            test_id: Some(t.id.clone()),
+            section: "tests".into(),
+            at: format!("test {}", i + 1),
+            text,
+        };
         if !ids.insert(&t.id) {
-            out.push(test(at, "two tests have the same id".into()));
+            out.push(test("duplicate", "two tests have the same id".into()));
             continue;
         }
         if too_long(t, built.get(&t.id)) {
-            out.push(test(at.clone(), "too long to be a sample: turn “sample” off, or make it smaller".into()));
+            out.push(test("sampleSize", "too long to be a sample: turn “sample” off, or make it smaller".into()));
         }
         if !written(t) {
-            out.push(test(at, if t.scripted() { "has no script" } else { "has no input" }.into()));
+            out.push(test("empty", if t.scripted() { "has no script" } else { "has no input" }.into()));
             continue;
         }
         let Some(b) = built.get(&t.id) else {
-            out.push(test(at, "not run yet".into()));
+            out.push(test("run", "not run yet".into()));
             continue;
         };
         if b.stale {
-            out.push(test(at, "changed since it was last run".into()));
+            out.push(test("run", "changed since it was last run".into()));
         } else if b.valid != Some(true) {
-            out.push(test(at, b.fault.clone().unwrap_or_else(|| "not a valid test".into())));
+            out.push(test("invalid", b.fault.clone().unwrap_or_else(|| "not a valid test".into())));
         } else if !b.answered {
             let why = b.message.clone().unwrap_or_else(|| "has no answer".into());
-            out.push(test(at, why));
+            out.push(test("answer", why));
         } else if b.verdict.as_deref() != Some("AC") {
             let v = b.verdict.clone().unwrap_or_else(|| "no verdict".into());
             let said = b.message.as_deref().map(|m| format!(": {m}")).unwrap_or_default();
-            out.push(test(at, format!("the reference solution gets {v}{said}")));
+            out.push(test("verdict", format!("the reference solution gets {v}{said}")));
         }
     }
     out
@@ -243,6 +283,20 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
 mod tests {
     use super::*;
     use crate::model::Program;
+
+    #[test]
+    fn a_picture_is_needed_where_the_page_draws_one() {
+        #[derive(serde::Deserialize)]
+        struct Example {
+            text: String,
+            pictures: Vec<String>,
+        }
+        let examples: Vec<Example> =
+            serde_json::from_str(include_str!("../../data/picture-examples.json")).unwrap();
+        for e in examples {
+            assert_eq!(picture_refs(&e.text), e.pictures, "{}", e.text);
+        }
+    }
 
     fn ready_doc() -> Doc {
         let mut d = Doc::blank();

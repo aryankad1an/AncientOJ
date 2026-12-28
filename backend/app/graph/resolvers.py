@@ -166,6 +166,10 @@ QUERIES = {
         seeded.project(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id)
     ),
     "projectBuild": project_build,
+    "projectStanding": lambda c, id: (
+        seeded.standing(c.db, c.member, id) if seeded.CODE.fullmatch(id)
+        else project(c, "GET", id, "/standing")
+    ),
     "projectReadiness": lambda c, id: (
         seeded.readiness(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id, "/readiness")
     ),
@@ -195,19 +199,19 @@ MUTATIONS = {
     "readAlerts": lambda c, upTo: inbox.read(s.ReadUpTo(upTo=upTo), c.db, c.member),
     "openChat": lambda c, handle, before=None: inbox.thread(handle, c.db, c.member, cursor(before)),
     "sendMessage": lambda c, handle, body: inbox.send(handle, s.MessageIn(body=body), c.db, c.member),
-    "approveProblem": lambda c, code, approved: problems.approve(code, s.ApprovalIn(approved=approved), c.db, c.member),
+    "approveProblem": lambda c, code, approved, edition: problems.approve(code, s.ApprovalIn(approved=approved, edition=edition), c.db, c.member),
     "addTemplate": lambda c, input: templates.add(s.TemplateIn(**input), c.db, c.member),
     "removeTemplate": lambda c, id: templates.remove(positive(id), c.db, c.member),
     "run": lambda c, input: problems.run(s.RunIn(**input), c.db, c.member, c.response),
     "submit": lambda c, input: problems.submit(s.SubmitIn(**input), c.db, c.member),
     "createProject": lambda c, name, kind="problem": project(c, "POST", body={"name": name, "kind": kind}),
-    "patchProject": lambda c, id, patch: project(c, "PATCH", id, body=patch),
+    "patchProject": lambda c, id, revision, patch: project(c, "PATCH", id, body={**patch, "revision": revision}),
     "duplicateProject": lambda c, id: project(c, "POST", id, "/duplicate"),
     "removeProject": lambda c, id: project(c, "DELETE", id),
     "uploadProjectFile": lambda c, id, input: project(c, "POST", id, "/files", input),
-    "dropProjectFile": lambda c, id, file: project(c, "DELETE", id, "/files/" + segment(file)),
+    "dropProjectFile": lambda c, id, file: project(c, "DELETE", id, "/files/" + segment(file))["revision"],
     "buildProject": lambda c, id, tests=None: project(c, "POST", id, "/build", {"tests": tests} if tests else {}),
-    "publishProject": lambda c, id, doc: publishing.publish(c.db, c.member, segment(id), doc),
+    "publishProject": lambda c, id, revision, doc: publishing.publish(c.db, c.member, segment(id), doc, revision),
     "unpublishProject": lambda c, id: publishing.unpublish(c.db, c.member, segment(id)),
 }
 

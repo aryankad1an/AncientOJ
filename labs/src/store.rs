@@ -145,24 +145,35 @@ pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> R
     Ok(id)
 }
 
+pub enum PatchResult {
+    Saved(i32, DateTime<Utc>),
+    Conflict,
+    TooLarge,
+}
+
 /// Writes the keys given over the stored document, and the name when given.
 /// Templates are the setter's own tools and no part of the problem, so keeping one is no edit to it.
 /// Answers the new revision and when it was made.
 pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>,
-    credits: Option<&[i64]>, max_bytes: usize,
-) -> Result<Option<(i32, DateTime<Utc>)>, sqlx::Error> {
+    credits: Option<&[i64]>, max_bytes: usize, expected: i32,
+) -> Result<PatchResult, sqlx::Error> {
     let mut tx = db.begin().await?;
-    let mut doc: Value = sqlx::query_scalar("SELECT doc FROM labs.projects WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .fetch_one(&mut *tx)
-        .await?;
+    let Some(mut doc): Option<Value> =
+        sqlx::query_scalar("SELECT doc FROM labs.projects WHERE id = $1 AND revision = $2 FOR UPDATE")
+            .bind(id)
+            .bind(expected)
+            .fetch_optional(&mut *tx)
+            .await?
+    else {
+        return Ok(PatchResult::Conflict);
+    };
     if let Value::Object(map) = &mut doc {
         for (k, v) in keys {
             map.insert(k.clone(), v.clone());
         }
     }
     if doc.to_string().len() > max_bytes {
-        return Ok(None);
+        return Ok(PatchResult::TooLarge);
     }
     if let Some(users) = credits {
         set_coauthors(&mut tx, id, users).await?;
@@ -179,16 +190,15 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Some((row.get(0), row.get(1))))
+    Ok(PatchResult::Saved(row.get(0), row.get(1)))
 }
 
 /// Counts a change to the project's files as an edit, in the transaction that makes it.
-async fn touch(tx: &mut sqlx::PgConnection, id: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE labs.projects SET revision = revision + 1, updated_at = now() WHERE id = $1")
+async fn touch(tx: &mut sqlx::PgConnection, id: &str) -> Result<i32, sqlx::Error> {
+    sqlx::query_scalar("UPDATE labs.projects SET revision = revision + 1, updated_at = now() WHERE id = $1 RETURNING revision")
         .bind(id)
-        .execute(tx)
-        .await?;
-    Ok(())
+        .fetch_one(tx)
+        .await
 }
 
 pub async fn delete(db: &Db, id: &str) -> Result<(), sqlx::Error> {
@@ -336,7 +346,7 @@ pub struct NewFile<'a> {
 }
 
 /// Keeps a file, or answers None where the project's files would come to more than `room`.
-pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, room: usize) -> Result<Option<FileRow>, sqlx::Error> {
+pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, room: usize) -> Result<Option<(FileRow, i32)>, sqlx::Error> {
     let mut tx = db.begin().await?;
     // one upload at a time per project, so two cannot take the same name or the same room
     sqlx::query("SELECT 1 FROM labs.projects WHERE id = $1 FOR UPDATE")
@@ -365,12 +375,12 @@ pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, room: usize) -> Re
     .bind(f.data)
     .fetch_one(&mut *tx)
     .await?;
-    touch(&mut tx, project).await?;
+    let revision = touch(&mut tx, project).await?;
     tx.commit().await?;
-    Ok(Some(row))
+    Ok(Some((row, revision)))
 }
 
-pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<bool, sqlx::Error> {
+pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<Option<i32>, sqlx::Error> {
     let mut tx = db.begin().await?;
     let gone = sqlx::query("DELETE FROM labs.files WHERE project_id = $1 AND id = $2")
         .bind(project)
@@ -378,11 +388,12 @@ pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<bool, sql
         .execute(&mut *tx)
         .await?
         .rows_affected();
-    if gone > 0 {
-        touch(&mut tx, project).await?;
-        tx.commit().await?;
+    if gone == 0 {
+        return Ok(None);
     }
-    Ok(gone > 0)
+    let revision = touch(&mut tx, project).await?;
+    tx.commit().await?;
+    Ok(Some(revision))
 }
 
 /* ------------------------------------------------------------- builds */
@@ -614,17 +625,27 @@ pub async fn finish_run(db: &Db, project: &str, failed: Option<&str>) -> Result<
 
 /* ---------------------------------------------------------- published */
 
-/// The code a project is published under. It is kept when the problem is
-/// withdrawn, since publishing again brings it back under the same code. `at` is
-/// when the edition published was saved: what was saved after it is not public.
-pub async fn set_published(db: &Db, project: &str, code: &str, at: DateTime<Utc>) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE labs.projects SET published_code = $2, published_at = $3 WHERE id = $1")
-        .bind(project)
-        .bind(code)
-        .bind(at)
-        .execute(db)
-        .await?;
-    Ok(())
+/// The small status read used when a tab returns to the foreground.
+#[derive(FromRow)]
+pub struct Publication {
+    pub code: Option<String>,
+    pub approved: bool,
+    pub withdrawn: bool,
+    pub edited: bool,
+}
+
+pub async fn publication(db: &Db, project: &str, user: i64) -> Result<Option<Publication>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "SELECT q.code, COALESCE(q.approved, false) AS approved, COALESCE(q.withdrawn, false) AS withdrawn,
+                COALESCE(p.updated_at > p.published_at, false) AS edited
+         FROM labs.projects p LEFT JOIN public.problems q ON q.code = p.published_code
+         WHERE ({WRITES}) OR (p.id = $1 AND q.code IS NOT NULL AND EXISTS
+             (SELECT 1 FROM public.users u WHERE u.id = $2 AND u.operator))"
+    ))
+    .bind(project)
+    .bind(user)
+    .fetch_optional(db)
+    .await
 }
 
 /// Where a published problem stands in the problemset.

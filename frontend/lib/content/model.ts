@@ -165,6 +165,7 @@ export type ProblemStatement = {
 
 /** A problem with its statement attached, i.e. what the problem page needs. */
 export type FullProblem = Problem & ProblemStatement & {
+  edition: number;
   /** whether the judge can judge it: the API says, since only it knows how a Labs problem is checked */
   judgeable?: boolean;
 };
@@ -186,7 +187,7 @@ export type Language = {
 };
 
 /** `RUN` is a submission that is saved and has no verdict yet. */
-export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RUN";
+export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RJ" | "RUN";
 
 export type Profile = {
   username: string;

@@ -9,6 +9,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, reason } from "../api";
 import type { ProjectFile } from "../files";
+import { mergeEdits } from "./merge";
 import type { ProjectKind } from "./model";
 import { labs, type Patch, type Stored, type Summary, type Upload } from "./api";
 
@@ -16,10 +17,14 @@ import { labs, type Patch, type Stored, type Summary, type Upload } from "./api"
 export const SAVE_AFTER = 400;
 
 export type Loading = "loading" | "ready" | "failed";
-export type SaveState = "saved" | "saving" | { failed: string };
+export type SaveState = "saved" | "saving" | { failed: string; conflict?: boolean };
 
 type Open = {
   project: Stored | null;
+  /** Last accepted contents, before any unsaved edits. */
+  base?: Stored;
+  reading?: symbol;
+  standing?: symbol;
   state: Loading;
   reason: string;
   save: SaveState;
@@ -144,18 +149,23 @@ function put(id: string, next: Partial<Open>) {
 }
 
 export async function loadProject(id: string) {
-  const start = generation;
-  put(id, { state: entry(id).project ? "ready" : "loading" });
+  const reading = Symbol();
+  const initial = entry(id).project;
+  put(id, { reading, state: initial ? "ready" : "loading" });
+  const current = () => open.get(id)?.reading === reading;
   try {
     const project = await labs.read(id);
-    if (start !== generation || !open.has(id)) return;
-    // edits typed while it loaded stay on top of what came back
-    const pending = entry(id).pending;
-    put(id, { project: pending ? { ...project, ...pending } : project, state: "ready", reason: "" });
+    const now = open.get(id);
+    if (!current() || !now || now.project !== initial || (initial && now.save !== "saved")) return;
+    if (initial && initial.revision > project.revision) return;
+    put(id, { base: project, project: { ...project, ...now.pending }, state: "ready", reason: "" });
   } catch (e) {
-    if (start !== generation || !open.has(id)) return;
+    const now = open.get(id);
+    if (!current() || !now || now.project !== initial || (initial && now.save !== "saved")) return;
     const missing = e instanceof ApiError && e.status === 404;
     put(id, { state: "failed", reason: missing ? "No project with that id." : reason(e) });
+  } finally {
+    if (current()) put(id, { reading: undefined });
   }
 }
 
@@ -165,12 +175,16 @@ export async function loadProject(id: string) {
  * itself: what is typed, and what a save or a publish has just changed, is newer.
  */
 async function refreshStanding(id: string) {
-  const start = generation;
-  const was = open.get(id)?.project?.published;
-  const got = await labs.read(id).catch(() => null);
-  const now = open.get(id)?.project;
-  if (!got || !now || start !== generation || now.published !== was) return;
-  if (JSON.stringify(got.published) !== JSON.stringify(was)) markPublished(id, got.published);
+  const standing = Symbol();
+  const project = open.get(id)?.project;
+  if (!project) return;
+  put(id, { standing });
+  const got = await labs.standing(id).catch(() => undefined);
+  const now = open.get(id);
+  if (got === undefined || now?.standing !== standing || now.project !== project) return;
+  const was = project.published;
+  if (got?.code !== was?.code || got?.approved !== was?.approved ||
+      got?.withdrawn !== was?.withdrawn || got?.edited !== was?.edited) markPublished(id, got);
 }
 
 const NONE: Open = blank();
@@ -194,8 +208,8 @@ export function useProject(id: string | null) {
   useEffect(() => {
     if (!id) return;
     const kept = open.get(id);
-    if (kept?.project?.published) void refreshStanding(id);
-    else if (!kept?.project && kept?.state !== "failed") void loadProject(id);
+    if (kept?.project) void refreshStanding(id);
+    else if (!kept?.reading && kept?.state !== "failed") void loadProject(id);
     const back = () => {
       if (document.visibilityState === "visible" && open.get(id)?.project) void refreshStanding(id);
     };
@@ -226,41 +240,48 @@ export function useSaveState(id: string): SaveState {
 const behind = (p: Stored, patch?: Patch): Stored =>
   p.published && !(patch && Object.keys(patch).every((k) => k === "templates")) ? { ...p, published: { ...p.published, edited: true } } : p;
 
-/** Sends what is pending, after whatever save is under way. */
-function send(id: string, keepalive = false): Promise<void> {
+/** File edits and document patches all advance the same revision. Send them in order. */
+function enqueue<T>(id: string, work: (start: number) => Promise<T>) {
   const start = generation;
+  const before = entry(id).flight ?? Promise.resolve();
+  const flight = before.then(() => {
+    checkSession(start);
+    return work(start);
+  });
+  const settled = flight.then(() => {}, () => {}).finally(() => {
+    if (open.get(id)?.flight === settled) put(id, { flight: null });
+  });
+  put(id, { flight: settled });
+  return flight;
+}
+
+function send(id: string, keepalive = false): Promise<void> {
   const o = entry(id);
   if (o.timer) clearTimeout(o.timer);
-  // a failed save before this one does not stop this one
-  const before = (o.flight ?? Promise.resolve()).catch(() => {});
-  const flight = before.then(async () => {
-    checkSession(start);
-    const patch = open.get(id)?.pending;
-    if (!patch) return;
+  return enqueue(id, async (start) => {
+    const current = open.get(id);
+    const patch = current?.pending;
+    if (!patch || !current?.project) return;
     put(id, { pending: null, save: "saving", timer: null });
     try {
-      const { revision, updated } = await labs.patch(id, patch, keepalive);
+      const { revision, updated } = await labs.patch(id, current.project.revision, patch, keepalive);
       checkSession(start);
       const now = open.get(id);
       if (!now) return;
       const project = now.project && behind({ ...now.project, revision, updated }, patch);
-      put(id, { project, save: now.pending ? "saving" : "saved" });
+      const base = { ...current.project, revision, updated };
+      put(id, { base, project, save: now.pending ? "saving" : "saved" });
       if (project) toShelf(project);
     } catch (e) {
       // kept, under anything typed since, for the next try
       checkSession(start);
       const now = open.get(id);
       if (!now) return;
-      put(id, { pending: { ...patch, ...now.pending }, save: { failed: reason(e) } });
+      const conflict = e instanceof ApiError && e.status === 409;
+      put(id, { pending: { ...patch, ...now.pending }, save: { failed: reason(e), ...(conflict && { conflict }) } });
       throw e;
     }
   });
-  // the next save waits on this one, failed or not; the caller hears of a failure through `flight`
-  const settled: Promise<void> = flight.catch(() => {}).finally(() => {
-    if (open.get(id)?.flight === settled) put(id, { flight: null });
-  });
-  put(id, { flight: settled, timer: null });
-  return flight;
 }
 
 /** An edit: shown at once, sent once typing pauses. */
@@ -278,6 +299,23 @@ export function patchProject(id: string, patch: Patch) {
   });
 }
 
+/** Carries unsaved edits over to what the other editor saved, unless both changed the same thing. The save checks the revision again. */
+export async function mergeProject(id: string) {
+  await enqueue(id, async (start) => {
+    const latest = await labs.read(id);
+    checkSession(start);
+    const now = open.get(id);
+    if (!now?.base || !now.pending) return;
+    if (latest.role === "viewer") throw new Error("You no longer have edit access to this project.");
+    const { patch, clashes } = mergeEdits(now.base, now.pending, latest);
+    if (clashes.length) {
+      throw new Error(`Both editors changed ${clashes.join(", ")}. Download your copy before reloading to compare.`);
+    }
+    put(id, { base: latest, project: { ...latest, ...patch }, pending: patch, save: "saving" });
+  });
+  await flush(id);
+}
+
 /** Saves now, and says whether it worked: before a build or a publish. */
 export async function flush(id: string) {
   await send(id);
@@ -287,7 +325,7 @@ export async function createProject(name: string, kind: ProjectKind = "problem")
   const start = generation;
   const project = await labs.create(name, kind);
   checkSession(start);
-  put(project.id, { project, state: "ready" });
+  put(project.id, { base: project, project, state: "ready" });
   toShelf(project);
   emit();
   return project;
@@ -299,7 +337,7 @@ export async function duplicateProject(id: string) {
   checkSession(start);
   const copy = await labs.duplicate(id);
   checkSession(start);
-  put(copy.id, { project: copy, state: "ready" });
+  put(copy.id, { base: copy, project: copy, state: "ready" });
   toShelf(copy);
   emit();
   return copy;
@@ -316,31 +354,33 @@ export async function removeProject(id: string) {
   emit();
 }
 
-/** Keeps a picture with the project and answers it as kept, its name included, or says why it could not. */
+/** A gap means the server has edits we haven't seen. Keep the old document
+ * revision in that case so the next save still has to resolve the conflict. */
+function filesChanged(id: string, next: number, change: (files: ProjectFile[]) => ProjectFile[]) {
+  const p = open.get(id)?.project;
+  if (!p) return;
+  const revision = next === p.revision + 1 ? next : p.revision;
+  const project = behind({ ...p, revision, files: change(p.files) });
+  put(id, { project });
+  toShelf(project);
+}
+
 export async function attachFile(id: string, file: Upload): Promise<ProjectFile | { error: string }> {
-  try {
-    const start = generation;
-    const kept = await labs.upload(id, file);
+  return enqueue(id, async (start) => {
+    const { revision, ...kept } = await labs.upload(id, file);
     checkSession(start);
-    const p = entry(id).project;
-    if (p) put(id, { project: behind({ ...p, files: [...p.files, kept] }) });
+    filesChanged(id, revision, (files) => [...files, kept]);
     return kept;
-  } catch (e) {
-    return { error: reason(e) };
-  }
+  }).catch((e) => ({ error: reason(e) }));
 }
 
 export async function detachFile(id: string, fileId: string): Promise<string | null> {
-  try {
-    const start = generation;
-    await labs.dropFile(id, fileId);
+  return enqueue(id, async (start) => {
+    const revision = await labs.dropFile(id, fileId);
     checkSession(start);
-    const p = entry(id).project;
-    if (p) put(id, { project: behind({ ...p, files: p.files.filter((f) => f.id !== fileId) }) });
+    filesChanged(id, revision, (files) => files.filter((f) => f.id !== fileId));
     return null;
-  } catch (e) {
-    return reason(e);
-  }
+  }).catch(reason);
 }
 
 /** What publishing changed, so the bar and the shelf show it without asking again. */

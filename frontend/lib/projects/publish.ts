@@ -36,7 +36,9 @@ export async function publish(id: string): Promise<string> {
   await flush(id);
   await runChanged(id);
   const sent = savedProject(id);
-  const problem = await labs.publish(id, publishedDoc(await labs.read(id)));
+  const project = await labs.read(id);
+  if (!sent || sent.revision !== project.revision) throw new ApiError(409, "The project changed. Reload before publishing.");
+  const problem = await labs.publish(id, project.revision, publishedDoc(project));
   markPublished(id, {
     code: problem.code,
     approved: Boolean((problem as { approved?: boolean }).approved),
@@ -48,9 +50,9 @@ export async function publish(id: string): Promise<string> {
 }
 
 /** Is it only that a test has yet to be run, or has changed since it was? Publishing runs it. */
-function onlyToRun({ section, where }: Issue, { tests }: Project, builds: Builds) {
-  const t = section === "tests" ? tests[Number(/^test (\d+)$/.exec(where)?.[1]) - 1] : undefined;
-  return !!t && (t.origin === "script" ? t.code : t.input).trim() !== "" && testState(builds[t.id]) === "waiting" && !tooLongForSample(t, builds[t.id]);
+function onlyToRun({ code, testId }: Issue, { tests }: Project, builds: Builds) {
+  const t = code === "run" && tests.find((test) => test.id === testId);
+  return !!t && testState(builds[t.id]) === "waiting" && (!t.sample || !tooLongForSample(t, builds[t.id]));
 }
 
 /** The one way to publish an open project, whichever button asks; `say` is told how it went. */
@@ -70,7 +72,7 @@ export function usePublish(project: Stored, checks: Checks, builds: Builds, say:
       say(`Published as ${await publish(project.id)}`, false);
       return false;
     } catch (e) {
-      const unready = e instanceof ApiError && e.status === 409;
+      const unready = e instanceof ApiError && e.status === 409 && e.message === "not ready to publish";
       say(unready ? "Not published: fix the warnings first" : `Not published. ${reason(e)}`, true);
       return unready;
     } finally {

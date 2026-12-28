@@ -119,10 +119,13 @@ def _next_code(db: Session) -> str:
     return f"AOJ-P{max(numbers, default=0) + 1:03}"
 
 
-def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProblemOut:
+def publish(db: Session, member: User, project_id: str, doc: dict, revision: int) -> FullProblemOut:
     pkg = labs.internal("GET", f"/projects/{project_id}/package", member.id)
+    if pkg["revision"] != revision:
+        raise Conflict("the project changed. Reload and review it before publishing")
     if not pkg["tests"]:
         raise Unprocessable("a problem needs at least one test")
+    problems.check_tests(len(pkg["tests"]), sum(len(t[k].encode()) for t in pkg["tests"] for k in ("input", "answer")))
     if len(pkg["org"] or "") > 64 or len(pkg["difficulty"]) > 16:
         raise Unprocessable("the organisation or difficulty is too long")
     # Serialize first publication before looking up the project. A concurrent
@@ -136,6 +139,8 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
             difficulty=pkg["difficulty"], tags=pkg["tags"], org=pkg["org"] or None,
         )
         db.add(problem)
+    else:
+        problem.edition += 1
 
     files = {f["name"]: f for f in pkg["files"]}
     page = _page(doc, problem.code, set(files))
@@ -168,9 +173,7 @@ def publish(db: Session, member: User, project_id: str, doc: dict) -> FullProble
         for f in files.values()
     )
     db.flush()
-    # labs hears of it last, so a refusal there leaves the problem as it was, and
-    # which edition it was, so an edit saved since still counts as not public
-    labs.internal("PUT", f"/projects/{project_id}/published", member.id, {"code": problem.code, "at": pkg["at"]})
+    labs.record_publication(db, project_id, member.id, problem.code, revision)
     db.commit()
     return problems.full(db, problem.code)
 

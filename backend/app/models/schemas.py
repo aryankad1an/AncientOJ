@@ -303,6 +303,7 @@ class ProblemOut(Wire):
 
 
 class ApprovalIn(Wire):
+    edition: int
     approved: bool
 
 
@@ -321,6 +322,7 @@ class SampleOut(Wire):
 class FullProblemOut(ProblemOut):
     """The page: the row, the statement as blocks, the limits and the samples."""
 
+    edition: int
     origin: list
     limits: LimitsOut
     checker: dict

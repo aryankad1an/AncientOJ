@@ -68,7 +68,7 @@ export type Build = {
 };
 
 /** One thing between a project and publishing, and the section that fixes it. */
-export type Issue = { section: string; where: string; text: string };
+export type Issue = { code?: string | null; testId?: string | null; section: string; where: string; text: string };
 export type Readiness = { ready: boolean; issues: Issue[] };
 
 /** A picture on its way up: the file's bytes as a data URL. */
@@ -81,16 +81,17 @@ export const labs = {
   list: () => graph("projects", {}),
   create: (name: string, kind: ProjectKind) => graph("createProject", { name, kind }),
   read: (id: string) => graph("project", { id }),
-  patch: (id: string, patch: Patch, keepalive = false) => graph("patchProject", { id, patch }, { keepalive }),
+  standing: (id: string) => graph("projectStanding", { id }),
+  patch: (id: string, revision: number, patch: Patch, keepalive = false) => graph("patchProject", { id, revision, patch }, { keepalive }),
   duplicate: (id: string) => graph("duplicateProject", { id }),
   remove: (id: string) => command("removeProject", { id }),
   upload: (id: string, f: Upload) =>
     graph("uploadProjectFile", { id, input: { ...f, data: f.data.slice(f.data.indexOf(",") + 1) } }),
-  dropFile: (id: string, file: string) => command("dropProjectFile", { id, file }),
+  dropFile: (id: string, file: string) => graph("dropProjectFile", { id, file }),
   build: (id: string, tests?: string[]) => graph("buildProject", { id, tests }),
   progress: (id: string) => graph("buildProgress", { id }),
   readBuild: (id: string) => graph("projectBuild", { id }),
   readiness: (id: string) => graph("projectReadiness", { id }),
-  publish: (id: string, doc: DocumentInput) => graph("publishProject", { id, doc }),
+  publish: (id: string, revision: number, doc: DocumentInput) => graph("publishProject", { id, revision, doc }),
   unpublish: (id: string) => command("unpublishProject", { id }),
 };

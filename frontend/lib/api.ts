@@ -79,7 +79,7 @@ export const api = {
   draft: () => graph("draft", {}),
   saveDraft: (input: Words, keepalive = false) => graph("saveDraft", { input }, { keepalive }),
   dropDraft: () => command("dropDraft", {}),
-  approveProblem: (code: string, approved: boolean) => graph("approveProblem", { code, approved }),
+  approveProblem: (code: string, approved: boolean, edition: number) => graph("approveProblem", { code, approved, edition }),
   placePost: (code: string, input: PlacementInput) => graph("placePost", { code, input }),
   homePage: (page: number) => graph("posts", { featured: true, page, per: SITE.home.perPage }),
 

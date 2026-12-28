@@ -1,0 +1,13 @@
+[
+  { "path": "/tests/0/seed", "value": "7919", "stale": true },
+  { "path": "/tests/0/input", "value": "new input", "stale": true },
+  { "path": "/checker/code", "value": "new checker", "stale": true },
+  { "path": "/checker/reads", "value": "none", "stale": true },
+  { "path": "/solution/code", "value": "new solution", "stale": true },
+  { "path": "/meta/timeMs", "value": 3141, "stale": true },
+  { "path": "/meta/memoryMb", "value": 777, "stale": true },
+  { "path": "/doc/statement", "value": "new prose", "stale": false },
+  { "path": "/tests/0/note", "value": "new note", "stale": false },
+  { "path": "/tests/1/input", "value": "another test", "stale": false },
+  { "path": "/tests", "value": "reverse", "stale": false }
+]

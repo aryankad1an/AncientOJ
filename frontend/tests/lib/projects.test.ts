@@ -1,24 +1,29 @@
+import buildEdits from "@/data/build-edits.json";
 import { graphFetch } from "../graph";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { test as newTest } from "@/lib/labs";
+import { test as newTest, starterOf, isWritten } from "@/lib/labs";
 import { blankProject } from "@/lib/projects/model";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
   SAVE_AFTER,
+  attachFile,
+  detachFile,
   duplicateProject,
   loadShelf,
   useProjects,
   useProject,
   flush,
   loadProject,
+  mergeProject,
   patchProject,
   resetProjects,
   savedProject,
   useSaveState,
 } from "@/lib/projects/store";
+import { mergeEdits } from "@/lib/projects/merge";
 import { attachPictures } from "@/lib/projects/pictures";
-import { publish } from "@/lib/projects/publish";
-import { useReadiness } from "@/lib/projects/readiness";
+import { publish, usePublish } from "@/lib/projects/publish";
+import { useReadiness, warningsOf } from "@/lib/projects/readiness";
 import { placedFiles, toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
 import { POLL_EVERY, POLL_FIRST, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
@@ -196,7 +201,8 @@ it("saves the pending edit when leaving before the debounce", async () => {
   act(() => patchProject("p1", { name: "edited" }));
   project.unmount();
   await vi.advanceTimersByTimeAsync(0);
-  expect(sent.map(s => s.body)).toEqual([{ name: "edited" }]);
+  expect(sent.map(s => s.operation)).toEqual(["projectStanding", "patchProject"]);
+  expect(sent[1].body).toEqual({ name: "edited" });
 });
 
 it("holds what is typed while it is being published as an edit still to publish", async () => {
@@ -206,7 +212,7 @@ it("holds what is typed while it is being published as an edit still to publish"
   const answer = (published: () => Response | Promise<Response>) => server((s) =>
     s.operation === "publishProject" ? published()
       : s.operation === "projectBuild" ? json(built)
-        : s.operation === "project" ? json(stored()) : saved(2));
+        : s.operation === "project" ? json(savedProject("p1")) : saved(2));
   answer(() => going.promise);
   const publishing = publish("p1");
   await vi.advanceTimersByTimeAsync(0);
@@ -226,7 +232,7 @@ it("places a picture by the name it was kept under, not the one it was sent with
   // the browser cannot decode a picture here, and says so as it would of a broken one
   vi.stubGlobal("Image", class { onerror = () => {}; set src(_: string) { this.onerror(); } });
   vi.useRealTimers();
-  server(() => json({ id: "f1", name: "tree-2.png", url: "/f1", bytes: 1, w: 0, h: 0 }));
+  server(() => json({ id: "f1", revision: 2, name: "tree-2.png", url: "/f1", bytes: 1, w: 0, h: 0 }));
   const got = await attachPictures(stored(), [new File(["x"], "tree.png", { type: "image/png" })]);
   expect(got).toEqual({ names: ["tree-2.png"], saved: [] });
 });
@@ -292,6 +298,32 @@ it("ignores an older build read and resumes polling after a transient error", as
   ]);
 });
 
+it("agrees with Labs about which edits and undos need a rebuild", async () => {
+  const project = { ...stored(), tests: [newTest({ id: "a" }), newTest({ id: "b" })] };
+  server(({ operation }) => operation === "project" ? json(project)
+    : json({ state: "done", tests: [{ id: "a", stale: false, verdict: "AC" }] }));
+  await loadProject("p1");
+  await readBuild("p1");
+  const hook = renderHook(() => useBuild("p1"));
+  const { tests, meta, doc, checker, solution } = project;
+  const original = { tests, meta, doc, checker, solution };
+  for (const { path, value, stale } of buildEdits) {
+    const next = structuredClone(original);
+    if (path === "/tests") next.tests.reverse();
+    else {
+      const keys = path.slice(1).split("/");
+      const last = keys.pop()!;
+      const parent = keys.reduce<object>((obj, key) => Reflect.get(obj, key), next);
+      expect(parent, path).toHaveProperty(last);
+      Reflect.set(parent, last, value);
+    }
+    act(() => patchProject("p1", next));
+    expect(hook.result.current.tests.a.stale, path).toBe(stale);
+    act(() => patchProject("p1", original));
+    expect(hook.result.current.tests.a.stale, path).toBe(false);
+  }
+});
+
 it("calls a test stale from the edit that decides it, and good again once that is undone", async () => {
   const built = (id: string, stale: boolean) => ({ id, stale, verdict: "AC" });
   const project = { ...stored(), tests: [newTest({ id: "a", input: "1" }), newTest({ id: "b", input: "2" })] };
@@ -346,4 +378,149 @@ it("polls just the counters until the report is ready and stops after loading it
   await act(() => vi.advanceTimersByTimeAsync(POLL_EVERY * 3));
   expect(hook.result.current.tests.new.id).toBe("new");
   expect(sent.map(s => s.operation)).toEqual(["buildProject", "buildProgress", "buildProgress", "projectBuild"]);
+});
+
+it("ignores a delayed read and error after a newer save", async () => {
+  const slow = later<Response>();
+  const stale = later<Response>();
+  server(() => slow.promise);
+  const first = loadProject("p1");
+  server(() => stale.promise);
+  const second = loadProject("p1");
+  await opened();
+  server(() => saved(2));
+  patchProject("p1", { name: "current" });
+  await flush("p1");
+  slow.answer(json(stored()));
+  stale.answer(json({ detail: "gone" }, 404));
+  await Promise.all([first, second]);
+  expect(savedProject("p1")).toMatchObject({ revision: 2, name: "current" });
+});
+
+it("checks only samples for the display limit and finds issues by ID after reorder", () => {
+  const project = stored();
+  const ordinary = newTest({ input: "x".repeat(1025), sample: false });
+  project.tests = [newTest({ input: "1", sample: true }), ordinary];
+  const issue = { section: "tests", where: "second row", code: "run", testId: ordinary.id, text: "run it" };
+  const report = { ready: false, issues: [issue] };
+  const checks = { report, fresh: true, failed: false, retry: vi.fn() };
+  const { result, rerender } = renderHook(() => usePublish(project, checks, {}, vi.fn()));
+  expect(result.current.blocking).toBe(0);
+  project.tests.reverse();
+  expect(warningsOf(report, project.tests)[0]).toMatchObject({ test: 0, where: "test 1" });
+  ordinary.sample = true;
+  rerender();
+  expect(result.current.blocking).toBe(1);
+  ordinary.input = "x".repeat(1024);
+  rerender();
+  expect(result.current.blocking).toBe(0);
+});
+
+it("treats a helper above an unchanged generator as user code", () => {
+  const starter = starterOf("generator", "cpp20");
+  expect(isWritten("generator", "cpp20", starter)).toBe(false);
+  expect(isWritten("generator", "cpp20", "const int MY_LIMIT = 127;\n" + starter)).toBe(true);
+});
+
+it("retains a conflict as unsaved work and keeps the original base revision", async () => {
+  await opened();
+  const versions: number[] = [];
+  vi.stubGlobal("fetch", graphFetch(({ operationName, variables }) => {
+    if (operationName === "patchProject") versions.push(variables.revision);
+    return json({ detail: "conflict" }, 409);
+  }));
+  patchProject("p1", { name: "my work" });
+  await expect(flush("p1")).rejects.toThrow("conflict");
+  await expect(flush("p1")).rejects.toThrow("conflict");
+  expect(versions).toEqual([1, 1]);
+  expect(savedProject("p1")).toBeNull();
+  const view = renderHook(() => useProject("p1"));
+  expect(view.result.current.project?.name).toBe("my work");
+});
+
+it("serializes file changes with saves and advances the local revision", async () => {
+  await opened();
+  const seen: number[] = [];
+  vi.stubGlobal("fetch", graphFetch(({ operationName, variables }) => {
+    if (operationName === "patchProject") {
+      seen.push(variables.revision);
+      return saved(variables.revision + 1);
+    }
+    return json(operationName === "uploadProjectFile" ? { id: "f", name: "pic", revision: 2 } : 4);
+  }));
+  const upload = attachFile("p1", { name: "pic", type: "image/png", data: "data:,YWJj", w: 1, h: 1 });
+  patchProject("p1", { name: "first" });
+  await Promise.all([upload, flush("p1")]);
+  expect(savedProject("p1")?.files).toHaveLength(1);
+  await detachFile("p1", "f");
+  patchProject("p1", { name: "second" });
+  await flush("p1");
+  expect(seen).toEqual([2, 4]);
+  expect(savedProject("p1")).toMatchObject({ files: [], revision: 5 });
+});
+
+it("merges independent edits against the latest revision but leaves an overlapping edit pending", async () => {
+  await opened();
+  const original = savedProject("p1")!;
+  const latest = { ...original, revision: 2, doc: { ...original.doc, statement: "their work" } };
+  patchProject("p1", { name: "my title" });
+  server(() => json({ detail: "stale" }, 409));
+  await expect(flush("p1")).rejects.toThrow("stale");
+  const view = renderHook(() => useSaveState("p1"));
+  expect(view.result.current).toMatchObject({ conflict: true });
+  const sent = server(({ operation }) => operation === "project" ? json(latest) : saved(3));
+  await act(() => mergeProject("p1"));
+  expect(sent.at(-1)?.body).toEqual({ name: "my title" });
+  expect(savedProject("p1")).toMatchObject({ name: "my title", doc: latest.doc, revision: 3 });
+  view.unmount();
+
+  patchProject("p1", { name: "another title" });
+  const calls = server(() => json({ ...latest, revision: 4, name: "their title" }));
+  await expect(mergeProject("p1")).rejects.toThrow("Both editors changed name");
+  expect(calls.map((s) => s.operation)).toEqual(["project"]);
+  expect(savedProject("p1")).toBeNull();
+});
+
+it("does not adopt a coauthor's unseen revision after a file edit", async () => {
+  await opened();
+  const versions: number[] = [];
+  vi.stubGlobal("fetch", graphFetch(({ operationName, variables }) => {
+    if (operationName !== "patchProject") return json(3);
+    versions.push(variables.revision);
+    return json({ detail: "conflict" }, 409);
+  }));
+  await detachFile("p1", "file");
+  patchProject("p1", { name: "mine" });
+  await expect(flush("p1")).rejects.toThrow("conflict");
+  expect(versions).toEqual([1]);
+});
+
+describe("two editors' work on one project", () => {
+  const [a, b, c] = ["a", "b", "c"].map((id) => newTest({ id, input: id }));
+  const at = (tests: Stored["tests"]): Stored => ({ ...stored(), tests });
+  const ids = (tests?: Stored["tests"]) => tests?.map((t) => t.id).join("");
+
+  it("keeps different fields of the statement, and a program with its language", () => {
+    const base = stored();
+    const theirs = { ...base, doc: { ...base.doc, input: "One integer n" }, solution: { ...base.solution, lang: "java21" } };
+    const { patch, clashes } = mergeEdits(base, { doc: { ...base.doc, output: "2n" } }, theirs);
+    expect(clashes).toEqual([]);
+    expect(patch.doc).toMatchObject({ input: "One integer n", output: "2n" });
+    expect(mergeEdits(base, { solution: { ...base.solution, code: "mine" } }, theirs).clashes).toEqual(["solution"]);
+  });
+
+  it("keeps edits, additions, deletions and moves of different tests", () => {
+    const [mine, theirs] = ["m", "t"].map((id) => newTest({ id }));
+    const { patch, clashes } = mergeEdits(at([a, b, c]), { tests: [{ ...c, note: "last" }, a, mine] }, at([{ ...a, note: "first" }, theirs, b, c]));
+    expect(clashes).toEqual([]);
+    expect(ids(patch.tests)).toBe("catm");
+    expect(patch.tests?.map((t) => t.note)).toEqual(["last", "first", "", ""]);
+  });
+
+  it.each([
+    ["the same test", [{ ...a, input: "mine" }, b, c], [{ ...a, input: "theirs" }, b, c], "test 1"],
+    ["a test one of them deleted", [a, c], [a, { ...b, input: "theirs" }, c], "test 2"],
+    ["the order, in two ways", [b, a, c], [a, c, b], "the order of the tests"],
+  ])("leaves %s to the setter", (_, mine, theirs, clash) =>
+    expect(mergeEdits(at([a, b, c]), { tests: mine }, at(theirs)).clashes).toEqual([clash]));
 });

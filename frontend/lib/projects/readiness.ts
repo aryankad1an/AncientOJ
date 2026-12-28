@@ -54,12 +54,13 @@ export function useReadiness(project: Stored, save: SaveState, running: boolean)
 export type Warning = Issue & { test?: number };
 
 /** What a report found, with the tests that have the same thing wrong said in one line. */
-export function warningsOf(report: Readiness | null): Warning[] {
+export function warningsOf(report: Readiness | null, tests: Stored["tests"]): Warning[] {
+  const numbers = new Map(tests.map((t, i) => [t.id, i + 1]));
   const out: (Warning & { of: number[] })[] = [];
   for (const issue of report?.issues ?? []) {
-    const n = issue.section === "tests" ? Number(/^test (\d+)$/.exec(issue.where)?.[1] ?? 0) : 0;
-    const same = n > 0 && out.find((w) => w.of.length > 0 && w.text === issue.text);
-    if (!same) out.push({ ...issue, of: n ? [n] : [], test: n ? n - 1 : undefined });
+    const n = issue.testId ? (numbers.get(issue.testId) ?? 0) : 0;
+    const same = n > 0 && out.find((w) => w.of.length > 0 && w.code === issue.code && w.text === issue.text);
+    if (!same) out.push({ ...issue, where: n ? `test ${n}` : issue.where, of: n ? [n] : [], test: n ? n - 1 : undefined });
     else if (!same.of.includes(n)) same.of.push(n);
   }
   return out.map(({ of, ...w }) =>

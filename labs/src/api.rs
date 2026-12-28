@@ -9,11 +9,10 @@ use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -40,6 +39,7 @@ pub fn router(app: Shared) -> Router {
         .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
         .route("/projects", get(list).post(create))
         .route("/projects/{id}", get(read).patch(patch).delete(remove))
+        .route("/projects/{id}/standing", get(standing))
         .route("/projects/{id}/duplicate", post(duplicate))
         .route("/projects/{id}/files", post(add_file))
         .route("/projects/{id}/files/{file}", get(file).delete(remove_file))
@@ -47,7 +47,6 @@ pub fn router(app: Shared) -> Router {
         .route("/projects/{id}/build/{test}/{part}", get(build_file))
         .route("/projects/{id}/readiness", get(read_readiness))
         .route("/projects/{id}/package", get(package))
-        .route("/projects/{id}/published", put(published))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .with_state(app)
 }
@@ -177,10 +176,18 @@ fn built_map(doc: &Doc, builds: &[BuildHead]) -> HashMap<String, Built> {
 }
 
 /// A project's row in the list, and the head of its page.
-async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<Value>> {
+async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow], detail: bool) -> Answer<Vec<Value>> {
     let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
     let files = store::files(&app.db, &ids).await?;
     let builds = store::build_heads(&app.db, &ids, 0).await?;
+    let mut by_file: HashMap<String, Vec<FileRow>> = HashMap::new();
+    let mut by_build: HashMap<String, Vec<BuildHead>> = HashMap::new();
+    for file in files {
+        by_file.entry(file.project_id.clone()).or_default().push(file);
+    }
+    for build in builds {
+        by_build.entry(build.project_id.clone()).or_default().push(build);
+    }
     let owners: Vec<i64> = rows.iter().map(|r| r.owner_id).collect();
     let handles = store::handles(&app.db, &owners).await?;
     let codes: Vec<String> = rows.iter().filter_map(|r| r.published_code.clone()).collect();
@@ -189,20 +196,14 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
         .iter()
         .map(|r| {
             let doc = Doc::from_value(&r.doc);
-            let names: Vec<String> = files
-                .iter()
-                .filter(|f| f.project_id == r.id)
-                .map(|f| f.name.clone())
-                .collect();
-            let mine: Vec<BuildHead> = builds.iter().filter(|b| b.project_id == r.id).cloned().collect();
+            let files = by_file.remove(&r.id).unwrap_or_default();
+            let names = files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+            let mine = by_build.remove(&r.id).unwrap_or_default();
             let (done, of) = progress_of(&doc, &names, &built_map(&doc, &mine));
-            let published = r.published_code.as_ref().map(|code| {
-                let s = standing.get(code).copied().unwrap_or_default();
-                // saved since it was published, so the public page is behind
-                let edited = r.published_at.is_some_and(|at| r.updated_at > at);
-                json!({"code": code, "approved": s.approved, "withdrawn": s.withdrawn, "edited": edited})
+            let published = r.published_code.as_ref().and_then(|code| {
+                standing.get(code).map(|s| publication(code, s, r.published_at.is_some_and(|at| r.updated_at > at)))
             });
-            json!({
+            let mut summary = json!({
                 "id": r.id, "name": r.name, "kind": r.kind,
                 "created": r.created_at.to_rfc3339(), "updated": r.updated_at.to_rfc3339(),
                 "title": doc.meta.title,
@@ -210,24 +211,38 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow]) -> Answer<Vec<V
                 "role": if r.owner_id == who.user { "owner" } else { "coauthor" },
                 "done": done, "of": of,
                 "published": published,
-            })
+            });
+            if detail {
+                if let Value::Object(fields) = doc.to_value() {
+                    summary.as_object_mut().unwrap().extend(fields);
+                }
+                summary["revision"] = json!(r.revision);
+                summary["files"] = json!(files.iter().map(file_json).collect::<Vec<_>>());
+            }
+            summary
         })
         .collect())
 }
 
+fn publication(code: &str, status: &store::Standing, edited: bool) -> Value {
+    json!({"code": code, "approved": status.approved, "withdrawn": status.withdrawn, "edited": edited})
+}
+
+async fn standing(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+    let Some(row) = store::publication(&app.db, &id, who.user).await? else {
+        return Err(refuse(StatusCode::NOT_FOUND, "no project with that id"));
+    };
+    Ok(Json(match row.code {
+        Some(code) => publication(&code, &store::Standing { approved: row.approved, withdrawn: row.withdrawn }, row.edited),
+        None => Value::Null,
+    }))
+}
+
 async fn project_json(app: &App, who: &Caller, row: &ProjectRow) -> Answer<Value> {
-    let mut out = summaries(app, who, std::slice::from_ref(row)).await?.remove(0);
-    let doc = Doc::from_value(&row.doc);
+    let mut out = summaries(app, who, std::slice::from_ref(row), true).await?.remove(0);
     let co = store::coauthors(&app.db, &row.id).await?;
     let handles = store::handles(&app.db, &co).await?;
-    let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
-    let o = out.as_object_mut().expect("an object");
-    if let Value::Object(fields) = doc.to_value() {
-        o.extend(fields);
-    }
-    o["meta"]["coauthors"] = json!(co.iter().filter_map(|u| handles.get(u)).collect::<Vec<_>>());
-    o.insert("revision".into(), json!(row.revision));
-    o.insert("files".into(), json!(files.iter().map(file_json).collect::<Vec<_>>()));
+    out["meta"]["coauthors"] = json!(co.iter().filter_map(|u| handles.get(u)).collect::<Vec<_>>());
     Ok(out)
 }
 
@@ -235,7 +250,7 @@ async fn project_json(app: &App, who: &Caller, row: &ProjectRow) -> Answer<Value
 
 async fn list(State(app): State<Shared>, who: Caller) -> Answer<Json<Value>> {
     let rows = store::list(&app.db, who.user).await?;
-    Ok(Json(json!(summaries(&app, &who, &rows).await?)))
+    Ok(Json(json!(summaries(&app, &who, &rows, false).await?)))
 }
 
 #[derive(Deserialize)]
@@ -363,9 +378,16 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
         }
     }
 
-    let (revision, updated) = store::patch(&app.db, &id, name.as_deref(), &keys, credits.as_deref(), MAX_DOC)
-        .await?
-        .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB"))?;
+    let expected = body.get("revision").and_then(Value::as_i64).and_then(|n| i32::try_from(n).ok())
+        .ok_or_else(|| unprocessable("a save needs the revision you opened".into()))?;
+    let (revision, updated) = match store::patch(
+        &app.db, &id, name.as_deref(), &keys, credits.as_deref(), MAX_DOC, expected,
+    ).await? {
+        store::PatchResult::Saved(revision, updated) => (revision, updated),
+        store::PatchResult::TooLarge => return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB")),
+        store::PatchResult::Conflict => return Err(refuse(StatusCode::CONFLICT,
+            "Another edit was saved since you opened this project. Merge your changes, or download your copy.")),
+    };
     Ok(Json(json!({"revision": revision, "updated": updated.to_rfc3339()})))
 }
 
@@ -430,10 +452,12 @@ async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>
         return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, format!("a file is at most {} kB", limits.max_bytes / 1000)));
     }
     let f = store::NewFile { name: &name, kind: &up.kind, w: up.w.max(0), h: up.h.max(0), data: &data };
-    let row = store::add_file(&app.db, &id, f, limits.total_bytes)
+    let (row, revision) = store::add_file(&app.db, &id, f, limits.total_bytes)
         .await?
         .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project's files would be over their room"))?;
-    Ok((StatusCode::CREATED, Json(file_json(&row))))
+    let mut file = file_json(&row);
+    file["revision"] = json!(revision);
+    Ok((StatusCode::CREATED, Json(file)))
 }
 
 async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Response> {
@@ -454,12 +478,11 @@ async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(St
         .into_response())
 }
 
-async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<StatusCode> {
+async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Json<Value>> {
     entry(&app, &id, &who).await?;
-    if !store::delete_file(&app.db, &id, &file).await? {
-        return Err(refuse(StatusCode::NOT_FOUND, "no file with that id"));
-    }
-    Ok(StatusCode::NO_CONTENT)
+    let revision = store::delete_file(&app.db, &id, &file).await?
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, "no file with that id"))?;
+    Ok(Json(json!({ "revision": revision })))
 }
 
 /* -------------------------------------------------------------- builds */
@@ -586,7 +609,7 @@ async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Val
         Some("wait for the tests to finish running")
     } else { None };
     if let Some(text) = reason {
-        issues.push(crate::rules::review::Missing { section: "tests".into(), at: "Tests".into(), text: text.into() });
+        issues.push(crate::rules::review::Missing { code: "build", test_id: None, section: "tests".into(), at: "Tests".into(), text: text.into() });
     }
     Ok(json!(issues))
 }
@@ -643,10 +666,9 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
         .collect();
     Ok(Json(json!({
         "owner": row.owner_id,
+        "revision": row.revision,
         "coauthors": store::coauthors(&app.db, &id).await?,
         "code": row.published_code,
-        // handed back once it is public, so an edit saved meanwhile still counts as one
-        "at": row.updated_at,
         "title": doc.meta.title.trim(),
         // rated and tagged once it is on the problemset, not by its setter
         "difficulty": "unrated",
@@ -658,20 +680,6 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
         "tests": tests,
         "files": files,
     })))
-}
-
-#[derive(Deserialize)]
-struct Published {
-    code: String,
-    /// `at` of the package that was published
-    at: DateTime<Utc>,
-}
-
-async fn published(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Json(body): Json<Published>) -> Answer<StatusCode> {
-    internal(&who)?;
-    owner(entry(&app, &id, &who).await?, "publishes a project")?;
-    store::set_published(&app.db, &id, body.code.trim(), body.at).await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]

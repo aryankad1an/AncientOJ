@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { excerpt, minutesFor, parseMarkdown, pictureIn, resizePicture, safeHref, spans, words } from "@/lib/markdown";
 import { latexToText, parseMath } from "@/lib/math";
+import pictures from "@/data/picture-examples.json";
 
 const kinds = (src: string) => parseMarkdown(src).map((b) => b.k);
 
@@ -121,6 +122,9 @@ describe("blocks", () => {
   it.each(["a | b\nsome - words", "a | b\n- c", "a | b\n-", "a | b\n---"])("%j is no table", (src) =>
     expect(kinds(src)).not.toContain("table"),
   );
+
+  it.each(pictures)("draws the pictures Labs asks for: $text", ({ text, pictures }) =>
+    expect(parseMarkdown(text).flatMap((b) => (b.k === "img" ? [b.name] : []))).toEqual(pictures));
 
   it("does not show a picture from anywhere: there are none to show", () =>
     expect(parseMarkdown("![a](https://tracker.example/x.png)")[0]).toMatchObject({ k: "img", src: "" }));

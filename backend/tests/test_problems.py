@@ -347,7 +347,8 @@ def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(see
 def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(seed, ann, bob, anon, db, gql):
     big = "7 " * seeded.START
     problem = problems.find(db, "p001")
-    db.add(ProblemTest(problem_id=problem.id, position=3, name="g1-01", input=big, answer="é", note=None))
+    db.add(ProblemTest(problem_id=problem.id, position=3, name="g1-01", input=big, answer="é", generated=True))
+    db.add(ProblemTest(problem_id=problem.id, position=4, name="g1-02", input=big, answer="é"))
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
     code = gql(bob, "problemProject", code="p001")
@@ -359,7 +360,8 @@ def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(see
     got = gql(bob, "project", id=code)
     assert (got["role"], got["published"]["code"], got["solution"]["code"]) == ("viewer", code, "")
     # a sample is typed out; a made test says who made it, and is as long as it is only in the build
-    first, _, made = got["tests"]
+    first, _, made, manual = got["tests"]
+    assert manual["code"] == seeded.LONG
     assert (first["origin"], first["input"], first["expected"], first["sample"]) == ("manual", "1 2", "3", True)
     assert (made["origin"], made["code"], made["sample"]) == ("script", seeded.MADE, False)
     built = gql(bob, "projectBuild", id=code)["tests"][2]
@@ -648,7 +650,7 @@ def test_a_submission_left_by_a_stopped_api_is_judged_but_one_in_hand_is_left_al
     fake(FakeJudge([], "CE"))
     during = []
 
-    def stopped(body):
+    def stopped(body, **kwargs):
         with judging.SessionLocal() as other:
             # what `keep_up` would do while the request is still at it
             judging.judge_waiting(other)
@@ -722,7 +724,7 @@ def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monk
 
     judged = []
 
-    def judge(body):
+    def judge(body, **kwargs):
         judged.append(body)
         time.sleep(0.1)
         return {"id": "J1", "verdict": "CE", "ms": 0, "memoryKb": 0, "cases": []}
@@ -754,3 +756,185 @@ def test_graphql_judging(seed, ann, bob, gql, fake):
     assert gql(ann, "submissionReport", id=sid)["cases"] == row["cases"]
     assert gql(ann, "mySubmissions", code="p001")["items"][0]["id"] == sid
     assert gql(bob, "profileSubmissions", handle="ann")["total"] == 1
+
+
+def test_seed_preserves_manual_files_with_a_generator_prefix(seed, db, tmp_path, monkeypatch):
+    monkeypatch.setattr(testgen, "MAKERS", {"AOJ-P001": lambda rng: [("2 2", "4")]})
+    data = {"AOJ-P001": doc("AOJ-P001")}
+    seed(**data)
+    (tmp_path / "g1-02-extra.in").write_text("1 4")
+    (tmp_path / "g1-02-extra.ans").write_text("5")
+    problems.add_tests(db, "p001", tmp_path)
+    before = stored(db, "p001")
+    seed(**data)
+    seed(**data)
+    assert stored(db, "p001") == before
+    (tmp_path / "g1-02.in").write_text("1 4")
+    with pytest.raises(problems.Unprocessable, match="reserved"):
+        problems.add_tests(db, "p001", tmp_path)
+
+
+def test_import_validates_the_merged_count_and_bytes(seed, db, tmp_path, monkeypatch):
+    for i in range(98):
+        (tmp_path / f"{i}.in").write_text("1")
+        (tmp_path / f"{i}.ans").write_text("1")
+    assert problems.add_tests(db, "p001", tmp_path) == 98
+    more = tmp_path / "more"
+    more.mkdir()
+    (more / "x.in").write_text("é")
+    (more / "x.ans").write_text("1")
+    with pytest.raises(problems.Unprocessable, match="100 tests"):
+        problems.add_tests(db, "p001", more)
+    assert len(stored(db, "p001")) == 100
+    monkeypatch.setattr(problems, "MAX_BYTES", 6)
+    with pytest.raises(problems.Unprocessable, match="128 MiB"):
+        problems.add_tests(db, "p002", more)
+    assert len(stored(db, "p002")) == 1
+    monkeypatch.setattr(problems, "MAX_BYTES", 7)
+    assert problems.add_tests(db, "p002", more) == 1
+
+
+def test_resume_accepted_job_after_timeout_uses_original_test_snapshot(seed, ann, db, fake, monkeypatch):
+    judge = FakeJudge([{"verdict": "AC"}] * 2, "AC")
+    calls = []
+
+    def answer(request):
+        calls.append(request.method)
+        return judge(request)
+
+    fake(answer)
+    with monkeypatch.context() as m:
+        m.setattr(settings, "judge_wait_s", 0)
+        sid = ann.post("/submissions", json=submission()).json()["id"]
+    assert calls == ["POST"]
+    db.execute(update(ProblemTest).values(input="updated"))
+    db.commit()
+    judging.queue.__init__()  # simulate a fresh worker
+    judging.judge_waiting(db)
+    assert calls.count("POST") == 1
+    saved = db.get(Submission, int(sid))
+    assert saved.verdict == "AC" and saved.judge_job is None
+    assert saved.report["cases"][0]["digest"] == submissions.digest("1 2", "3")
+
+
+def test_permanent_refusal_stops_recovery_and_utf8_limit_is_local(seed, ann, db, fake):
+    judge = fake(FakeJudge([], "AC"))
+    assert ann.post("/submissions", json=submission("é" * 32769)).status_code == 422
+    assert not submissions.waiting(db)
+    judge.refuse = (503, "busy")
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    judge.refuse = (422, "invalid tests")
+    judging.judge_waiting(db)
+    assert submissions.waiting(db) == []
+    saved = ann.get(f"/submissions/{sid}").json()
+    assert saved["verdict"] == "RJ" and "invalid tests" in saved["message"]
+
+
+def test_output_failure_does_not_skip_other_cases_or_cleanup():
+    calls = []
+
+    def reply(req):
+        calls.append(req.method)
+        if req.url.path.endswith("/1") or req.method == "DELETE":
+            raise httpx.ReadTimeout("offline", request=req)
+        return httpx.Response(200, text="x" * 2000)
+
+    result = {"id": "J1", "cases": [{"output": "short", "outputBytes": 2000} for _ in range(2)]}
+    with httpx.Client(transport=httpx.MockTransport(reply), base_url="http://judge") as client:
+        judging._whole_outputs(client, result)
+    assert calls == ["GET", "GET", "DELETE"]
+    assert [len(c["output"]) for c in result["cases"]] == [5, 2000]
+
+
+def test_request_replay_does_not_reload_test_bodies(seed, ann, fake, monkeypatch):
+    fake(FakeJudge([], "CE"))
+    body = submission()
+    saved = ann.post("/submissions", json=body).json()
+    monkeypatch.setattr(problems, "tests_of", lambda *a, **kw: pytest.fail("unexpected read"))
+    assert ann.post("/submissions", json=body).json() == saved
+    assert ann.post("/submissions", json={**body, "source": "changed"}).status_code == 409
+
+
+def test_rejudge_reads_one_locked_edition_and_releases_it_before_judging(seed, ann, db, fake, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    from app.core.db import SessionLocal
+    from app.models.tables import Problem
+
+    fake(FakeJudge([], "CE"))
+    sid = int(ann.post("/submissions", json=submission()).json()["id"])
+    original = problems.tests_of
+    observed = []
+
+    def between_reads(session, problem):
+        with SessionLocal() as other, pytest.raises(OperationalError) as failure:
+            other.get(Problem, problem.id, with_for_update={"nowait": True})
+        assert failure.value.orig.sqlstate == "55P03"
+        return original(session, problem)
+
+    def judge(body, **kwargs):
+        with SessionLocal() as other:
+            other.scalar(select(Problem).where(Problem.code == "AOJ-P001").with_for_update(nowait=True))
+        observed.append((body["timeMs"], body["tests"][0]["input"]))
+        return {"verdict": "CE", "ms": 0, "memoryKb": 0, "cases": []}
+
+    monkeypatch.setattr(problems, "tests_of", between_reads)
+    monkeypatch.setattr(judging, "judge", judge)
+    judging.rejudge(db, sid)
+    assert observed == [(1000, "1 2")]
+
+
+def test_seed_adopts_only_verified_legacy_batches(seed, db, monkeypatch):
+    monkeypatch.setattr(testgen, "MAKERS", {"AOJ-P001": lambda rng: [("1 2", "3")]})
+    again = {"AOJ-P001": doc("AOJ-P001")}
+    seed(**again)
+    db.execute(update(ProblemTest).values(generated=False))
+    db.commit()
+    seed(**again)
+    assert len(stored(db, "p001")) == 2
+    db.execute(update(ProblemTest).where(ProblemTest.generated).values(generated=False, input="manual"))
+    db.commit()
+    seed(**again)
+    assert [t[-1] for t in stored(db, "p001")] == ["1 2", "1 2", "manual"]
+
+
+def test_lost_job_is_replaced_only_after_confirmation(seed, ann, db, fake, monkeypatch):
+    calls = []
+    judge = FakeJudge([], "CE")
+
+    def answer(request):
+        calls.append(request.method)
+        if request.method == "GET" and calls.count("POST") == 1:
+            return httpx.Response(404, json={"detail": "no such submission"})
+        return judge(request)
+
+    fake(answer)
+    monkeypatch.setattr(judging.queue, "FIRST_S", 0)
+    sid = int(ann.post("/submissions", json=submission()).json()["id"])
+    assert calls == ["POST", "GET"]
+    judging.judge_waiting(db)
+    assert db.get(Submission, sid).verdict == "CE"
+    assert calls.count("POST") == 2
+
+
+def test_a_verdict_that_makes_no_sense_is_not_asked_after_again(seed, ann, db, fake):
+    # every case accepted, and the whole not
+    fake(FakeJudge([{"verdict": "AC"}] * 2, "WA"))
+    sid = int(ann.post("/submissions", json=submission()).json()["id"])
+    saved = db.get(Submission, sid)
+    assert saved.verdict == "RUN" and saved.judge_job is None
+
+
+def test_one_stuck_output_leaves_time_for_the_rest(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(judging.time, "monotonic", lambda: clock[0])
+
+    def reply(req):
+        if req.url.path.endswith("/1"):
+            clock[0] += req.extensions["timeout"]["read"]
+            raise httpx.ReadTimeout("stuck", request=req)
+        return httpx.Response(200, text="x" * 2000)
+
+    result = {"id": "J1", "cases": [{"output": "short", "outputBytes": 2000} for _ in range(2)]}
+    with httpx.Client(transport=httpx.MockTransport(reply), base_url="http://judge") as client:
+        judging._whole_outputs(client, result)
+    assert len(result["cases"][1]["output"]) == 2000

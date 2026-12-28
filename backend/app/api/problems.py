@@ -31,7 +31,7 @@ def read(code: str, db: Db) -> FullProblemOut:
 @router.put("/problems/{code}/approval")
 def approve(code: str, form: ApprovalIn, db: Db, me: Member) -> FullProblemOut:
     """Whether a problem published from Labs has been looked over: an operator's to say."""
-    return problems.approve(db, me, code, form.approved)
+    return problems.approve(db, me, code, form.approved, form.edition)
 
 
 @router.get("/problems/{code}/files/{name}")

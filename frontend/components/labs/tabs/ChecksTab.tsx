@@ -35,7 +35,7 @@ export function ChecksTab({
   const live = !!published && !published.withdrawn;
   const current = live && !behind;
 
-  const warnings = warningsOf(report);
+  const warnings = warningsOf(report, project.tests);
   const left = warnings.length;
   const counted = (n: number) => `${n} ${n === 1 ? "warning" : "warnings"}`;
   const samples = project.tests.filter((t) => t.sample).length;

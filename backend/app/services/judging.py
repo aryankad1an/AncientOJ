@@ -6,7 +6,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 
 import httpx
@@ -29,6 +29,8 @@ EXCERPT = 1024
 # back to the page with it
 SUBMITTED_OUTPUT = 16 << 20
 RUN_OUTPUT = 1 << 20
+# seconds to wait for one output, so that a stuck one leaves time for the rest, and for them all
+OUTPUT_S, OUTPUTS_S = 10, 30
 # how much of an error a report keeps
 MESSAGE = 1024
 # a problem's tests may come to 128 MB, and the judge holds a body twice over while it reads one:
@@ -49,6 +51,10 @@ class NoVerdict(Unavailable):
     """The judge took the job and no verdict came of it."""
 
 
+class JobLost(NoVerdict):
+    """The job disappeared or finished without a usable verdict."""
+
+
 def _encoded(body: dict) -> Iterator[bytes]:
     """`body` as JSON, a test at a time, so that it is never in memory whole."""
     def dump(value) -> bytes:
@@ -67,30 +73,38 @@ def _send(c: httpx.Client, body: dict) -> httpx.Response:
         return c.post("/submissions", content=_encoded(body), headers={"content-type": "application/json"})
 
 
-def judge(body: dict) -> dict:
-    """Queues `body` on the judge and waits until it is judged."""
-    taken = False
+def judge(body: dict, *, resume: str | None = None, accepted: Callable[[str], None] | None = None) -> dict:
+    """Submit once, then poll the accepted job, including after an API restart."""
+    sid = resume
     try:
         with httpx.Client(base_url=settings.judge_url, timeout=10) as c:
-            r = _send(c, body)
-            if r.status_code != 202:
-                data = r.json() if r.is_error else None
-                detail = data.get("detail") if isinstance(data, dict) else None
-                if r.status_code in (413, 422) and isinstance(detail, str) and detail:
-                    raise JudgeRefused(422, detail)
-                raise Unavailable("the judge is busy; try again shortly")
-            taken = True
-            sid = r.json()["id"]
-            if not isinstance(sid, str) or not sid:
-                raise ValueError
+            if sid is None:
+                r = _send(c, body)
+                if r.status_code in (413, 422):
+                    try:
+                        data = r.json()
+                    except ValueError:
+                        data = None
+                    detail = data.get("detail") if isinstance(data, dict) else None
+                    raise JudgeRefused(422, detail if isinstance(detail, str) and detail else "judge refused this request")
+                if r.status_code != 202:
+                    raise Unavailable("the judge is busy; try again shortly")
+                sid = r.json()["id"]
+                if not isinstance(sid, str) or not sid:
+                    raise ValueError
+                if accepted:
+                    accepted(sid)
             deadline = time.monotonic() + settings.judge_wait_s
             while time.monotonic() < deadline:
                 r = c.get(f"/submissions/{sid}")
+                if r.status_code == 404:
+                    raise JobLost("the judge no longer has this job")
                 r.raise_for_status()
                 got = r.json()
                 if got["id"] != sid or got["status"] not in ("queued", "running", "done"):
                     raise ValueError
                 if got["status"] == "done":
+                    # a finished job never changes, so asking after it again would not help
                     _validate(got, body["tests"])
                     _whole_outputs(c, got)
                     return got
@@ -98,7 +112,7 @@ def judge(body: dict) -> dict:
     except (KeyError, TypeError, ValueError):
         raise NoVerdict("Judge unavailable. Try again shortly.") from None
     except (httpx.TransportError, httpx.HTTPStatusError):
-        raise (NoVerdict if taken else Unavailable)("the judge is not running; try again shortly") from None
+        raise (NoVerdict if sid else Unavailable)("the judge is not running; try again shortly") from None
     raise NoVerdict("the judge took too long; try again shortly")
 
 
@@ -106,24 +120,28 @@ def _whole_outputs(c: httpx.Client, result: dict) -> None:
     """Puts in each case all the judge kept of what it printed, where that is more than the start.
     Without it a verdict still stands, so a judge that no longer has it is no failure."""
     path = f"/submissions/{result['id']}/outputs"
-    try:
-        for n, case in enumerate(result["cases"], 1):
-            if case.get("outputBytes", 0) > EXCERPT:
-                r = c.get(f"{path}/{n}", timeout=30)
-                r.raise_for_status()
-                # nothing of it is kept once the submission's others have filled the room: the start is all there is
-                start = (case.get("output") or "").removesuffix(submissions.CUT)
-                case["output"] = max(r.content.decode(), start, key=len)
-        # they can be large, so the judge need not hold them any longer
+    deadline = time.monotonic() + OUTPUTS_S
+    for n, case in enumerate(result["cases"], 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        if case.get("outputBytes", 0) <= EXCERPT:
+            continue
+        try:
+            r = c.get(f"{path}/{n}", timeout=min(OUTPUT_S, remaining))
+            r.raise_for_status()
+            start = (case.get("output") or "").removesuffix(submissions.CUT)
+            case["output"] = max(r.content.decode(), start, key=len)
+        except (httpx.HTTPError, ValueError):
+            continue
+    with contextlib.suppress(httpx.HTTPError):
         c.delete(path)
-    except (httpx.HTTPError, ValueError):
-        pass
 
 
 def _validate(result: dict, tests: list[dict]) -> None:
     """Only complete, matching jobs are eligible for a verdict."""
     cases = result.get("cases")
-    error = NoVerdict("Judge unavailable. Try again shortly.")
+    error = JobLost("Judge unavailable. Try again shortly.")
 
     def valid_fields(row):
         return (
@@ -203,21 +221,31 @@ def _tested(c: dict, test) -> dict:
     # what stands in for a byte that is not text can be longer than it
     size = None if output is None else max(c.get("outputBytes", 0), len(output.encode()))
     kept = _case(c, output=submissions.start(output), output_bytes=size, message=_said(c.get("message")))
-    return {**kept.model_dump(by_alias=True), "sample": test.sample,
-            "digest": submissions.digest(test.input, test.answer)}
+    return {**kept.model_dump(by_alias=True), "sample": test["sample"], "digest": test["digest"]}
 
 
-def _judged(terms: dict, source: str, tests: list) -> tuple[str, dict, dict[int, str]]:
-    """`source` judged on `tests`: its verdict, the report a submission keeps, and the outputs
-    too long for the report, by case from 1."""
-    got = judge(
-        {**terms, "source": source, "keepOutput": SUBMITTED_OUTPUT,
-         "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]}
-    )
+def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tuple[str, dict, dict[int, str]]:
+    """Persist just the IDs, sample flags and digests needed to interpret a late verdict."""
+    if job:
+        snapshot = job["tests"]
+        got = judge({"tests": snapshot}, resume=job["id"])
+    else:
+        snapshot = [{"id": str(t.position), "sample": t.sample, "digest": submissions.digest(t.input, t.answer)}
+                    for t in tests]
+
+        def accepted(sid: str) -> None:
+            s.judge_job = {"id": sid, "tests": snapshot}
+            db.commit()
+
+        got = judge(
+            {**terms, "source": s.source, "keepOutput": SUBMITTED_OUTPUT,
+             "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]},
+            accepted=accepted,
+        )
     return got["verdict"], {
         "failedOn": next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
         "ms": got["ms"], "memoryKb": got["memoryKb"],
-        "cases": [_tested(c, t) for c, t in zip(got["cases"], tests)],
+        "cases": [_tested(c, t) for c, t in zip(got["cases"], snapshot)],
         "message": _said(got.get("message")) if got["verdict"] == "CE" else None,
     }, {n: output for n, c in enumerate(got["cases"], 1)
         if (output := _storable(c.get("output"))) and submissions.start(output) != output}
@@ -263,12 +291,17 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
     so nothing that stops the judging loses it: it is given back waiting, and `keep_up` finishes it."""
     at = datetime.now(timezone.utc)
     p, terms = _terms(db, form.problem, form.language)
+    if len(form.source.encode()) > 65536:
+        raise Unprocessable("source: at most 65536 bytes")
+    if form.request_id is not None:
+        old = submissions.previous(db, user_id, form, p)
+        if old is not None:
+            return old
     tests = problems.tests_of(db, p)
     if not tests:
         raise Unprocessable("this problem has no tests yet")
-    old = submissions.previous(db, user_id, form, p)
-    if old is not None:
-        return old
+    if form.request_id is None:
+        raise Unprocessable("Reload the page before submitting public code.")
     try:
         sid = submissions.receive(db, user_id, form, p, at)
         if sid is not None:
@@ -299,9 +332,16 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
 
 def _settle(db, s: Submission, terms: dict, tests: list) -> None:
     """Judges a saved submission and writes down what came of it."""
-    # the wait can be long, and holds no connection
+    # Read the job before releasing the connection for the duration of judging.
+    job = s.judge_job
     db.commit()
-    s.verdict, s.report, outputs = _judged(terms, s.source, tests)
+    try:
+        s.verdict, s.report, outputs = _judged(db, s, terms, tests, job)
+    except JobLost:
+        s.judge_job = None
+        db.commit()
+        raise
+    s.judge_job = None
     submissions.keep_outputs(db, s.id, outputs)
     db.commit()
 
@@ -357,7 +397,14 @@ def judge_waiting(db) -> None:
             if submissions.is_waiting(db, sid):
                 rejudge(db, sid)
             queue.forget(sid)
-        except (JudgeRefused, NoVerdict):
+        except JudgeRefused as error:
+            saved = db.get(Submission, sid)
+            saved.verdict = "RJ"
+            saved.report = {**submissions.UNJUDGED, "message": _said(str(error))}
+            saved.judge_job = None
+            db.commit()
+            queue.forget(sid)
+        except NoVerdict:
             queue.put_off(sid)
         except Unavailable:
             # the judge is down or full: so it is for the rest
@@ -388,11 +435,14 @@ def rejudge(db, sid: int) -> tuple[str, str]:
     s = db.get(Submission, sid)
     if s is None:
         raise NotFound("there is no such submission")
-    p = db.get(Problem, s.problem_id)
+    was = s.verdict
+    if s.judge_job:
+        _settle(db, s, {}, [])
+        return was, s.verdict
+    p = db.get(Problem, s.problem_id, with_for_update={"read": True}, populate_existing=True)
     tests = problems.tests_of(db, p)
     if not tests:
         raise Unprocessable(f"{p.code} has no tests to judge it on")
     terms = {"language": s.language, "timeMs": p.time_ms, "memoryMb": p.memory_mb, "checker": checker_of(p)}
-    was = s.verdict
     _settle(db, s, terms, tests)
     return was, s.verdict

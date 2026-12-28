@@ -95,21 +95,21 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects` | member | `Summary[]`, owned or coauthored, by `updated_at` desc |
 | `POST /projects {name, kind}` | member | `Project`, a `blankProject` |
 | `GET /projects/{id}` | owner, coauthor, operator | `Project` |
-| `PATCH /projects/{id} {name?, meta?, doc?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | merges the keys given; `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
+| `PATCH /projects/{id} {revision, name?, meta?, doc?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | 409 on a stale revision. Merges the keys given. `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
 | `POST /projects/{id}/duplicate` | owner, coauthor | `Project`, owned by the caller, no coauthors, files copied, not published |
 | `DELETE /projects/{id}` | owner | 204 |
-| `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` (no data). `data` is base64. A taken name gets `-2`, `-3` … |
+| `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` with the new revision (no data). `data` is base64. A taken name gets `-2`, `-3` … |
 | `GET /projects/{id}/files/{file}` | owner, coauthor, operator | the bytes, with their type |
-| `DELETE /projects/{id}/files/{file}` | owner, coauthor | 204 |
+| `DELETE /projects/{id}/files/{file}` | owner, coauthor | `{revision}` |
 | `POST /projects/{id}/build {tests?: string[]}` | owner, coauthor | 202 `Build`. 409 "a build is already running" |
 | `GET /projects/{id}/build` | owner, coauthor, operator | `Build`, each file as its start and its length; `?progress=true` leaves out the tests |
 | `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor, operator | the whole file, as a download. 404 when the last build left none |
 | `GET /projects/{id}/readiness` | owner, coauthor, operator | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
-| `PUT /projects/{id}/published {code, at}` | internal | 204. `at` is the package's, so what was saved after it counts as not public |
+| `GET /projects/{id}/standing` | owner, coauthor, operator | `{code, approved, withdrawn, edited}` or null |
 
 `Summary { id, name, kind, created, updated, title, owner, role, done, of,
-published: {code, approved} | null }`.
+published: {code, approved, withdrawn, edited} | null }`.
 `Project { …Summary, revision, …Doc, meta.coauthors: string[], files:
 ProjectFile[] }`.
 `ProjectFile { id, name, type, bytes, w, h, added, url }`, where `url` is
@@ -273,9 +273,9 @@ built in Labs, taken only if the tests come out the same, and marked
 `source='adopted'`, which `load_seed` leaves alone.
 
 ### Publishing (`app/services/publishing.py`)
-`publish(db, member, project_id, PublishIn{doc}) -> ProblemOut`:
+`publish(db, member, project_id, PublishIn{doc, revision}) -> ProblemOut`:
 1. `labs.internal("GET", f"/projects/{id}/package", member)`; its 404/409
-   pass through.
+   pass through. A package at another revision is a 409.
 2. `doc` is checked: each of `statement, input, output, notes` a list of
    blocks, `origin` a list of spans, 2 MB at
    most in all. An `img` block whose name is not among the package's files is
@@ -284,7 +284,11 @@ built in Labs, taken only if the tests come out the same, and marked
 3. In one transaction: the problem with `project_id` (new code
    `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
    `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
-4. `labs.internal("PUT", f"/projects/{id}/published", {code, at})`.
+4. In the same transaction, update `labs.projects` for this owner and
+   revision. Set `published_code` and copy the saved timestamp to
+   `published_at`. A concurrent edit rolls back publication with 409.
+   Each republication advances the public problem's `edition`.
+
 `unpublish(db, member, project_id)` is the problem's author's to do, or an
 operator's, else 403. It sets the problem `withdrawn`. Nothing is deleted:
 submissions point at the problem. Publishing again, which stays its author's
@@ -298,7 +302,7 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 
 ### Problems
 - `ProblemOut` and `FullProblemOut` gain `approved: bool`.
-- `PUT /problems/{code}/approval {approved}`: operator only, else 403
+- `PUT /problems/{code}/approval {approved, edition}` rejects a stale edition with 409. Requires an operator, else 403
   "only an operator can approve problems". Answers `ProblemOut`.
 - `GET /problems/{code}/files/{name}`: the bytes, cached for a day.
 - `load_seed` deletes and upserts only `source='seed'` problems, and refuses
@@ -314,8 +318,11 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
   - `useProject(id): {project, state}`;
   - `patchProject(id, patch)` applies locally at once, merges the patch into
     a pending one, and saves 400 ms after the last edit; `useSaveState(id)`
-    gives `saved`, `saving`, or `{failed: reason}`, and a failed save is
-    retried with the next edit;
+    gives `saved`, `saving`, or `{failed: reason, conflict?}`, and a failed
+    save is retried with the next edit;
+  - `mergeProject(id)` settles a conflict: `lib/projects/merge.ts` puts both
+    editors' work together by statement field, detail and test, and refuses
+    where both changed the same one;
   - `createProject`, `duplicateProject`, `removeProject`, `attachFile`,
     `detachFile` are async;
   - `flush(id)` saves at once (before a build or publish).
@@ -325,7 +332,7 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
   `progress`, `toProblem` take the build's `TestBuild` map, for inputs and
   answers. `generated` leaves `Test`.
 - `lib/projects/publish.ts`: `publish(id)` flushes, runs the tests that have
-  changed, reads the project back, renders `toProblem`, and posts `{doc}`.
+  changed, reads the project back, renders `toProblem`, and posts `{doc, revision}`.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
   shows the save state and the publish control; `Warnings` lists what is
   left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestRow`, `SolutionTab`,

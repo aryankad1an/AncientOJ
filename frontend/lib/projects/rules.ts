@@ -75,9 +75,11 @@ export const testAnswer = (t: Test, builds: Builds) =>
  * Is a file of this test too long for the statement to print? Samples are shown
  * whole, so one that would be cut short is not one.
  */
-export const tooLongForSample = (t: Test, b: TestBuild | undefined) =>
-  (t.origin === "script" ? (b?.inputBytes ?? 0) > JUDGE.sampleBytes : longerThan(t.input, JUDGE.sampleBytes)) ||
+export const tooLongForSample = (t: Test, b: TestBuild | undefined) => {
+  if (b?.stale) b = undefined;
+  return (t.origin === "script" ? (b?.inputBytes ?? 0) > JUDGE.sampleBytes : longerThan(t.input, JUDGE.sampleBytes)) ||
   (t.answer === "custom" ? longerThan(t.expected, JUDGE.sampleBytes) : (b?.answerBytes ?? 0) > JUDGE.sampleBytes);
+};
 
 /**
  * Where a test stands: `waiting` to be run, for the first time or again since
@@ -176,6 +178,7 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
 
   return {
     code,
+    edition: 0,
     title: p.meta.title.trim() || p.name,
     /* rated and tagged once it is on the problemset, not by its setter */
     difficulty: "unrated",

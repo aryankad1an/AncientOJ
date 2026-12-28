@@ -133,6 +133,7 @@
     "RE": "Runtime error",
     "CE": "Compilation error",
     "EX": "Executed",
+    "RJ": "Judge refused submission",
     "RUN": "Judging"
   }
 }

@@ -8,6 +8,7 @@ export {
   detachFile,
   duplicateProject,
   flush,
+  mergeProject,
   openTests,
   patchProject,
   removeProject,

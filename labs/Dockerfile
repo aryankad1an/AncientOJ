@@ -14,6 +14,7 @@ RUN touch src/main.rs && cargo build --release
 
 # what labs/test.sh runs
 FROM build AS test
+COPY --from=data build-edits.json picture-examples.json data/
 RUN cargo test --release --no-run
 CMD ["cargo", "test", "--release"]
 

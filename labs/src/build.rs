@@ -358,6 +358,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn project_edits_match_the_browser_staleness_rules() {
+        let edits: Vec<Value> =
+            serde_json::from_str(include_str!("../data/build-edits.json")).unwrap();
+        let mut doc = Doc::blank();
+        doc.tests.push(Doc::blank().tests.remove(0));
+        let id = &doc.tests[0].id;
+        let fingerprint_of = |d: &Doc| fingerprint(d, d.tests.iter().find(|t| &t.id == id).unwrap());
+        let before = fingerprint_of(&doc);
+        for edit in edits {
+            let path = edit["path"].as_str().unwrap();
+            let mut value = doc.to_value();
+            let target = value.pointer_mut(path).unwrap();
+            let original = target.clone();
+            if path == "/tests" {
+                target.as_array_mut().unwrap().reverse();
+            } else {
+                *target = edit["value"].clone();
+            }
+            let stale = fingerprint_of(&Doc::from_value(&value)) != before;
+            assert_eq!(stale, edit["stale"].as_bool().unwrap(), "{path}");
+            *value.pointer_mut(path).unwrap() = original;
+            assert_eq!(fingerprint_of(&Doc::from_value(&value)), before, "{path}");
+        }
+    }
+
+    #[test]
     fn a_test_goes_stale_when_what_builds_it_changes_and_not_a_note() {
         let mut d = Doc::blank();
         let before = fingerprint(&d, &d.tests[0]);

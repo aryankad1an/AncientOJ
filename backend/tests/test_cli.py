@@ -184,3 +184,13 @@ def test_loading_the_problemset_and_adding_tests_to_a_problem(run, db, tmp_path)
     assert db.scalar(select(func.count()).select_from(ProblemTest)) == before + 1
     code, said = run("tests", "p999", str(tmp_path))
     assert code == 1 and "there is no such problem" in said
+
+
+def test_cleanup_uses_creation_provenance_and_skips_member_names(run, db, join):
+    join("tester_real")
+    join("Tester_001")
+    assert run("testers", "2")[0] == 0
+    assert run("testers", "--preview")[1].strip() == "tester_002"
+    assert "1 testers removed" in run("testers", "--off")[1]
+    assert "0 testers removed" in run("testers", "--off")[1]
+    assert set(db.scalars(select(User.handle))) >= {"tester_real", "Tester_001"}

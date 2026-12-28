@@ -50,7 +50,7 @@ def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
             "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())")
     for reads, frame, cases in [("answer", "checker", TOKENS), ("", "checkerLines", LINES)]:
         code = "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
-        gql(ann, "patchProject", id=project["id"], patch={
+        gql(ann, "patchProject", id=project["id"], revision=gql(ann, "project", id=project["id"])["revision"], patch={
             "solution": {"lang": "python3", "code": echo},
             "checker": {**project["checker"], "mode": "custom", "lang": lang, "code": code, "reads": reads},
             "tests": [{**project["tests"][0], "id": str(i), "input": f"{out}\n", "answer": "custom", "expected": answer}
@@ -87,7 +87,7 @@ def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, a
     db.commit()
     shown, kept = gql(ann, "project", id=code), gql(ann, "projectBuild", id=code)["tests"]
     mine = gql(ann, "createProject", name="Again")["id"]
-    gql(ann, "patchProject", id=mine, patch={key: shown[key] for key in ("solution", "tests")})
+    gql(ann, "patchProject", id=mine, revision=gql(ann, "project", id=mine)["revision"], patch={key: shown[key] for key in ("solution", "tests")})
     made = {t["id"]: t for t in built(gql, ann, mine)["tests"]}
     assert len(made) == len(kept)
     for t in kept:
@@ -114,9 +114,9 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
         seeded.adopt(db, code)
 
     meta = gql(ann, "project", id=pid)["meta"]
-    gql(ann, "patchProject", id=pid, patch={"meta": {**meta, "title": "Three Heaps"}})
+    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch={"meta": {**meta, "title": "Three Heaps"}})
     page = {k: before[k] for k in ("origin", "statement", "input", "output", "notes")}
-    gql(ann, "publishProject", id=pid, doc=page)
+    gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=page)
     db.expire_all()
     problems.load_seed(db)
     after = gql(ann, "problem", code=code)
@@ -140,14 +140,17 @@ def test_labs_to_public_history(ann, anon, bob, gql):
         "solution": {"lang": "python3", "code": source},
         "tests": tests,
     }
-    assert gql(ann, "patchProject", id=pid, patch=patch)["revision"] > project["revision"]
+    assert gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch=patch)["revision"] > project["revision"]
+    gql(ann, "patchProject", id=pid, revision=project["revision"], patch={"doc": project["doc"]}, error=409)
+    assert gql(ann, "project", id=pid)["doc"]["statement"] == "Double n."
     result = built(gql, ann, pid)
     assert len(result["tests"]) == 60
     assert all(t["verdict"] == "AC" for t in result["tests"]), result
     assert gql(ann, "projectReadiness", id=pid)["ready"]
     doc = {key: [{"k": "p", "s": [{"t": patch["doc"][key]}]}] for key in ("statement", "input", "output")}
     doc.update(origin=[], notes=[])
-    public = gql(ann, "publishProject", id=pid, doc=doc)
+    public = gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=doc)
+    assert gql(ann, "projectStanding", id=pid)["code"] == public["code"]
     assert len(public["samples"]) == 1 and not public["approved"]
     code = public["code"]
     sample = {"problem": code, "source": "print(2)", "language": "python3",
@@ -168,8 +171,8 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     assert submit(gql, bob, code, source)["verdict"] == "AC"
     listed = next(p for p in gql(anon, "problems") if p["code"] == code)
     assert (listed["solved"], listed["acceptance"]) == (1, 50)
-    gql(ann, "patchProject", id=pid, patch={"solution": {"lang": "python3", "code": "print(3)"}})
-    gql(ann, "publishProject", id=pid, doc=doc, error=409)
+    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch={"solution": {"lang": "python3", "code": "print(3)"}})
+    gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=doc, error=409)
     assert gql(ann, "unpublishProject", id=pid)
     gql(bob, "run", input=sample, error=422)
     assert gql(anon, "submission", id=failure["id"]) == failure

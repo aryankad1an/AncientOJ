@@ -33,18 +33,16 @@ export const checkerFrame = (reads: Reads, lang: string): Frame =>
 export function isStarter(kind: ProgramKind, code: string): boolean {
   const written = code.trim();
   if (written === "") return true;
-  /*
-   * Every starter this kind has ever had counts, which is what the keys beside
-   * the kind's own hold: the validator once the format names its quantities,
-   * and the shapes a starter had before it was changed. A starter is matched on
-   * the part below the signature, since the validator's follows the format.
-   */
+  // Only validators have a generated signature. Preserve user code before any other starter.
   const shapes = Object.entries(FRAMES)
     .filter(([key]) => key.startsWith(kind))
     .flatMap(([, byLang]) => Object.values(byLang));
   return shapes.some((f) => {
-    const below = `${f.body}\n${f.tail}`.trim();
-    return below !== "" && written.endsWith(below);
+    if (written === joinFrame(f).trim()) return true;
+    if (kind !== "validator") return false;
+    const [signature, ...body] = written.split("\n");
+    return /^(?:def|fn|boolean|bool) valid(?:Case)?\(/.test(signature)
+      && body.join("\n").trim() === [f.body, f.tail].join("\n").trim();
   });
 }
 

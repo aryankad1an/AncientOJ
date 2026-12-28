@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timezone
 from pathlib import Path
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
@@ -21,7 +21,14 @@ SEED = BACKEND / "seed"
 CHECKERS = {"exact", "tokens", "ints", "yesno", "float"}
 
 # a test `testgen` made, of any version of its makers
-MADE = re.compile(r"g\d+-\d+")
+MADE = re.compile(r"g[0-9]+-[0-9]+")
+MAX_TESTS = 100
+MAX_BYTES = 128 << 20
+
+
+def check_tests(count: int, size: int) -> None:
+    if count > MAX_TESTS or size > MAX_BYTES:
+        raise Unprocessable("at most 100 tests and 128 MiB of inputs and answers combined")
 
 
 def code_of(raw: str) -> str:
@@ -48,7 +55,7 @@ def find(db: Session, code: str, *, judging: bool = False) -> Problem:
 
 def tests_of(db: Session, problem: Problem, *, samples: bool = False) -> list[ProblemTest]:
     """The samples first, as the page numbers them, wherever their setter put them; then the rest."""
-    query = select(ProblemTest).where(ProblemTest.problem_id == problem.id)
+    query = select(ProblemTest).where(ProblemTest.problem_id == problem.id).execution_options(populate_existing=True)
     if samples:
         query = query.where(ProblemTest.sample)
     return list(db.scalars(query.order_by(ProblemTest.sample.desc(), ProblemTest.position)))
@@ -79,7 +86,7 @@ def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
         totals = db.execute(
             select(Submission.problem_id, func.count(Submission.user_id.distinct()).filter(accepted),
                    func.count().filter(accepted), func.count())
-            .where(Submission.problem_id.in_(ids), Submission.verdict != "RUN")
+            .where(Submission.problem_id.in_(ids), Submission.verdict.not_in(("RUN", "RJ")))
             .group_by(Submission.problem_id)
         )
         stats = {pid: (solved, (100 * ac + total // 2) // total) for pid, solved, ac, total in totals}
@@ -108,14 +115,19 @@ def _with_author(query):
 
 def listing(db: Session) -> list[ProblemOut]:
     """Every problem but a withdrawn one; whether to show unreviewed ones is the reader's."""
-    query = _with_author(select(Problem)).where(Problem.withdrawn.is_(False))
+    rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
+    query = _with_author(rows).where(Problem.withdrawn.is_(False))
     return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))))
 
 
-def approve(db: Session, me: User, code: str, approved: bool) -> FullProblemOut:
+def approve(db: Session, me: User, code: str, approved: bool, edition: int) -> FullProblemOut:
     if not me.operator:
         raise Forbidden("only an operator can approve problems")
-    p = find(db, code)
+    p = db.scalar(select(Problem).where(_visible(code)).with_for_update().execution_options(populate_existing=True))
+    if p is None:
+        raise NotFound("there is no such problem")
+    if p.edition != edition:
+        raise Conflict("the problem changed. Reload the new edition before approving it")
     p.approved = approved
     db.commit()
     return full(db, p.code)
@@ -154,6 +166,7 @@ def full(db: Session, code: str) -> FullProblemOut:
     ]
     return FullProblemOut(
         **_rows(db, [tuple(got)])[0].model_dump(),
+        edition=p.edition,
         origin=p.doc.get("origin", []),
         limits=LimitsOut(time_ms=p.time_ms, memory_mb=p.memory_mb),
         checker=p.checker,
@@ -228,10 +241,12 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
         if r["code"] in adopted:
             continue
         d = docs[r["code"]]
-        p = db.scalar(select(Problem).where(Problem.code == r["code"]))
+        p = db.scalar(select(Problem).where(Problem.code == r["code"]).with_for_update())
         if p is None:
             p = Problem(code=r["code"])
             db.add(p)
+        else:
+            p.edition += 1
         p.withdrawn = False
         p.title = r["title"]
         p.difficulty = r["difficulty"]
@@ -252,18 +267,25 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
 
         old = [t for t in tests_of(db, p) if not t.sample]
         makes = p.code in testgen.MAKERS
-        made = [(t.name, t.input, t.answer, None) for t in old if makes and MADE.match(t.name)]
+        made = [(t.name, t.input, t.answer, None) for t in old if makes and t.generated]
+        kept = [(t.name, t.input, t.answer, t.note) for t in old if not (makes and t.generated)]
         if makes and (not made or any(n != testgen.name(i) for i, (n, *_) in enumerate(made, 1))):
-            made = [(n, inp, ans, None) for n, inp, ans in testgen.tests(p.code)]
-        kept = [(t.name, t.input, t.answer, t.note) for t in old if not (makes and MADE.match(t.name))]
+            fresh = [(n, inp, ans, None) for n, inp, ans in testgen.tests(p.code)]
+            # Before 0014, generated batches came first. Only adopt an exact match.
+            if not made and kept[:len(fresh)] == fresh:
+                kept = kept[len(fresh):]
+            made = fresh
         db.execute(delete(ProblemTest).where(ProblemTest.problem_id == p.id))
         samples = [(s["id"], s["input"], s["output"], s.get("note")) for s in d["samples"]]
-        for i, (name, inp, ans, note) in enumerate(samples + made + kept, 1):
+        merged = samples + made + kept
+        check_tests(len(merged), sum(len(x.encode()) + len(y.encode()) for _, x, y, _ in merged))
+        for i, (name, inp, ans, note) in enumerate(merged, 1):
             db.add(
                 ProblemTest(
                     problem_id=p.id,
                     position=i,
                     sample=i <= len(samples),
+                    generated=len(samples) < i <= len(samples) + len(made),
                     name=name,
                     input=inp,
                     answer=ans,
@@ -281,21 +303,30 @@ def _natural(path: Path) -> list:
 
 def add_tests(db: Session, code: str, folder: Path) -> int:
     """Each `name.in` with its `name.ans`, in name order, after the problem's tests."""
-    p = find(db, code)
+    p = db.scalar(select(Problem).where(_visible(code)).with_for_update())
+    if p is None:
+        raise NotFound("there is no such problem")
     inputs = sorted(folder.glob("*.in"), key=_natural)
     if not inputs:
         raise NotFound(f"there are no .in files in {folder}")
+    last, count, size = db.execute(
+        select(func.coalesce(func.max(ProblemTest.position), 0), func.count(),
+               func.coalesce(func.sum(func.octet_length(ProblemTest.input) + func.octet_length(ProblemTest.answer)), 0))
+        .where(ProblemTest.problem_id == p.id)
+    ).one()
+    check_tests(count + len(inputs), size)
     pairs = []
     for f in inputs:
+        if MADE.fullmatch(f.stem):
+            raise Unprocessable(f"{f.name} is reserved for generated tests")
         ans = f.with_suffix(".ans")
         if not ans.is_file():
             raise Unprocessable(f"{f.name} has no {ans.name} beside it")
-        pairs.append((f.stem, f.read_text(), ans.read_text()))
-    last = db.scalar(
-        select(func.coalesce(func.max(ProblemTest.position), 0)).where(
-            ProblemTest.problem_id == p.id
-        )
-    )
+        inp, answer = f.read_text(), ans.read_text()
+        size += len(inp.encode()) + len(answer.encode())
+        check_tests(count + len(inputs), size)
+        pairs.append((f.stem, inp, answer))
+    p.edition += 1
     for i, (name, inp, ans) in enumerate(pairs, last + 1):
         db.add(ProblemTest(problem_id=p.id, position=i, name=name, input=inp, answer=ans))
     db.commit()

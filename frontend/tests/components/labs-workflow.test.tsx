@@ -41,7 +41,7 @@ beforeEach(() => {
   });
   vi.spyOn(labs, "readiness").mockResolvedValue({
     ready: false,
-    issues: [{ section: "tests", where: "test 2", text: "not run yet" }],
+    issues: [{ section: "tests", where: "test 2", code: "run", testId: "b", text: "not run yet" }],
   });
 });
 afterEach(() => {
@@ -139,7 +139,7 @@ it("discards a cancelled rename, rejects whitespace and retries the exact failed
   await user.keyboard("  Trees {Enter}");
   await user.click(await screen.findByRole("button", { name: "retry save" }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-  expect(save.mock.calls.map((c) => c[1])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
+  expect(save.mock.calls.map((c) => c[2])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
   expect(screen.getByRole("heading", { level: 1, name: "Trees" })).toBeVisible();
 });
 
@@ -203,7 +203,7 @@ it("publishes edits from the bar: runs the test that changed, then sends the sta
   await user.keyboard("{End}");
   expect(await screen.findByText("Published as AOJ-P003")).toBeVisible();
   expect(run.mock.calls).toEqual([["h", ["b"]]]);
-  expect(send.mock.calls[0][1].statement).toEqual([{ k: "p", s: [{ t: "Newer." }] }]);
+  expect(send.mock.calls[0][2].statement).toEqual([{ k: "p", s: [{ t: "Newer." }] }]);
   expect(screen.getByRole("button", { name: "publish edits" })).toBeDisabled();
 });
 
@@ -264,11 +264,12 @@ it("learns that its problem was approved elsewhere, on coming back to the projec
   expect(await screen.findByRole("button", { name: "P003 · public · unreviewed" })).toBeVisible();
   page.unmount();
 
-  read.mockResolvedValue({ ...draft(), published: { ...published, approved: true } });
+  const status = vi.spyOn(labs, "standing").mockResolvedValue({ ...published, approved: true });
   render(<LiveProject />);
   expect(await screen.findByRole("button", { name: "P003 · public · approved" })).toBeVisible();
 
-  read.mockResolvedValue({ ...draft(), published: { ...published, withdrawn: true } });
+  expect(read).toHaveBeenCalledTimes(1);
+  status.mockResolvedValue({ ...published, withdrawn: true });
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
 });
@@ -600,7 +601,7 @@ it("offers a checker on streams no draft that was written to read lines", async 
   render(<LiveProject />);
   await user.click(await screen.findByRole("button", { name: /^C\+\+20/ }));
   await user.click(screen.getByRole("option", { name: "Python 3" }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith("h",
+  await waitFor(() => expect(save).toHaveBeenCalledWith("h", 1,
     { checker: { ...own, lang: "python3", code: starterOf("checker", "python3") } }, false));
 });
 
@@ -611,8 +612,8 @@ it("keeps every warning folded behind one mark that counts them, with the same o
     issues: [
       { section: "overview", where: "Overview", text: "give it a title" },
       { section: "tests", where: "Tests", text: "this problem has no sample" },
-      { section: "tests", where: "test 1", text: "not run yet" },
-      { section: "tests", where: "test 2", text: "not run yet" },
+      { section: "tests", where: "test 1", code: "run", testId: "a", text: "not run yet" },
+      { section: "tests", where: "test 2", code: "run", testId: "b", text: "not run yet" },
     ],
   });
   visit("/labs?project=h&tab=tests");

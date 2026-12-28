@@ -46,6 +46,7 @@ export type Result = {
   projects: Summary[];
   project: Stored;
   projectBuild: Build;
+  projectStanding: Stored["published"];
   projectReadiness: Readiness;
   signUp: Profile;
   signIn: Profile;
@@ -78,8 +79,8 @@ export type Result = {
   patchProject: { revision: number; updated: string };
   duplicateProject: Stored;
   removeProject: boolean;
-  uploadProjectFile: ProjectFile;
-  dropProjectFile: boolean;
+  uploadProjectFile: ProjectFile & { revision: number };
+  dropProjectFile: number;
   buildProject: Build;
   publishProject: FullProblem;
   unpublishProject: boolean;

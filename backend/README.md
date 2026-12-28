@@ -32,7 +32,8 @@ In the running stack, `docker compose exec api python -m app.cli …`:
                                              and approve problems published from Labs
     python -m app.cli testers [COUNT]        make tester_001 … (300 unless told): accounts to
                                              mention while trying things out; nobody can sign in
-    python -m app.cli testers --off          remove them all
+    python -m app.cli testers --preview      list accounts eligible for removal
+    python -m app.cli testers --off          remove marked testers that still have no password
     python -m app.cli problems [-q]          load the problemset from seed/ again (migrate does it on
                                              every start)
     python -m app.cli tests CODE DIR         add DIR's name.in and name.ans pairs to a problem's tests
@@ -44,6 +45,26 @@ A password set here has to pass the same strength check as one chosen on the sit
 a folder inside the container, so mount it there:
 
     docker compose run --rm -v "$PWD/path/to/tests:/tests:ro" api python -m app.cli tests p002 /tests
+
+## Upgrading to migration 0014
+
+Run the API migration before serving requests and release the API, Labs and browser
+together. Project saves and publication require a revision. Approval requires the
+edition the operator reviewed. File changes now return the new project revision.
+Clients with an older tab should copy unsaved edits before refreshing.
+
+Migration 0014 leaves all existing users unmarked. Only accounts created by the
+updated tester command qualify for cleanup. Preview the list before using `--off`.
+
+The seed loader recognizes a legacy generated batch only when its names, inputs,
+answers and notes match the current generator. It keeps ambiguous rows as manual
+tests. Review older generator versions before the first refresh, since retaining
+them alongside a fresh batch can increase the total. New imports reserve names
+like `g1-01`. The limit per problem is 100 tests and 128 MiB of input and answer
+data combined, including samples.
+
+The retry worker resumes accepted jobs by ID. A permanent judge refusal records
+`RJ` and a reason. After correcting the cause, use `rejudge ID` to try again.
 
 ## Tests
 

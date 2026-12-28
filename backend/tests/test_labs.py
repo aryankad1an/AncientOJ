@@ -4,12 +4,12 @@ import json
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from app.core.config import settings
 from app.core.errors import Conflict
 from app.models.tables import Problem, ProblemTest, User
-from app.services import judging, labs, problems
+from app.services import judging, labs, problems, publishing
 
 
 class FakeLabs:
@@ -25,8 +25,10 @@ class FakeLabs:
 
 
 @pytest.fixture
-def fake(monkeypatch):
+def fake(monkeypatch, db):
     def install(service) -> FakeLabs:
+        if isinstance(service, FakeProject):
+            service.install(db)
         real = httpx.Client
         monkeypatch.setattr(
             labs.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(service), **kw)
@@ -132,7 +134,7 @@ class FakeProject:
             {"name": "t1", "sample": False, "input": "5 5\n", "answer": "10\n", "note": ""},
         ]
         self.package = lambda: {
-            "owner": owner, "coauthors": list(coauthors), "code": self.code, "title": "Sum",
+            "revision": 1, "owner": owner, "coauthors": list(coauthors), "code": self.code, "title": "Sum",
             "at": "2026-12-16T00:00:00.000001Z",
             "difficulty": "easy", "tags": ["math"], "org": "",
             "limits": {"timeMs": 1000, "memoryMb": 256},
@@ -140,18 +142,23 @@ class FakeProject:
             "tests": self.tests,
             "files": [{"name": "tree.png", "type": "image/png", "data": "iVBORw0KGgpmYWtl"}],
         }
-        self.code, self.at, self.refuse_put, self.calls = None, None, None, []
+        self.code, self.calls = None, []
+
+    def install(self, db):
+        # Only the columns shared with the API, on the disposable unit test database.
+        db.execute(text("CREATE SCHEMA IF NOT EXISTS labs"))
+        db.execute(text("""CREATE TABLE IF NOT EXISTS labs.projects (
+            id text PRIMARY KEY, owner_id bigint, revision integer, updated_at timestamptz,
+            published_at timestamptz, published_code text)"""))
+        db.execute(text("""INSERT INTO labs.projects VALUES ('p1', :owner, 1, now(), null, null)
+            ON CONFLICT (id) DO UPDATE SET owner_id = excluded.owner_id, revision = 1,
+            published_at = null, published_code = null"""), {"owner": self.package()["owner"]})
+        db.commit()
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.calls.append((req.method, req.url.path))
         if req.url.path.endswith("/package"):
             return httpx.Response(200, json=self.package())
-        if self.refuse_put and req.method == "PUT":
-            status, body = self.refuse_put
-            return httpx.Response(status, json=body)
-        if req.method == "PUT":
-            told = json.loads(req.content)
-            self.code, self.at = told["code"], told["at"]
         return httpx.Response(204)
 
 
@@ -162,17 +169,15 @@ def ids(db, *handles):
 def test_a_published_project_is_a_problem_at_once_unreviewed_under_the_next_code(ann, bob, anon, fake, db):
     ann_id, bob_id = ids(db, "ann", "bob")
     service = fake(FakeProject(ann_id, [bob_id]))
-    got = ann.post("/labs/projects/p1/publish", json={"doc": page("tree.png")}).json()
+    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page("tree.png")}).json()
 
     assert (got["code"], got["approved"], got["withdrawn"]) == ("AOJ-P001", False, False)
     assert (got["author"], got["coauthors"]) == ("ann", ["bob"])
     assert got["statement"][1]["src"] == "/api/problems/AOJ-P001/files/tree.png"
     assert [s["id"] for s in got["samples"]] == ["s1"]
     assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P001"]
-    # labs hears the code last, once the problem is there to be named
-    assert service.calls[-1] == ("PUT", "/projects/p1/published") and service.code == "AOJ-P001"
-    # and which edition is public: the one it packaged, not whatever has been saved since
-    assert service.at == service.package()["at"]
+    assert service.calls == [("GET", "/projects/p1/package")]
+    assert db.execute(text("SELECT published_code, published_at = updated_at FROM labs.projects")).one() == ("AOJ-P001", True)
 
     pic = anon.get("/problems/p001/files/tree.png")
     assert (pic.content, pic.headers["content-type"]) == (PNG, "image/png")
@@ -182,34 +187,47 @@ def test_a_published_project_is_a_problem_at_once_unreviewed_under_the_next_code
 
 def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, anon, fake, db):
     service = fake(FakeProject(*ids(db, "ann")))
-    r = ann.post("/labs/projects/p1/publish", json={"doc": page("map.png")})
+    r = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page("map.png")})
     assert (r.status_code, r.json()["detail"]) == (422, "the statement places map.png, which is not in Files")
     assert anon.get("/problems").json() == []
     assert ("PUT", "/projects/p1/published") not in service.calls
 
 
-def test_labs_refusing_to_name_the_problem_leaves_no_problem_behind(ann, anon, fake, db):
-    service = fake(FakeProject(*ids(db, "ann")))
-    service.refuse_put = (403, {"detail": "only the owner publishes a project"})
-    r = ann.post("/labs/projects/p1/publish", json={"doc": page()})
-    assert (r.status_code, r.json()["detail"]) == (403, "only the owner publishes a project")
+def test_save_during_package_assembly_rolls_back_publication(ann, anon, fake, db):
+    fake(FakeProject(*ids(db, "ann")))
+    db.execute(text("UPDATE labs.projects SET revision = 2"))
+    db.commit()
+    r = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
+    assert r.status_code == 409
     assert anon.get("/problems").json() == []
+
+
+def test_failed_commit_rolls_back_both_publication_records(ann, fake, db, monkeypatch):
+    fake(FakeProject(*ids(db, "ann")))
+    def fail():
+        raise RuntimeError("commit failed")
+    monkeypatch.setattr(db, "commit", fail)
+    with pytest.raises(RuntimeError, match="commit failed"):
+        publishing.publish(db, db.scalar(select(User).where(User.handle == "ann")), "p1", page(), 1)
+    db.rollback()
+    assert db.scalar(select(Problem)) is None
+    assert db.scalar(text("SELECT published_code FROM labs.projects")) is None
 
 
 def test_publishing_again_keeps_the_code_and_asks_for_review_again(ann, fake, db):
     service = fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     db.execute(update(Problem).values(approved=True))
     db.commit()
     service.tests = service.tests[:1]
-    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
     assert (got["code"], got["approved"]) == ("AOJ-P001", False)
     assert db.scalar(select(func.count()).select_from(ProblemTest)) == 1
 
 
 def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(ann, anon, fake, db):
     fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     assert ann.delete("/labs/projects/p1/publish").status_code == 204
 
     assert anon.get("/problems").json() == []
@@ -219,13 +237,13 @@ def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(
                                "cases": [{"id": "s1", "input": "", "expected": ""}]})
     assert (r.status_code, r.json()["detail"]) == (422, "this problem has been withdrawn")
     # published again, it is back under its own code
-    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
     assert (got["code"], got["withdrawn"]) == ("AOJ-P001", False)
 
 
 def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
     fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     r = bob.delete("/labs/projects/p1/publish")
     assert (r.status_code, r.json()["detail"]) == (403, "only the owner or an operator unpublishes a project")
 
@@ -236,19 +254,19 @@ def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
     # one from the seed has no project, and the next load of it would bring it back
     assert bob.delete("/labs/projects/AOJ-P900/publish").status_code == 409
     # the owner may still put theirs back, to be looked over again
-    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
     assert (got["withdrawn"], got["approved"]) == (False, False)
 
 
 def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):
     fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
-    r = ann.put("/problems/p001/approval", json={"approved": True})
+    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
+    r = ann.put("/problems/p001/approval", json={"approved": True, "edition": 1})
     assert (r.status_code, r.json()["detail"]) == (403, "only an operator can approve problems")
 
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
-    assert bob.put("/problems/p001/approval", json={"approved": True}).json()["approved"] is True
+    assert bob.put("/problems/p001/approval", json={"approved": True, "edition": 1}).json()["approved"] is True
     assert anon.get("/problems").json()[0]["approved"] is True
 
 
@@ -256,12 +274,12 @@ def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
     custom = {"kind": "custom", "language": "python3", "source": "import sys; sys.exit(0)"}
     special = {"kind": "special"}
     fake(FakeProject(*ids(db, "ann"), judged_by=custom, checker=special))
-    got = ann.post("/labs/projects/p1/publish", json={"doc": page()}).json()
+    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
     # the page names a custom checker, and the judge has the setter's program for it
     assert (got["checker"], got["judgeable"]) == (special, True)
     sent = []
 
-    def judge(body):
+    def judge(body, **kwargs):
         sent.append(body)
         return {"id": "J1", "verdict": "AC", "ms": 1, "memoryKb": 1,
                 "cases": [{"id": t["id"], "verdict": "AC", "ms": 1, "memoryKb": 1} for t in body["tests"]]}
@@ -277,7 +295,7 @@ def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
 
 def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_path):
     fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"doc": page()})
+    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     (tmp_path / "people.json").write_text('{"items": []}')
     (tmp_path / "statements.json").write_text("{}")
     (tmp_path / "problems.json").write_text("[]")
@@ -298,9 +316,9 @@ def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_pa
 def test_malformed_blocks_cannot_break_a_published_page(ann, fake, db, block):
     fake(FakeProject(*ids(db, "ann")))
     path = "/labs/projects/p1/publish"
-    assert ann.post(path, json={"doc": page()}).status_code == 200
+    assert ann.post(path, json={"revision": 1, "doc": page()}).status_code == 200
     bad = {**page(), "statement": [block]}
-    assert ann.post(path, json={"doc": bad}).status_code == 422
+    assert ann.post(path, json={"revision": 1, "doc": bad}).status_code == 422
     assert ann.get("/problems/p001").json()["statement"] == page()["statement"]
 
 
@@ -310,7 +328,7 @@ def test_a_long_picture_name_with_url_punctuation_survives_publish(ann, fake, db
     name = "x" * 88 + "#1?%.png"
     pack["files"][0]["name"] = name
     service.package = lambda: pack
-    res = ann.post("/labs/projects/p1/publish", json={"doc": page(name)})
+    res = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page(name)})
     assert res.status_code == 200
     src = res.json()["statement"][1]["src"]
     assert src.endswith("%231%3F%25.png")
@@ -323,6 +341,7 @@ def test_concurrent_first_publishes_keep_one_code(ann, db, monkeypatch):
 
     wait = Barrier(6, timeout=10)
     project = FakeProject(*ids(db, "ann"))
+    project.install(db)
 
     def internal(method, *args):
         if method == "GET":
@@ -331,7 +350,7 @@ def test_concurrent_first_publishes_keep_one_code(ann, db, monkeypatch):
 
     monkeypatch.setattr(labs, "internal", internal)
     with ThreadPoolExecutor(max_workers=6) as pool:
-        results = list(pool.map(lambda _: ann.post("/labs/projects/p1/publish", json={"doc": page()}), range(6)))
+        results = list(pool.map(lambda _: ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}), range(6)))
     assert all(r.status_code == 200 for r in results)
     assert {r.json()["code"] for r in results} == {"AOJ-P001"}
     assert db.scalar(select(func.count()).select_from(ProblemTest)) == 2
@@ -344,10 +363,10 @@ def test_graphql_labs(gql, fake, ann, anon):
     gql(ann, "dropProjectFile", id="p1", file="../published", error=422)
     assert not service.sent
     patch = {"name": "renamed", "tests": []}
-    assert gql(ann, "patchProject", id="p1", patch=patch)["revision"] == 4
+    assert gql(ann, "patchProject", id="p1", revision=3, patch=patch)["revision"] == 4
     [sent] = service.sent
     assert sent.method == "PATCH" and sent.url.path == "/projects/p1"
-    assert json.loads(sent.content) == patch
+    assert json.loads(sent.content) == {**patch, "revision": 3}
     assert sent.headers["x-labs-user"] and "x-labs-internal" not in sent.headers
     service.reply = lambda req: httpx.Response(409, json={"detail": "conflict"})
     assert gql(ann, "buildProject", id="p1", error=409) == "conflict"
@@ -355,16 +374,16 @@ def test_graphql_labs(gql, fake, ann, anon):
 
 def test_graphql_publishing_and_approval(gql, fake, ann, bob, db):
     service = fake(FakeProject(*ids(db, "ann")))
-    published = gql(ann, "publishProject", id="p1", doc=page("tree.png"))
+    published = gql(ann, "publishProject", id="p1", revision=1, doc=page("tree.png"))
     code = published["code"]
     assert published["statement"][1]["src"] == f"/api/problems/{code}/files/tree.png"
-    assert service.calls[-1] == ("PUT", "/projects/p1/published")
-    gql(ann, "approveProblem", code=code, approved=True, error=403)
+    assert service.calls[-1] == ("GET", "/projects/p1/package")
+    gql(ann, "approveProblem", code=code, edition=published["edition"], approved=True, error=403)
     # nobody else is told which project it came from, its own setter included
     gql(ann, "problemProject", code=code, error=403)
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
-    assert gql(bob, "approveProblem", code=code, approved=True)["approved"]
+    assert gql(bob, "approveProblem", code=code, edition=published["edition"], approved=True)["approved"]
     assert gql(bob, "problemProject", code=code) == "p1"
     assert gql(ann, "unpublishProject", id="p1")
     assert gql(ann, "problem", code=code)["withdrawn"]
@@ -385,12 +404,12 @@ def test_graphql_project_lifecycle(gql, ann, fake):
         "templates": [{"id": "s1", "kind": "generator", "name": "Seven", "about": "", **program}],
     }
     upload = {"name": "tree.png", "type": "image/png", "w": 1, "h": 1}
-    picture = {**upload, "id": "f1", "bytes": 12, "added": "now", "url": "/api/labs/projects/p1/files/f1"}
+    picture = {**upload, "revision": 2, "id": "f1", "bytes": 12, "added": "now", "url": "/api/labs/projects/p1/files/f1"}
     build = {"state": "idle", "step": "", "done": 0, "of": 0, "tests": [], "message": None}
     responses = {
         ("POST", "/projects"): project, ("GET", "/projects"): [summary],
         ("GET", "/projects/p1"): project, ("POST", "/projects/p1/duplicate"): {**project, "id": "p2"},
-        ("POST", "/projects/p1/files"): picture, ("DELETE", "/projects/p1/files/f1"): None,
+        ("POST", "/projects/p1/files"): picture, ("DELETE", "/projects/p1/files/f1"): {"revision": 3},
         ("GET", "/projects/p1/build"): build, ("POST", "/projects/p1/build"): {**build, "state": "running"},
         ("GET", "/projects/p1/readiness"): {"ready": True, "issues": []},
         ("DELETE", "/projects/p2"): None,
@@ -406,7 +425,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
     assert gql(ann, "project", id="p1") == project
     assert gql(ann, "duplicateProject", id="p1")["id"] == "p2"
     assert gql(ann, "uploadProjectFile", id="p1", input={**upload, "data": "iVBORw0KGgpmYWtl"}) == picture
-    assert gql(ann, "dropProjectFile", id="p1", file="f1")
+    assert gql(ann, "dropProjectFile", id="p1", file="f1") == 3
     assert gql(ann, "projectBuild", id="p1") == build
     assert gql(ann, "buildProject", id="p1", tests=["t1"])["state"] == "running"
     assert json.loads(service.sent[-1].content) == {"tests": ["t1"]}
@@ -431,3 +450,23 @@ def test_graphql_build_projection_honours_aliases_fragments_and_directives(ann, 
         result = ann.post("/graphql", json={"query": query, "variables": {"full": full}}).json()
         assert service.sent[-1].url.query == (b"" if full else b"progress=true")
         assert result["data"]["projectBuild"].get("cases") == ([{"id": "t1"}] if full else None)
+
+
+def test_stale_publication_and_approval_are_rejected(ann, bob, db, fake, gql):
+    fake(FakeProject(*ids(db, "ann")))
+    db.execute(update(User).where(User.handle == "bob").values(operator=True))
+    db.commit()
+    gql(ann, "publishProject", id="p1", revision=0, doc=page(), error=409)
+    first = gql(ann, "publishProject", id="p1", revision=1, doc=page())
+    latest = gql(ann, "publishProject", id="p1", revision=1, doc=page())
+    code = first["code"]
+    gql(bob, "approveProblem", code=code, edition=first["edition"], approved=True, error=409)
+    assert not gql(bob, "problem", code=code)["approved"]
+    assert gql(bob, "approveProblem", code=code, edition=latest["edition"], approved=True)["approved"]
+
+
+def test_a_project_the_judge_would_refuse_is_not_published(ann, fake, db, monkeypatch):
+    fake(FakeProject(*ids(db, "ann")))
+    monkeypatch.setattr(problems, "MAX_TESTS", 0)
+    assert ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).status_code == 422
+    assert db.scalar(select(Problem)) is None

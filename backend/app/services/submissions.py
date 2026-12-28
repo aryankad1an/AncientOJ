@@ -80,17 +80,8 @@ def listing(db: Session, user_id: int, before: int | None, problem_id: int | Non
         if at is None:
             raise Unprocessable("unknown submission cursor")
         scope.append(tuple_(Submission.at, Submission.id) < (at, before))
-    rows = db.execute(
-        select(Submission.id, Problem.code, Problem.title, Submission.at,
-               Submission.language, Submission.verdict)
-        .join(Problem).where(*scope)
-        .order_by(Submission.at.desc(), Submission.id.desc()).limit(PAGE + 1)
-    ).all()
-    return SubmissionPage(
-        items=[SubmissionSummary(id=str(r.id), problem=r.code, title=r.title, at=r.at,
-                                 language=r.language, verdict=r.verdict) for r in rows[:PAGE]],
-        next=str(rows[PAGE - 1].id) if len(rows) > PAGE else None,
-    )
+    rows = _summaries(db, select().select_from(Submission).where(*scope).limit(PAGE + 1))
+    return SubmissionPage(items=rows[:PAGE], next=rows[PAGE - 1].id if len(rows) > PAGE else None)
 
 
 def report(db: Session, sid: int) -> SubmissionReport:

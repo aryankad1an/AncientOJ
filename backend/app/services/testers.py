@@ -24,9 +24,6 @@ LAST = (
     "Jansen", "Kowalski", "Lindqvist", "Moreau", "Nakamura", "Okafor", "Petrov", "Rahman",
 )
 
-_LIKE = PREFIX.replace("_", r"\_") + "%"
-
-
 def handle(n: int) -> str:
     return f"{PREFIX}{n:03d}"
 
@@ -38,7 +35,11 @@ def name(n: int) -> tuple[str, str]:
 
 
 def _ours():
-    return User.handle.like(_LIKE, escape="\\")
+    return User.is_tester & User.password_hash.is_(None)
+
+
+def preview(db: Session) -> list[str]:
+    return list(db.scalars(select(User.handle).where(_ours()).order_by(User.handle)))
 
 
 def make(db: Session, count: int) -> int:
@@ -46,13 +47,13 @@ def make(db: Session, count: int) -> int:
     if not 1 <= count <= MOST:
         raise ValueError(f"between 1 and {MOST}")
     wanted = {handle(n): n for n in range(1, count + 1)}
-    there = set(db.scalars(select(func.lower(User.handle)).where(_ours())))
+    there = set(db.scalars(select(func.lower(User.handle)).where(func.lower(User.handle).in_(wanted.keys()))))
     made = 0
     for h, n in wanted.items():
         if h in there:
             continue
         first, last = name(n)
-        db.add(User(handle=h, first_name=first, last_name=last, bio=BIO))
+        db.add(User(is_tester=True, handle=h, first_name=first, last_name=last, bio=BIO))
         made += 1
     db.commit()
     return made

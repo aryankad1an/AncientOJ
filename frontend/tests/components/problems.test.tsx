@@ -37,6 +37,7 @@ function templateServer(kept: Template[] = []) {
 }
 
 const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
+  edition: 7,
   code: "AOJ-P001", title: "Sum", difficulty: "easy", tags: [], author: "ann", org: null,
   added: "2026-01-20", solved: 0, acceptance: 0,
   origin: [], limits: { timeMs: 1000, memoryMb: 64 }, checker: { kind: "tokens" },
@@ -198,6 +199,7 @@ describe("the workbench", () => {
         const verdict = custom ? "RE" : "AC";
         return Response.json({ id: "r", verdict, cases: [{ ...cases[0], verdict, ms: 1, memoryKb: 2, output: "4" }] });
       }
+      if (name === "submissionReport") return Response.json(saved);
       return Response.json({ items: submitted ? [saved] : [], next: null });
     }));
     show();
@@ -433,6 +435,7 @@ it("recovers a lost submit response by checking the same request without resubmi
       if (!lookup++) throw new TypeError("offline");
       return Response.json(saved);
     }
+    if (name === "submissionReport") return Response.json(saved);
     return Response.json({ items: lookup > 1 ? [saved] : [], next: null });
   }));
   show();
@@ -452,7 +455,7 @@ it("keeps results collapsed when a pending submission finishes and restores the 
   const saved = sub("1", { verdict: "CE", cases: [], failedOn: null, message: "missing main" });
   let done = false;
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
-    name === "submit" ? pending.promise : Response.json({ items: done ? [saved] : [], next: null })));
+    name === "submit" ? pending.promise : Response.json(name === "submissionReport" ? saved : { items: done ? [saved] : [], next: null })));
   show();
   await userEvent.click(button("submit"));
   await slide("submit");
@@ -555,12 +558,12 @@ it("is approved by an operator's slide, and not by a press, and put back when th
   await userEvent.click(button("approve"));
   expect(send).not.toHaveBeenCalled();
   await slide("approve");
-  expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-P001", true);
+  expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-P001", true, 7);
 
   send.mockRejectedValue(new Error("no"));
   await userEvent.click(await screen.findByRole("button", { name: "approved" }));
   await slide("unapprove");
-  expect(send).toHaveBeenLastCalledWith("AOJ-P001", false);
+  expect(send).toHaveBeenLastCalledWith("AOJ-P001", false, 7);
   expect(await screen.findByRole("button", { name: "approved" })).toBeEnabled();
 });
 
