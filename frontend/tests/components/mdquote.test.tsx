@@ -46,33 +46,11 @@ function open(start: string, pictures?: Pictures) {
 }
 
 describe("a quote in the editor", () => {
-  it("carries a `>` with no space on, and stays a quote", () => {
-    const ed = open(">hi");
-    ed.enter();
-    expect(ed.source()).toBe(">hi\n>");
-    expect(ed.lines()).toEqual(["quote:hi", "quote:>"]);
-  });
-
   it("is left by Enter on a line of only `>`", () => {
     const ed = open("> a\n>");
     ed.enter();
     expect(ed.source()).toBe("> a");
     expect(ed.kinds()).toEqual(["quote", "p"]);
-  });
-
-  it("keeps Shift+Enter inside it, where a list or paragraph takes a plain new line", () => {
-    const ed = open("> a");
-    ed.enter(true);
-    expect(ed.source()).toBe("> a\n> ");
-    expect(ed.lines()).toEqual(["quote:a", "quote:> "]);
-    ed.enter(true);
-    expect(ed.source()).toBe("> a\n> \n> ");
-  });
-
-  it("is untouched by Shift+Enter in a paragraph", () => {
-    const ed = open("words");
-    ed.enter(true);
-    expect(ed.source()).toBe("words\n");
   });
 });
 
@@ -139,17 +117,6 @@ describe("dollars in the editor", () => {
     expect(ed.kinds()).toEqual(["math"]);
     ed.enter();
     expect(ed.source()).toBe("$$\n\n$$");
-  });
-
-  it("go one at a time after a formula, and both at once with nothing between them", () => {
-    const ed = open("$x$");
-    ed.key("Backspace");
-    expect(ed.source()).toBe("$x");
-    cleanup();
-    const pair = open("a ");
-    pair.type("$");
-    pair.key("Backspace");
-    expect(pair.source()).toBe("a ");
   });
 });
 

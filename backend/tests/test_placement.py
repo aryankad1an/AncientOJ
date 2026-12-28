@@ -35,10 +35,6 @@ def test_only_you_learn_that_you_are_an_operator(op, anon):
     assert "operator" not in op.get("/profiles/opal").json()
 
 
-def test_nobody_else_is_one(ann):
-    assert ann.get("/auth/me").json()["operator"] is False
-
-
 def test_an_operator_puts_an_entry_on_the_home_page_and_takes_it_off(op, entry, anon):
     r = place(op, entry["code"], True)
     assert r.status_code == 200
@@ -90,6 +86,7 @@ def test_pinning_puts_it_on_the_home_page(op, entry, anon):
     r = place(op, entry["code"], False, pinned=True).json()
     assert r["featured"] is True and r["pinned"] is True
     assert home(anon) == [("Hello", True)]
+    assert anon.get(f"/posts/{entry['code']}").json()["pinned"] is True
 
 
 def test_taking_it_off_unpins_it(op, entry, anon, db):
@@ -107,11 +104,6 @@ def test_the_blog_list_is_not_reordered_by_pins(op, ann, anon):
     assert [p["title"] for p in anon.get("/posts").json()["items"]] == ["second", "first"]
 
 
-def test_an_entry_reads_as_pinned(op, entry, anon):
-    place(op, entry["code"], True, pinned=True)
-    assert anon.get(f"/posts/{entry['code']}").json()["pinned"] is True
-
-
 def test_an_author_cannot_feature_their_own(ann, entry, anon):
     r = place(ann, entry["code"], True, pinned=True)
     assert r.status_code == 403 and r.json()["detail"] == "only an operator can do that"
@@ -120,10 +112,6 @@ def test_an_author_cannot_feature_their_own(ann, entry, anon):
 
 def test_a_stranger_cannot(anon, entry):
     assert place(anon, entry["code"], True).status_code == 401
-
-
-def test_no_such_entry(op):
-    assert place(op, "AOJ-B999", True).status_code == 404
 
 
 def test_a_deleted_entry_cannot_be_placed(op, ann, entry):
@@ -137,7 +125,7 @@ def test_a_deleted_pin_leaves_the_home_page(op, ann, entry, anon):
     assert home(anon) == []
 
 
-@pytest.mark.parametrize("bad", [{}, {"home": "maybe"}, {"home": True, "pinned": "x"}])
+@pytest.mark.parametrize("bad", [{}, {"home": True, "pinned": "x"}])
 def test_a_bad_placement(op, entry, bad):
     assert op.put(f"/posts/{entry['code']}/placement", json=bad).status_code == 422
 

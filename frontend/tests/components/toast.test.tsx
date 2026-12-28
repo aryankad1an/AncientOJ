@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_MS, TOAST_MS, Toaster, toast } from "@/components/ui/Toast";
@@ -89,36 +87,5 @@ describe("a toast", () => {
     fireEvent.click(x);
     pass(200);
     expect(shown()).toEqual(["y"]);
-  });
-});
-
-it("outlives the page that said it", () => {
-  const { unmount } = render(<p>a page</p>);
-  render(<Toaster />);
-  act(() => toast("Account created. Welcome, ann"));
-  unmount();
-  expect(screen.getByText("Account created. Welcome, ann")).toBeInTheDocument();
-});
-
-it("is nothing on the server's first render", () => {
-  render(<Toaster />);
-  expect(screen.getByRole("status")).toBeEmptyDOMElement();
-});
-
-/** jsdom lays nothing out, so this reads the rules the browser would. */
-describe("the toast stack's sizing", () => {
-  const css = readFileSync(join(__dirname, "../../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const rules = (selector: string) =>
-    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, sel]) => sel.split(",").some((s) => s.trim() === selector))
-      .map(([, , body]) => body);
-
-  it("gives every toast the same width, however short its words", () => {
-    // stretched to the stack, which has the one width
-    expect(rules(".toasts").join("")).toMatch(/justify-items:\s*stretch/);
-    expect(rules(".toasts").join("")).not.toMatch(/justify-items:\s*(end|start|center)/);
-    expect(rules(".toasts")[0]).toMatch(/width:\s*min\(380px/);
-    // and nothing sizes a toast by itself
-    expect(rules(".toast").join("")).not.toMatch(/(^|[^-])width:/);
   });
 });

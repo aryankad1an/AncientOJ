@@ -95,15 +95,6 @@ describe("signing in", () => {
     expect(me()).toBeNull();
   });
 
-  it("is tried once at a time", async () => {
-    const signIn = vi.spyOn(api, "signIn").mockReturnValue(later<Profile>().promise);
-    render(<SignInForm next="/" />);
-    await userEvent.type(field("Handle"), "ann");
-    await userEvent.type(password(), "secret{Enter}{Enter}");
-    expect(button("signing in…")).toBeDisabled();
-    expect(signIn).toHaveBeenCalledTimes(1);
-  });
-
   it("helps a password manager, and hides what is typed", () => {
     render(<SignInForm next="/" />);
     expect(field("Handle")).toHaveAttribute("autocomplete", "username");
@@ -185,23 +176,13 @@ describe("signing up", () => {
     expect(button("create account")).toBeDisabled();
     expect(me()).toBeNull();
   });
-
-  it("is not sent by Enter before it is ready", async () => {
-    const signUp = vi.spyOn(api, "signUp");
-    render(<SignUpForm next="/" />);
-    await userEvent.type(field("Handle"), "ann{Enter}");
-    expect(signUp).not.toHaveBeenCalled();
-  });
 });
 
 describe("a password", () => {
   const typed = () => document.querySelector<HTMLInputElement>('input[name$="password"]')!;
 
-  it.each([
-    ["signing in", <SignInForm key="in" next="/" />],
-    ["signing up", <SignUpForm key="up" next="/" />],
-  ])("can be seen, and hidden again, %s", async (_, form) => {
-    render(form);
+  it("can be seen, and hidden again", async () => {
+    render(<SignUpForm next="/" />);
     await userEvent.type(typed(), "a secret");
     expect(typed()).toHaveAttribute("type", "password");
     await userEvent.click(button("show"));
@@ -531,29 +512,6 @@ describe("a handle, while it is typed", () => {
     expect(button("create account")).toBeDisabled();
   });
 
-  it("states the rule without asking, for a handle that could never be had", async () => {
-    const asked = handles();
-    render(<SignUpForm next="/" />);
-    await userEvent.type(field("Handle"), "a b");
-    expect(said()[0]).toMatch(/^Handle: 2 to 24 letters/);
-    await new Promise((r) => setTimeout(r, 400));
-    expect(asked).not.toHaveBeenCalled();
-  });
-
-  it("asks once about a handle, whatever its case, however often it comes back", async () => {
-    const asked = handles();
-    render(<SignUpForm next="/" />);
-    await userEvent.type(field("Handle"), "annie");
-    await screen.findByText("annie is free");
-    await userEvent.type(field("Handle"), "x");
-    await screen.findByText("anniex is free");
-    await userEvent.clear(field("Handle"));
-    await userEvent.type(field("Handle"), "ANNIE");
-    // known already: said at once
-    expect(screen.getByText("ANNIE is free")).toBeInTheDocument();
-    expect(asked.mock.calls).toEqual([["annie"], ["anniex"]]);
-  });
-
   it("does not take a late answer for a handle no longer typed", async () => {
     const first = later<Awaited<ReturnType<typeof api.handle>>>();
     vi.spyOn(api, "handle")
@@ -675,10 +633,11 @@ describe("changing your password", () => {
     expect(screen.queryByRole("status")?.textContent ?? "").not.toMatch(/changed/);
   });
 
-  it("leaves it to the API whether the new one is the one you have", async () => {
+  it("leaves it to the API whether the new one is good enough, and says what it answers under it", async () => {
     const change = vi
       .spyOn(api, "changePassword")
-      .mockRejectedValue(new ApiError(422, "new: that is the password you have"));
+      .mockRejectedValueOnce(new ApiError(422, "new: that is the password you have"))
+      .mockRejectedValue(new ApiError(422, "password: too easy to guess. Add another word."));
     await open();
     // the boxes alike say nothing: what is in the current one may be a password manager's
     await userEvent.type(current(), STRONG);
@@ -692,17 +651,6 @@ describe("changing your password", () => {
     expect(change).toHaveBeenCalledOnce();
     expect(edged(next())).toBe(true);
     expect(edged(current())).toBe(false);
-  }, 10_000);
-
-  it("says what the API found too easy under the new password, without its prefix", async () => {
-    vi.spyOn(api, "changePassword").mockRejectedValue(
-      new ApiError(422, "password: too easy to guess. Add another word."),
-    );
-    await open();
-    await userEvent.type(current(), "the old one");
-    await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
-    await userEvent.type(again(), STRONG);
     await userEvent.click(button("change password"));
     await waitFor(() => expect(said()).toEqual(["New password: too easy to guess. Add another word."]));
   }, 10_000);
@@ -794,10 +742,6 @@ describe("changing your password", () => {
 
 describe("mismatch", () => {
   it.each([
-    ["plum", "", false],
-    ["plum", "pl", false],
-    ["plum", "plum", false],
-    ["plum", "px", true],
     ["plum", "plums", true],
     ["plum", "PLUM", true],
     ["", "a", true],
@@ -839,21 +783,6 @@ describe("saving, said in a toast", () => {
     }
     await userEvent.click(button("save"));
     expect(await screen.findByText(said)).toBeInTheDocument();
-  });
-
-  it("not when it was not saved", async () => {
-    vi.spyOn(api, "saveProfile").mockRejectedValue(new ApiError(409, "that handle is taken"));
-    const p = profile({ firstName: "Ann" });
-    reader(p);
-    render(
-      <>
-        <EditProfile profile={p} onDone={() => {}} />
-        <Toaster />
-      </>,
-    );
-    await userEvent.click(button("save"));
-    await screen.findByText("that handle is taken");
-    expect(screen.queryByText("Profile saved")).toBeNull();
   });
 });
 

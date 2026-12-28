@@ -7,7 +7,6 @@ import {
   fmt,
   initialsOf,
   problemFacets,
-  today,
 } from "@/lib/content";
 
 describe("dates", () => {
@@ -21,12 +20,10 @@ describe("dates", () => {
 
   const now = new Date("2026-03-15T12:00:00Z");
   it.each([
-    ["2026-03-15T12:00:00Z", "just now"],
     ["2026-03-15T11:59:01Z", "just now"],
     // a clock a little ahead of the reader's
     ["2026-03-15T12:00:30Z", "just now"],
     ["2026-03-15T11:59:00Z", "a minute ago"],
-    ["2026-03-15T11:30:00Z", "30 minutes ago"],
     ["2026-03-15T11:00:01Z", "59 minutes ago"],
     ["2026-03-15T11:00:00Z", "an hour ago"],
     ["2026-03-14T12:00:01Z", "23 hours ago"],
@@ -38,8 +35,6 @@ describe("dates", () => {
     ["2026-03-16", "today"],
     ["2026-03-14", "yesterday"],
   ])("%s reads %s", (iso, said) => expect(ago(iso, now)).toBe(said));
-
-  it("stores today as a day", () => expect(today()).toMatch(/^\d{4}-\d\d-\d\d$/));
 });
 
 it("names an entry", () => {

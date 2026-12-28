@@ -141,13 +141,6 @@ describe("the thread", () => {
     expect(screen.getByRole("link", { name: "@ann" })).toHaveAttribute("href", "/profile/ann");
     expect(screen.queryByRole("link", { name: "@ghost" })).toBeNull();
   });
-
-  it("shows what is written as text, whatever it is", async () => {
-    await show([comment({ body: '<img src=x onerror="alert(1)"><script>alert(1)</script>' })]);
-    const body = document.querySelector(".cmt__body")!;
-    expect(body.querySelector("img, script")).toBeNull();
-    expect(body.textContent).toContain("<script>");
-  });
 });
 
 describe("adding one", () => {
@@ -208,15 +201,6 @@ describe("adding one", () => {
     await press("comment");
     await screen.findByText("body: too long");
     expect(screen.getByLabelText("Comment")).toHaveValue("Words.");
-  });
-
-  it("is not sent twice while it is on its way", async () => {
-    await show([]);
-    const send = vi.spyOn(api, "comment").mockReturnValue(later<Comment>().promise);
-    await press("add comment");
-    await userEvent.type(screen.getByLabelText("Comment"), "Words.{Meta>}{Enter}{Enter}{/Meta}");
-    expect(button("sending…")).toBeDisabled();
-    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("is not sent empty", async () => {

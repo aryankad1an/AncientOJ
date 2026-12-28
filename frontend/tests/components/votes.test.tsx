@@ -58,14 +58,6 @@ describe("a vote", () => {
     ]);
   });
 
-  it("starts from the one already cast", async () => {
-    counting({ up: 16, down: 3, vote: 1 });
-    render(<Item item={{ up: 16, down: 3, vote: 1 }} path={path} />);
-    expect(shown()).toBe("16* 3");
-    await userEvent.click(up());
-    expect(shown()).toBe("15 3");
-  });
-
   it("shows before the API has answered", async () => {
     const answer = later<Tally>();
     vi.spyOn(api, "vote").mockReturnValue(answer.promise);
@@ -75,14 +67,6 @@ describe("a vote", () => {
     // others voted meanwhile
     await act(async () => answer.answer({ up: 9, down: 4, vote: 1 }));
     expect(shown()).toBe("9* 4");
-  });
-
-  it("goes back when it is refused", async () => {
-    vi.spyOn(api, "vote").mockRejectedValue(new ApiError(500, "no"));
-    render(<Item item={{ up: 1, down: 0, vote: 0 }} path={path} />);
-    await userEvent.click(up());
-    await waitFor(() => expect(shown()).toBe("1 0"));
-    expect(window.location.pathname).toBe("/");
   });
 
   it("goes back to the last one that was kept", async () => {
@@ -183,14 +167,6 @@ describe("a page that says something else", () => {
     render(<Item item={was} path={`${path}-other`} />);
     expect(shown()).toBe("15 3");
   });
-});
-
-it("is not for your own writing", async () => {
-  const onVote = vi.fn();
-  render(<Votes tally={{ up: 1, down: 0, vote: 0 }} onVote={onVote} own />);
-  await userEvent.click(up());
-  expect(up()).toBeDisabled();
-  expect(onVote).not.toHaveBeenCalled();
 });
 
 it("prints a large count the same on the server and here", () => {

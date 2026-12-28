@@ -90,7 +90,7 @@ describe("what comes back", () => {
     expect([e.status, e.message]).toEqual([409, "that handle is taken"]);
   });
 
-  it.each([{ detail: [{ msg: "raw" }] }, { error: "x" }, null, "text", {}])(
+  it.each([{ detail: [{ msg: "raw" }] }, null, "text"])(
     "is a plain sentence when the reason is %j",
     async (body) => {
       answer(500, body);

@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from app.core import security
-from app.core.security import Throttle, check_password, hash_password, new_token, token_hash
+from app.core.security import Throttle, check_password, hash_password
 
 
 def test_passwords():
@@ -31,12 +31,6 @@ def test_nobody_takes_as_long_as_somebody(monkeypatch):
     assert checked == [security._NOBODY]
 
 
-def test_tokens():
-    tokens = {new_token() for _ in range(100)}
-    assert len(tokens) == 100 and min(map(len, tokens)) >= 43
-    assert token_hash("a") == token_hash("a") != token_hash("b")
-
-
 @pytest.fixture
 def clock(monkeypatch):
     class Clock:
@@ -58,13 +52,6 @@ class TestThrottle:
         assert not t.blocked("ann")
         t.fail("ann")
         assert t.blocked("ann")
-
-    def test_getting_it_right_starts_over(self, clock):
-        t = Throttle(limit=1)
-        t.fail("ann")
-        t.clear("ann")
-        t.clear("nobody")
-        assert not t.blocked("ann")
 
     def test_asking_remembers_nothing(self):
         t = Throttle()

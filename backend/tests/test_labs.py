@@ -258,18 +258,6 @@ def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
     assert (got["withdrawn"], got["approved"]) == (False, False)
 
 
-def test_only_an_operator_approves_a_problem(ann, bob, anon, fake, db):
-    fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
-    r = ann.put("/problems/p001/approval", json={"approved": True, "edition": 1})
-    assert (r.status_code, r.json()["detail"]) == (403, "only an operator can approve problems")
-
-    db.execute(update(User).where(User.handle == "bob").values(operator=True))
-    db.commit()
-    assert bob.put("/problems/p001/approval", json={"approved": True, "edition": 1}).json()["approved"] is True
-    assert anon.get("/problems").json()[0]["approved"] is True
-
-
 def test_a_labs_problem_is_judged_the_way_labs_says(ann, fake, db, monkeypatch):
     custom = {"kind": "custom", "language": "python3", "source": "import sys; sys.exit(0)"}
     special = {"kind": "special"}

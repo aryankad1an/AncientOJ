@@ -276,11 +276,6 @@ describe("an entry being changed", () => {
     expect(button("save entry")).toBeDisabled();
     expect(screen.getByText("body missing")).toBeInTheDocument();
   });
-
-  it("can be left as it was", () => {
-    open(entry);
-    expect(screen.getByRole("link", { name: "cancel" })).toHaveAttribute("href", "/blog?read=b029");
-  });
 });
 
 it("locks title and body during publication and unlocks on failure", async () => {

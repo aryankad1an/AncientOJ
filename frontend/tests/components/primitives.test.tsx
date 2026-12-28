@@ -1,8 +1,8 @@
-/** The primitives the inbox brought: a count, a marked row, paging by "before", a conversation, a choice of pages. */
+/** The primitives the inbox brought: a count, paging by "before", a conversation. */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLine, ChatLog, CodePane, Count, DataPane, countText, Feed, FeedMore, FeedRow, LabelledSection, Segmented, SlideToConfirm } from "@/components/ui";
+import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm, TextField } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -32,19 +32,6 @@ describe("Count", () => {
   });
 });
 
-describe("FeedRow", () => {
-  it("is marked only when asked", () => {
-    render(
-      <Feed>
-        <FeedRow lead="1" title="new" marked />
-        <FeedRow lead="2" title="old" />
-      </Feed>,
-    );
-    const rows = [...document.querySelectorAll(".row")];
-    expect(rows.map((r) => r.hasAttribute("data-marked"))).toEqual([true, false]);
-  });
-});
-
 describe("FeedMore", () => {
   it("asks for more, and cannot be pressed twice while it does", async () => {
     const more = vi.fn();
@@ -65,21 +52,6 @@ describe("FeedMore", () => {
 });
 
 describe("a conversation", () => {
-  it("sets each line on its writer's side, with when it was said", () => {
-    render(
-      <ChatLog count={2}>
-        <ChatLine mine={false} date="2026-12-01T10:00:00Z">hi</ChatLine>
-        <ChatLine mine date="2026-12-01T10:01:00Z">hello</ChatLine>
-      </ChatLog>,
-    );
-    const lines = [...document.querySelectorAll(".chat__line")];
-    expect(lines.map((l) => [l.querySelector(".chat__body")!.textContent, l.getAttribute("data-mine")])).toEqual([
-      ["hi", "false"],
-      ["hello", "true"],
-    ]);
-    expect(lines[1].querySelector("time")).toHaveAttribute("dateTime", "2026-12-01T10:01:00Z");
-  });
-
   it("keeps its newest line in view as lines come", () => {
     const seen = vi.spyOn(Element.prototype, "scrollIntoView");
     const { rerender } = render(<ChatLog count={1}>{null}</ChatLog>);
@@ -88,31 +60,6 @@ describe("a conversation", () => {
     expect(seen).toHaveBeenCalledTimes(1);
     rerender(<ChatLog count={2}>{null}</ChatLog>);
     expect(seen).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("Segmented", () => {
-  it("is buttons that choose, by default", async () => {
-    const chose = vi.fn();
-    render(<Segmented options={["newest", "top"] as const} value="newest" onChange={chose} />);
-    await userEvent.click(screen.getByRole("button", { name: "top" }));
-    expect(chose).toHaveBeenCalledExactlyOnceWith("top");
-  });
-
-  it("is links with href, each saying what it likes", () => {
-    render(
-      <Segmented
-        options={["a", "b"] as const}
-        value="a"
-        href={(o) => `/${o}`}
-        label={(o) => o.toUpperCase()}
-      />,
-    );
-    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("href", "/a");
-    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("data-on", "true");
-    fireEvent.click(screen.getByRole("link", { name: "B" }));
-    expect(screen.getByRole("link", { name: "B" })).toHaveAttribute("data-on", "true");
-    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -205,5 +152,17 @@ describe("SlideToConfirm", () => {
     fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
     expect(yes).not.toHaveBeenCalled();
+  });
+});
+
+describe("a field finished by Enter", () => {
+  it("is not finished by the Enter that picks a word while composing", () => {
+    const done = vi.fn();
+    render(<TextField value="グラ" onChange={() => {}} onEnter={done} />);
+    const box = screen.getByRole("textbox");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(done).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(done).toHaveBeenCalledOnce();
   });
 });

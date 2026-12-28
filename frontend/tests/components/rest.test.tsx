@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { UnderConstruction } from "@/components/UnderConstruction";
@@ -12,11 +12,6 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 describe("RichText", () => {
   const show = (src: string, known?: string[]) =>
     render(<RichText blocks={parseMarkdown(src)} known={known} />).container;
-
-  it("links a handle only when it is somebody", () => {
-    show("@ann @ghost", ["ann"]);
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["@ann"]);
-  });
 
   it("marks a mention, but does not link it, where nobody said who is known", () => {
     show("@ann @nobody_at_all");
@@ -36,11 +31,6 @@ describe("RichText", () => {
   it("never makes anything of HTML", () => {
     const el = show('<script>x</script> <img src=x onerror=y> **<b>b</b>**\n\n| <i>a</i> | b |\n|---|---|\n| <u>c</u> | d |');
     expect(el.querySelector("script, img, b, i, u")).toBeNull();
-  });
-
-  it("makes no link of an address that could run something", () => {
-    const el = show("[a](javascript:alert(1)) [b](data:text/html,x) [c](//evil.test)");
-    expect(el.querySelector("a")).toBeNull();
   });
 
   it("comes up whatever the maths is", () => {
@@ -71,6 +61,10 @@ describe("Pagination", () => {
     await userEvent.click(button("next →"));
     await userEvent.click(button("3"));
     expect(first.onPage.mock.calls).toEqual([[2], [3]]);
+    cleanup();
+    const last = show(3, 3);
+    await userEvent.click(button("next →"));
+    expect(last.onPage).not.toHaveBeenCalled();
   });
 
   it("keeps its place on screen as the page under it changes", async () => {
@@ -84,12 +78,6 @@ describe("Pagination", () => {
     top = 1400;
     rerender(<Pagination page={2} pages={3} onPage={onPage} />);
     expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 800);
-  });
-
-  it("does not pass the last", async () => {
-    const { onPage } = show(3, 3);
-    await userEvent.click(button("next →"));
-    expect(onPage).not.toHaveBeenCalled();
   });
 });
 

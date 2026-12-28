@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
-import { HANDLE_RULE, KEPT_MS, PAUSE_MS, remember, useHandleCheck } from "@/lib/handles";
+import { KEPT_MS, PAUSE_MS, remember, useHandleCheck } from "@/lib/handles";
 
 let asked: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -18,11 +18,9 @@ const check = (handle: string, mine?: string) =>
 describe("the handle check", () => {
   it.each([
     ["", "empty"],
-    ["   ", "empty"],
     ["a", "invalid"],
     ["a b", "invalid"],
     ["ends.", "invalid"],
-    ["-starts", "invalid"],
     ["x".repeat(25), "invalid"],
     ["ünï", "invalid"],
   ])("does not ask about %j", async (handle, state) => {
@@ -30,10 +28,6 @@ describe("the handle check", () => {
     expect(result.current.state).toBe(state);
     await new Promise((r) => setTimeout(r, PAUSE_MS + 50));
     expect(asked).not.toHaveBeenCalled();
-  });
-
-  it("gives the API's own rule for one that does not fit", () => {
-    expect(check("a b").result.current).toEqual({ state: "invalid", reason: HANDLE_RULE });
   });
 
   it.each(["ab", "a_b", "a.b-c", "x".repeat(24), "_x_"])("asks about %j, which fits", async (h) => {

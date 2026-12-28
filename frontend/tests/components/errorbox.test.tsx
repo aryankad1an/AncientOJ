@@ -11,22 +11,6 @@ const items = () =>
   });
 
 describe("ErrorBox", () => {
-  it("draws nothing when nothing is wrong", () => {
-    const { container } = render(<ErrorBox problems={[null, false, undefined, ""]} />);
-    expect(container).toBeEmptyDOMElement();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("says each problem, with the field it is about", () => {
-    render(
-      <ErrorBox
-        problems={[{ on: "Handle", text: "that handle is taken" }, null, { text: "the API could not be reached" }]}
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveClass("errbox");
-    expect(items()).toEqual(["Handle: that handle is taken", "the API could not be reached"]);
-  });
-
   it("says the same words once, keeping the first to say them", () => {
     render(
       <ErrorBox

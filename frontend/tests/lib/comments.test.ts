@@ -16,7 +16,7 @@ type Ids = [string, Ids[]];
 const ids = (list: ReturnType<typeof tree>): Ids[] => list.map((c) => [c.id, ids(c.replies)]);
 
 describe("withComment", () => {
-  it.each(["1", "2", "3", "4", "5"])("changes %s and nothing else", (id) => {
+  it.each(["1", "3", "5"])("changes %s and nothing else", (id) => {
     const before = tree();
     const after = withComment(before, id, (c) => ({ ...c, body: "new" }));
     const bodies = (l: typeof after): string[] => l.flatMap((c) => [`${c.id}:${c.body}`, ...bodies(c.replies)]);

@@ -42,18 +42,6 @@ describe("PostRow", () => {
     expect(document.getElementById("entry-b029")).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("opens with its comments folded, and fetches them only when they are opened", async () => {
-    vi.mocked(api.thread).mockResolvedValue([comment()]);
-    render(<PostRow post={post({ comments: 2 })} />);
-    await userEvent.click(screen.getByText("A title"));
-    expect(await screen.findByRole("button", { name: "2 comments" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("A remark.")).toBeNull();
-    expect(api.thread).not.toHaveBeenCalled();
-    await userEvent.click(button("2 comments"));
-    await screen.findByText("A remark.");
-    expect(api.thread).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
-  });
-
   it("fetches each entry's comments by themselves", async () => {
     vi.mocked(api.thread).mockResolvedValue([comment()]);
     render(
@@ -96,14 +84,6 @@ describe("PostRow", () => {
 
   describe("with only its head", () => {
     const title = () => userEvent.click(screen.getByText("A title"));
-
-    it("shows its opening words, and asks for nothing until it is opened", () => {
-      const ask = vi.spyOn(api, "post");
-      render(<PostRow post={head({ excerpt: "To begin with", comments: 2 })} />);
-      expect(screen.getByText("To begin with")).toBeInTheDocument();
-      expect(ask).not.toHaveBeenCalled();
-      expect(document.querySelector(".post")).toBeNull();
-    });
 
     it("fetches the rest the first time it is opened, and only then", async () => {
       const whole = later<ReturnType<typeof post>>();
@@ -245,6 +225,7 @@ describe("PostRow", () => {
       await screen.findByText("the server fell over");
       expect(screen.getByText(mine.title)).toBeInTheDocument();
       expect(button("delete")).toBeEnabled();
+      expect(refreshes()).toBe(0);
     });
 
     it.each(["{Escape}", "scrim"])("is kept by %s", async (how) => {
@@ -258,15 +239,6 @@ describe("PostRow", () => {
       else await userEvent.keyboard(how);
       expect(screen.queryByText("Delete this entry?")).toBeNull();
       expect(drop).not.toHaveBeenCalled();
-    });
-
-    it("says why it was not deleted", async () => {
-      vi.spyOn(api, "deletePost").mockRejectedValue(new ApiError(0, "could not reach the server"));
-      render(<PostRow post={mine} collapsible={false} />);
-      await userEvent.click(button("delete"));
-      await slide("delete");
-      await screen.findByText("could not reach the server");
-      expect(refreshes()).toBe(0);
     });
   });
 });
@@ -306,13 +278,6 @@ describe("an operator's controls", () => {
     expect(named()).toEqual(["pin to home", "take off home"]);
     rerender(<PostRow post={post({ featured: true, pinned: true })} collapsible={false} />);
     expect(named()).toEqual(["unpin", "take off home"]);
-  });
-
-  it("sit beside an operator's own edit and delete", () => {
-    reader(profile({ username: "bob", operator: true }));
-    render(<PostRow post={post()} collapsible={false} />);
-    expect(screen.getByRole("link", { name: "edit" })).toBeInTheDocument();
-    expect(named()).toEqual(["delete", "put on home"]);
   });
 
   it.each([

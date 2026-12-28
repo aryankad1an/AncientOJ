@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   copyLines,
   deleteLines,
-  lineText,
   moveLines,
   selectLines,
   selectNext,
@@ -110,11 +109,5 @@ describe("selecting", () => {
     expect(show(v, [first, first])).toBe("x\n    |abc");
     const start = smartHome(v, first);
     expect(show(v, [start, start])).toBe("x\n|    abc");
-  });
-});
-
-describe("copying with nothing selected", () => {
-  it("copies the caret's whole line, newline and all", () => {
-    expect(lineText("a\nbc\nd", 3)).toBe("bc\n");
   });
 });

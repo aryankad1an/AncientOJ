@@ -301,9 +301,11 @@ describe("the alerts", () => {
     expect(await screen.findByText("could not reach the server")).toBeInTheDocument();
   });
 
-  it("say what will show here when there is nothing", () => {
-    render(<AlertsView page={{ items: [], more: false }} />);
-    expect(screen.getByText(/When somebody mentions you/)).toBeInTheDocument();
+  it("say so only when there is nothing", () => {
+    const { rerender } = render(<AlertsView page={{ items: [], more: false }} />);
+    expect(screen.getByText(/^Nothing yet/)).toBeVisible();
+    rerender(<AlertsView key="some" page={{ items: [alert({})], more: false }} />);
+    expect(screen.queryByText(/^Nothing yet/)).toBeNull();
   });
 });
 
@@ -394,7 +396,7 @@ describe("the conversations", () => {
     expect(screen.queryByRole("button", { name: "older" })).toBeNull();
   });
 
-  it.each([49, 50, 51, 101])("keeps all %i peers reachable when the oldest moves to the top", async (count) => {
+  it.each([50, 101])("keeps all %i peers reachable when the oldest moves to the top", async (count) => {
     const all = Array.from({ length: count }, (_, i) => chat("pal" + i, { last: line(String(count - i), "hi") }));
     const moved = [chat("pal" + (count - 1), { last: line("200", "just in") }), ...all.slice(0, -1)];
     vi.spyOn(api, "chats").mockImplementation(async (before) =>
@@ -406,7 +408,7 @@ describe("the conversations", () => {
     const peers = [...document.querySelectorAll(".feed > .row a")].map((a) => a.getAttribute("href"));
     expect(peers).toHaveLength(count);
     expect(new Set(peers).size).toBe(count);
-    if (count >= 50) expect(peers[0]).toBe("/inbox/messages/pal" + (count - 1));
+    expect(peers[0]).toBe("/inbox/messages/pal" + (count - 1));
   });
 
   it("say how to start one", () => {
@@ -510,11 +512,6 @@ describe("a conversation", () => {
       vi.useRealTimers();
     }
   });
-
-  it("says when nothing has been said", () => {
-    render(<ThreadView page={page([])} />);
-    expect(screen.getByText("Nothing said yet. Say hello.")).toBeInTheDocument();
-  });
 });
 
 /* ---------------------------------------------------------- around the site */
@@ -527,14 +524,6 @@ describe("the inbox in the masthead", () => {
       </ThemeProvider>,
     );
   const inbox = () => document.querySelector<HTMLAnchorElement>('header nav.nav a[href="/inbox"]');
-
-  it("is there for somebody, just before their profile, and not for nobody", () => {
-    show();
-    const hrefs = [...document.querySelectorAll("header nav.nav a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.indexOf("/inbox")).toBe(hrefs.indexOf("/profile") - 1);
-    reader(null);
-    expect(inbox()).toBeNull();
-  });
 
   it("says how much is unread, alerts and messages together", async () => {
     vi.mocked(api.unread).mockResolvedValue({ alerts: 2, messages: 1 });

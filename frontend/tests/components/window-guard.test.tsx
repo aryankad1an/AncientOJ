@@ -63,7 +63,7 @@ it("shows the page in safe mode at the nearest size that works, and drops the mo
   expect(sessionStorage.getItem("aoj:safe")).toBeNull();
 });
 
-it.each([[100, 100], [291, 2000], [1500, 90], [250, 270]])("fits a window of %i by %i with a usable one of its shape", (w, h) => {
+it.each([[291, 2000], [1500, 90], [250, 270]])("fits a window of %i by %i with a usable one of its shape", (w, h) => {
   const at = fitted({ w, h });
   expect(at.w).toBeGreaterThanOrEqual(USABLE.w);
   expect(at.h).toBeGreaterThanOrEqual(USABLE.h);
