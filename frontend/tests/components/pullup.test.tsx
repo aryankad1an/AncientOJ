@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { HARD, PullUp, REST_MS } from "@/components/ui/PullUp";
+import { HARD, PullUp, REST_MS, SNAP } from "@/components/ui/PullUp";
 import { visit } from "../navigation";
 
 const FULL = 63;
@@ -18,25 +18,34 @@ afterEach(() => vi.useRealTimers());
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const wheel = (deltaY: number, at: Element = document.body) => fireEvent.wheel(at, { deltaY });
 function show() {
-  render(<><textarea aria-label="code" /><PullUp className="foot"><a href="/status">Status</a></PullUp></>);
+  render(<><textarea aria-label="code" /><PullUp className="foot"><div><a href="/status">Status</a></div></PullUp></>);
   const el = document.querySelector<HTMLElement>(".foot")!;
-  Object.defineProperty(el, "scrollHeight", { value: FULL });
+  Object.defineProperty(el.firstElementChild, "offsetHeight", { value: FULL });
   // away from whatever scroll brought the page here
   wait(1000);
   return () => parseFloat(el.style.height || "0");
 }
 
-it("gives a little and falls back when let go too soon, and stays up once pulled hard enough", () => {
+it("follows the pull and jumps back in when let go too soon", () => {
   const height = show();
-  wheel(HARD / 2);
-  wait(100);
-  expect(height()).toBeGreaterThan(2);
-  expect(height()).toBeLessThan(FULL / 2);
-  wait(REST_MS + 2000);
+  wheel(HARD * 0.8);
+  wait(140);
+  const pulled = height();
+  expect(pulled).toBeGreaterThan(FULL * SNAP * 0.6);
+  expect(pulled).toBeLessThan(FULL * SNAP);
+  wait(REST_MS + 1000);
   expect(height()).toBe(0);
+});
 
+it("springs past its place and settles once it is pulled far enough, and stays until scrolled back", () => {
+  const height = show();
   wheel(HARD);
-  wait(3000);
+  let most = 0;
+  for (let ms = 0; ms < 3000; ms += 16) {
+    wait(16);
+    most = Math.max(most, height());
+  }
+  expect(most).toBeGreaterThan(FULL * 1.1);
   expect(height()).toBe(FULL);
   wheel(-20);
   wait(3000);

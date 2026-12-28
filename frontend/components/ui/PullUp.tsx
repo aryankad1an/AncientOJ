@@ -4,27 +4,31 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { canScrollInside } from "@/lib/scroll";
 
-/** how far past the end the wheel has to go to bring it all up */
-export const HARD = 260;
+/** how much of it has to be pulled out before it comes the rest of the way by itself */
+export const SNAP = 0.45;
+/** how far past the end the wheel has to go to pull that much out */
+export const HARD = 220;
 /** what still comes of the scroll that arrived at the end counts for this much of that */
 const ARRIVING = 0.35;
 /** a wheel this long at rest has let go */
 export const REST_MS = 150;
-/** how much of it shows at most before it has been pulled hard enough */
-const PEEK = 0.5;
 /** a finger's way past the end that does the same */
 const DRAG = 90;
-/** the spring it hangs on: quick, and past its place once by a little */
-const STIFF = 230;
-const DAMP = 23;
+/** The elastic it hangs on: taut under the hand, loose enough to go past its place and settle as it comes out, and quick back in. */
+const HELD = { pull: 700, damp: 50 };
+const OUT = { pull: 210, damp: 12 };
+const BACK = { pull: 320, damp: 30 };
+/** steps it is worked out in, a second */
+const STEP = 1 / 240;
 
 const root = () => document.documentElement;
 const atEnd = () => root().scrollHeight - window.innerHeight - window.scrollY < 2;
 
 /**
  * What lies under the end of every page, out of sight until the page is pulled
- * up past its end. It gives a little as it is pulled, falls back if let go too
- * soon, and stays once it is up, until the page is scrolled back. A keyboard
+ * up past its end. It follows the pull. Let go before `SNAP` of it is out, it
+ * jumps back in; past that it springs the rest of the way out, and stays until
+ * the page is scrolled back. A keyboard
  * brings it up by going to a link in it. The page makes room for it, so it
  * covers nothing.
  */
@@ -40,11 +44,15 @@ export function PullUp({ className, children }: { className: string; children: R
     let to = 0;
     let pulled = 0;
     let up = false;
+    let elastic = HELD;
     let frame = 0;
     let last = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
     /** when the wheel last moved something else, or began by doing so */
     let came = 0;
+
+    /* its own height is the one being changed, so what is in it says how tall it is */
+    const full = () => (el.firstElementChild as HTMLElement).offsetHeight;
 
     const draw = () => {
       const follows = to > 0 && atEnd();
@@ -52,17 +60,20 @@ export function PullUp({ className, children }: { className: string; children: R
       if (follows) window.scrollTo(0, root().scrollHeight);
     };
     const step = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 1 / 30);
+      for (let left = Math.min((now - last) / 1000, 1 / 20); left > 0; left -= STEP) {
+        const dt = Math.min(left, STEP);
+        speed += (elastic.pull * (to - height) - elastic.damp * speed) * dt;
+        height = Math.max(0, height + speed * dt);
+      }
       last = now;
-      speed += (STIFF * (to - height) - DAMP * speed) * dt;
-      height = Math.max(0, height + speed * dt);
       const done = Math.abs(to - height) < 0.3 && Math.abs(speed) < 4;
       if (done) [height, speed] = [to, 0];
       draw();
       frame = done ? 0 : requestAnimationFrame(step);
     };
-    const go = (next: number) => {
+    const go = (next: number, by: typeof HELD) => {
       to = next;
+      elastic = by;
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
         height = to;
         return draw();
@@ -74,13 +85,13 @@ export function PullUp({ className, children }: { className: string; children: R
     const open = () => {
       clearTimeout(rest);
       up = true;
-      go(el.scrollHeight);
+      go(full(), OUT);
     };
     const close = () => {
       clearTimeout(rest);
       pulled = 0;
       up = false;
-      if (to) go(0);
+      if (to) go(0, BACK);
     };
     drop.current = close;
 
@@ -99,7 +110,7 @@ export function PullUp({ className, children }: { className: string; children: R
       if (pulled >= HARD) return open();
       clearTimeout(rest);
       rest = setTimeout(close, REST_MS);
-      go(el.scrollHeight * PEEK * (1 - (1 - pulled / HARD) ** 2));
+      go(full() * SNAP * (pulled / HARD), HELD);
     };
 
     /* a finger's own bounce shows the give; what is left to do is to stay, or not */
@@ -116,7 +127,7 @@ export function PullUp({ className, children }: { className: string; children: R
     };
     /* scrolled away from by the keys or the scrollbar */
     const scrolled = () => {
-      if (up && root().scrollHeight - window.innerHeight - window.scrollY > el.scrollHeight) close();
+      if (up && root().scrollHeight - window.innerHeight - window.scrollY > full()) close();
     };
 
     window.addEventListener("wheel", wheel, { passive: true });
