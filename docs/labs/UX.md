@@ -92,19 +92,22 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | --- | --- |
 | Run all | `BarButton on` "run all" in the section's bar, which reads "3 of 5 passed", or the step it is on while running. The word is "run" everywhere; "build" is the service's |
 | Narrowing the list | `SelectField` beside "run all": all tests, samples, failed, not run, each with its count. A test never run, or changed since, is "not run", not "failed". A narrowed list offers "run these 3" |
-| A test's line | `TestRow`: its number, its input and its expected output on one line each, and the result. A script's row adds its size. At its end, open or not, are "sample", duplicate and delete. Long files are cut, and phones put the output under the input |
+| The strip | `TestStrip`: every test as a square, in a column that scrolls by itself, samples first. Samples are S1, S2 and on, the rest T1, T2 and on, here and wherever a test is named. A square's shape says how its test stands: hatched for no input, dashed for no output, filled for a wrong answer, a green edge for a right one. A folded corner is a script. The arrow keys, Home and End move through it, and it keeps the open test in view. A phone has it as one row that scrolls sideways |
+| Next failed | `TextButton` "next failed →" in the section's bar, there only while another test has failed |
 | The result | "running…", "empty", "not run", "changed · run again", the verdict via `VerdictMark` with its time or reason, or what stopped it |
-| An open test | input (typed or script) beside expected output (from solution or typed), with "run" at the top right of either kind. Cmd/Ctrl+Enter runs it. Any number can be open: each has an accent rule down its side and a gap after it, and its line, with its number and result, stays pinned while its contents scroll (not on a phone, where it is too tall) |
+| The open test | `TestPanel`, one at a time: its name and result, with "sample", duplicate and delete, then input (typed or script) beside expected output (from solution or typed). A script stands at the right in a `SplitPane`, as tall as the window has room for; under 1000px it goes below. Cmd/Ctrl+Enter runs the test. Links at the foot go to the tests on either side |
+| Right or wrong | `StateBox` under the two files: what the checker returned for the solution's output, and a link to it. A wrong one names the checker and shows what the solution printed. So does a right one, where that is not the answer that was typed |
+| No input, or no output | `StateBox` where the file would be, or round the field to type it in |
 | Scrolling past code | the wheel moves the page over an editor or an output (`inPage`), until it is clicked into; a long editor says "click to scroll" in its foot. Escape or a click elsewhere gives the wheel back. The problem page's editor fills its own pane, so there the wheel stays with the code |
 | A run | `Busy` draws a moving line round the test. Its last result stays until the new one is in, and nothing changes size |
-| A script's seed | `TextField` "seed" beside the typed/script switch: "auto" is the test's own, and "random" picks another. `rnd` gives the same values until it changes |
+| A script's seed | `TextField` "seed" over the script: "auto" is the test's own, and "random" picks another. `rnd` gives the same values until it changes |
 | What a program printed | `DataPane`, as everywhere a test's file is shown: whole when short, otherwise its first 1 kB folded to the pane, "truncated · first 1 kB of 673 kB" under it and a download in its head |
 | After an edit | the old output stays, dimmed, and its label reads "from the last run" |
-| A crash, a limit or a compile error | a `CodePane error` where the text would have been, "why the script stopped" under "What it prints" or "why your solution stopped" under "Expected output" (beneath the box when the output is typed), with its first line in the result as well. It stays, dimmed, while the code is put right |
-| Any other failure | under the two files: what happened, and for a wrong answer to a typed output, what the solution printed |
-| A run that ends badly | also a toast, edged in the accent and shown for 9 seconds: "Test 4: The test script went over its memory limit of 512 MB", or for several, "3 tests failed." and the first reason. Only for a run started from this page |
-| Sample | a `ToggleChip` "sample" on the test's line. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and its tip says why when it is pointed at |
-| Adding | two `AddRow`s, "type a test" and "generate one with a script". The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy underneath; a copied script has its own seed |
+| A crash, a limit or a compile error | the `StateBox` for no input or no output holds the reason, with its first line beside the test's name as well. It stays, dimmed, while the code is put right |
+| Any other failure | under the two files: what happened |
+| A run that ends badly | also a toast, edged in the accent and shown for 9 seconds: "T4: The test script went over its memory limit of 512 MB", or for several, "3 tests failed." and the first reason. Only for a run started from this page |
+| Sample | a `ToggleChip` "sample" by the test's name. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and its tip says why when it is pointed at |
+| Adding | "+ typed" and "+ script", `BarButton`s at the foot of the strip. The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy after it; a copied script has its own seed |
 
 ### Checker
 | Element | Rendered by |

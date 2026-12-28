@@ -53,15 +53,15 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 
-/** The tests left open in each project's list, so coming back to it finds them as they were. */
-export const openTests = new Map<string, ReadonlySet<string>>();
+/** The test left open in each project, so that coming back to its tests finds it. */
+export const openTest = new Map<string, string>();
 
 /** Forgets everything; for tests and for signing out. */
 export function resetProjects() {
   generation++;
   open.forEach((o) => o.timer && clearTimeout(o.timer));
   open.clear();
-  openTests.clear();
+  openTest.clear();
   shelf = { items: [], state: "loading", reason: "" };
   shelfAsked = false;
   emit();

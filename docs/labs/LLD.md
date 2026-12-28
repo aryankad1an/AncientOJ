@@ -335,7 +335,7 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
   changed, reads the project back, renders `toProblem`, and posts `{doc, revision}`.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
   shows the save state and the publish control; `Warnings` lists what is
-  left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestRow`, `SolutionTab`,
+  left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestStrip`, `TestPanel`, `SolutionTab`,
   `CheckerTab` read `useBuild`.
 - `ProblemTable`: `show` in the URL (`all`, or absent for approved);
   `ProblemRow` and `ProblemHead` mark unreviewed; `ProblemView` gives

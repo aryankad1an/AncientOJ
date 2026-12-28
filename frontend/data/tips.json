@@ -260,6 +260,17 @@
       "text": "A big test is easier made than typed. The script you start with prints many cases, with the sum of n kept under a limit."
     },
     {
+      "id": "test-strip",
+      "at": "test-strip",
+      "text": "Each square is a test: S for the samples, T for the rest. The arrow keys go from one to the next.",
+      "keys": true
+    },
+    {
+      "id": "next-failed",
+      "at": "next-failed",
+      "text": "This opens the next test that failed, however many there are between."
+    },
+    {
       "id": "sample-toggle",
       "at": "sample-toggle",
       "text": "Turn this on to print the test in the statement, as an example for solvers."

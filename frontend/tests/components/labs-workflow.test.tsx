@@ -29,8 +29,16 @@ function draft(): Stored {
   };
 }
 
+/** A test's square in the strip, or none. */
+const square = (name: string) => screen.queryByRole("button", { name: new RegExp(`^${name}, `) });
+/** The names in the strip, in order. */
+const strip = () => [...document.querySelectorAll(".tsq")].map((el) => el.firstChild!.textContent);
+/** The name of the open test. */
+const opened = () => document.querySelector(".tsq[aria-current]")?.firstChild?.textContent;
+
 beforeEach(() => {
   visit("/labs");
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "idle",
     done: 0,
@@ -41,7 +49,7 @@ beforeEach(() => {
   });
   vi.spyOn(labs, "readiness").mockResolvedValue({
     ready: false,
-    issues: [{ section: "tests", where: "test 2", code: "run", testId: "b", text: "not run yet" }],
+    issues: [{ section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" }],
   });
 });
 afterEach(() => {
@@ -89,8 +97,9 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "1 warning" }));
-  await user.click(screen.getByRole("button", { name: /test 2.*not run yet/ }));
-  expect(screen.getByRole("button", { name: "Collapse test 2" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: /T1.*not run yet/ }));
+  expect(square("T1")).toHaveFocus();
+  expect(opened()).toBe("T1");
 });
 
 /** Picks what the list of tests is narrowed to, from the one control on the section's bar. */
@@ -99,19 +108,34 @@ async function narrow(user: ReturnType<typeof userEvent.setup>, to: string) {
   await user.click(screen.getByRole("option", { name: to }));
 }
 
-it("keeps the original numbers and open rows when filtering a test plan", async () => {
+it("names samples and tests apart, keeps the names in a narrowed strip, and comes back to the open test", async () => {
   const user = userEvent.setup();
-  const first = render(<TestsTab project={draft()} />);
-  await user.click(screen.getByRole("button", { name: "Expand test 2" }));
+  const tests = [newTest({ id: "x", input: "0" }), ...draft().tests, newTest({ id: "c", input: "5", sample: true })];
+  const first = render(<TestsTab project={{ ...draft(), tests }} />);
+  expect(strip()).toEqual(["S1", "S2", "T1", "T2"]);
+  expect(opened()).toBe("S1");
+  await user.click(square("T2")!);
   // left for another section and come back to
   first.unmount();
+  render(<TestsTab project={{ ...draft(), tests }} />);
+  expect(opened()).toBe("T2");
+  await narrow(user, "samples · 2");
+  expect(strip()).toEqual(["S1", "S2"]);
+  await narrow(user, "all tests · 4");
+  expect(opened()).toBe("T2");
+  expect(screen.getByLabelText("Test input")).toHaveValue("1");
+});
+
+it("goes from test to test with the arrows, the strip being one stop for Tab", async () => {
+  const user = userEvent.setup();
   render(<TestsTab project={draft()} />);
-  await narrow(user, "samples · 1");
-  expect(screen.queryByRole("button", { name: "Collapse test 2" })).toBeNull();
-  await narrow(user, "all tests · 2");
-  expect(screen.getByRole("button", { name: "Collapse test 2" })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "collapse all" }));
-  expect(screen.getByRole("button", { name: "Expand test 2" })).toBeVisible();
+  square("S1")!.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(square("T1")).toHaveFocus();
+  expect(opened()).toBe("T1");
+  await user.keyboard("{ArrowDown}{Home}");
+  expect(square("S1")).toHaveFocus();
+  expect([...document.querySelectorAll<HTMLElement>(".tsq")].map((el) => el.tabIndex)).toEqual([0, -1]);
 });
 
 function LiveProject() {
@@ -291,7 +315,6 @@ it("lets an operator take anybody's problem out, saying who can bring it back", 
 
 it("opens somebody's project to an operator in the same view, where nothing typed or pressed changes it", async () => {
   const user = userEvent.setup();
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const tests = [
     newTest({ id: "a", sample: true, input: "3", note: "Three is three.", answer: "custom", expected: "3" }),
     newTest({ id: "b", origin: "script", code: "print(rnd.next(9))", lang: "python3", seed: "7" }),
@@ -358,8 +381,7 @@ it("folds the section list and leaves it folded for the next visit", async () =>
   expect(screen.getByRole("button", { name: "Hide the section list" })).toBeVisible();
 });
 
-it("keeps a script's crash to one line in the row, and gives the rest where its output would be", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+it("keeps a script's crash to one line by the test's name, and gives the rest where its output would be", async () => {
   const report = "the test script does not compile: main.cpp:3:5: error\n    3 | int main(\n      |     ^~~~";
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null,
@@ -370,12 +392,13 @@ it("keeps a script's crash to one line in the row, and gives the rest where its 
   });
   const tests = [newTest({ id: "a", input: "3" }), newTest({ id: "b", origin: "script", code: "int main(" })];
   render(<TestsTab project={{ ...draft(), tests, solution: { ...draft().solution, code: "print(1)" } }} />);
-  const row = await screen.findByRole("button", { name: "Expand test 2" });
-  await waitFor(() => expect(row).toHaveTextContent("main.cpp:3:5: error"));
-  expect(row).not.toHaveTextContent("int main(");
-  await userEvent.click(row);
-  expect(within(screen.getByRole("group", { name: "why the script stopped" })).getByText(/int main\(/).textContent).toBe(report);
-  expect(screen.getByText(/Your solution was not run/)).toBeVisible();
+  await waitFor(() => expect(square("T2")).toHaveAccessibleName("T2, no input"));
+  await userEvent.click(square("T2")!);
+  const line = document.querySelector(".tst__status");
+  expect(line).toHaveTextContent("main.cpp:3:5: error");
+  expect(line).not.toHaveTextContent("int main(");
+  expect(screen.getByText(/int main\(/, { selector: "pre" }).textContent).toBe(report);
+  expect(screen.getByText(/the solution was not run/)).toBeVisible();
   expect(screen.queryByLabelText("Run report")).toBeNull();
 });
 
@@ -396,13 +419,18 @@ it("says why the solution stopped where its output would be, or under the output
     ],
   });
   const project = { ...draft(), tests, solution: { ...draft().solution, code: "print(1)" } };
+  const user = userEvent.setup();
   const first = render(<TestsTab project={project} />);
-  const panes = () => screen.getAllByRole("group", { name: "why your solution stopped" });
-  await waitFor(() => expect(panes()).toHaveLength(2));
-  expect(panes()[0]).toHaveTextContent(crash);
-  expect(panes()[1]).toHaveTextContent("The reference solution got time limit exceeded.");
-  expect(screen.getAllByLabelText("Expected output")[0]).toHaveValue("16");
-  expect(screen.getByRole("group", { name: "from the last run" })).toHaveTextContent(crash);
+  const why = () => document.querySelector(".sbox__pre");
+  await waitFor(() => expect(why()).toHaveTextContent(crash));
+  expect(square("S1")).toHaveAccessibleName("S1, no output");
+  await user.click(square("S2")!);
+  expect(why()).toHaveTextContent("The reference solution got time limit exceeded.");
+  expect(square("S2")).toHaveTextContent("TLE");
+  expect(screen.getByLabelText("Expected output")).toHaveValue("16");
+  await user.click(square("S3")!);
+  expect(why()).toHaveTextContent(crash);
+  expect(screen.getByText("from the last run")).toBeVisible();
   expect(screen.queryByLabelText("Run report")).toBeNull();
   first.unmount();
 
@@ -413,9 +441,11 @@ it("says why the solution stopped where its output would be, or under the output
     message: "the reference solution does not compile: main.cpp:1:5: error",
   });
   render(<TestsTab project={project} />);
-  await waitFor(() => expect(panes()).toHaveLength(3));
-  expect(screen.getAllByText(/main.cpp:1:5: error/, { selector: "pre" })).toHaveLength(3);
-  expect(screen.getByRole("button", { name: "Collapse test 1" })).toHaveTextContent("solution does not compile");
+  for (const name of ["S1", "S2", "S3"]) {
+    await user.click(square(name)!);
+    await waitFor(() => expect(why()).toHaveTextContent("main.cpp:1:5: error"));
+  }
+  expect(document.querySelector(".tst__status")).toHaveTextContent("solution does not compile");
 });
 
 const madeOf = (id: string, answer: string): TestBuild => ({
@@ -438,69 +468,82 @@ it("keeps a test's last output in place while it is built again, and says on tha
   const output = () => screen.getAllByLabelText("printed by your solution")[0];
   await waitFor(() => expect(output()).toHaveTextContent("41"));
 
-  await user.click(screen.getAllByRole("button", { name: "run" })[0]);
-  const busy = () => [...container.querySelectorAll(".case")].map((c) => !!c.querySelector("[aria-busy]"));
+  await user.click(screen.getByRole("button", { name: "run" }));
+  const busy = () => [...container.querySelectorAll<HTMLElement>(".tsq")].map((el) => el.dataset.look === "busy");
   expect(busy()).toEqual([true, false]);
+  expect(container.querySelector("[aria-busy]")).toBeInTheDocument();
   await waitFor(() => expect(labs.progress).toHaveBeenCalled());
   expect(output()).toHaveTextContent("41");
 
   await waitFor(() => expect(busy()).toEqual([false, false]), { timeout: 3000 });
-  expect(screen.getByRole("button", { name: "Collapse test 1" })).toHaveTextContent("the judge went away");
-  expect(screen.getByRole("button", { name: "Expand test 2" })).not.toHaveTextContent("the judge went away");
+  expect(container.querySelector(".tst__status")).toHaveTextContent("the judge went away");
+  await user.click(square("T1")!);
+  expect(screen.queryByText(/the judge went away/, { selector: ".tst *" })).toBeNull();
 });
 
-it("tells tests apart by what is in them, and shows what the solution printed where it disagrees", async () => {
-  const tests = [
-    newTest({ id: "a", input: "2\n1 2\n" }),
-    newTest({ id: "b", input: "3", answer: "custom", expected: "0" }),
-    newTest({ id: "c", input: "9" }),
-  ];
+it("takes right and wrong from the checker alone, and leads from one failed test to the next", async () => {
+  const typed = (id: string) => newTest({ id, input: "3", answer: "custom", expected: "1 4" });
+  const tests = [newTest({ id: "a", input: "2" }), typed("b"), typed("c"), newTest({ id: "d", input: "9" }), newTest({ id: "e" }), typed("f")];
+  const other = { ...madeOf("", "1 4"), output: "3 4\n", outputBytes: 4 };
   vi.spyOn(labs, "readBuild").mockResolvedValue({
-    state: "done", done: 2, of: 2, step: "", message: null,
-    tests: [madeOf("a", "41"), { ...madeOf("b", "0"), verdict: "WA", output: "-1\n" }],
+    state: "done", done: 4, of: 6, step: "", message: null,
+    // the same two files, turned down for one test and accepted for the other
+    tests: [madeOf("a", "41"), { ...other, id: "b", verdict: "WA" }, { ...other, id: "c" }, { ...other, id: "f", output: "1\n4", outputBytes: 3 }],
   });
   const run = vi.spyOn(labs, "build").mockReturnValue(new Promise(() => {}));
-  render(<TestsTab project={{ ...draft(), tests }} />);
-  const row = (n: number) => screen.queryByRole("button", { name: `Expand test ${n}` });
-  await waitFor(() => expect(row(1)).toHaveTextContent("2 ↵ 1 241AC"));
+  const user = userEvent.setup();
+  render(<TestsTab project={{ ...draft(), tests, checker: { ...draft().checker, mode: "custom", lang: "cpp20" } }} />);
+  await waitFor(() => expect(square("T1")).toHaveAccessibleName("T1, correct answer: the checker returned true"));
+  expect([...document.querySelectorAll<HTMLElement>(".tsq")].map((el) => el.dataset.look))
+    .toEqual(["right", "wrong", "right", "waiting", "none", "right"]);
+
+  await user.click(screen.getByRole("button", { name: "next failed →" }));
+  expect(opened()).toBe("T2");
+  expect(screen.queryByRole("button", { name: "next failed →" })).toBeNull();
+  expect(screen.getByText("Wrong answer").closest(".sbox")).toHaveTextContent(/checker returned false.*your own C\+\+20 checker/);
+  expect(screen.getByLabelText("printed by your solution")).toHaveTextContent("3 4");
+  await user.click(square("T3")!);
+  expect(screen.getByText("Correct answer").closest(".sbox")).toHaveTextContent(/checker returned true.*accepted it/);
+  // spaces alone are not another answer
+  await user.click(square("T6")!);
+  expect(screen.getByText("Correct answer").closest(".sbox")).not.toHaveTextContent("accepted it");
 
   // a test that has not been run is not one that failed
-  const user = userEvent.setup();
   await narrow(user, "failed · 1");
-  expect([row(1), row(3)]).toEqual([null, null]);
-  await userEvent.click(row(2)!);
-  expect(screen.getByLabelText("printed by your solution instead")).toHaveTextContent("-1");
-
-  await narrow(user, "not run · 1");
-  await userEvent.click(screen.getByRole("button", { name: "run this one" }));
-  await waitFor(() => expect(run).toHaveBeenCalledWith("h", ["c"]));
+  expect(strip()).toEqual(["T2"]);
+  await narrow(user, "not run · 2");
+  await user.click(screen.getByRole("button", { name: "run these 2" }));
+  await waitFor(() => expect(run).toHaveBeenCalledWith("h", ["d", "e"]));
 });
 
-it("puts a copy under its original and a new test last, open and ready to be written", async () => {
+it("puts a copy after its original and a new test last, open and ready to be written", async () => {
   const user = userEvent.setup();
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   visit("/labs?tab=tests");
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "Duplicate test 1" }));
-  const inputs = () => screen.getAllByRole("textbox", { name: "Test input", hidden: true });
-  expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1"]);
-  expect(inputs()[1]).toHaveFocus();
-  // the statement still shows the one sample
-  expect(screen.getAllByRole("button", { name: "sample", pressed: true, hidden: true })).toHaveLength(1);
+  await user.click(await screen.findByRole("button", { name: "Duplicate S1" }));
+  const input = () => screen.getByRole("textbox", { name: "Test input" });
+  // the copy is no sample, so the statement still shows the one
+  expect(strip()).toEqual(["S1", "T1", "T2"]);
+  expect(opened()).toBe("T1");
+  expect(input()).toHaveValue("3");
+  expect(input()).toHaveFocus();
 
-  await user.click(screen.getByRole("button", { name: "type a test" }));
-  await user.keyboard("7");
-  expect(inputs().map((t) => (t as HTMLTextAreaElement).value)).toEqual(["3", "3", "1", "7"]);
+  await user.click(screen.getByRole("button", { name: "+ typed" }));
+  expect(square("T3")).toHaveAccessibleName("T3, no input");
+  // the box round an empty field goes as it is filled, and the caret stays
+  await user.keyboard("78");
+  expect(input()).toHaveValue("78");
+  expect(square("T3")).toHaveAccessibleName("T3, no output yet");
 
-  await user.click(screen.getByRole("button", { name: "generate one with a script" }));
+  await user.click(screen.getByRole("button", { name: "+ script" }));
+  expect(opened()).toBe("T4");
   expect(document.activeElement).toHaveClass("ed__text");
 });
 
 /** The project as the service has it, its tests in place of the draft's. */
 const open = (tests: Test[]) => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   visit("/labs?tab=tests");
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), tests });
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
@@ -513,44 +556,46 @@ it("offers no test the statement could not print whole as a sample, and lets go 
   vi.spyOn(labs, "readBuild").mockResolvedValue({ state: "done", done: 1, of: 1, step: "", message: null, tests: [big] });
   open([newTest({ id: "a", origin: "script", code: "print(1)", sample: true }), newTest({ id: "b", input: long })]);
   render(<LiveProject />);
-  await screen.findByRole("button", { name: "Expand test 2" });
-  const rows = () => [...document.querySelectorAll<HTMLElement>(".case")].map((el) => within(el));
-  await waitFor(() => expect(rows()[0].getByText("truncated · first 3 B of 684 kB")).toBeVisible());
-  expect(rows()[0].getByRole("link", { name: "download printed by the script" }))
+  await waitFor(() => expect(screen.getByText("truncated · first 3 B of 684 kB")).toBeVisible());
+  expect(screen.getByRole("link", { name: "download printed by the script" }))
     .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
-  await user.click(screen.getByRole("button", { name: "Expand test 2" }));
-  expect(rows()[1].getByRole("button", { name: "sample" })).toBeDisabled();
-  expect(rows()[1].getByRole("button", { name: "sample" }))
-    .toHaveAttribute("aria-description", expect.stringMatching(/^too long to be a sample/));
-  await user.click(rows()[0].getByRole("button", { name: "sample" }));
-  expect(rows()[0].getByRole("button", { name: "sample" })).toBeDisabled();
+  const sample = () => screen.getByRole("button", { name: "sample" });
+  await user.click(sample());
+  expect(sample()).toBeDisabled();
+  await user.click(square("T2")!);
+  expect(sample()).toBeDisabled();
+  expect(sample()).toHaveAttribute("aria-description", expect.stringMatching(/^too long to be a sample/));
 });
 
 it("starts a script's random values from the seed it is given, and a copy from its own", async () => {
   const user = userEvent.setup();
   open([newTest({ id: "a", origin: "script", code: "print(1)", sample: true })]);
   render(<LiveProject />);
-  const seed = () => screen.getAllByRole("textbox", { name: "Seed" });
-  await screen.findByRole("textbox", { name: "Seed" });
-  await user.type(seed()[0], "0x42");
-  expect(seed()[0]).toHaveValue("42");
-  await user.click(screen.getByRole("button", { name: "Duplicate test 1" }));
-  expect(seed().map((el) => (el as HTMLInputElement).value)).toEqual(["42", ""]);
-  await user.click(screen.getAllByRole("button", { name: "random" })[1]);
-  expect((seed()[1] as HTMLInputElement).value).toMatch(/^[1-9]\d*$/);
+  const seed = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Seed" });
+  await user.type(await screen.findByRole("textbox", { name: "Seed" }), "0x42");
+  expect(seed()).toHaveValue("42");
+  await user.click(screen.getByRole("button", { name: "Duplicate S1" }));
+  expect(seed()).toHaveValue("");
+  await user.click(screen.getByRole("button", { name: "random" }));
+  expect(seed().value).toMatch(/^[1-9]\d*$/);
+  await user.click(square("S1")!);
+  expect(seed()).toHaveValue("42");
 });
 
-it("marks, copies and deletes a test from its row, without opening it", async () => {
+it("renames the tests as one becomes a sample, and opens the next in place of one deleted", async () => {
   const user = userEvent.setup();
-  open([newTest({ id: "a", input: "3" }), newTest({ id: "b", input: "1" })]);
+  open(["1", "2", "3"].map((input) => newTest({ id: `t${input}`, input })));
   render(<LiveProject />);
-  const row = async (n: number) => within(await screen.findByRole("group", { name: `Test ${n}` }));
-  await user.click((await row(2)).getByRole("button", { name: "sample" }));
-  expect((await row(2)).getByRole("button", { name: "sample" })).toHaveAttribute("aria-pressed", "true");
-  await user.click((await row(1)).getByRole("button", { name: "Delete test 1" }));
+  await user.click(await screen.findByRole("button", { name: /^T2, / }));
+  await user.click(screen.getByRole("button", { name: "sample" }));
+  expect(strip()).toEqual(["S1", "T1", "T2"]);
+  expect(opened()).toBe("S1");
+  await user.click(screen.getByRole("button", { name: "Delete S1" }));
   await slide("delete");
-  expect(screen.getByRole("button", { name: "Expand test 1" })).toHaveTextContent("011");
-  expect(screen.queryByRole("button", { name: /test 2$/ })).toBeNull();
+  expect(strip()).toEqual(["T1", "T2"]);
+  expect(opened()).toBe("T1");
+  expect(square("T1")).toHaveFocus();
+  expect(screen.getByLabelText("Test input")).toHaveValue("1");
 });
 
 it("says in a toast what went wrong with the tests it ran, and nothing about a build it only read", async () => {
@@ -583,7 +628,7 @@ it("says in a toast what went wrong with the tests it ran, and nothing about a b
     tests: [{ ...madeOf("a", ""), answer: null, verdict: null, message: "the reference solution crashed with SIGSEGV\nmore" }, bad("b", over)],
   });
   await run("run");
-  await waitFor(() => expect(said().at(-1)).toBe("Test 1: The reference solution crashed with SIGSEGV"), { timeout: 3000 });
+  await waitFor(() => expect(said().at(-1)).toBe("S1: The reference solution crashed with SIGSEGV"), { timeout: 3000 });
 
   vi.spyOn(labs, "build").mockRejectedValue(new Error("offline"));
   await run("run all");
@@ -592,7 +637,6 @@ it("says in a toast what went wrong with the tests it ran, and nothing about a b
 
 it("offers a checker on streams no draft that was written to read lines", async () => {
   const user = userEvent.setup();
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const own = { ...draft().checker, mode: "custom" as const };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), checker: own });
   const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
@@ -612,8 +656,8 @@ it("keeps every warning folded behind one mark that counts them, with the same o
     issues: [
       { section: "overview", where: "Overview", text: "give it a title" },
       { section: "tests", where: "Tests", text: "this problem has no sample" },
-      { section: "tests", where: "test 1", code: "run", testId: "a", text: "not run yet" },
-      { section: "tests", where: "test 2", code: "run", testId: "b", text: "not run yet" },
+      { section: "tests", where: "S1", code: "run", testId: "a", text: "not run yet" },
+      { section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" },
     ],
   });
   visit("/labs?project=h&tab=tests");
@@ -623,7 +667,7 @@ it("keeps every warning folded behind one mark that counts them, with the same o
   await user.click(mark);
   const lines = within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("button");
   expect(lines.map((l) => l.textContent)).toEqual([
-    "Overviewgive it a titlefix →", "Teststhis problem has no samplefix →", "tests 1, 2not run yetfix →",
+    "Overviewgive it a titlefix →", "Teststhis problem has no samplefix →", "S1, T1not run yetfix →",
   ]);
   await user.click(lines[0]);
   expect(screen.queryByRole("region", { name: "Warnings" })).toBeNull();
@@ -650,11 +694,12 @@ it("puts the caret in the program of a section or a script as it is switched to,
   const user = userEvent.setup();
   open([newTest({ id: "a", sample: true, input: "3" }), newTest({ id: "b", origin: "script", code: "print(1)", sample: true })]);
   render(<LiveProject />);
-  await screen.findByRole("button", { name: "Collapse test 1" });
-  // a script that was there already takes nothing as the list opens
+  // a script that was there already takes nothing as its test opens
+  await user.click(await screen.findByRole("button", { name: /^S2, / }));
   expect(screen.getByRole("textbox", { name: "Test script" })).not.toHaveFocus();
-  await user.click(screen.getAllByRole("button", { name: "script" })[0]);
-  expect(screen.getAllByRole("textbox", { name: "Test script" })[0]).toHaveFocus();
+  await user.click(square("S1")!);
+  await user.click(screen.getByRole("button", { name: "script" }));
+  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveFocus();
 
   await user.click(screen.getByRole("button", { name: /^Solution, / }));
   expect(screen.getByRole("textbox", { name: "Reference solution" })).toHaveFocus();

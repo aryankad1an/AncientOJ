@@ -1,0 +1,145 @@
+"use client";
+
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { spot, tip } from "../ui";
+import { size } from "@/lib/bytes";
+import { languageById, verdictLabel, type VerdictCode } from "@/lib/content";
+import { testLine, type Test } from "@/lib/labs";
+import { testState, type TestBuild } from "@/lib/projects";
+
+/** A test as the section lists it, with what the last build made of it. */
+export type Listed = {
+  test: Test;
+  /** S1 for a sample, T1 for any other */
+  name: string;
+  build: TestBuild | undefined;
+  /** a build that includes this test is running */
+  building: boolean;
+  /** why the last build stopped before this test had a result, where it did */
+  failed: string;
+};
+
+/** How a test stands: what its square is drawn as, what that means, and the word after its name. */
+const LOOKS = {
+  busy: ["running", "…"],
+  none: ["no input", "no in"],
+  waiting: ["no output yet", "no out"],
+  stopped: ["no output", "err"],
+  wrong: ["wrong answer: the checker returned false", "WA"],
+  right: ["correct answer: the checker returned true", "✓"],
+} as const;
+
+function lookOf({ test, build, building, failed }: Listed): keyof typeof LOOKS {
+  if (building) return "busy";
+  if (test.origin !== "script" && !test.input.trim()) return "none";
+  if (failed) return "stopped";
+  const state = testState(build);
+  if (state === "waiting") return "waiting";
+  if (state === "passed") return "right";
+  return build!.valid === false ? "none" : build!.verdict === "WA" ? "wrong" : "stopped";
+}
+
+/** What a square has no room for: its result in words, and the start of its file. */
+function about(p: Listed) {
+  const { test, name, build } = p;
+  const look = lookOf(p);
+  const script = test.origin === "script";
+  const line = testLine(script ? (build?.input ?? "") : test.input);
+  return [
+    name,
+    LOOKS[look][0],
+    look === "stopped" && build?.verdict && verdictLabel(build.verdict as VerdictCode).toLowerCase(),
+    script ? `${languageById(test.lang).label} script${build?.inputBytes ? `, ${size(build.inputBytes)}` : ""}` : "typed",
+    line.length > 44 ? `${line.slice(0, 44)}…` : line,
+  ].filter(Boolean).join(" · ");
+}
+
+/** how much of the next square shows past the open one, so that the strip says it goes on */
+const PEEK = 40;
+
+/** How far to scroll for `from`–`to` to stand clear of the edges `lo` and `hi`. */
+const past = (from: number, to: number, lo: number, hi: number) =>
+  from < lo + PEEK ? from - lo - PEEK : to > hi - PEEK ? to - hi + PEEK : 0;
+
+/**
+ * Every test as a square, in a column that scrolls by itself, the samples apart
+ * from the rest. It is one stop for Tab; the arrows go from test to test.
+ */
+export function TestStrip({ tests, at, onPick, end }: {
+  /** in the order they stand in, samples first */
+  tests: Listed[];
+  /** the open test's id */
+  at: string;
+  onPick: (id: string) => void;
+  /** what stands at the foot, in view however far the strip is scrolled */
+  end: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+
+  /* the open test is kept in view, by moving the strip and never the page: as it opens,
+     and again whenever the strip changes size */
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const reveal = () => {
+      const square = el.querySelector("[aria-current]");
+      if (!square) return;
+      const a = el.getBoundingClientRect();
+      const b = square.getBoundingClientRect();
+      el.scrollTop += past(b.top, b.bottom, a.top, a.bottom);
+      el.scrollLeft += past(b.left, b.right, a.left, a.right);
+    };
+    reveal();
+    const ro = new ResizeObserver(reveal);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [at]);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const i = tests.findIndex((p) => p.test.id === at);
+    const to = { ArrowUp: i - 1, ArrowLeft: i - 1, ArrowDown: i + 1, ArrowRight: i + 1, Home: 0, End: tests.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    if (!tests[to]) return;
+    onPick(tests[to].test.id);
+    box.current?.querySelectorAll<HTMLElement>(".tsq")[to]?.focus({ preventScroll: true });
+  };
+
+  const group = (label: string, list: Listed[]) =>
+    list.length > 0 && (
+      <div className="tstrip__group" role="group" aria-label={label}>
+        {list.map((p) => {
+          const { id, origin } = p.test;
+          const look = lookOf(p);
+          return (
+            <button
+              key={id}
+              type="button"
+              className="tsq mono"
+              data-id={id}
+              data-look={look}
+              data-script={origin === "script" || undefined}
+              aria-current={id === at || undefined}
+              aria-label={`${p.name}, ${LOOKS[look][0]}`}
+              tabIndex={id === at ? 0 : -1}
+              onClick={() => onPick(id)}
+              {...tip(about(p), true)}
+            >
+              <span>{p.name}</span>
+              <span className="tsq__tag">{(look === "stopped" && !p.failed && p.build?.verdict) || LOOKS[look][1]}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+
+  return (
+    <div className="tstrip">
+      <div className="tstrip__list" ref={box} onKeyDown={onKeyDown} {...spot(tests.length > 1 && "test-strip")}>
+        {group("Samples", tests.filter((p) => p.test.sample))}
+        {group("Tests", tests.filter((p) => !p.test.sample))}
+      </div>
+      <div className="tstrip__end">{end}</div>
+    </div>
+  );
+}

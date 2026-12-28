@@ -407,7 +407,7 @@ it("checks only samples for the display limit and finds issues by ID after reord
   const { result, rerender } = renderHook(() => usePublish(project, checks, {}, vi.fn()));
   expect(result.current.blocking).toBe(0);
   project.tests.reverse();
-  expect(warningsOf(report, project.tests)[0]).toMatchObject({ test: 0, where: "test 1" });
+  expect(warningsOf(report, project.tests)[0]).toMatchObject({ test: 0, where: "T1" });
   ordinary.sample = true;
   rerender();
   expect(result.current.blocking).toBe(1);
@@ -518,8 +518,8 @@ describe("two editors' work on one project", () => {
   });
 
   it.each([
-    ["the same test", [{ ...a, input: "mine" }, b, c], [{ ...a, input: "theirs" }, b, c], "test 1"],
-    ["a test one of them deleted", [a, c], [a, { ...b, input: "theirs" }, c], "test 2"],
+    ["the same test", [{ ...a, input: "mine" }, b, c], [{ ...a, input: "theirs" }, b, c], "T1"],
+    ["a test one of them deleted", [a, c], [a, { ...b, input: "theirs" }, c], "T2"],
     ["the order, in two ways", [b, a, c], [a, c, b], "the order of the tests"],
   ])("leaves %s to the setter", (_, mine, theirs, clash) =>
     expect(mergeEdits(at([a, b, c]), { tests: mine }, at(theirs)).clashes).toEqual([clash]));

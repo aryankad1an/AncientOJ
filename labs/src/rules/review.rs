@@ -240,12 +240,17 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
         })
         .collect();
     let mut ids = HashSet::new();
-    for (i, t) in doc.tests.iter().enumerate() {
+    let (mut samples, mut rest) = (0, 0);
+    for t in &doc.tests {
+        // as Labs calls them: S1 and on for the samples, T1 and on for the rest
+        let (kind, n) = if t.sample { ('S', &mut samples) } else { ('T', &mut rest) };
+        *n += 1;
+        let name = format!("{kind}{n}");
         let test = |code: &'static str, text: String| Missing {
             code,
             test_id: Some(t.id.clone()),
             section: "tests".into(),
-            at: format!("test {}", i + 1),
+            at: name.clone(),
             text,
         };
         if !ids.insert(&t.id) {
@@ -273,7 +278,11 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
         } else if b.verdict.as_deref() != Some("AC") {
             let v = b.verdict.clone().unwrap_or_else(|| "no verdict".into());
             let said = b.message.as_deref().map(|m| format!(": {m}")).unwrap_or_default();
-            out.push(test("verdict", format!("the reference solution gets {v}{said}")));
+            out.push(test("verdict", if v == "WA" {
+                "the checker returned false on the reference solution’s output".into()
+            } else {
+                format!("the reference solution gets {v}{said}")
+            }));
         }
     }
     out
@@ -360,10 +369,10 @@ mod tests {
         built.get_mut(&d.tests[2].id).unwrap().verdict = Some("WA".into());
         built.get_mut(&d.tests[3].id).unwrap().valid = Some(false);
         let got: Vec<_> = readiness(&d, &[], &built).into_iter().map(|m| (m.at, m.text)).collect();
-        assert_eq!(got[0], ("test 1".into(), "not run yet".into()));
-        assert_eq!(got[1].0, "test 2");
-        assert_eq!(got[2], ("test 3".into(), "the reference solution gets WA".into()));
-        assert_eq!(got[3], ("test 4".into(), "not a valid test".into()));
+        assert_eq!(got[0], ("S1".into(), "not run yet".into()));
+        assert_eq!(got[1].0, "T1");
+        assert_eq!(got[2], ("T2".into(), "the checker returned false on the reference solution’s output".into()));
+        assert_eq!(got[3], ("T3".into(), "not a valid test".into()));
     }
 
     #[test]
@@ -376,7 +385,7 @@ mod tests {
         d.tests[0].sample = true;
         d.tests[0].input = " \n".into();
         let got: Vec<_> = readiness(&d, &[], &HashMap::new()).into_iter().map(|m| (m.at, m.text)).collect();
-        assert_eq!(got, [("test 1".into(), "has no input".into())]);
+        assert_eq!(got, [("S1".into(), "has no input".into())]);
     }
 
     #[test]

@@ -3,6 +3,7 @@
  * their own are compared one by one: each field of the statement and of the
  * details, and each test. A program is taken whole, with its language.
  */
+import { testNames } from "../labs";
 import type { Project } from "./model";
 import type { Patch, Stored } from "./api";
 
@@ -30,11 +31,11 @@ function tests(base: Test[], mine: Test[], theirs: Test[], clash: Clash): Test[]
   // tests are told apart by id, so two with the same one can only be compared as a list
   if (b.size < base.length || m.size < mine.length || t.size < theirs.length) return pick(base, mine, theirs, "tests", clash);
 
+  const names = testNames(base);
   const merged = new Map<string, Test>();
   for (const id of new Set([...m.keys(), ...t.keys()])) {
     const [was, ours, other] = [b.get(id), m.get(id), t.get(id)];
-    const n = base.findIndex((x) => x.id === id) + 1;
-    const kept = pick(was, ours, other, n ? `test ${n}` : "tests", clash);
+    const kept = pick(was, ours, other, names.get(id) ?? "tests", clash);
     if (kept) merged.set(id, kept);
   }
 

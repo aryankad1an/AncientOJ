@@ -65,7 +65,7 @@
           "id": "tests",
           "title": "4. Tests",
           "also": "sample input output typed script generate cases filter failed not run which tests",
-          "body": "A test is an **input** and the **output** it should give. Press **type a test** for a short input. Press **generate one with a script** for a long one.\n\n- Leave the expected output on **from solution**, and your solution fills it in.\n- Turn on **sample** to print the test in the statement.\n- The menu above the list shows all tests, or only some of them, such as the failed ones.\n\nA good set has one of each of these:",
+          "body": "A test is an **input** and the **output** it should give. Press **+ typed** for a short input. Press **+ script** for a long one.\n\n- Leave the expected output on **from solution**, and your solution fills it in.\n- Turn on **sample** to print the test in the statement.\n- Samples are named **S1**, **S2** and on, and the other tests **T1**, **T2** and on.\n- The menu above the test shows all tests, or only some of them, such as the failed ones.\n\nA good set has one of each of these:",
           "after": "| Test | What it finds |\n| :-- | :-- |\n| One or two small samples | A statement that was misread. |\n| The smallest input, such as `n = 1` | Loops that expect more. |\n| [The largest input](/help/scripts#largest) | Slow code, and sums that overflow. |\n| [Sorted numbers](/help/scripts#sorted) | Slow sorts, and lucky guesses. |\n| [Many small cases](/help/scripts#cases) | Values left over from the case before. |\n| [Random numbers](/help/scripts#array) | What you did not think of. |"
         },
         {
@@ -90,7 +90,7 @@
           "id": "trouble",
           "title": "When a test fails",
           "also": "error wrong wa tle re mle crashed greyed disabled button changed problem",
-          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | Your solution and the expected output differ. Correct the one that is wrong. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| changed since the last run | You edited something the test depends on. Run it again. |\n| a greyed-out button | Point at it, and it tells you why. |"
+          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| changed since the last run | You edited something the test depends on. Run it again. |\n| a greyed-out button | Point at it, and it tells you why. |"
         }
       ]
     },
@@ -104,7 +104,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin first add new generate how to",
-          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **generate one with a script**.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`. The same settings and seed always print the same file.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
+          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **+ script**.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`. The same settings and seed always print the same file.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
           "example": {
             "kind": "generator",
             "id": "array"

@@ -14,15 +14,18 @@ const INITIAL = 54;
 /** Where the panes stop sitting side by side; the same width as `.sp` in globals.css. */
 const STACKED = "(max-width: 1000px)";
 
-/** Two columns with a draggable divider; the second can be taken away. Switches panes on narrow screens. */
+/** Two columns with a draggable divider; the second can be taken away. Switches panes on narrow screens, or stacks them. */
 export function SplitPane({
   open,
   main,
   side,
+  stack = false,
 }: {
   open: boolean;
   main: ReactNode;
   side: ReactNode;
+  /** on a narrow screen the side goes under the main pane, and not in its place */
+  stack?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(INITIAL);
@@ -31,11 +34,11 @@ export function SplitPane({
   const wasOpen = useRef(open);
 
   useLayoutEffect(() => {
-    if (open && !wasOpen.current && window.matchMedia(STACKED).matches) {
+    if (!stack && open && !wasOpen.current && window.matchMedia(STACKED).matches) {
       sideRef.current?.scrollIntoView({ block: "start" });
     }
     wasOpen.current = open;
-  }, [open]);
+  }, [open, stack]);
 
   const move = useCallback((clientX: number) => {
     const r = box.current?.getBoundingClientRect();
@@ -48,6 +51,7 @@ export function SplitPane({
       ref={box}
       className="sp"
       data-open={open}
+      data-stack={stack || undefined}
       data-drag={dragging || undefined}
       style={{ "--side-share": pct } as CSSProperties}
     >

@@ -9,7 +9,7 @@ export {
   duplicateProject,
   flush,
   mergeProject,
-  openTests,
+  openTest,
   patchProject,
   removeProject,
   resetProjects,

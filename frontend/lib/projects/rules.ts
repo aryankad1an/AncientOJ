@@ -3,7 +3,7 @@
  * misses, each test's file and answer as the last build left them, and the
  * problem it would publish as. Whether it is ready is the labs service's word.
  */
-import { longerThan } from "../bytes";
+import { byteLength, longerThan } from "../bytes";
 import { FILES } from "../files";
 import { firstLine } from "../firstline";
 import { parseMarkdown, spans } from "../markdown";
@@ -17,7 +17,7 @@ import {
   verdictLabel,
   type VerdictCode,
 } from "../content";
-import { builtinById, type Test } from "../labs";
+import { builtinById, testNames, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
 import type { Build, Stored, TestBuild } from "./api";
 
@@ -96,13 +96,25 @@ export const testState = (b: TestBuild | undefined): "waiting" | "passed" | "fai
 export const whyFailed = (t: Test, b: TestBuild): string =>
   b.verdict === "WA"
     ? t.answer === "solution"
-      ? "The checker turned down the reference solution’s own output."
-      : "The reference solution printed something else. Correct whichever is wrong."
+      ? "The checker returned false on the reference solution’s own output."
+      : "The checker returned false on the reference solution’s output. Correct the expected output, the solution or the checker."
     : b.fault || b.message
       ? ""
       : b.verdict
         ? `The reference solution got ${verdictLabel(b.verdict as VerdictCode).toLowerCase()}.`
         : "The test has no result.";
+
+/**
+ * Did the solution print another answer than the one typed, line breaks and
+ * spaces aside? Of files too long to be here whole, only the starts can tell.
+ */
+export function printedOther(b: TestBuild): boolean {
+  const [mine, typed] = [b.output ?? "", b.answer ?? ""].map((s) => s.trim().split(/\s+/));
+  const cut = b.outputBytes > byteLength(b.output ?? "") || b.answerBytes > byteLength(b.answer ?? "");
+  // the last word of a start may be half of one
+  const upTo = Math.min(mine.length, typed.length) - (cut ? 1 : 0);
+  return (!cut && mine.length !== typed.length) || mine.slice(0, upTo).some((w, i) => w !== typed[i]);
+}
 
 /** Is it the reference solution that stopped a whole build, by not compiling? */
 export const solutionStopped = (said: string) => said.startsWith("the reference solution");
@@ -131,15 +143,16 @@ export function buildTrouble(tests: Test[], build: Build | null, error: string, 
   const stopped = error || (build?.state === "failed" ? firstLine(build.message) || "the build failed" : "");
   if (stopped) return sentence(stopped);
   const builds = Object.fromEntries((build?.tests ?? []).map((b) => [b.id, b]));
-  const failed = tests.flatMap((t, i) =>
+  const names = testNames(tests);
+  const failed = tests.flatMap((t) =>
     (!only || only.includes(t.id)) && testState(builds[t.id]) === "failed"
-      ? [{ n: i + 1, why: sentence(firstLine(builds[t.id].fault || builds[t.id].message) || whyFailed(t, builds[t.id])) }]
+      ? [{ name: names.get(t.id)!, why: sentence(firstLine(builds[t.id].fault || builds[t.id].message) || whyFailed(t, builds[t.id])) }]
       : [],
   );
   if (!failed.length) return "";
-  if (failed.length === 1) return `Test ${failed[0].n}: ${failed[0].why}`;
+  if (failed.length === 1) return `${failed[0].name}: ${failed[0].why}`;
   const same = failed.every((f) => f.why === failed[0].why);
-  return `${failed.length} tests failed. ${same ? "" : `Test ${failed[0].n}: `}${failed[0].why}`;
+  return `${failed.length} tests failed. ${same ? "" : `${failed[0].name}: `}${failed[0].why}`;
 }
 
 const sentence = (s: string) => {

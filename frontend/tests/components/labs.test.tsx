@@ -4,17 +4,14 @@ import { useEffect, useState } from "react";
 import { expect, it, vi } from "vitest";
 import { CodeField } from "@/components/labs/CodeField";
 import { ProjectRow } from "@/components/labs/ProjectList";
-import { TestRow } from "@/components/labs/TestRow";
-import { TestsTab } from "@/components/labs/tabs/TestsTab";
+import { TestPanel } from "@/components/labs/TestPanel";
 import { MemberPicker, MenuPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { FRAMES } from "@/lib/labs/vocab";
 import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
-import { labs, type Summary } from "@/lib/projects/api";
-import { resetBuilds } from "@/lib/projects/build";
+import type { Summary } from "@/lib/projects/api";
 import type { Shelf } from "@/components/labs/LabTemplates";
-import { blankProject } from "@/lib/projects/model";
 import { slide } from "../things";
 
 const summary = (published: Summary["published"]): Summary => ({
@@ -82,24 +79,6 @@ it("credits a member found by handle, and takes one off with a click", async () 
   expect(screen.getAllByRole("button", { name: /^remove @/ }).map((b) => b.textContent)).toEqual(["@cat ×", "@cal ×"]);
 });
 
-it("opens every sample when the tests are opened, and any other test when asked", async () => {
-  resetBuilds();
-  vi.spyOn(labs, "readBuild").mockReturnValue(new Promise(() => {}));
-  const tests = [
-    newTest({ id: "a", sample: true, input: "1\n" }),
-    newTest({ id: "b", input: "2\n" }),
-    newTest({ id: "c", sample: true, input: "3\n" }),
-  ];
-  const { container } = render(<TestsTab project={{ ...blankProject("sum"), id: "p1", tests }} />);
-  const open = () => [...container.querySelectorAll(".case")].map((c) => c.hasAttribute("data-open"));
-  expect(open()).toEqual([true, false, true]);
-
-  await userEvent.click(screen.getByRole("button", { name: "Expand test 2" }));
-  expect(open()).toEqual([true, true, true]);
-  // running them is the section's own, so it is on the section's bar
-  expect(container.querySelector(".sbar")).toContainElement(screen.getByRole("button", { name: "run all" }));
-});
-
 const none: Shelf = { kind: "generator", own: [], keep: () => {} };
 
 it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
@@ -107,15 +86,15 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   const nothing = () => {};
   // a typed test made before today's starting script carries the one it had then
   const old = FRAMES.generatorOne.cpp20;
-  function Row() {
+  function Open() {
     const [test, setTest] = useState(newTest({ id: "a", input: "1\n", code: `${old.head}\n${old.body}\n${old.tail}` }));
     return (
-      <TestRow n={1} test={test} slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
-        hasSolution templates={none} open onToggle={nothing} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
-        onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} />
+      <TestPanel test={test} name="T1" slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
+        hasSolution checker="yours" templates={none} turn={null} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
+        onScript={nothing} onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} onChecker={nothing} />
     );
   }
-  render(<Row />);
+  render(<Open />);
   const script = screen.getByRole("button", { name: "script" });
   const solution = screen.getByRole("button", { name: "from solution" });
   await userEvent.click(script);

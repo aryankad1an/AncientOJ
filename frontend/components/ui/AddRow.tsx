@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { useReadOnly } from "./ReadOnly";
-import { spot } from "./Spot";
 import { tip, type Why } from "./Tip";
 
 /**
@@ -12,17 +11,14 @@ export function AddRow({
   onClick,
   children,
   disabled,
-  at,
 }: {
   onClick: () => void;
   children: ReactNode;
   disabled?: Why;
-  /** the place a tip knows it by */
-  at?: string;
 }) {
   const why = useReadOnly() || disabled;
   return (
-    <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(why)} {...tip(why)} {...spot(at)}>
+    <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(why)} {...tip(why)}>
       {children}
     </button>
   );
