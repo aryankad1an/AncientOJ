@@ -1,16 +1,25 @@
 import Link from "next/link";
-import { Tags, Disclosure, ReviewMark } from "./ui";
+import { Tags, Disclosure, LevelMark, ReviewMark, SolveMark } from "./ui";
 import { fmt, orgName, problemHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
-export function ProblemRow({ problem, showTags }: { problem: Problem; showTags: boolean }) {
+export function ProblemRow({ problem, showTags, solved }: {
+  problem: Problem;
+  showTags: boolean;
+  /** whether the reader solved it; nothing for one they have not tried */
+  solved?: boolean;
+}) {
   return (
     <Link className="ptab__row" href={problemHref(problem.code)}>
       <span className="mono dim">{problem.code.replace("AOJ-", "")}</span>
 
       <span className="ptab__title">
         <span className="ptab__name">{problem.title}</span>
-        {problem.approved === false && <ReviewMark kind="unreviewed" />}
+        <span className="ptab__marks">
+          {problem.difficulty !== "unrated" && <LevelMark level={problem.difficulty} />}
+          {solved !== undefined && <SolveMark solved={solved} />}
+          {problem.approved === false && <ReviewMark kind="unreviewed" />}
+        </span>
         <Disclosure open={showTags} className="disc--tags">
           <Tags items={problem.tags} />
         </Disclosure>

@@ -938,3 +938,35 @@ def test_one_stuck_output_leaves_time_for_the_rest(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(reply), base_url="http://judge") as client:
         judging._whole_outputs(client, result)
     assert len(result["cases"][1]["output"]) == 2000
+
+
+def test_a_member_sees_what_they_solved_and_what_they_only_tried(seed, ann, bob, anon, fake, gql):
+    seed(**{c: doc(c) for c in ("AOJ-P001", "AOJ-P002", "AOJ-P003")})
+
+    def send(who, problem, verdict):
+        fake(FakeJudge([{"verdict": verdict}], verdict))
+        assert who.post("/submissions", json={**submission(), "problem": problem}).status_code == 200
+
+    send(ann, "p001", "AC")
+    send(ann, "p001", "WA")  # solved once is solved
+    send(ann, "p002", "WA")
+    send(bob, "p003", "AC")
+    assert {s["code"]: s["solved"] for s in gql(ann, "myProblems")} == {"AOJ-P001": True, "AOJ-P002": False}
+    gql(anon, "myProblems", error=401)
+
+
+def test_a_problem_lists_the_entries_that_link_to_it(seed, ann, bob, anon, gql):
+    seed(**{c: doc(c) for c in ("AOJ-P001", "AOJ-P002")})
+
+    def write(who, title, body):
+        return who.post("/posts", json={"title": title, "body": body}).json()["code"]
+
+    write(ann, "plain", "see [it](/problemset/p001)")
+    liked = write(ann, "liked", "https://example.org/problemset/AOJ-P001?x=1")
+    write(ann, "another problem", "/problemset/p0011 and /problemset/p002")
+    write(ann, "no link", "P001 is hard")
+    gone = write(ann, "gone", "/problemset/p001")
+    ann.delete(f"/posts/{gone}")
+    gql(bob, "votePost", code=liked, value=1)
+    assert [p["title"] for p in gql(anon, "problemPosts", code="p001")] == ["liked", "plain"]
+    gql(anon, "problemPosts", code="p009", error=404)

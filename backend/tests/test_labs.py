@@ -385,6 +385,17 @@ def test_graphql_publishing_and_approval(gql, fake, ann, bob, db):
     db.commit()
     assert gql(bob, "approveProblem", code=code, edition=published["edition"], approved=True)["approved"]
     assert gql(bob, "problemProject", code=code) == "p1"
+
+    gql(ann, "rateProblem", code=code, level="hard", tags=[], error=403)
+    gql(bob, "rateProblem", code=code, level="hard", tags=["a,b"], error=422)
+    gql(bob, "rateProblem", code=code, level="hard", tags=[f"t{i}" for i in range(9)], error=422)
+    rated = gql(bob, "rateProblem", code=code, level="hard", tags=["Graphs", "two  pointers", "graphs"])
+    assert (rated["difficulty"], rated["tags"]) == ("hard", ["graphs", "two pointers"])
+    # its setter publishing again changes neither, nor does rating it undo the approval
+    assert rated["approved"]
+    again = gql(ann, "publishProject", id="p1", revision=1, doc=page("tree.png"))
+    assert (again["difficulty"], again["tags"]) == ("hard", ["graphs", "two pointers"])
+
     assert gql(ann, "unpublishProject", id="p1")
     assert gql(ann, "problem", code=code)["withdrawn"]
 

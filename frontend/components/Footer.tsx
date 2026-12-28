@@ -10,9 +10,10 @@ export function Footer() {
         <span className="dim">
           © {new Date().getUTCFullYear()} — {SITE.licence}
         </span>
-        <TextLink className="foot__repo" href={SITE.repo}>
-          GitHub
-        </TextLink>
+        <span className="foot__end">
+          <TextLink href="/status">Status</TextLink>
+          <TextLink href={SITE.repo}>GitHub</TextLink>
+        </span>
       </div>
     </footer>
   );

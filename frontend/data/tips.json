@@ -76,6 +76,16 @@
       "text": "Click a name to see what they have solved and written, or to send them a message."
     },
     {
+      "id": "problem-tags",
+      "at": "problem-tags",
+      "text": "Tags can give the idea away, so they stay hidden until you ask for them."
+    },
+    {
+      "id": "discussion",
+      "at": "discussion",
+      "text": "Written about this problem? Link to its page in your entry, and it is listed here."
+    },
+    {
       "id": "download",
       "at": "download",
       "text": "Long files are cut short on the page. This saves the whole of it."
@@ -89,6 +99,11 @@
       "id": "unreviewed",
       "at": "show-all",
       "text": "New problems wait for approval. Click here to see those as well."
+    },
+    {
+      "id": "problem-search",
+      "at": "problem-search",
+      "text": "Type part of a title or a code to find a problem. The link in the address bar keeps your search."
     },
     {
       "id": "columns",
@@ -331,6 +346,11 @@
       "id": "staff-approve",
       "at": "staff-approve",
       "text": "The problemset shows approved problems first. Click here and slide to approve one, or to take it back."
+    },
+    {
+      "id": "staff-rate",
+      "at": "staff-rate",
+      "text": "Say how hard a problem is and what it is about here. Its setter cannot change either."
     },
     {
       "id": "staff-pin",

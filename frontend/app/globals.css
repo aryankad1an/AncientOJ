@@ -1252,7 +1252,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   padding: 22px var(--gut);
 }
 
-.foot__repo { margin-left: auto; }
+.foot__end { display: flex; gap: 18px; margin-left: auto; }
 
 /* ---------- MOTION ---------- */
 
@@ -1396,7 +1396,13 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 .reviewmark svg { flex: none; }
 .reviewmark--withdrawn { color: var(--accent); }
-.ptab__name + .reviewmark { margin-left: 8px; vertical-align: -1px; }
+/* what is said of a problem under its title in the list, one line for all of it */
+.ptab__marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.ptab__marks:not(:empty) { margin-top: 3px; }
+.ptab__marks > span { font-size: 11px; }
+
+.solvemark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-50); white-space: nowrap; }
+.solvemark[data-solved] { color: var(--accepted); }
 
 .row__panel {
   grid-column: 2 / -1;
@@ -2242,16 +2248,25 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   margin-bottom: 8px;
 }
 
+.phead__tags { display: inline-flex; flex-wrap: wrap; gap: 0 10px; }
+
+/* entries that link to the problem, each with who wrote it under or beside it */
+.pposts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pposts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+
 /* the limits sit side by side at their own widths, each value under its name */
 .phead__limits { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 24px; margin-top: 16px; }
 .phead__limits .deflist {
-  grid-template-columns: repeat(2, max-content);
+  grid-template-columns: none;
+  grid-auto-columns: max-content;
   grid-template-rows: auto auto;
   grid-auto-flow: column;
   gap: 4px 32px;
 }
 .phead__limits .deflist > * { padding: 0; border: none; animation: none; }
 .phead__limits .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.phead__limits .lvl { font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.phead__limits .lvl:not([data-hot]) { color: inherit; }
 
 .samples { display: grid; gap: 26px; }
 

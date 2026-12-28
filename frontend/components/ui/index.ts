@@ -48,6 +48,7 @@ export { CollapseButton } from "./CollapseButton";
 export { PostBody } from "./PostBody";
 export { PinMark } from "./PinMark";
 export { ReviewMark } from "./ReviewMark";
+export { SolveMark } from "./SolveMark";
 export { CodeEditor } from "./CodeEditor";
 export { FindBar, useFind } from "./FindBar";
 export { CompletionMenu, useCompletion } from "./Completions";

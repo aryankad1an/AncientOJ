@@ -9,6 +9,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
+    Field,
     PlainSerializer,
     SerializerFunctionWrapHandler,
     StringConstraints,
@@ -307,6 +308,40 @@ class ProblemOut(Wire):
 class ApprovalIn(Wire):
     edition: int
     approved: bool
+
+
+def _tags(tags: list[str]) -> list[str]:
+    """Each once, however it was typed."""
+    return list(dict.fromkeys(" ".join(t.lower().split()) for t in tags))
+
+
+Tag = Annotated[text(1, LIMITS["tags"]["length"]), StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9 +-]*$")]
+
+
+class RatingIn(Wire):
+    level: Literal["unrated", "trivial", "easy", "medium", "hard", "expert", "insane"]
+    tags: Annotated[list[Tag], AfterValidator(_tags), Field(max_length=LIMITS["tags"]["most"])]
+
+
+class ProblemState(Wire):
+    """What a member has made of a problem: solved, or tried and not solved yet."""
+
+    code: str
+    solved: bool
+
+
+class PostLink(Wire):
+    code: str
+    title: str
+    author: str
+    date: Iso
+
+
+class StatusOut(Wire):
+    """Whether the judge and Labs answer. That this is answered at all says the API and its database do."""
+
+    judge: bool
+    labs: bool
 
 
 class LimitsOut(Wire):

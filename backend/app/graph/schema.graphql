@@ -15,6 +15,10 @@ type Query {
   chats(before: ID): [Chat!]!
   problems: [ProblemSummary!]!
   problem(code: String!): Problem!
+  """The problems the reader has had judged, and whether any of it was accepted."""
+  myProblems: [ProblemState!]!
+  """Entries that link to a problem, the most liked first."""
+  problemPosts(code: String!): [PostLink!]!
   """What an operator opens to look a problem over: its Labs project, or its own code where it came with the site."""
   problemProject(code: String!): ID!
   templates: [Template!]!
@@ -30,6 +34,8 @@ type Query {
   projectBuild(id: ID!): Build!
   projectStanding(id: ID!): Publication
   projectReadiness(id: ID!): Readiness!
+  """Whether what the site runs on answers."""
+  status: Status!
 }
 
 type Mutation {
@@ -56,6 +62,8 @@ type Mutation {
   openChat(handle: String!, before: ID): ChatPage!
   sendMessage(handle: String!, body: String!): Message!
   approveProblem(code: String!, approved: Boolean!, edition: Int!): Problem!
+  """An operator's word on how hard a problem is and what it is about."""
+  rateProblem(code: String!, level: Level!, tags: [String!]!): Problem!
   addTemplate(input: TemplateInput!): Template!
   removeTemplate(id: ID!): Boolean!
   run(input: RunInput!): Run!
@@ -118,6 +126,10 @@ type Message { id: ID!, mine: Boolean!, body: String!, date: String! }
 type Chat { peer: Person!, last: Message!, unread: Int! }
 type ChatPage { peer: Person!, items: [Message!]!, more: Boolean! }
 
+enum Level { unrated trivial easy medium hard expert insane }
+type ProblemState { code: String!, solved: Boolean! }
+type PostLink { code: String!, title: String!, author: String!, date: String! }
+type Status { judge: Boolean!, labs: Boolean! }
 type ProblemSummary {
   code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!

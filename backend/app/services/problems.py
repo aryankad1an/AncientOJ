@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
-from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, SampleOut
+from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, ProblemState, SampleOut
 from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, Submission, User
 from app.services import accounts, testgen
 
@@ -131,6 +131,31 @@ def approve(db: Session, me: User, code: str, approved: bool, edition: int) -> F
     p.approved = approved
     db.commit()
     return full(db, p.code)
+
+
+def rate(db: Session, me: User, code: str, level: str, tags: list[str]) -> FullProblemOut:
+    """Publishing again leaves both as they are, so they are set here and nowhere else."""
+    if not me.operator:
+        raise Forbidden("only an operator can rate problems")
+    p = db.scalar(select(Problem).where(_visible(code)).with_for_update())
+    if p is None:
+        raise NotFound("there is no such problem")
+    if p.source == "seed":
+        raise Conflict("this problem came with the site: its level and tags are set in the seed")
+    p.difficulty, p.tags = level, tags
+    db.commit()
+    return full(db, p.code)
+
+
+def states(db: Session, me: User) -> list[ProblemState]:
+    """What the member has had judged. One still waiting, or refused by the judge, says nothing yet."""
+    rows = db.execute(
+        select(Problem.code, func.bool_or(Submission.verdict == "AC"))
+        .join(Problem, Problem.id == Submission.problem_id)
+        .where(Submission.user_id == me.id, Submission.verdict.not_in(("RUN", "RJ")))
+        .group_by(Problem.code)
+    )
+    return [ProblemState(code=code, solved=solved) for code, solved in rows]
 
 
 def project_of(db: Session, me: User, code: str) -> str:

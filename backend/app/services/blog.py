@@ -4,7 +4,7 @@ import re
 import time
 from typing import Literal
 
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import case, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -15,12 +15,13 @@ from app.models.schemas import (
     DraftOut,
     PlacementIn,
     PostIn,
+    PostLink,
     PostOut,
     PostPage,
     Tally,
     Vote,
 )
-from app.models.tables import Comment, Post, PostDraft, PostVote, User
+from app.models.tables import LINKS_A_PROBLEM, Comment, Post, PostDraft, PostVote, User
 from app.services import inbox, pace
 from app.services.accounts import now
 from app.services.writing import alert_mentions, cast, counted, mentioned, own
@@ -194,6 +195,23 @@ def read_post(db: Session, viewer: User | None, code: str) -> PostOut:
     post = find_post(db, code)
     q, *_ = _select_posts(viewer)
     return _posts_out(db, db.execute(q.where(Post.id == post.id)))[0]
+
+
+# as many as are worth listing under a problem
+ABOUT = 10
+
+
+def about(db: Session, code: str) -> list[PostLink]:
+    """The entries that link to a problem's page, the most liked first."""
+    slug = re.escape(code.removeprefix("AOJ-"))
+    q, up, down = _select_posts(None)
+    rows = db.execute(
+        # said as `ix_posts_problems` says it, so entries that link to no problem are never read
+        q.where(text(LINKS_A_PROBLEM), Post.body.regexp_match(f"/problemset/(aoj-)?{slug}(?![a-z0-9_-])", "i"))
+        .order_by((up - down).desc(), Post.created_at.desc(), Post.id.desc())
+        .limit(ABOUT)
+    )
+    return [PostLink(code=r.Post.code, title=r.Post.title, author=r.handle, date=r.Post.created_at) for r in rows]
 
 
 def write_post(db: Session, viewer: User, form: PostIn) -> PostOut:

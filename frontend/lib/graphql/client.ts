@@ -2,7 +2,7 @@
 import { longerThan } from "../bytes";
 import { documents, type Variables } from "./documents";
 import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Who } from "../api";
-import type { Comment, FullProblem, Post, PostPage, Problem, Profile, Tally } from "../content";
+import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemState, Profile, Tally } from "../content";
 import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
 import type { Build, Readiness, Stored, Summary } from "../projects/api";
 import type { ProjectFile } from "../files";
@@ -35,6 +35,9 @@ export type Result = {
   chats: Chat[];
   problems: Problem[];
   problem: FullProblem;
+  myProblems: ProblemState[];
+  problemPosts: PostLink[];
+  status: { judge: boolean; labs: boolean };
   templates: Template[];
   profileSubmissions: { items: SubmissionSummary[]; page: number; pages: number; total: number };
   mySubmissions: { items: SubmissionSummary[]; next: string | null };
@@ -71,6 +74,7 @@ export type Result = {
   openChat: ChatPage;
   sendMessage: Message;
   approveProblem: FullProblem;
+  rateProblem: FullProblem;
   addTemplate: Template;
   removeTemplate: boolean;
   run: RunResult;

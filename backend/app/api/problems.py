@@ -5,11 +5,11 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import Db, Member
 from app.models.schemas import (
-    ApprovalIn, CaseData, FullProblemOut, ProblemOut, RunIn, RunOut, SubmissionOut, SubmissionPage,
-    SubmissionPages, SubmissionReport, SubmitIn,
+    ApprovalIn, CaseData, FullProblemOut, PostLink, ProblemOut, ProblemState, RatingIn, RunIn, RunOut,
+    SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
-from app.services import judging, problems, profiles, submissions
+from app.services import blog, judging, problems, profiles, submissions
 
 Before = Annotated[int | None, Query(gt=0, lt=2**63)]
 SubmissionId = Annotated[int, Path(gt=0, lt=2**63)]
@@ -23,6 +23,12 @@ def listing(db: Db) -> list[ProblemOut]:
     return problems.listing(db)
 
 
+@router.get("/problems/mine")
+def states(db: Db, me: Member, response: Response) -> list[ProblemState]:
+    response.headers["Cache-Control"] = "private, no-store"
+    return problems.states(db, me)
+
+
 @router.get("/problems/{code}")
 def read(code: str, db: Db) -> FullProblemOut:
     return problems.full(db, code)
@@ -32,6 +38,17 @@ def read(code: str, db: Db) -> FullProblemOut:
 def approve(code: str, form: ApprovalIn, db: Db, me: Member) -> FullProblemOut:
     """Whether a problem published from Labs has been looked over: an operator's to say."""
     return problems.approve(db, me, code, form.approved, form.edition)
+
+
+@router.put("/problems/{code}/rating")
+def rate(code: str, form: RatingIn, db: Db, me: Member) -> FullProblemOut:
+    """How hard it is and what it is about: an operator's to say."""
+    return problems.rate(db, me, code, form.level, form.tags)
+
+
+@router.get("/problems/{code}/posts")
+def discussed(code: str, db: Db) -> list[PostLink]:
+    return blog.about(db, problems.find(db, code).code)
 
 
 @router.get("/problems/{code}/files/{name}")

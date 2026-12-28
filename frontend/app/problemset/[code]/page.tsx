@@ -16,8 +16,9 @@ export async function generateMetadata(props: Params) {
 
 /** A problem: its statement, and an editor beside it that the judge answers. */
 export default async function ProblemPage(props: Params) {
-  const problem = await problemOf((await props.params).code);
+  const { code } = await props.params;
+  const [problem, posts] = await Promise.all([problemOf(code), read("problemPosts", { code })]);
   if (problem === null) notFound();
   if (!problem) return <Unreachable />;
-  return <ProblemView problem={problem} />;
+  return <ProblemView problem={problem} posts={posts ?? undefined} />;
 }

@@ -1,6 +1,6 @@
-import { Block, DataPane, LabelledSection, RichLine, RichText, TextButton } from "./ui";
+import { Block, DataPane, LabelledSection, RichLine, RichText, TextButton, TextLink, UserLink, When, spot } from "./ui";
 import { ProblemHead } from "./ProblemHead";
-import { JUDGE, type FullProblem } from "@/lib/content";
+import { JUDGE, entryHref, type FullProblem, type PostLink } from "@/lib/content";
 import { spans } from "@/lib/markdown";
 
 /** What of the statement section an edit goes to. */
@@ -9,9 +9,12 @@ export type Piece = "statement" | "input" | "output" | "notes";
 /** The problem as it reads without an editor: a head, then a ledger of sections. */
 export function ProblemStatement({
   problem,
+  posts = [],
   onEdit,
 }: {
   problem: FullProblem;
+  /** entries that link to it */
+  posts?: PostLink[];
   onEdit?: (section: string, piece?: Piece) => void;
 }) {
   const edit = (section: string, piece?: Piece) =>
@@ -80,6 +83,19 @@ export function ProblemStatement({
       {problem.notes && (
         <LabelledSection label="Notes" meta={edit("statement", "notes")}>
           <RichText blocks={problem.notes} />
+        </LabelledSection>
+      )}
+
+      {posts.length > 0 && (
+        <LabelledSection label="Discussion" meta={posts.length}>
+          <ul className="pposts">
+            {posts.map((p, i) => (
+              <li key={p.code} {...spot(i === 0 && "discussion")}>
+                <TextLink href={entryHref(p.code)}>{p.title}</TextLink>
+                <span className="mono dim"><UserLink handle={p.author} /> · <When iso={p.date} /></span>
+              </li>
+            ))}
+          </ul>
         </LabelledSection>
       )}
 

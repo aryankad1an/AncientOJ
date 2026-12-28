@@ -1,7 +1,7 @@
 /** Browser operations. Query documents and variables are shared with server rendering. */
 "use client";
 
-import { SITE, type Vote } from "./content";
+import { SITE, type Level, type Vote } from "./content";
 import { ApiError, command, graph } from "./graphql/client";
 import type {
   PasswordInput,
@@ -80,6 +80,7 @@ export const api = {
   saveDraft: (input: Words, keepalive = false) => graph("saveDraft", { input }, { keepalive }),
   dropDraft: () => command("dropDraft", {}),
   approveProblem: (code: string, approved: boolean, edition: number) => graph("approveProblem", { code, approved, edition }),
+  rateProblem: (code: string, level: Level, tags: string[]) => graph("rateProblem", { code, level, tags }),
   placePost: (code: string, input: PlacementInput) => graph("placePost", { code, input }),
   homePage: (page: number) => graph("posts", { featured: true, page, per: SITE.home.perPage }),
 

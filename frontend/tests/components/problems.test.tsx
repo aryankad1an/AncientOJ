@@ -9,7 +9,7 @@ import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { CaseData, RunResult, Submission } from "@/lib/judge";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
 import { cached, later, profile, reader, slide } from "../things";
@@ -82,20 +82,77 @@ it("numbers samples by their place, not by the id a Labs test carries, and sets 
 
 it("keeps the surviving problem reachable from stale filter links", () => {
   visit("/problemset?tag=gone&level=hard&sort=level&author=missing&org=none");
-  render(<ProblemTable problems={[problem({ org: "first" })]} />);
+  render(<ProblemTable problems={[problem({ org: "first" })]} />, { wrapper: cached() });
   expect(screen.getByRole("link", { name: /Sum/ })).toHaveAttribute("href", "/problemset/p001");
 });
 
 it("shows approved problems unless the reader asks for all, marking the unreviewed ones", async () => {
   visit("/problemset");
   const list = [problem(), problem({ code: "AOJ-P002", title: "Fresh", approved: false })];
-  render(<ProblemTable problems={list} />);
+  render(<ProblemTable problems={list} />, { wrapper: cached() });
   expect(screen.queryByRole("link", { name: /Fresh/ })).toBeNull();
 
   await userEvent.click(screen.getByRole("button", { name: "all" }));
   expect(window.location.search).toBe("?show=all");
   expect(await screen.findByRole("link", { name: /Fresh/ })).toHaveTextContent("unreviewed");
   expect(screen.getByRole("link", { name: /Sum/ })).not.toHaveTextContent("unreviewed");
+});
+
+it("finds a problem by any words of its title or its code, and keeps the search in the address", async () => {
+  visit("/problemset");
+  const list = [problem({ title: "Three Piles" }), problem({ code: "AOJ-P012", title: "Even Rearrangement" })];
+  render(<ProblemTable problems={list} />, { wrapper: cached() });
+  const search = screen.getByRole("searchbox", { name: "Search by title or code" });
+  const shown = () => screen.queryAllByRole("link", { name: /Piles|Even/ }).map((a) => a.getAttribute("href"));
+  await userEvent.type(search, "piles THR");
+  expect(shown()).toEqual(["/problemset/p001"]);
+  expect(new URLSearchParams(window.location.search).get("q")).toBe("piles THR");
+  await userEvent.clear(search);
+  await userEvent.type(search, "p012");
+  expect(shown()).toEqual(["/problemset/p012"]);
+});
+
+it("marks what the reader solved and what they only tried, and nothing for a visitor", async () => {
+  const asked = vi.fn();
+  vi.stubGlobal("fetch", graphFetch(({ operationName }) => {
+    asked(operationName);
+    return Response.json([{ code: "AOJ-P001", solved: true }, { code: "AOJ-P002", solved: false }]);
+  }));
+  visit("/problemset");
+  const list = ["One", "Two", "Three"].map((title, i) => problem({ code: `AOJ-P00${i + 1}`, title }));
+  render(<ProblemTable problems={list} />, { wrapper: cached() });
+  expect(asked).not.toHaveBeenCalledWith("myProblems");
+  reader(profile());
+  const row = (name: RegExp) => screen.getByRole("link", { name });
+  await waitFor(() => expect(row(/One/)).toHaveTextContent("Oneeasysolved"));
+  expect(row(/Two/)).toHaveTextContent("Twoeasytried");
+  expect(row(/Three/)).not.toHaveTextContent(/Threeeasy(solved|tried)/);
+  reader(null);
+  expect(row(/One/)).not.toHaveTextContent("Oneeasysolved");
+});
+
+it("keeps a problem's tags hidden until they are asked for", async () => {
+  render(<ProblemStatement problem={problem({ tags: ["greedy"] })} />);
+  expect(screen.queryByText("greedy")).toBeNull();
+  await userEvent.click(button("show tags"));
+  expect(screen.getByText("greedy")).toBeVisible();
+});
+
+it("is rated by an operator, and says why where that is refused", async () => {
+  vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));
+  reader(profile());
+  show();
+  expect(screen.queryByRole("button", { name: "rate" })).toBeNull();
+  reader(profile({ operator: true }));
+  const send = vi.spyOn(api, "rateProblem").mockRejectedValueOnce(new ApiError(409, "set in the seed")).mockResolvedValue(problem());
+  await userEvent.click(button("rate"));
+  await userEvent.click(button("hard"));
+  await userEvent.type(screen.getByRole("textbox", { name: /Tags/ }), "graphs, two pointers,");
+  await userEvent.click(button("save"));
+  expect(send).toHaveBeenCalledWith("AOJ-P001", "hard", ["graphs", "two pointers"]);
+  expect(await screen.findByText("set in the seed")).toBeVisible();
+  await userEvent.click(button("save"));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "save" })).toBeNull());
 });
 
 describe("the workbench", () => {

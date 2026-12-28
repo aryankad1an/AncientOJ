@@ -149,6 +149,10 @@ a problem at once, under the next free code. The problem stays unreviewed until
 an operator approves it. The problemset shows approved problems unless the
 reader asks for all.
 
+The list marks the problems you solved and the ones you tried, and finds one by
+its title or code. A problem's page lists the entries that link to it. Its tags
+stay hidden until you ask for them, since they can give the idea away.
+
 Unpublishing withdraws a problem from the list, and the judge stops judging it.
 Its page and its submissions stay. If you publish it again, it comes back under
 the same code.
@@ -170,6 +174,7 @@ the same code.
 | `/inbox`           | Alerts: mentions, comments on your entries, replies to you             |
 | `/inbox/messages`  | Your conversations; `/inbox/messages/[handle]` is one of them          |
 | `/help`            | Guides for using the site, then for setting problems                   |
+| `/status`          | Whether the site, the judge and Labs are up                            |
 | `/help/[topic]`    | One guide                                                              |
 
 `/setter` is an old address for Labs, and it redirects there.
@@ -237,9 +242,9 @@ finishes, it loads the full report. Once all publication checks pass, the
 owner can publish the problem.
 
 A published problem starts unrated and untagged, since setters don't rate their
-own problems. Rating and tagging on the problemset is still to build. Declaring
-the input format line by line is switched off for now, and we kept its code so it
-can come back.
+own problems. An operator sets how hard it is, and its tags, from its page.
+Declaring the input format line by line is switched off for now, and we kept its
+code so it can come back.
 
 ### Screens kept for later
 

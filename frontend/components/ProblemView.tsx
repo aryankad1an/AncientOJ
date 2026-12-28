@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ProblemStatement } from "./ProblemStatement";
+import { RateProblem } from "./RateProblem";
 import { Workbench } from "./Workbench";
 import { judgeStatus } from "./JudgeResults";
 import { ResultsSheet } from "./ResultsSheet";
@@ -13,7 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
 import { BarButton, ConfirmButton, PageBar, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
-import type { FullProblem } from "@/lib/content";
+import type { FullProblem, PostLink } from "@/lib/content";
 
 const wide = "(min-width: 1001px)";
 function watchWidth(update: () => void) {
@@ -23,7 +24,7 @@ function watchWidth(update: () => void) {
 }
 
 /** The problem page. The editor is a pane beside the statement, and can be sent away. */
-export function ProblemView({ problem }: { problem: FullProblem }) {
+export function ProblemView({ problem, posts }: { problem: FullProblem; posts?: PostLink[] }) {
   const me = useMe();
   useEffect(() => {
     const resume = () => {
@@ -36,10 +37,10 @@ export function ProblemView({ problem }: { problem: FullProblem }) {
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
-  return <Visit key={problem.code + ":" + (me?.username ?? "")} problem={problem} handle={me?.username} />;
+  return <Visit key={problem.code + ":" + (me?.username ?? "")} problem={problem} posts={posts} handle={me?.username} />;
 }
 
-function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
+function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostLink[]; handle?: string }) {
   const desktop = useSyncExternalStore(watchWidth, () => window.matchMedia(wide).matches, () => true);
   const [choice, setChoice] = useState<boolean | null>(null);
   const statementY = useRef<number | null>(null);
@@ -123,6 +124,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
               </div>
             )}
             <ProjectLink code={problem.code} />
+            <RateProblem problem={problem} />
             {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
             <Spot name="editor-toggle">
               <ToggleChip on={solving} onChange={setSolving}>
@@ -137,7 +139,7 @@ function Visit({ problem, handle }: { problem: FullProblem; handle?: string }) {
 
       <SplitPane
         open={solving}
-        main={<ProblemStatement problem={problem} />}
+        main={<ProblemStatement problem={problem} posts={posts} />}
         side={
           <Workbench problem={problem} judge={judge} solution={solution} signedIn={!!handle}
             panel={open ? null : panel}

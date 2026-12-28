@@ -12,6 +12,10 @@
     "source": 64000,
     "most": 10
   },
+  "tags": {
+    "most": 8,
+    "length": 24
+  },
   "mentions": 50,
   "pace": {
     "entries": {

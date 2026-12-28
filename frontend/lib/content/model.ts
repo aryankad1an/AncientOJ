@@ -109,10 +109,19 @@ export type Difficulty =
   | "expert"
   | "insane";
 
+/** How hard a problem is, or that nobody has said yet. */
+export type Level = Difficulty | "unrated";
+
+/** A problem the reader has had judged: solved, or tried and not solved yet. */
+export type ProblemState = { code: string; solved: boolean };
+
+/** An entry that links to a problem, as the problem's page lists it. */
+export type PostLink = { code: string; title: string; author: string; date: string };
+
 export type Problem = {
   code: string;
   title: string;
-  difficulty: Difficulty | "unrated";
+  difficulty: Level;
   tags: string[];
   /** a handle in `data/people.json` — never a display name */
   author: string;

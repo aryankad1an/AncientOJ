@@ -17,7 +17,7 @@ from app.api import auth, comments, deps, inbox, posts, problems, profiles, temp
 from app.core.errors import Refusal, Unavailable, Unprocessable, first_wrong
 from app.models import schemas as s
 from app.models.tables import User
-from app.services import blog, labs, publishing, seeded
+from app.services import blog, health, labs, publishing, seeded
 from app.services import problems as archive
 
 
@@ -151,6 +151,8 @@ QUERIES = {
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
     "problems": lambda c: problems.listing(c.db),
     "problem": lambda c, code: problems.read(code, c.db),
+    "myProblems": lambda c: problems.states(c.db, c.member, c.response),
+    "problemPosts": lambda c, code: problems.discussed(code, c.db),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
     "templates": lambda c: templates.listing(c.db, c.member),
     "profileSubmissions": history,
@@ -174,6 +176,7 @@ QUERIES = {
     "projectReadiness": lambda c, id: (
         seeded.readiness(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id, "/readiness")
     ),
+    "status": lambda c: health.read(),
 }
 
 MUTATIONS = {
@@ -201,6 +204,7 @@ MUTATIONS = {
     "openChat": lambda c, handle, before=None: inbox.thread(handle, c.db, c.member, cursor(before)),
     "sendMessage": lambda c, handle, body: inbox.send(handle, s.MessageIn(body=body), c.db, c.member),
     "approveProblem": lambda c, code, approved, edition: problems.approve(code, s.ApprovalIn(approved=approved, edition=edition), c.db, c.member),
+    "rateProblem": lambda c, code, level, tags: problems.rate(code, s.RatingIn(level=level, tags=tags), c.db, c.member),
     "addTemplate": lambda c, input: templates.add(s.TemplateIn(**input), c.db, c.member),
     "removeTemplate": lambda c, id: templates.remove(positive(id), c.db, c.member),
     "run": lambda c, input: problems.run(s.RunIn(**input), c.db, c.member, c.response),

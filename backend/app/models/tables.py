@@ -67,6 +67,10 @@ class LoginSession(Base):
     expires_at: Mapped[datetime] = mapped_column(Moment, index=True)
 
 
+# an entry with a link to some problem's page in it
+LINKS_A_PROBLEM = "body LIKE '%/problemset/%'"
+
+
 class Post(Base):
     """A blog entry. Its id is the number in its code, `AOJ-B029`."""
 
@@ -94,6 +98,8 @@ class Post(Base):
             text("created_at DESC"),
             postgresql_where=text("featured AND deleted_at IS NULL"),
         ),
+        # the few entries a problem's page looks for itself in
+        Index("ix_posts_problems", "id", postgresql_where=text(f"{LINKS_A_PROBLEM} AND deleted_at IS NULL")),
         CheckConstraint("pinned_at IS NULL OR featured", name="ck_posts_pinned_featured"),
     )
 

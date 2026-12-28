@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
@@ -9,12 +10,15 @@ import {
   FeedEmpty,
   Field,
   FilterBar,
+  SearchField,
   Segmented,
   SelectField,
   SortHeader,
   Spot,
   type Dir,
 } from "./ui";
+import { graph } from "@/lib/graphql/client";
+import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/urlstate";
 
 /** Org filter value for "belongs to no organisation", i.e. published in the open. */
@@ -55,9 +59,30 @@ const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c])) as Record<Col, 
 /** The sort menu names a column the way its header does. */
 const SORT_LABELS = Object.fromEntries(COLUMNS.map((c) => [c.id, c.head])) as Record<Col, string>;
 
+/** Which problems the reader has solved, by code; one only tried is there as not solved. */
+function useSolved() {
+  const who = useMe()?.username;
+  const { data } = useQuery({
+    queryKey: ["my-problems", who],
+    queryFn: () => graph("myProblems", {}),
+    enabled: !!who,
+    // back from solving one, the list says so
+    staleTime: 0,
+  });
+  return useMemo(() => new Map((who && data ? data : []).map((p) => [p.code, p.solved])), [who, data]);
+}
+
+/** A title holds every word typed; a code is found however much of it is. */
+const holds = (p: Problem, words: string[]) => {
+  const said = `${p.title} ${p.code}`.toLowerCase();
+  return words.every((w) => said.includes(w));
+};
+
 /** Filters and sort live in the URL, so a view is a link. */
 export function ProblemTable({ problems }: { problems: Problem[] }) {
-  const { get, set, clear } = useUrlState();
+  const { get, set, setAll, clear } = useUrlState();
+  const solved = useSolved();
+  const query = get("q");
   const facets = useMemo(() => {
     const f = problemFacets(problems);
     const { "": open = "0", ...perOrg } = f.perOrg;
@@ -81,15 +106,17 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   };
 
   const rows = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const out = problems.filter(
       (p) =>
+        holds(p, words) &&
         (every || p.approved !== false) &&
         (org === "" || (org === NO_ORG ? p.org === null : p.org === org)) &&
         (author === "" || p.author === author),
     );
     const by = COLUMN[col].by;
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
-  }, [problems, every, org, author, col, dir]);
+  }, [problems, query, every, org, author, col, dir]);
 
   return (
     <>
@@ -97,8 +124,16 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
         onReset={clear}
         end={<Spot name="new-problem"><BarLink href="/labs">new problem</BarLink></Spot>}
         fold
-        active={[org, author, every].filter(Boolean).length}
+        active={[query, org, author, every].filter(Boolean).length}
       >
+        <Spot name="problem-search">
+          <SearchField
+            value={query}
+            onChange={(v) => setAll("q", v ? [v] : [], true)}
+            label="Search by title or code"
+            placeholder="title or code"
+          />
+        </Spot>
         <Field label="Show">
           <Segmented
             options={SHOWS}
@@ -169,7 +204,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
         </div>
 
         {rows.map((p) => (
-          <ProblemRow key={p.code} problem={p} showTags={false} />
+          <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} />
         ))}
 
         {rows.length === 0 && (
