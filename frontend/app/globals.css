@@ -5606,25 +5606,40 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tsq[aria-current]:is([data-look="wrong"], [data-look="stopped"])::after { background: var(--accent); }
 .tsq[aria-current][data-look="right"]::after { background: var(--accepted); }
 
-/* while tests are being selected, those that are have a ring */
+/* while tests are being selected, those that are have a ring and a tint; the open one's fill
+   draws in from its ring, so it can be told whether that one is selected too */
 .tstrip__list { user-select: none; }
-.tsq[aria-pressed] { transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease), outline-color var(--t-1) var(--ease), transform var(--t-tap) var(--ease); }
-.tsq[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 0; }
+.tsq[aria-pressed] { transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease), background-color var(--t-1) var(--ease), outline-color var(--t-1) var(--ease), transform var(--t-tap) var(--ease); }
+.tsq[aria-pressed="true"] { border: 1px solid var(--ink); }
+.tsq[aria-pressed="true"]:not(:focus-visible) { outline: 1px solid var(--ink); outline-offset: 0; }
+.tsq[aria-pressed="true"]:not([data-look="wrong"], [aria-current]) { color: var(--ink); background-color: color-mix(in srgb, var(--ink) 13%, transparent); }
+.tsq[aria-pressed="true"][aria-current] { box-shadow: none; }
+.tsq[aria-pressed="true"][aria-current]::before { inset: 2px; }
+.tsq[aria-pressed="true"][aria-current]::after { inset: auto 2px 2px; }
 
-/* what can be done to them, right beside the last one marked and pointing at it */
+/* what can be done to them: one bar, right beside the last one marked and pointing at it */
 .tstrip:has(.tpicks) { z-index: 7; }
 .tpicks {
   position: absolute;
-  left: calc(100% + 1px);
+  left: calc(100% + 3px);
   top: var(--at, 0px);
   transform: translateY(-50%);
   display: flex;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--ink-30);
+  height: 36px;
+  border: 1px solid var(--ink-50);
   background: var(--paper-2);
   box-shadow: 0 12px 32px -12px var(--shadow);
+  animation: picks-in var(--t-2) var(--ease) both;
 }
+@keyframes picks-in { from { opacity: 0; translate: -6px 0; } }
+.tpicks > * + * { border-left: 1px solid var(--line-2); }
+.tpicks__n { display: flex; align-items: center; padding: 0 12px; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: pre; }
+.tpicks__n > span { font-weight: 400; color: var(--ink-50); }
+.tpicks .seg { height: 100%; padding: 0; }
+.tpicks .seg > button { height: 100%; margin: 0; padding-block: 0; border: 0; transition: color var(--t-1) var(--ease), background var(--t-1) var(--ease); }
+.tpicks .seg > button:is(:hover, [data-open="true"]):not(:disabled) { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.tpicks .seg > button:focus-visible { outline-offset: -2px; }
+.tpicks > .pop .seg > button:is(:hover, [data-open="true"]):not(:disabled) { color: var(--accent); }
 .tpicks::before {
   content: "";
   position: absolute;
@@ -5633,7 +5648,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   width: 10px;
   height: 10px;
   background: inherit;
-  border: solid var(--ink-30);
+  border: solid var(--ink-50);
   border-width: 0 0 1px 1px;
   transform: rotate(45deg);
 }
@@ -5732,8 +5747,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tsq { flex: none; width: auto; min-width: 48px; }
   .tstrip__end { grid-template-columns: repeat(3, 1fr); }
   /* under the row of tests, where it covers none of what is next to it */
-  .tpicks { position: relative; left: auto; top: auto; transform: none; margin: 0 10px 10px; box-shadow: none; }
+  .tpicks { position: relative; left: auto; top: auto; transform: none; height: 46px; margin: 0 10px 10px; box-shadow: none; }
   .tpicks > * { flex: auto; }
+  .tpicks__n { flex: none; padding: 0 11px; }
+  .tpicks__n > span { position: absolute; clip-path: inset(50%); }
   .tpicks .seg, .tpicks .seg > button { width: 100%; justify-content: center; }
   .tpicks .seg > button { padding-inline: 8px; }
   .tpicks > .seg { width: auto; }

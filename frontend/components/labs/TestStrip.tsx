@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Sweep, spot, tip } from "../ui";
 import { size } from "@/lib/bytes";
 import { languageById } from "@/lib/content";
@@ -51,6 +51,9 @@ function about({ test, build }: Listed) {
   ].filter(Boolean).join(" · ");
 }
 
+/** where a click is part of the selecting: the tests, what can be done with them, and "select" itself */
+const OURS = ".tstrip__group, .tpicks, .tstrip__end [aria-pressed]";
+
 /** how much of the next square shows past the open one, so that the strip says it goes on */
 const PEEK = 40;
 
@@ -62,7 +65,8 @@ const past = (from: number, to: number, lo: number, hi: number) =>
  * Every test as a square, in a column that scrolls by itself, the samples apart
  * from the rest. It is one stop for Tab; the arrows go from test to test. With
  * Cmd or Ctrl a click selects a test in place of opening it, with Shift all up
- * to it, and from then on every click does until the selecting is done.
+ * to it, and from then on every click does until the selecting is done, as it
+ * is by Escape, or by a click on anything else.
  */
 export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMarkDone, beside, actions, end }: {
   /** in the order they stand in, samples first */
@@ -75,7 +79,8 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
   /** selects a test, or lets it go; as a `range`, every one from the last selected to it */
   onMark: (id: string, range: boolean) => void;
   onMarkAll: () => void;
-  onMarkDone: () => void;
+  /** ends the selecting; `away` where a click elsewhere did, which has its own place for the focus */
+  onMarkDone: (away?: boolean) => void;
   /** what can be done with the selected ones, shown right beside this one of them; "" while there is none */
   beside: string;
   actions: ReactNode;
@@ -127,6 +132,27 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
       el.removeEventListener("scroll", place);
     };
   }, [selecting, beside, tests.length]);
+
+  /* a click anywhere else ends the selecting, and still does what it was for. A press that began
+     on a test or its actions and slid off them is no such click, nor is one on a scrollbar */
+  const away = useEffectEvent(() => onMarkDone(true));
+  useEffect(() => {
+    if (!selecting) return;
+    const ours = (e: Event) => e.target instanceof Element && !!e.target.closest(OURS);
+    let began = false;
+    const press = (e: Event) => { began = ours(e); };
+    const click = (e: MouseEvent) => {
+      // a key's click has no press before it
+      if (!ours(e) && !(began && e.detail)) away();
+    };
+    // on the way down, before what was clicked can be taken off the page
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("click", click, true);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("click", click, true);
+    };
+  }, [selecting]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && picked) return onMarkDone();

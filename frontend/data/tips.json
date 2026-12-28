@@ -273,7 +273,7 @@
     {
       "id": "test-select",
       "at": "test-select",
-      "text": "{mod} click selects several tests, and Shift click all of them up to one. What to do with them opens beside them.",
+      "text": "{mod} click selects several tests, and Shift click all of them up to one. What to do with them opens beside them, until you click elsewhere.",
       "keys": true
     },
     {

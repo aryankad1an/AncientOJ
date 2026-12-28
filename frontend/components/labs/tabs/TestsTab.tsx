@@ -222,7 +222,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
             picked={picked}
             onMark={mark}
             onMarkAll={markAll}
-            onMarkDone={() => selecting(false)}
+            onMarkDone={(away) => (away ? setPicked(null) : selecting(false))}
             beside={(picks.find((p) => p.test.id === lastMark) ?? picks.at(-1))?.test.id ?? ""}
             actions={
               <TestPicks

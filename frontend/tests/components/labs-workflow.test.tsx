@@ -656,6 +656,12 @@ it("selects no test the strip does not show", async () => {
   await user.click(screen.getByRole("button", { name: "stop selecting" }));
   expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
   expect(document.querySelector(".tsq[aria-current]")).toHaveFocus();
+  // so does a click anywhere else, which still does what it was for
+  await user.click(screen.getByRole("button", { name: "select" }));
+  await user.click(square("T1")!);
+  await user.click(screen.getByRole("textbox", { name: "Test input" }));
+  expect(screen.queryByRole("group", { name: "Selected tests" })).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Test input" })).toHaveFocus();
   await narrow(user, "samples · 2");
   await user.click(screen.getByRole("button", { name: "select" }));
   await user.click(screen.getByRole("button", { name: "all" }));

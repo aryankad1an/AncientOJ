@@ -48,7 +48,7 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
 
   return (
     <>
-      <span className="sr-only" role="status">{picks.length} of {of} selected</span>
+      <span className="mono tpicks__n" role="status">{picks.length}<span> selected</span></span>
       <BarButton hush onClick={onAll}>{picks.length === of ? "none" : "all"}</BarButton>
       <BarButton hush onClick={() => void save()} disabled={none || (saving && "the files are on their way")}>
         {saving ? "zipping…" : "download"}
