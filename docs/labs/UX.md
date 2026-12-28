@@ -102,7 +102,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Right or wrong | `StateBox` under the two files: what the checker returned for the solution's output, and a link to it. A wrong one names the checker and shows what the solution printed. So does a right one, where that is not the answer that was typed |
 | No input, or no output | `StateBox` where the file would be, or round the field to type it in |
 | Scrolling past code | the wheel moves the page over an editor or an output (`inPage`), until it is clicked into; a long editor says "click to scroll" in its foot. Escape or a click elsewhere gives the wheel back. The problem page's editor fills its own pane, so there the wheel stays with the code |
-| A run | `Busy` draws a moving line round the test. Its last result stays until the new one is in, and nothing changes size |
+| A run | `Busy` runs a signal along the line under the test's name, and each running square has one at its foot, a little behind the one before. It is `Sweep`, which the problem page shows while a submission is judged. The test's last result stays until the new one is in, and nothing changes size |
 | A script's seed | `TextField` "seed" over the script: "auto" is the test's own, and "random" picks another. `rnd` gives the same values until it changes |
 | What a program printed | `DataPane`, as everywhere a test's file is shown: whole when short, otherwise its first 1 kB folded to the pane, "truncated · first 1 kB of 673 kB" under it and a download in its head |
 | After an edit | the old output stays, dimmed, and its label reads "from the last run" |

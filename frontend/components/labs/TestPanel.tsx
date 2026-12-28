@@ -369,7 +369,7 @@ function Status({ build, building, failed, empty }: {
   /** there is nothing to run yet */
   empty: boolean;
 }) {
-  if (building) return <span className="plain case__busy">running…</span>;
+  if (building) return <span className="dim plain">running…</span>;
   if (failed) return <span className="acc plain">{short(failed)}</span>;
   if (testState(build) === "waiting")
     return <span className="dim plain">{empty ? "empty" : build ? "changed · run again" : "not run"}</span>;

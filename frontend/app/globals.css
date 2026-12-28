@@ -373,31 +373,34 @@ button {
 
 /* ---------- BUSY ---------- */
 
-/*
- * What is being worked out again keeps its place and its old contents, and a
- * signal runs round its edge. The ring waits a moment, so work that comes back
- * at once does not flash one. It takes no room, so nothing moves for it.
- */
-@property --busy-at { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.busy { position: relative; min-width: 0; }
-.busy::after {
+/* a signal running along a hairline, since a queue gives no percentage */
+.sweep { position: relative; display: block; height: 2px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity var(--t-2) var(--ease); }
+.sweep[data-on] { opacity: 1; }
+.sweep[data-on]::after {
   content: "";
   position: absolute;
-  inset: -9px;
-  padding: 1.5px;
-  pointer-events: none;
-  opacity: 0;
-  background: conic-gradient(from var(--busy-at), var(--accent), transparent 28%, transparent 72%, var(--accent)) var(--line-2);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  transition: opacity var(--t-2) var(--ease);
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: var(--accent);
+  /* begun long ago, so that each of several is already on its way */
+  animation: sweep 1100ms var(--ease) calc(var(--beat, 0) * 70ms - 20s) infinite;
 }
-.busy[data-on]::after { opacity: 1; transition-delay: 120ms; animation: busy-run 1400ms linear infinite; }
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
+}
+@media (prefers-reduced-motion: reduce) { .sweep[data-on]::after { width: 100%; animation: none; } }
+
+/*
+ * What is being worked out again keeps its place and its old contents, and a
+ * signal runs along the line over it. That waits a moment, so work that comes
+ * back at once does not flash one. It takes no room, so nothing moves for it.
+ */
+.busy { position: relative; min-width: 0; }
+.busy > .sweep { position: absolute; inset: -1px 0 auto; z-index: 1; }
+.busy > .sweep[data-on] { transition-delay: 120ms; }
 .busy :is(.cpane__body, .sbox) { transition: opacity var(--t-2) var(--ease); }
 .busy[data-on] :is(.cpane__body, .sbox[data-tone]:not([data-foot])) { opacity: 0.45; transition-delay: 120ms; }
-@keyframes busy-run { to { --busy-at: 360deg; } }
-@media (prefers-reduced-motion: reduce) {
-  .busy[data-on]::after { animation: none; background: var(--accent); }
-}
 
 /* ---------- LOADING ---------- */
 
@@ -2833,27 +2836,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .res__err button { float: right; color: var(--ink); }
 .res__err a, .res__err button { text-decoration: underline; text-underline-offset: 3px; }
 
-/* an indeterminate sweep, since a queue gives no percentage */
-.res__bar {
-  height: 2px;
-  background: var(--line);
-  overflow: hidden;
-  position: relative;
-}
-
-.res__bar::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 34%;
-  background: var(--accent);
-  animation: sweep 1100ms var(--ease) infinite;
-}
-
-@keyframes sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(400%); }
-}
+/* the line a sweep runs along while a submission is judged */
+.res__bar { background: var(--line); }
 
 .res__sec { border-bottom: 1px solid var(--line); }
 
@@ -3085,8 +3069,6 @@ button:hover > .result-chevron { color: var(--ink); }
   .sub,
   .wb__custom,
   .drop { animation: none; }
-
-  .res__bar::after { animation: none; width: 100%; opacity: 0.5; }
 
   .pv__wait { animation: none; opacity: 0.7; }
 }
@@ -5605,7 +5587,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tsq:focus-visible { outline-offset: 1px; }
 .tsq[data-script] { background: linear-gradient(225deg, var(--ink-30) 5px, transparent 5.5px) top right / 10px 10px no-repeat; }
 .tsq__tag { margin-right: 2px; font-size: 10px; font-weight: 400; }
-.tsq[data-look="busy"]::after { background: var(--ink-50); animation: pulse 900ms var(--ease) infinite; }
+.tsq > .sweep { position: absolute; inset: auto 0 0; }
 .tsq[data-look="none"] {
   color: var(--ink-50);
   border: 1px dotted var(--ink-50);
@@ -5677,8 +5659,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* the room after the first is kept by the next one: a tip's wrapper round the first has no box to hold it */
 .tst__acts > :nth-child(2) { margin-left: 4px; }
 .tst__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px var(--gut) 24px; }
-/* the signal runs along the panel's own edges */
-.tst .busy::after { inset: 0; }
 .tst__files { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 /* side by side only where each label, its switch and its button fit on one line, so the boxes under them line up */
 @container statement (min-width: 660px) { .tst__files:not(:has(.tst__run)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -5693,7 +5673,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* what a program prints is set as what is typed beside it is */
 .tst .cpane__body { min-height: 88px; font-size: 13px; }
-.case__busy { color: var(--ink-70); animation: pulse 1200ms var(--ease) infinite; }
 .tst__shown { min-width: 0; }
 .tst__shown[data-old] .cpane__body, .sbox__pre[data-old] { color: var(--ink-50); }
 

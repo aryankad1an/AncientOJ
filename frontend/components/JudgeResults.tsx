@@ -2,7 +2,7 @@
 
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useRef, useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, Spot, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, Spot, Sweep, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { type CaseData, type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
@@ -126,7 +126,7 @@ export function JudgeNotice({ judge, action }: { judge: Runner; action: Action }
   const { busy, error, uncertain } = judge;
   return (
     <>
-      {busy === action && <><div className="res__bar" /><p className="res__idle">{judgeStatus(judge)}</p></>}
+      {busy === action && <><div className="res__bar"><Sweep /></div><p className="res__idle">{judgeStatus(judge)}</p></>}
       {error?.action === action && (
         <p role="alert" className="res__err">
           {error.message}

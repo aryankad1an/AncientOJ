@@ -73,3 +73,4 @@ export { ErrorBox } from "./ErrorBox";
 export type { Problem } from "./ErrorBox";
 export { StateBox, type Tone } from "./StateBox";
 export { StepMeter } from "./StepMeter";
+export { Sweep } from "./Sweep";

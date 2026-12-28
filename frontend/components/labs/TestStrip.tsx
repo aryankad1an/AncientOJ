@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { spot, tip } from "../ui";
+import { Sweep, spot, tip } from "../ui";
 import { size } from "@/lib/bytes";
 import { languageById } from "@/lib/content";
 import { testLine, type Test } from "@/lib/labs";
@@ -166,6 +166,7 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
             >
               <span>{p.name}</span>
               <span className="tsq__tag">{(look === "stopped" && !p.failed && p.build?.verdict) || LOOKS[look][1]}</span>
+              {look === "busy" && <Sweep beat={tests.indexOf(p)} />}
             </button>
           );
         })}
