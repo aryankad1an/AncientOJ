@@ -158,6 +158,23 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     assert submit(gql, ann, code, setters.solution(code), "cpp20")["verdict"] == "AC"
 
 
+def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(db, ann, gql):
+    problems.load_seed(db)
+    code = "AOJ-P002"
+    problem = problems.find(db, code)
+    problem.author_id = db.scalar(select(User.id).where(User.handle == "ann"))
+    problems.tests_of(db, problem)[0].answer = "not what the solution prints"
+    db.commit()
+    had = gql(ann, "projects")
+    with pytest.raises(Conflict, match="other tests"):
+        seeded.adopt(db, code)
+    db.expire_all()
+    left = problems.find(db, code)
+    assert (left.source, left.project_id) == ("seed", None)
+    # and the project made to find that out is gone
+    assert gql(ann, "projects") == had
+
+
 def test_labs_to_public_history(ann, anon, bob, gql):
     project = gql(ann, "createProject", name="Double")
     pid = project["id"]

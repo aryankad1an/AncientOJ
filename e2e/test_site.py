@@ -60,10 +60,17 @@ def anon():
     return Browser()
 
 
-def command(*args):
-    """One of the site's own commands, in the API's container."""
-    subprocess.run(["docker", "compose", "exec", "-T", "api", "python", "-m", "app.cli", *args],
-                   cwd=ROOT, check=True, capture_output=True)
+def compose(*args):
+    subprocess.run(["docker", "compose", *args], cwd=ROOT, check=True, capture_output=True)
+
+
+def wait_for(what, seconds=60):
+    """What `what` answers, as soon as it is something."""
+    until = time.monotonic() + seconds
+    while not (got := what()):
+        assert time.monotonic() < until, "it took too long"
+        time.sleep(0.3)
+    return got
 
 
 def test_every_service_answers(anon):
@@ -128,6 +135,10 @@ def test_an_entry_is_read_by_all_and_told_to_whoever_it_names(ann, bob, anon):
     assert bob.ask("unread")["alerts"] == 1
 
 
+def submit(who, code, source):
+    return who.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
+
+
 def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon):
     """Every service has a part in this one: the web app, the API, Labs, the judge and the database."""
     project = ann.ask("createProject", name="Double")
@@ -143,28 +154,41 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
         "tests": [typed, made],
     })["revision"]
     ann.ask("buildProject", id=pid)
-    until = time.monotonic() + 90
-    while (build := ann.ask("buildProgress", id=pid))["state"] == "running" and time.monotonic() < until:
-        time.sleep(0.3)
+    build = wait_for(lambda: (b := ann.ask("buildProgress", id=pid))["state"] != "running" and b)
     assert build["state"] == "done", build
     assert [(t["verdict"], t["fault"]) for t in ann.ask("projectBuild", id=pid)["tests"]] == [("AC", None)] * 2
     doc = {k: [{"k": "p", "s": [{"t": v}]}] for k, v in text.items()}
     code = ann.ask("publishProject", id=pid, revision=revision, doc={**doc, "origin": [], "notes": []})["code"]
 
-    command("operator", "ann")
+    compose("exec", "-T", "api", "python", "-m", "app.cli", "operator", "ann")
     ann.ask("approveProblem", code=code, approved=True, edition=ann.ask("problem", code=code)["edition"])
     short = code.removeprefix("AOJ-")
     assert "Twice as much" in anon.page("/problemset")
     assert "Double n." in anon.page(f"/problemset/{short.lower()}")
 
-    def submit(source):
-        return bob.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
-
-    assert submit("print(6)")["verdict"] == "WA"
-    right = submit("print(2 * int(input()))")
+    assert submit(bob, code, "print(6)")["verdict"] == "WA"
+    right = submit(bob, code, "print(2 * int(input()))")
     assert right["verdict"] == "AC"
     mine = next(p for p in bob.ask("problems") if p["code"] == code)
     assert mine["solved"] == 1
     # a stranger reads the submission, and a hidden test's file through it
     case = anon.ask("submissionCase", id=right["id"], n=2)
     assert int(anon.get(case["downloads"]["answer"]).text) == 2 * int(case["input"])
+
+
+def test_a_submission_outlives_the_judge_going_down(bob, anon):
+    compose("stop", "--timeout", "2", "judge")
+    try:
+        wait_for(lambda: anon.ask("status") == {"judge": False, "labs": True})
+        assert "AOJ-P002" in anon.page("/problemset/p002")
+        held = submit(bob, "AOJ-P002", "print(0)")
+        assert held["verdict"] not in ("AC", "WA")
+    finally:
+        compose("up", "-d", "--no-build", "--wait", "judge")
+
+    def judged():
+        mine = bob.ask("mySubmissions", code="AOJ-P002")["items"]
+        assert [s["id"] for s in mine] == [held["id"]]
+        return mine[0]["verdict"] == "WA"
+
+    wait_for(judged)

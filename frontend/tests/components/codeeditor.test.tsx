@@ -223,3 +223,57 @@ describe("a key that does nothing in the code", () => {
     expect([textIn(source()), said()]).toEqual(["a", "read only: not yours"]);
   });
 });
+
+describe("find and replace", () => {
+  function Code() {
+    const [value, setValue] = useState("int cat = 1;\nint Cat = cat;\nconcat(cat);");
+    return <CodeEditor value={value} onChange={setValue} language={languageById("cpp20")} />;
+  }
+  const find = () => screen.getByRole("textbox", { name: "Find" });
+  const tally = () => document.querySelector(".find__tally")!.textContent;
+
+  it("goes round what it finds, from the caret on, by the case and the words asked for", () => {
+    render(<Code />);
+    put(source(), [1, 0]);
+    fireEvent.keyDown(source(), { key: "f", ctrlKey: true });
+    fireEvent.change(find(), { target: { value: "cat" } });
+    // the first after the caret, not the first there is
+    expect(tally()).toBe("2 / 5");
+    fireEvent.click(screen.getByRole("button", { name: "Aa" }));
+    fireEvent.click(screen.getByRole("button", { name: "ab" }));
+    expect(tally()).toBe("2 / 3");
+    fireEvent.keyDown(find(), { key: "Enter" });
+    expect(tally()).toBe("3 / 3");
+    fireEvent.keyDown(find(), { key: "Enter" });
+    expect(tally()).toBe("1 / 3");
+    fireEvent.keyDown(find(), { key: "Enter", shiftKey: true });
+    expect(tally()).toBe("3 / 3");
+    // and it is selected in the code
+    expect([caret(source()), String(getSelection())]).toEqual([[2, 10], "cat"]);
+
+    fireEvent.click(screen.getByRole("button", { name: ".*" }));
+    fireEvent.change(find(), { target: { value: "(" } });
+    expect(tally()).toBe("bad pattern");
+    expect(screen.getByRole("button", { name: "next" })).toBeDisabled();
+    fireEvent.keyDown(find(), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Find" })).toBeNull();
+    expect(source()).toHaveFocus();
+  });
+
+  it("replaces one, then all the rest as one step to undo", () => {
+    render(<Code />);
+    put(source(), [0, 0]);
+    fireEvent.keyDown(source(), { key: "f", ctrlKey: true });
+    fireEvent.change(find(), { target: { value: "cat" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show replace" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Replace with" }), { target: { value: "dog" } });
+    fireEvent.click(screen.getByRole("button", { name: "replace" }));
+    const once = "int dog = 1;\nint Cat = cat;\nconcat(cat);";
+    expect(textIn(source())).toBe(once);
+    expect(tally()).toBe("1 / 4");
+    fireEvent.click(screen.getByRole("button", { name: "all" }));
+    expect(textIn(source())).toBe("int dog = 1;\nint dog = dog;\ncondog(dog);");
+    fireEvent.keyDown(source(), { key: "z", ctrlKey: true });
+    expect(textIn(source())).toBe(once);
+  });
+});

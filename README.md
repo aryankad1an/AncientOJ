@@ -88,7 +88,6 @@ python3 judge/try.py my.cpp            # one file, against judge/examples/sum
 backend/test.sh                                # against a throwaway Postgres in Docker
 judge/test.sh                                  # in a container with its own cgroups; needs Docker
 labs/test.sh                                   # in a container, against a Postgres of its own
-backend/test-workflow.sh                       # GraphQL through a real Labs and judge, all disposable
 backend/test-workflow.sh                       # the API with a real judge and Labs, together
 e2e/test.sh                                    # the whole site, built and started from compose.yaml
 ```

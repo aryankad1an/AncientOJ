@@ -48,6 +48,18 @@ it.each([false, true])("ignores an older file result, rejected = %s", async (rej
   expect(result.current.error).toBeNull();
 });
 
+it("puts nothing in the editor from a file too long or not text, and says which", async () => {
+  const onLoad = vi.fn();
+  const { result } = renderHook(() => useFileSource({ onLoad, maxBytes: 1024, accept: [".py"] }));
+  const give = (name: string, text: string) =>
+    act(() => result.current.take(Object.assign(new File([text], name), { text: async () => text }), "load"));
+  await give("long.py", "x".repeat(1025));
+  expect(result.current.error).toBe("long.py is 2 kB — the limit is 1 kB");
+  await give("a.out", "\u007fELF\u0000");
+  expect(result.current.error).toBe("a.out is not a text file");
+  expect(onLoad).not.toHaveBeenCalled();
+});
+
 it("reports a failed draft write and clears the warning after a successful retry", () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("full"); });
   function Note() {
