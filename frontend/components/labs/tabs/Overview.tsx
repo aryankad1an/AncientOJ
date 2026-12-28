@@ -2,6 +2,7 @@
 
 import { UserLink, FormGrid, FormRow, MemberPicker, NumberField, SectionBar, TextField } from "../../ui";
 import { Group } from "../Group";
+import { LAB_LIMITS } from "@/lib/labs";
 import { ORIGINAL, patchProject, type Project, type Stored } from "@/lib/projects";
 
 /** The title, where it is from, who wrote it, and what it costs to run. */
@@ -30,7 +31,7 @@ export function Overview({ project }: { project: Stored }) {
                   value={meta.title}
                   onChange={(v) => set({ title: v })}
                   placeholder="Largest Rectangle in a Histogram"
-                  maxLength={80}
+                  maxLength={LAB_LIMITS.title}
                 />
               </FormRow>
 
@@ -46,7 +47,7 @@ export function Overview({ project }: { project: Stored }) {
                   value={meta.origin}
                   onChange={(v) => set({ origin: v })}
                   placeholder={ORIGINAL}
-                  maxLength={120}
+                  maxLength={LAB_LIMITS.origin}
                 />
               </FormRow>
             </FormGrid>
@@ -102,6 +103,7 @@ export function Overview({ project }: { project: Stored }) {
                     onChange={(next) => set({ coauthors: next })}
                     label="Co-authors"
                     empty="No co-authors"
+                    most={LAB_LIMITS.coauthors}
                   />
                 ) : (
                   <span className="mono frm__static">{coauthors.join(", ") || "nobody"}</span>

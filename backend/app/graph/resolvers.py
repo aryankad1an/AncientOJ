@@ -14,7 +14,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api import auth, comments, deps, inbox, posts, problems, profiles, templates
-from app.core.errors import Refusal, Unavailable, Unprocessable
+from app.core.errors import Refusal, Unavailable, Unprocessable, first_wrong
 from app.models import schemas as s
 from app.models.tables import User
 from app.services import blog, labs, publishing, seeded
@@ -27,10 +27,11 @@ class Context:
     reader: User | None
     response: Response
     token: str | None
+    address: str | None
 
     @property
     def member(self) -> User:
-        return deps.member(self.reader)
+        return deps.signed_in(self.reader)
 
 
 def positive(value: str) -> int:
@@ -176,7 +177,7 @@ QUERIES = {
 }
 
 MUTATIONS = {
-    "signUp": lambda c, input: auth.sign_up(s.SignUp(**input), c.db, c.response),
+    "signUp": lambda c, input: auth.sign_up(s.SignUp(**input), c.db, c.response, c.address),
     "signIn": lambda c, input: auth.log_in(s.SignIn(**input), c.db, c.response),
     "signOut": lambda c: auth.log_out(c.db, c.response, c.token),
     "changePassword": lambda c, input: auth.change_password(s.PasswordChange(**input), c.db, c.member, c.response),
@@ -238,8 +239,7 @@ def resolve(_, info, **kwargs):
     except ValidationError as e:
         first = e.errors(include_input=False)[0]
         field = first["loc"][-1] if first["loc"] else info.field_name
-        message = first["msg"].removeprefix("Value error, ")
-        raise GraphQLError(f"{field}: {message}", extensions={"status": 422}) from None
+        raise GraphQLError(f"{field}: {first_wrong(first)}", extensions={"status": 422}) from None
     # Commands like signOut and removeTemplate return no entity.
     return True if result is None and str(info.return_type) == "Boolean!" else wire(result)
 

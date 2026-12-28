@@ -11,11 +11,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unprocessable
+from app.core.limits import LIMITS
 from app.models.schemas import (
     CaseData, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
     SubmitIn,
 )
-from app.models.tables import Problem, ProblemTest, Submission, SubmissionOutput
+from app.models.tables import Problem, ProblemTest, Submission, SubmissionOutput, User
+from app.services import pace
 
 PAGE = 20
 # what a report says of each case; the rest is read a case at a time, as it is opened
@@ -149,9 +151,20 @@ def _printed(c: dict) -> str | None:
 
 
 def keep_outputs(db: Session, sid: int, outputs: dict[int, str]) -> None:
-    """Keeps the outputs that are longer than a report shows, in place of any kept before."""
+    """Keeps the outputs that are longer than a report shows, in place of any kept before. Past a
+    day's worth none are, and the report has the start of each."""
     db.execute(delete(SubmissionOutput).where(SubmissionOutput.submission_id == sid))
-    db.add_all(SubmissionOutput(submission_id=sid, n=n, text=text) for n, text in outputs.items())
+    if not outputs:
+        return
+    # each may be megabytes, so there is only so much of a member's to keep whole in a day
+    whose = select(Submission.user_id).where(Submission.id == sid).scalar_subquery()
+    kept = db.scalar(
+        select(func.coalesce(func.sum(func.octet_length(SubmissionOutput.text)), 0))
+        .join(Submission, Submission.id == SubmissionOutput.submission_id)
+        .where(Submission.user_id == whose, Submission.at > func.now() - pace.SPANS["day"])
+    )
+    if kept + sum(len(text.encode()) for text in outputs.values()) <= LIMITS["outputBytesADay"]:
+        db.add_all(SubmissionOutput(submission_id=sid, n=n, text=text) for n, text in outputs.items())
 
 
 def case_file(db: Session, sid: int, n: int, part: str) -> tuple[str, str]:
@@ -221,6 +234,7 @@ def previous(db: Session, user_id: int, form: SubmitIn, problem: Problem) -> Sub
 def receive(db: Session, user_id: int, form: SubmitIn, problem: Problem, at: datetime) -> int | None:
     """Writes a submission down before it is judged, for the caller to commit. None when the same
     request, delivered twice, is there already."""
+    pace.allow(db, db.get_one(User, user_id), "submissions", Submission.user_id, Submission.at)
     return db.scalar(insert(Submission).values(
         user_id=user_id, problem_id=problem.id, request_id=form.request_id,
         language=form.language, source=form.source, at=at, verdict=WAITING, report=UNJUDGED,

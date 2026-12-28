@@ -5,6 +5,18 @@
     "maxTests": 60,
     "maxTemplates": 10
   },
+  "limits": {
+    "projects": 50,
+    "builtBytes": 536870912,
+    "title": 80,
+    "origin": 120,
+    "prose": 20000,
+    "note": 2000,
+    "typedBytes": 2097152,
+    "codeBytes": 65536,
+    "fields": 60,
+    "coauthors": 10
+  },
   "types": [
     {
       "id": "problem",
@@ -42,6 +54,7 @@
   "files": {
     "maxBytes": 400000,
     "totalBytes": 1500000,
+    "maxFiles": 30,
     "types": [
       "image/png",
       "image/jpeg",

@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.core.limits import LIMITS
 from app.models.tables import User
 from app.services import blog, comments, writing
 
@@ -58,7 +59,8 @@ def test_any_number_of_mentions(ann, anon):
 # ------------------------------------------------------------------ threads
 
 
-def test_a_thread_goes_only_so_deep(ann, anon, entry):
+def test_a_thread_goes_only_so_deep(ann, anon, entry, monkeypatch):
+    monkeypatch.setitem(LIMITS["pace"], "comments", {})
     made, parent = [], None
     for _ in range(comments.MAX_DEPTH + 10):
         made.append(say(ann, entry, parent=parent))

@@ -1,7 +1,7 @@
 /** Pictures on their way into a project, from the Files section or the statement. */
 "use client";
 
-import { readImage } from "../files";
+import { FILES, readImage } from "../files";
 import type { Project } from "./model";
 import { fileRoom } from "./rules";
 import { attachFile } from "./store";
@@ -24,6 +24,8 @@ export async function attachPictures(
   /* the project in hand does not have the pictures this call adds yet */
   let room = fileRoom(project).left;
   for (const file of picked) {
+    if (taken.length + names.length >= FILES.maxFiles)
+      return { names, saved, error: `a project keeps ${FILES.maxFiles} pictures at most: remove one first` };
     const read = await readImage(file, [...taken, ...names], room);
     if ("error" in read) return { names, saved, error: read.error };
     const kept = await attachFile(project.id, read.file);

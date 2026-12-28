@@ -4,9 +4,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { reason } from "./api";
 import { graph, command } from "./graphql/client";
+import { LIMITS } from "./limits";
 
 /** As many as an account keeps, across every language; the API holds the same line. */
-export const MOST_TEMPLATES = 10;
+export const MOST_TEMPLATES = LIMITS.template.most;
 
 export type Template = { id: string; language: string; name: string; source: string };
 

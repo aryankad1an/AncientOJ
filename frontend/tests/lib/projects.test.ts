@@ -21,6 +21,7 @@ import {
   useSaveState,
 } from "@/lib/projects/store";
 import { mergeEdits } from "@/lib/projects/merge";
+import { FILES } from "@/lib/files";
 import { attachPictures } from "@/lib/projects/pictures";
 import { publish, usePublish } from "@/lib/projects/publish";
 import { useReadiness, warningsOf } from "@/lib/projects/readiness";
@@ -235,6 +236,11 @@ it("places a picture by the name it was kept under, not the one it was sent with
   server(() => json({ id: "f1", revision: 2, name: "tree-2.png", url: "/f1", bytes: 1, w: 0, h: 0 }));
   const got = await attachPictures(stored(), [new File(["x"], "tree.png", { type: "image/png" })]);
   expect(got).toEqual({ names: ["tree-2.png"], saved: [] });
+
+  // one short of as many as a project keeps, there is room for the first of two
+  const files = Array.from({ length: FILES.maxFiles - 1 }, (_, i) => ({ id: `f${i}`, name: `${i}.png`, type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "" }));
+  const two = ["a.png", "b.png"].map((name) => new File(["x"], name, { type: "image/png" }));
+  expect(await attachPictures({ ...stored(), files }, two)).toMatchObject({ names: ["tree-2.png"], error: "a project keeps 30 pictures at most: remove one first" });
 });
 
 it("tells the pictures the statement places from those it does not have", () => {

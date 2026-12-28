@@ -16,6 +16,8 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+from app.core.limits import LIMITS
+
 
 def _storable(s: str) -> str:
     """Refuses what Postgres cannot keep: NUL, and half of a surrogate pair."""
@@ -60,7 +62,7 @@ def text(min: int, max: int):
 
 
 Handle = Annotated[text(1, 24), AfterValidator(_handle)]
-Title = Annotated[text(1, 120), AfterValidator(_one_line)]
+Title = Annotated[text(1, LIMITS["entry"]["title"]), AfterValidator(_one_line)]
 Password = Annotated[str, AfterValidator(_storable), AfterValidator(_password)]
 Vote = Literal[-1, 0, 1]
 
@@ -109,7 +111,7 @@ class ProfileEdit(Wire):
     username: Handle
     first_name: text(1, 40)
     last_name: text(0, 40)
-    bio: text(0, 400)
+    bio: text(0, LIMITS["bio"])
 
 
 class ProfileOut(Wire):
@@ -135,7 +137,7 @@ class MeOut(ProfileOut):
 
 class PostIn(Wire):
     title: Title
-    body: text(1, 100_000)
+    body: text(1, LIMITS["entry"]["body"])
 
 
 def raw(max: int):
@@ -144,8 +146,8 @@ def raw(max: int):
 
 
 class DraftIn(Wire):
-    title: raw(120) = ""
-    body: raw(100_000) = ""
+    title: raw(LIMITS["entry"]["title"]) = ""
+    body: raw(LIMITS["entry"]["body"]) = ""
 
 
 class DraftOut(DraftIn):
@@ -161,7 +163,7 @@ class PlacementIn(Wire):
 
 
 class CommentEdit(Wire):
-    body: text(1, 10_000)
+    body: text(1, LIMITS["comment"])
 
 
 class CommentIn(CommentEdit):
@@ -260,7 +262,7 @@ class ReadUpTo(Wire):
 
 
 class MessageIn(Wire):
-    body: text(1, 4000)
+    body: text(1, LIMITS["message"])
 
 
 class MessageOut(Wire):
@@ -366,9 +368,9 @@ def _not_blank(s: str) -> str:
 
 class TemplateIn(Wire):
     language: text(1, 16)
-    name: Annotated[text(1, 60), AfterValidator(_one_line)]
+    name: Annotated[text(1, LIMITS["template"]["name"]), AfterValidator(_one_line)]
     # kept as written: its indentation is the point of it
-    source: Annotated[raw(64_000), AfterValidator(_not_blank)]
+    source: Annotated[raw(LIMITS["template"]["source"]), AfterValidator(_not_blank)]
 
 
 class TemplateOut(TemplateIn):

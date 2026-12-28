@@ -18,7 +18,7 @@
 | `POST /inbox/read {upTo}` | Marks alerts up to that id read (204) |
 | `GET /messages?before=` | Your conversations, as `Chat[]` |
 | `GET /messages/{handle}?before=` | `ChatPage`, 50 lines; the first page reads it |
-| `POST /messages/{handle} {body}` | Sends a message (201); 30 a minute |
+| `POST /messages/{handle} {body}` | Sends a message (201); 30 a minute, 1,000 a day |
 
 ## Services
 - `blog.write_post`, `edit_post`, `write_comment`, `edit_comment` call

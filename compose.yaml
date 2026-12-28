@@ -37,7 +37,10 @@ services:
 
   # brings the schema up to date, then exits; the API waits for it
   migrate:
-    build: ./backend
+    build: &backend
+      context: ./backend
+      additional_contexts:
+        data: ./frontend/data
     image: ancientoj/api
     # then the problemset from backend/seed, again if it is there
     command: ["sh", "-c", "alembic upgrade head && python -m app.cli problems"]
@@ -51,7 +54,7 @@ services:
     restart: "no"
 
   api:
-    build: ./backend
+    build: *backend
     image: ancientoj/api
     environment:
       <<: *database

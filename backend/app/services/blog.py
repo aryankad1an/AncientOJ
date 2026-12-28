@@ -21,7 +21,7 @@ from app.models.schemas import (
     Vote,
 )
 from app.models.tables import Comment, Post, PostDraft, PostVote, User
-from app.services import inbox
+from app.services import inbox, pace
 from app.services.accounts import now
 from app.services.writing import alert_mentions, cast, counted, mentioned, own
 
@@ -197,6 +197,7 @@ def read_post(db: Session, viewer: User | None, code: str) -> PostOut:
 
 
 def write_post(db: Session, viewer: User, form: PostIn) -> PostOut:
+    pace.allow(db, viewer, "entries", Post.author_id, Post.created_at)
     post = Post(author_id=viewer.id, title=form.title, body=form.body)
     db.add(post)
     db.flush()

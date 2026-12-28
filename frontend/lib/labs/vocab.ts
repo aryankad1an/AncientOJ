@@ -54,6 +54,8 @@ export type Frame = { head: string; body: string; tail: string };
 const file = labsJson as LabsFile;
 
 export const LABS = file.defaults;
+/** How long each part of a project may be, as the labs service holds it. */
+export const LAB_LIMITS = labsJson.limits;
 export const PROJECT_TYPES = file.types;
 export const TABS = file.tabs;
 const CHECKERS = file.checkers;

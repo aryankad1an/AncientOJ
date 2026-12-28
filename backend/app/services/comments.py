@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFound, Refusal
 from app.models.schemas import CommentIn, CommentOut, Tally, Vote
 from app.models.tables import Comment, CommentVote, Post, User
-from app.services import inbox
+from app.services import inbox, pace
 from app.services.accounts import now
 from app.services.blog import find_post
 from app.services.writing import alert_mentions, cast, counted, handles, mentioned, own
@@ -109,6 +109,7 @@ def write_comment(db: Session, viewer: User, code: str, form: CommentIn) -> Comm
         if answered.post_id != post.id:
             raise Refusal("that comment is under another entry")
         parent = _nestable(db, answered)
+    pace.allow(db, viewer, "comments", Comment.author_id, Comment.created_at)
     comment = Comment(
         post_id=post.id,
         parent_id=parent.id if parent else None,

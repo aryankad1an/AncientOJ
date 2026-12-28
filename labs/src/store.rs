@@ -9,6 +9,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{FromRow, PgPool, Row};
 
 use crate::model::{Doc, new_id};
+use crate::vocab;
 
 pub type Db = PgPool;
 
@@ -132,17 +133,36 @@ pub async fn list(db: &Db, user: i64) -> Result<Vec<ProjectRow>, sqlx::Error> {
     .await
 }
 
-pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> Result<String, sqlx::Error> {
+/// Whether an account has room for one more project. Two asked for at once take turns.
+async fn has_room(tx: &mut sqlx::PgConnection, owner: i64) -> Result<bool, sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('labs-projects:' || $1::text, 0))")
+        .bind(owner)
+        .execute(&mut *tx)
+        .await?;
+    let kept: i64 = sqlx::query_scalar("SELECT count(*) FROM labs.projects WHERE owner_id = $1")
+        .bind(owner)
+        .fetch_one(tx)
+        .await?;
+    Ok(kept < vocab::limits().projects as i64)
+}
+
+/// A new project, or None where the account has as many as it keeps.
+pub async fn create(db: &Db, owner: i64, name: &str, kind: &str, doc: &Doc) -> Result<Option<String>, sqlx::Error> {
     let id = new_id(10);
+    let mut tx = db.begin().await?;
+    if !has_room(&mut tx, owner).await? {
+        return Ok(None);
+    }
     sqlx::query("INSERT INTO labs.projects (id, owner_id, name, kind, doc) VALUES ($1, $2, $3, $4, $5)")
         .bind(&id)
         .bind(owner)
         .bind(name)
         .bind(kind)
         .bind(doc.to_value())
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
-    Ok(id)
+    tx.commit().await?;
+    Ok(Some(id))
 }
 
 pub enum PatchResult {
@@ -206,10 +226,13 @@ pub async fn delete(db: &Db, id: &str) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// A copy owned by `owner`, with the files and none of the coauthors.
-pub async fn duplicate(db: &Db, from: &ProjectRow, owner: i64, name: &str) -> Result<String, sqlx::Error> {
+/// A copy owned by `owner`, with the files and none of the coauthors; None as for `create`.
+pub async fn duplicate(db: &Db, from: &ProjectRow, owner: i64, name: &str) -> Result<Option<String>, sqlx::Error> {
     let id = new_id(10);
     let mut tx = db.begin().await?;
+    if !has_room(&mut tx, owner).await? {
+        return Ok(None);
+    }
     sqlx::query("INSERT INTO labs.projects (id, owner_id, name, kind, doc) VALUES ($1, $2, $3, $4, $5)")
         .bind(&id)
         .bind(owner)
@@ -234,7 +257,7 @@ pub async fn duplicate(db: &Db, from: &ProjectRow, owner: i64, name: &str) -> Re
         .await?;
     }
     tx.commit().await?;
-    Ok(id)
+    Ok(Some(id))
 }
 
 /* ------------------------------------------------------------- people */
@@ -345,8 +368,8 @@ pub struct NewFile<'a> {
     pub data: &'a [u8],
 }
 
-/// Keeps a file, or answers None where the project's files would come to more than `room`.
-pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, room: usize) -> Result<Option<(FileRow, i32)>, sqlx::Error> {
+/// Keeps a file, or answers None where the project would have too many, or too much of them.
+pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, most: &vocab::Files) -> Result<Option<(FileRow, i32)>, sqlx::Error> {
     let mut tx = db.begin().await?;
     // one upload at a time per project, so two cannot take the same name or the same room
     sqlx::query("SELECT 1 FROM labs.projects WHERE id = $1 FOR UPDATE")
@@ -357,7 +380,9 @@ pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, room: usize) -> Re
         .bind(project)
         .fetch_all(&mut *tx)
         .await?;
-    if kept.iter().map(|(_, bytes)| *bytes as usize).sum::<usize>() + f.data.len() > room {
+    if kept.len() >= most.max_files
+        || kept.iter().map(|(_, bytes)| *bytes as usize).sum::<usize>() + f.data.len() > most.total_bytes
+    {
         return Ok(None);
     }
     let taken: Vec<String> = kept.into_iter().map(|(name, _)| name).collect();
@@ -583,6 +608,19 @@ pub async fn run(db: &Db, project: &str) -> Result<Option<RunRow>, sqlx::Error> 
 }
 
 /// Starts a build, unless one is running. True when this call started it.
+/// How many bytes the built tests of the owner's other projects come to.
+pub async fn built_elsewhere(db: &Db, project: &str) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(octet_length(b.input)::bigint + COALESCE(octet_length(b.answer), 0)
+                             + COALESCE(octet_length(b.output), 0)), 0)::bigint
+         FROM labs.builds b JOIN labs.projects p ON p.id = b.project_id
+         WHERE p.id <> $1 AND p.owner_id = (SELECT owner_id FROM labs.projects WHERE id = $1)",
+    )
+    .bind(project)
+    .fetch_one(db)
+    .await
+}
+
 pub async fn start_run(db: &Db, project: &str, of: i32) -> Result<bool, sqlx::Error> {
     let started = sqlx::query(
         r#"INSERT INTO labs.runs (project_id, state, step, done, "of", message, started_at, finished_at)

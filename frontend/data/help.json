@@ -84,7 +84,7 @@
           "id": "limits",
           "title": "Limits",
           "also": "size maximum file too large big mb kb how many tests seconds",
-          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Tests in a project | 60 |\n| What a script or your solution prints for one test | 30 MB |\n| All the tests together | 128 MB |\n| A sample's input or output | 1 kB |\n| A test script | 10 seconds and 512 MB of memory |"
+          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | 50 |\n| Each of the four statement fields | 20,000 characters |\n| Pictures in a project | 30, at 400 kB each and 1.5 MB together |\n| Tests in a project | 60 |\n| An input or answer you type | 2 MB |\n| A script, checker or solution | 64 kB |\n| What a script or your solution prints for one test | 30 MB |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | 512 MB |\n| New problems you publish | 5 a day |\n| A sample's input or output | 1 kB |\n| A test script | 10 seconds and 512 MB of memory |"
         },
         {
           "id": "trouble",

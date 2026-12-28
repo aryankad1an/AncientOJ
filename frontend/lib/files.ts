@@ -20,7 +20,7 @@ export type ProjectFile = {
   url: string;
 };
 
-export const FILES = (labsJson as { files: { maxBytes: number; totalBytes: number; types: string[]; accept: string[] } }).files;
+export const FILES = (labsJson as { files: { maxFiles: number; maxBytes: number; totalBytes: number; types: string[]; accept: string[] } }).files;
 
 /** What a statement's picture is made to fit: twice as wide as the column it is read in, and quick to load. */
 const FIT: Fit = { aim: 200_000, side: 1600 };

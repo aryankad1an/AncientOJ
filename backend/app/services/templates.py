@@ -5,11 +5,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, NotFound, Unprocessable
+from app.core.limits import LIMITS
 from app.models.schemas import TemplateIn, TemplateOut
 from app.models.tables import CodeTemplate, User
 from app.services.judging import LANGUAGES
 
-MOST = 10
+MOST = LIMITS["template"]["most"]
 
 
 def _out(t: CodeTemplate) -> TemplateOut:

@@ -3,11 +3,12 @@
 from sqlalchemy.orm import Session, undefer
 
 from app.core.errors import NotFound, TooLarge, WrongType
+from app.core.limits import LIMITS
 from app.models.schemas import MeOut, ProfileEdit, ProfileOut
 from app.models.tables import User
 from app.services import accounts
 
-MAX_AVATAR = 512 * 1024
+MAX_AVATAR = LIMITS["avatarBytes"]
 
 
 def out(user: User) -> ProfileOut:

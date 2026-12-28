@@ -1,5 +1,7 @@
 # The API: FastAPI under uvicorn. Its schema is migrated by a one-off run of
-# this same image (the `migrate` service in compose.yaml), never on start.
+# this same image (the `migrate` service in compose.yaml), never on start. The
+# limits it keeps come from frontend/data, as the `data` context compose.yaml
+# names, so the forms and the API never disagree about one.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,6 +16,7 @@ RUN pip install -r requirements.txt
 
 COPY alembic.ini .
 COPY migrations migrations
+COPY --from=data limits.json data/
 COPY app app
 
 RUN useradd --system --uid 10001 api

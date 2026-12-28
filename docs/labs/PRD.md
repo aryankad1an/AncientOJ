@@ -68,8 +68,8 @@ constraints: limits are written in the input format. Input validation is off.) E
   blog's mentions are. The organisation can only be one the author is in.
 - S2. **Statement.** Unchanged. The preview is the published page.
 - S3. **Files.** Pictures are kept with the project in the account, not in the
-  browser. The same limits apply: 400 kB a picture, 1.5 MB a project, the
-  same five kinds.
+  browser. The same limits apply: 400 kB a picture, 30 pictures and 1.5 MB a
+  project, the same five kinds.
 - S4. **Input validation** (off for now). The checks stay live as the
   author types. The same checks run again on the server before publishing, so
   a problem cannot be published around them.

@@ -31,6 +31,7 @@ import {
   spot,
 } from "./ui";
 import { api, type Alert, type AlertPage, type Chat, type ChatPage, type Message } from "@/lib/api";
+import { LIMITS } from "@/lib/limits";
 import { entryHref, type Comment, type Post } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
@@ -388,6 +389,7 @@ export function ThreadView({ page }: { page: ChatPage }) {
         <Composer
           label={`Message to ${handle}`}
           noun="message"
+          most={LIMITS.message}
           placeholder={`Write to ${nameOf(page.peer)}…`}
           value={draft}
           onChange={(text) => { draftVersion.current++; setDraft(text); }}

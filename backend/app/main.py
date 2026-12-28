@@ -9,8 +9,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api import auth, comments, inbox, labs, posts, problems, profiles, templates
+from app.api.deps import SAFE
 from app.core.config import settings
-from app.core.errors import Refusal
+from app.core.errors import Refusal, first_wrong
 from app.graph import endpoint
 from app.services import judging
 
@@ -24,8 +25,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="AncientOJ API", version="0.1.0", lifespan=lifespan)
-
-SAFE = {"GET", "HEAD", "OPTIONS"}
 
 # the longest entry, with every character escaped, and room to spare
 MAX_BODY = endpoint.MAX_BODY
@@ -70,8 +69,7 @@ def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
     """The first thing wrong, as a sentence a form can show."""
     first = e.errors()[0]
     where = str(first["loc"][-1])
-    what = first["msg"].removeprefix("Value error, ")
-    return failure(request, 422, f"{where}: {what}")
+    return failure(request, 422, f"{where}: {first_wrong(first)}")
 
 
 for module in (auth, posts, comments, profiles, inbox, problems, templates, labs, endpoint):

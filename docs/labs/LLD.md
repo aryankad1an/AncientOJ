@@ -123,8 +123,10 @@ limits {timeMs, memoryMb}, checker {kind, eps?}, judgedBy, tests:
 [{name, sample, input, answer, note}], files: [{name, type, data}] }`.
 
 Refusals are `{detail}`: 401, 404, 409, 413 "the project is over 8 MB",
-422 for a document key that does not parse, a bad file, or more than 60
-tests.
+422 for a document key that does not parse, a bad file, more than 60
+tests, or a part longer than `limits` in `labs.json` allows (`limits.rs`), and
+409 for a project past the 50 an account keeps or a run once its other projects
+hold 512 MB of built tests.
 
 ### Rules (`rules/`)
 Straight ports, same messages:

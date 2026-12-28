@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BarButton, Confirm, FormRow, Popover, TextButton, TextField, TextLink } from "./ui";
 import { useMe } from "@/lib/session";
 import { signInHref } from "@/lib/nav";
+import { LIMITS } from "@/lib/limits";
 import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
 import type { Solution } from "@/lib/solution";
 
@@ -115,7 +116,7 @@ function Keeping({ me, kept, full, name, source, onName, onSave }: {
     <>
       <form onSubmit={(e) => { e.preventDefault(); onSave(); }}>
         <FormRow label="Template name">
-          <TextField value={name} maxLength={60} placeholder="e.g. Graph traversal" onChange={onName} />
+          <TextField value={name} maxLength={LIMITS.template.name} placeholder="e.g. Graph traversal" onChange={onName} />
         </FormRow>
         <BarButton submit on disabled={full ? "delete a template to save another"
           : !name.trim() ? "name the template first"

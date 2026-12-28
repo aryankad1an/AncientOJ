@@ -6,8 +6,8 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from app.core.errors import TooMany, Unprocessable
-from app.core.security import Throttle
+from app.core.errors import Unprocessable
+from app.core.limits import LIMITS
 from app.models.schemas import (
     AlertOut,
     AlertPage,
@@ -18,7 +18,7 @@ from app.models.schemas import (
     Who,
 )
 from app.models.tables import Alert, Chat, Comment, Message, Post, User
-from app.services import profiles
+from app.services import pace, profiles
 from app.services.accounts import now
 
 ALERTS_PER = 30
@@ -33,9 +33,6 @@ EXCERPT = 600
 
 # a mention, spelled as `frontend/lib/markdown.ts` reads one
 MENTION = re.compile(r"(?<![\w@])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)", re.ASCII)
-
-# messages one person may send in a minute, across everybody they write to
-sends = Throttle(limit=30, window=60)
 
 
 def who(user: User) -> Who:
@@ -81,19 +78,24 @@ def suggest(db: Session, viewer: User | None, typed: str) -> list[Who]:
 # --------------------------------------------------------------------- alerts
 
 
-def ids_of(db: Session, handles: set[str]) -> set[int]:
-    """The people these handles belong to, any case."""
+def ids_of(db: Session, handles: list[str]) -> set[int]:
+    """The people a text names, any case. One that names a crowd tells only the first of it."""
     if not handles:
         return set()
-    return set(db.scalars(select(User.id).where(func.lower(User.handle).in_(handles))))
+    first = handles[: LIMITS["mentions"]]
+    return set(db.scalars(select(User.id).where(func.lower(User.handle).in_(first))))
 
 
 def alert(db: Session, actor: User, post_id: int, comment_id: int | None, to: dict[int, str]) -> None:
-    """One alert each, of the kind given; never to the one who did it. Not committed."""
+    """One alert each, of the kind given; never to the one who did it. Past a day's worth the
+    writing still stands, and nobody more is told of it. Not committed."""
+    told = [(u, k) for u, k in to.items() if u != actor.id]
+    if told and not actor.operator:
+        sent = pace.since(db, Alert.actor_id, actor.id, Alert.created_at, "day")
+        told = told[: max(0, LIMITS["pace"]["alerts"]["day"] - sent)]
     db.add_all(
         Alert(user_id=u, kind=k, actor_id=actor.id, post_id=post_id, comment_id=comment_id)
-        for u, k in to.items()
-        if u != actor.id
+        for u, k in told
     )
 
 
@@ -191,11 +193,7 @@ def _lock_pair(db: Session, left: int, right: int) -> None:
 
 def send(db: Session, viewer: User, handle: str, body: str) -> MessageOut:
     peer = _peer(db, viewer, handle)
-    key = str(viewer.id)
-    if sends.blocked(key):
-        raise TooMany("that is a lot of messages at once; wait a minute")
-    sends.fail(key)
-
+    pace.allow(db, viewer, "messages", Message.sender_id, Message.created_at)
     # Allocate message IDs in preview order, before touching either side’s row.
     _lock_pair(db, viewer.id, peer.id)
     m = Message(sender_id=viewer.id, recipient_id=peer.id, body=body)

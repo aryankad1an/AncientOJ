@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import Conflict, Forbidden, NotSignedIn, TooMany, Unprocessable
+from app.core.limits import LIMITS
 from app.core.security import (
     Throttle,
     check_password,
@@ -21,6 +22,10 @@ from app.models.schemas import HANDLE_RULE, Handle, HandleCheck, PasswordChange,
 from app.models.tables import LoginSession, User
 
 logins = Throttle()
+# accounts made from one address, which may be a whole classroom's
+joins = Throttle(limit=LIMITS["signUpsAnHour"], window=60 * 60)
+# changes of every kind by one member; writing by hand comes nowhere near it
+changes = Throttle(limit=LIMITS["changesAMinute"], window=60)
 
 # a reader loading a page of requests is one visit, not twenty writes
 SEEN_EVERY = timedelta(minutes=5)
@@ -68,7 +73,17 @@ def save_unique(db: Session) -> None:
         raise
 
 
-def sign_up(db: Session, form: SignUp) -> User:
+def count_change(user: User) -> None:
+    """Counts one more change by a member, or refuses it where there have been too many."""
+    key = str(user.id)
+    if changes.blocked(key):
+        raise TooMany("that is a lot of changes at once; wait a minute")
+    changes.fail(key)
+
+
+def sign_up(db: Session, form: SignUp, address: str | None = None) -> User:
+    if address and joins.blocked(address):
+        raise TooMany("a lot of accounts were just made from your network; try again in an hour")
     require_strong(form.password, [form.handle, form.first_name, form.last_name])
     user = User(
         handle=form.handle,
@@ -78,6 +93,8 @@ def sign_up(db: Session, form: SignUp) -> User:
     )
     db.add(user)
     save_unique(db)
+    if address:
+        joins.fail(address)
     db.refresh(user)
     return user
 

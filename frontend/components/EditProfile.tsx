@@ -18,11 +18,10 @@ import { HandleRow, handleProblem } from "./AccountFields";
 import { api } from "@/lib/api";
 import { initialsOf, type Profile } from "@/lib/content";
 import { remember, useHandleCheck } from "@/lib/handles";
+import { LIMITS } from "@/lib/limits";
 import { setMe, useSend } from "@/lib/session";
 import { LARGEST, shrink, type Fit } from "@/lib/shrink";
 
-/** The API's limits, checked here so nobody waits for an upload to be refused. */
-const MAX_AVATAR_BYTES = 512 * 1024;
 /** Shown at 92 pixels, and at three to one on a phone. */
 const AVATAR: Fit = { aim: 80_000, side: 400 };
 const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -60,9 +59,9 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
       return;
     }
     const f = chosen.size > LARGEST ? chosen : await shrink(chosen, AVATAR);
-    if (f.size > MAX_AVATAR_BYTES) {
+    if (f.size > LIMITS.avatarBytes) {
       setBad(
-        `${f.name} is ${Math.ceil(f.size / 1024)} kB — the limit is ${MAX_AVATAR_BYTES / 1024} kB`,
+        `${f.name} is ${Math.ceil(f.size / 1024)} kB — the limit is ${LIMITS.avatarBytes / 1024} kB`,
       );
       return;
     }
@@ -143,7 +142,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
           </FormRow>
         </FormGrid>
         <FormRow label="Bio">
-          <TextArea rows={3} value={bio} onChange={setBio} maxLength={400} />
+          <TextArea rows={3} value={bio} onChange={setBio} maxLength={LIMITS.bio} />
         </FormRow>
       </FormGrid>
 

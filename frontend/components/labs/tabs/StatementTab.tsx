@@ -11,7 +11,10 @@ import {
   type DocField,
   type Project,
 } from "@/lib/projects";
+import { cx } from "@/lib/cx";
 import { FILES } from "@/lib/files";
+import { LAB_LIMITS } from "@/lib/labs";
+import { roomIn } from "@/lib/limits";
 import { words } from "@/lib/markdown";
 
 /** The four pieces, each written as a blog entry is: Markdown, with maths between `$` signs. */
@@ -81,11 +84,14 @@ export function StatementTab({ project }: { project: Project }) {
       </nav>
       <Block>
         <div className="mdws">
-          {PIECES.map((p) => (
+          {PIECES.map((p) => {
+            const room = roomIn(doc[p.field], LAB_LIMITS.prose);
+            return (
             <section id={`doc-${p.field}`} key={p.field} className="mdw" aria-label={p.label}>
               <header className="mdw__head">
                 <span className="mono">{p.label}</span>
                 {p.hint && <span className="mono dim plain mdw__hint">{p.hint}</span>}
+                {room.note && <span className={cx("mono plain mdw__room", room.over ? "acc" : "dim")}>{room.note}</span>}
               </header>
               <MarkdownEditor
                 label={p.label}
@@ -97,7 +103,8 @@ export function StatementTab({ project }: { project: Project }) {
                 pictures={pictures}
               />
             </section>
-          ))}
+            );
+          })}
         </div>
       </Block>
     </>

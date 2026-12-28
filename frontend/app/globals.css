@@ -5171,6 +5171,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .mdw__hint { color: var(--ink-50); }
+.mdw__room { margin-left: auto; }
 
 /* ---------- MATHS ---------- */
 

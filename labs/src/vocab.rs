@@ -20,6 +20,22 @@ pub struct Defaults {
     pub max_templates: usize,
 }
 
+/// The most of each thing a member may keep. A length is in characters, unless it says bytes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Limits {
+    pub projects: usize,
+    pub built_bytes: usize,
+    pub title: usize,
+    pub origin: usize,
+    pub prose: usize,
+    pub note: usize,
+    pub typed_bytes: usize,
+    pub code_bytes: usize,
+    pub fields: usize,
+    pub coauthors: usize,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct Frame {
     pub head: String,
@@ -51,12 +67,15 @@ pub struct Files {
     pub max_bytes: usize,
     #[serde(rename = "totalBytes")]
     pub total_bytes: usize,
+    #[serde(rename = "maxFiles")]
+    pub max_files: usize,
     pub types: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Labs {
     pub defaults: Defaults,
+    pub limits: Limits,
     pub tabs: Vec<Tab>,
     pub files: Files,
     pub builtins: Vec<Builtin>,
@@ -89,6 +108,10 @@ pub fn sample_bytes() -> usize {
 
 pub fn defaults() -> &'static Defaults {
     &labs().defaults
+}
+
+pub fn limits() -> &'static Limits {
+    &labs().limits
 }
 
 pub const LANGUAGES: [&str; 4] = ["cpp20", "python3", "java17", "rust"];

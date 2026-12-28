@@ -18,6 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::build;
 use crate::judge::Judge;
+use crate::limits;
 use crate::model::{self, Doc, KEYS};
 use crate::rules::review::{Built, progress_of, readiness};
 use crate::store::{self, BuildHead, BuildRow, Db, FileRow, Head, ProjectRow, Role};
@@ -266,6 +267,12 @@ fn project_name(raw: &str) -> String {
     if name.is_empty() { "Untitled project".into() } else { name }
 }
 
+/// Why a member with as many projects as an account keeps cannot start another.
+fn full() -> Refusal {
+    let most = vocab::limits().projects;
+    refuse(StatusCode::CONFLICT, format!("you have {most} projects, as many as an account keeps. Delete one to make room"))
+}
+
 async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProject>) -> Answer<(StatusCode, Json<Value>)> {
     let kind = body.kind.unwrap_or_else(|| "problem".into());
     if kind != "problem" {
@@ -274,7 +281,7 @@ async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProj
     if body.name.contains('\0') {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "a name cannot contain NUL"));
     }
-    let id = store::create(&app.db, who.user, &project_name(&body.name), &kind, &Doc::blank()).await?;
+    let id = store::create(&app.db, who.user, &project_name(&body.name), &kind, &Doc::blank()).await?.ok_or_else(full)?;
     let (row, _) = access(&app, &id, &who).await?;
     Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
 }
@@ -308,6 +315,9 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
     for key in KEYS {
         let Some(v) = body.get(key) else { continue };
         let clean = model::normalize(key, v).ok_or_else(|| unprocessable(format!("{key} is not in the shape a project keeps")))?;
+        if let Some(long) = limits::too_long(key, &clean) {
+            return Err(unprocessable(long));
+        }
         keys.insert(key.to_string(), clean);
     }
     if let Some(tests) = keys.get("tests").and_then(Value::as_array) {
@@ -361,6 +371,10 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
     if let Some(wanted) = body.get("meta").and_then(|m| m.get("coauthors")) {
         let wanted: Vec<String> = serde_json::from_value(wanted.clone())
             .map_err(|_| unprocessable("coauthors are a list of handles".into()))?;
+        let most = vocab::limits().coauthors;
+        if wanted.len() > most {
+            return Err(unprocessable(format!("a project has at most {most} co-authors")));
+        }
         let mut ids = Vec::new();
         for handle in wanted.iter().map(|h| h.trim()).filter(|h| !h.is_empty()) {
             let (user, _) = store::user_by_handle(&app.db, handle)
@@ -394,7 +408,7 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
 async fn duplicate(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<(StatusCode, Json<Value>)> {
     let (row, _) = access(&app, &id, &who).await?;
     let name = project_name(&format!("{} (copy)", row.name));
-    let copy = store::duplicate(&app.db, &row, who.user, &name).await?;
+    let copy = store::duplicate(&app.db, &row, who.user, &name).await?.ok_or_else(full)?;
     let (row, _) = access(&app, &copy, &who).await?;
     Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
 }
@@ -452,9 +466,10 @@ async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>
         return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, format!("a file is at most {} kB", limits.max_bytes / 1000)));
     }
     let f = store::NewFile { name: &name, kind: &up.kind, w: up.w.max(0), h: up.h.max(0), data: &data };
-    let (row, revision) = store::add_file(&app.db, &id, f, limits.total_bytes)
+    let (row, revision) = store::add_file(&app.db, &id, f, limits)
         .await?
-        .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project's files would be over their room"))?;
+        .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, format!(
+            "a project keeps {} pictures at most, {} kB in all", limits.max_files, limits.total_bytes / 1000)))?;
     let mut file = file_json(&row);
     file["revision"] = json!(revision);
     Ok((StatusCode::CREATED, Json(file)))
@@ -568,6 +583,12 @@ async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<Stri
     };
     if of == 0 {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "there are no tests to run"));
+    }
+    let most = vocab::limits().built_bytes;
+    if store::built_elsewhere(&app.db, &id).await? >= most as i64 {
+        return Err(refuse(StatusCode::CONFLICT, format!(
+            "the tests of {} other projects take {} MB, as much as an account keeps. Delete a project to make room",
+            if row.owner_id == who.user { "your" } else { "the owner’s" }, most >> 20)));
     }
     if !store::start_run(&app.db, &id, of as i32).await? {
         return Err(refuse(StatusCode::CONFLICT, "the tests are already running"));

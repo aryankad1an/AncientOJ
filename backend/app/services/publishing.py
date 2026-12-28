@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, Forbidden, NotFound, TooLarge, Unprocessable
 from app.models.schemas import FullProblemOut
 from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, User
-from app.services import labs, problems, seeded
+from app.services import labs, pace, problems, seeded
 
 PROSE = ("statement", "input", "output", "notes")
 # the statement as the browser parsed it; its tests and pictures come from labs
@@ -133,6 +133,7 @@ def publish(db: Session, member: User, project_id: str, doc: dict, revision: int
     db.execute(select(func.pg_advisory_xact_lock(7311)))
     problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
+        pace.allow(db, member, "problems", Problem.author_id, Problem.added)
         problem = Problem(
             code=_next_code(db), project_id=project_id, source="labs", added=date.today(),
             # what the problemset says of it is not its setter's to change by publishing again

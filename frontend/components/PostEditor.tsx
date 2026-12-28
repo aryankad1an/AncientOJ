@@ -30,6 +30,7 @@ import { entryHref, entryNo, type Post } from "@/lib/content";
 import { minutesFor, parseMarkdown, words } from "@/lib/markdown";
 import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
 import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
+import { LIMITS, roomIn } from "@/lib/limits";
 import { useSend } from "@/lib/session";
 
 /**
@@ -108,10 +109,12 @@ function Editor({ handle, entry }: EditorProps) {
   const count = useMemo(() => words(counted), [counted]);
   const minutes = minutesFor(count);
 
-  const missing = missingNote({ title, body });
+  const room = roomIn(body, LIMITS.entry.body);
+  /** why it cannot be sent yet */
+  const unready = missingNote({ title, body }) || (room.over && `the body is ${room.note}`);
 
   const publish = () => {
-    if (!draft || missing || saved || busy || kept.busy) return;
+    if (!draft || unready || saved || busy || kept.busy) return;
     send(async () => {
       if (entry) {
         const done = await api.savePost(entry.code, { title, body });
@@ -226,7 +229,7 @@ function Editor({ handle, entry }: EditorProps) {
                 }}
                 placeholder="Title"
                 aria-label="Entry title"
-                maxLength={120}
+                maxLength={LIMITS.entry.title}
                 autoFocus
               />
             </div>
@@ -234,7 +237,7 @@ function Editor({ handle, entry }: EditorProps) {
 
           <SectionBar
             label="Body"
-            meta={count === 0 ? "empty" : `${count} ${count === 1 ? "word" : "words"} · ${minutes} min read`}
+            meta={count === 0 ? "empty" : [`${count} ${count === 1 ? "word" : "words"}`, `${minutes} min read`, room.note].filter(Boolean).join(" · ")}
           />
           <Block>
             <ReadOnly why={busy || saved ? "entry submitted" : ""}>
@@ -260,7 +263,7 @@ function Editor({ handle, entry }: EditorProps) {
         <FormFoot
           note={
             (error ?? kept.error) ??
-            (missing ||
+            (unready ||
               (entry ? "ready · ⌘↵ saves" : `ready · published as ${handle} · ⌘↵ publishes`))
           }
         >
@@ -283,7 +286,7 @@ function Editor({ handle, entry }: EditorProps) {
             </>
           )}
           <Spot name={!entry && "publish-entry"}>
-            <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : missing}>
+            <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : unready}>
               {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
             </BarButton>
           </Spot>

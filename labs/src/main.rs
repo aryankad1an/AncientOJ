@@ -8,6 +8,7 @@ mod api_tests;
 mod build;
 mod config;
 mod judge;
+mod limits;
 mod model;
 mod programs;
 mod rules;

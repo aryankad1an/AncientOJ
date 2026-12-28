@@ -5,6 +5,7 @@ import { usePostDraft } from "@/lib/posts";
 import { PostEditor } from "@/components/PostEditor";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api, type Draft } from "@/lib/api";
+import { LIMITS } from "@/lib/limits";
 import { router, visit } from "../navigation";
 import { cached, later, post, profile, reader, slide } from "../things";
 
@@ -61,6 +62,16 @@ describe("a new entry", () => {
     expect(screen.getByText("title missing")).toBeInTheDocument();
     await userEvent.type(title(), "T");
     expect(screen.getByText(/^ready · published as ann/)).toBeInTheDocument();
+    expect(button("publish entry")).toBeEnabled();
+  });
+
+  it("cannot be published while its body is too long", async () => {
+    await opened();
+    await userEvent.type(title(), "T");
+    fireEvent.change(body(), { target: { value: "x".repeat(LIMITS.entry.body + 1) } });
+    expect(screen.getByText("the body is 1 over the limit of 100,000 characters")).toBeInTheDocument();
+    expect(button("publish entry")).toBeDisabled();
+    fireEvent.change(body(), { target: { value: "x".repeat(LIMITS.entry.body) } });
     expect(button("publish entry")).toBeEnabled();
   });
 

@@ -17,7 +17,7 @@ from app.core.config import BACKEND
 from app.core.db import Base, SessionLocal, engine
 from app.main import app
 from app.models import tables  # noqa: F401
-from app.services import accounts, blog, inbox, judging
+from app.services import accounts, blog, judging
 
 assert (engine.url.database or "").endswith("_test"), "tests wipe the database they run on"
 
@@ -37,7 +37,8 @@ def schema():
 @pytest.fixture(autouse=True)
 def clean(schema):
     accounts.logins._failures.clear()
-    inbox.sends._failures.clear()
+    accounts.joins._failures.clear()
+    accounts.changes._failures.clear()
     blog.forget_authors()
     judging.queue.__init__()
     names = ", ".join(t.name for t in Base.metadata.sorted_tables)

@@ -1,0 +1,42 @@
+{
+  "entry": {
+    "title": 120,
+    "body": 100000
+  },
+  "comment": 10000,
+  "message": 4000,
+  "bio": 400,
+  "avatarBytes": 524288,
+  "template": {
+    "name": 60,
+    "source": 64000,
+    "most": 10
+  },
+  "mentions": 50,
+  "pace": {
+    "entries": {
+      "day": 10
+    },
+    "comments": {
+      "minute": 10,
+      "day": 300
+    },
+    "messages": {
+      "minute": 30,
+      "day": 1000
+    },
+    "submissions": {
+      "minute": 10,
+      "day": 300
+    },
+    "problems": {
+      "day": 5
+    },
+    "alerts": {
+      "day": 500
+    }
+  },
+  "outputBytesADay": 134217728,
+  "changesAMinute": 240,
+  "signUpsAnHour": 30
+}

@@ -6,8 +6,10 @@ from graphql import GraphQLError, execute_sync, get_operation_ast, parse, valida
 from graphql.language import FieldNode, FragmentDefinitionNode, FragmentSpreadNode, OperationType
 from pydantic import BaseModel, Field
 
-from app.api.deps import Db, Reader, Token
+from app.api.deps import Address, Db, Reader, Token
+from app.core.errors import Refusal
 from app.graph.resolvers import Context, schema
+from app.services import accounts
 
 router = APIRouter(tags=["graphql"])
 log = logging.getLogger(__name__)
@@ -74,7 +76,7 @@ def public_error(error):
 
 
 @router.post("/graphql")
-def graphql(body: RequestBody, request: Request, response: Response, db: Db, user: Reader, token: Token = None):
+def graphql(body: RequestBody, request: Request, response: Response, db: Db, user: Reader, address: Address, token: Token = None):
     response.headers["Cache-Control"] = "private, no-store"
     try:
         document = parse(body.query, max_tokens=3000)
@@ -90,14 +92,18 @@ def graphql(body: RequestBody, request: Request, response: Response, db: Db, use
         if errors:
             response.status_code = 400
             return {"errors": [e.formatted for e in errors]}
+        if user and operation.operation == OperationType.MUTATION:
+            accounts.count_change(user)
         result = execute_sync(
-            schema, document, context_value=Context(db, user, response, token),
+            schema, document, context_value=Context(db, user, response, token, address),
             variable_values=body.variables, operation_name=body.operationName, max_coercion_errors=5,
         )
     except RecursionError:
         return failure(response, 400, "query is too deep")
     except GraphQLError as e:
         return failure(response, 400, e.message)
+    except Refusal as e:
+        return failure(response, e.status, e.detail)
     if result.errors:
         return {"data": result.data, "errors": [public_error(e) for e in result.errors]}
     return {"data": result.data}

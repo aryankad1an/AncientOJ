@@ -10,6 +10,7 @@ export {
   FIELDS,
   GUIDES,
   LABS,
+  LAB_LIMITS,
   PROJECT_TYPES,
   SYNTAX,
   TABS,

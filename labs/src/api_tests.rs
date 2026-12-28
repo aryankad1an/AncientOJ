@@ -529,7 +529,8 @@ async fn invalid_patches_do_not_change_the_document_or_credits() {
     ] {
         assert_eq!(ann.go("PATCH", &path, Some(body)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     }
-    let big = json!({"meta":{"coauthors":["bob"]}, "doc":{"statement":"x".repeat(8 * 1024 * 1024)}});
+    let typed = |n: usize| json!({"id": n.to_string(), "input": "x".repeat(2 * 1024 * 1024)});
+    let big = json!({"meta":{"coauthors":["bob"]}, "tests": (0..4).map(typed).collect::<Vec<_>>()});
     assert_eq!(ann.go("PATCH", &path, Some(big)).await.0, StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(Ask::new(&app, BOB).go("GET", &path, None).await.0, StatusCode::NOT_FOUND);
     assert_eq!(ann.go("GET", &path, None).await.1["revision"], 1);
@@ -589,4 +590,68 @@ async fn stale_writes_cannot_replace_a_saved_section() {
     assert_eq!(ann.go("PATCH", &path, patch("stale")).await.0, StatusCode::CONFLICT);
     assert_eq!(ann.go("GET", &path, None).await.1["doc"]["input"], "first");
     assert_eq!(ann.go("GET", &format!("{path}/standing"), None).await.1, Value::Null);
+}
+
+#[tokio::test]
+async fn each_part_of_a_project_is_only_so_long_and_a_refusal_names_the_part() {
+    let Some(app) = service().await else { return };
+    let ann = Ask::new(&app, ANN);
+    let path = format!("/projects/{}", created(&app, ANN, "long").await);
+    let most = crate::vocab::limits();
+    let test = |sample: bool, input: usize| json!({"id": format!("{sample}{input}"), "sample": sample, "input": "7".repeat(input)});
+    // a limit in characters is not one in bytes
+    let fits = json!({"doc": {"statement": "é".repeat(most.prose)}, "tests": [test(false, most.typed_bytes)]});
+    let (status, said) = ann.go("PATCH", &path, Some(fits)).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    for (body, why) in [
+        (json!({"doc": {"notes": "x".repeat(most.prose + 1)}}), "the notes section is over 20,000 characters"),
+        (json!({"tests": [test(true, 1), test(false, 1), test(false, most.typed_bytes + 1)]}), "the input of T2 is over 2 MB"),
+        (json!({"solution": {"lang": "rust", "code": "x".repeat(most.code_bytes + 1)}}), "the reference solution is over 64 kB"),
+        (json!({"checker": {"eps": "1".repeat(201)}}), "checker has a value over 200 characters"),
+        (json!({"meta": {"title": "x", "coauthors": vec!["bob"; most.coauthors + 1]}}), "a project has at most 10 co-authors"),
+    ] {
+        let (status, said) = ann.go("PATCH", &path, Some(body)).await;
+        assert_eq!((status, said["detail"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some(why)));
+    }
+}
+
+#[tokio::test]
+async fn an_account_keeps_only_so_many_projects_however_they_are_made() {
+    let Some(app) = service().await else { return };
+    // nobody else's tests make projects for this one
+    let many = Ask::new(&app, 901);
+    let most = crate::vocab::limits().projects;
+    let mut id = String::new();
+    for n in 0..most - 1 {
+        id = created(&app, 901, &format!("p{n}")).await;
+    }
+    let (copy, new) = (format!("/projects/{id}/duplicate"), json!({"name": "last"}));
+    // there is room for one more, and two ask for it
+    let (a, b) = tokio::join!(many.go("POST", &copy, None), many.go("POST", "/projects", Some(new)));
+    let mut got = [a.0, b.0];
+    got.sort();
+    assert_eq!(got, [StatusCode::CREATED, StatusCode::CONFLICT]);
+    assert_eq!(many.go("DELETE", &format!("/projects/{id}"), None).await.0, StatusCode::NO_CONTENT);
+    created(&app, 901, "in its place").await;
+}
+
+#[tokio::test]
+async fn nothing_more_is_built_once_an_account_s_other_projects_are_full() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let ask = Ask::new(&app, 902);
+    let id = finished(&ask, "small", json!([{"id": "a", "origin": "manual", "input": "5\n"}])).await;
+    let big = created(&app, 902, "big").await;
+    let db = store::connect(&std::env::var("LABS_TEST_DATABASE_URL").unwrap()).await.unwrap();
+    sqlx::query("INSERT INTO labs.builds (project_id, test_id, fingerprint, input) SELECT $1, n::text, '', repeat('7', $2) FROM generate_series(1, 4) n")
+        .bind(&big)
+        .bind((crate::vocab::limits().built_bytes / 4) as i32)
+        .execute(&db)
+        .await
+        .unwrap();
+    let (status, said) = ask.go("POST", &format!("/projects/{id}/build"), None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    // its own tests do not count against it: they are what a run replaces
+    ask.go("DELETE", &format!("/projects/{big}"), None).await;
+    assert_eq!(build(&ask, &id).await["state"], "done");
 }

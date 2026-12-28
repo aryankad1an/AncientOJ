@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
 
-from app.api.deps import Db, Member, Reader, Token, give_cookie, take_cookie
+from app.api.deps import Address, Db, Member, Reader, Token, give_cookie, take_cookie
 from app.models.schemas import HandleCheck, MeOut, PasswordChange, SignIn, SignUp
 from app.services import accounts, profiles
 
@@ -10,8 +10,8 @@ router = APIRouter(prefix="/auth", tags=["accounts"])
 
 
 @router.post("/signup", status_code=201)
-def sign_up(form: SignUp, db: Db, response: Response) -> MeOut:
-    user = accounts.sign_up(db, form)
+def sign_up(form: SignUp, db: Db, response: Response, address: Address) -> MeOut:
+    user = accounts.sign_up(db, form, address)
     give_cookie(response, accounts.open_session(db, user))
     return profiles.mine(user)
 

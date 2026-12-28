@@ -17,6 +17,7 @@ import { Votes, useVote } from "./Votes";
 import { api, commentPath } from "@/lib/api";
 import { useCommentBox, useCommentDraft, withComment, without } from "@/lib/comments";
 import { countComments, type Comment } from "@/lib/content";
+import { LIMITS } from "@/lib/limits";
 import { parseMarkdown } from "@/lib/markdown";
 import { useGate, useMe, useSend } from "@/lib/session";
 
@@ -44,6 +45,7 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
     return (
       <div className="cmt__composer">
         <Composer
+          most={LIMITS.comment}
           autoFocus
           label="Edit comment"
           submitLabel="save"
@@ -99,6 +101,7 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
       {box.open && (
         <div className="cmt__composer">
           <Composer
+            most={LIMITS.comment}
             autoFocus
             label={`Reply to ${comment.author}`}
             submitLabel="reply"
@@ -288,6 +291,7 @@ export function Comments({
       {box.open && (
         <div className="cmts__composer">
           <Composer
+            most={LIMITS.comment}
             autoFocus
             label="Comment"
             placeholder="Add to the thread…"

@@ -54,6 +54,37 @@ The generator validates fragments and derives variable types from the schema.
   The output is the submission's own, so it stays: up to 16 MB of each
   test's, and 128 MB of a submission's.
 
+## How much is kept
+
+The numbers live in [limits.json](../frontend/data/limits.json), which the forms
+and the API both read, and in `limits` and `files` of
+[labs.json](../frontend/data/labs.json), which Labs reads.
+
+| What | Most |
+| --- | --- |
+| Blog entry | 120 characters of title, 100,000 of body; 10 new ones a day |
+| Comment | 10,000 characters; 10 a minute, 300 a day |
+| Message | 4,000 characters; 30 a minute, 1,000 a day |
+| Bio, profile picture | 400 characters, 512 kB |
+| Code template | 10 of 64,000 characters |
+| Submission | 64 kB; 10 a minute, 300 a day; 128 MB of long outputs kept a day |
+| Problem | 5 new ones published a day |
+| Alerts sent | 50 people by one text, 500 a day |
+| Changes of any kind | 240 a minute |
+| New accounts | 30 an hour from one address |
+| Labs project | 50 an account; 20,000 characters in each statement field; 60 tests of 2 MB typed input or answer; 64 kB a program; 30 pictures; 10 co-authors; 8 MB in all |
+| Built tests | 128 MB a project, 512 MB an account |
+
+- A length is refused with 422 and a rate with 429, in words a form can show.
+- `services/pace.py` counts from the tables, over the last minute and the last
+  day. Deleting something does not make room for another. Operators are not
+  counted.
+- Changes and new accounts are counted in memory, so a restart starts them
+  again. An address is the last one in `X-Forwarded-For`, which Caddy sets. With
+  no such header, new accounts are not counted.
+- A form never cuts text short. It says how much room is left near the end, and
+  cannot be sent while the text is too long.
+
 ## Change the schema
 
 1. Edit the schema and bind the root field in

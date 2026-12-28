@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { Composer } from "@/components/ui/Composer";
@@ -51,7 +52,7 @@ it("reports a failed draft write and clears the warning after a successful retry
   vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("full"); });
   function Note() {
     const draft = useCommentDraft("storage-failure");
-    return <Composer label="My note" value={draft.text} onChange={draft.set} saved={draft.saved}
+    return <Composer label="My note" most={100} value={draft.text} onChange={draft.set} saved={draft.saved}
       onDiscard={draft.clear} onSubmit={() => {}} />;
   }
   render(<Note />);
@@ -103,4 +104,25 @@ it("refreshes reports and cases after a rejudge, keeping the source", async () =
   expect(next.result.current.detail.data?.output).toBe("AC");
   expect(next.result.current.source.data).toBe("source");
   expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it("keeps the whole of a text that is too long, and sends it only once it fits", () => {
+  const send = vi.fn();
+  function Note() {
+    const [text, setText] = useState("");
+    return <Composer label="Long note" noun="note" most={20} value={text} onChange={setText} onSubmit={send} />;
+  }
+  render(<Note />);
+  const box = screen.getByLabelText("Long note");
+  const type = (value: string) => {
+    fireEvent.change(box, { target: { value } });
+    fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+  };
+  type("x".repeat(23));
+  expect(box).toHaveValue("x".repeat(23));
+  expect(screen.getByText("3 over the limit of 20 characters")).toBeVisible();
+  expect(send).not.toHaveBeenCalled();
+  type("x".repeat(19));
+  expect(screen.getByText(/1 character left/)).toBeVisible();
+  expect(send).toHaveBeenCalledExactlyOnceWith("x".repeat(19));
 });

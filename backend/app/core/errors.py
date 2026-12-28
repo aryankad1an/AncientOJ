@@ -1,6 +1,13 @@
 """Refusals a service can raise; `main` turns each into `{"detail": …}` with its status."""
 
 
+def first_wrong(error: dict) -> str:
+    """What is wrong with one field, in words a form can show."""
+    if error["type"] == "string_too_long":
+        return f"at most {error['ctx']['max_length']:,} characters"
+    return error["msg"].removeprefix("Value error, ")
+
+
 class Refusal(Exception):
     status = 400
 

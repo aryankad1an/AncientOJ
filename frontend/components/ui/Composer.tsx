@@ -6,8 +6,10 @@ import { ConfirmButton } from "./ConfirmButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { RichText } from "./RichText";
 import { ViewSwitch, type WriteView } from "./ViewSwitch";
+import { cx } from "@/lib/cx";
 import { parseMarkdown } from "@/lib/markdown";
 import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
+import { roomIn } from "@/lib/limits";
 
 /**
  * The writing surface for comments, replies and messages, written the way an
@@ -24,6 +26,7 @@ export function Composer({
   saved,
   label,
   noun = "comment",
+  most,
   placeholder = "Say something…",
   submitLabel = "post",
   autoFocus = false,
@@ -42,6 +45,8 @@ export function Composer({
   label: string;
   /** what is written, for the note that says it is still missing: "comment", "reply" */
   noun?: string;
+  /** how many characters it may have */
+  most: number;
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
@@ -53,9 +58,10 @@ export function Composer({
   const [view, setView] = useState<WriteView>("write");
   const blocks = useMemo(() => (view === "preview" ? parseMarkdown(value) : []), [view, value]);
   const missing = missingNote({ [noun]: value });
+  const room = roomIn(value, most);
 
   const send = () => {
-    if (!missing && !busy) onSubmit(value.trim());
+    if (!missing && !room.over && !busy) onSubmit(value.trim());
   };
 
   return (
@@ -104,8 +110,10 @@ export function Composer({
       </div>
 
       <div className="composer__foot">
-        <span className="mono dim plain">
-          {error ?? (missing || `ready · ⌘↵ sends${onClose ? " · esc closes, the draft stays" : ""}`)}
+        <span className={cx("mono plain", room.over ? "acc" : "dim")}>
+          {room.over ? room.note : (error ?? (missing || [
+            "ready", room.note, "⌘↵ sends", onClose && "esc closes, the draft stays",
+          ].filter(Boolean).join(" · ")))}
         </span>
         <span className="composer__acts">
           {onDiscard && (
@@ -120,7 +128,7 @@ export function Composer({
             </ConfirmButton>
           )}
           {onClose && <BarButton onClick={onClose}>close</BarButton>}
-          <BarButton on onClick={send} disabled={busy ? "it is being sent" : missing && `write your ${noun} first`} title="⌘↵">
+          <BarButton on onClick={send} disabled={busy ? "it is being sent" : missing ? `write your ${noun} first` : room.over && `your ${noun} is too long`} title="⌘↵">
             {busy ? "sending…" : submitLabel}
           </BarButton>
         </span>

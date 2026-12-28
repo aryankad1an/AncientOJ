@@ -21,6 +21,7 @@ export function MemberPicker({
   leave = [],
   label,
   empty,
+  most = Infinity,
   at: place,
 }: {
   value: readonly string[];
@@ -31,6 +32,8 @@ export function MemberPicker({
   label: string;
   /** what stands where the chips would when there are none */
   empty: string;
+  /** how many there may be */
+  most?: number;
   /** the place a tip knows the handle's box by */
   at?: string;
 }) {
@@ -72,6 +75,7 @@ export function MemberPicker({
   /* the one highlighted, or a handle typed out in full, looked up first if
      the suggestions have not come yet */
   const take = async () => {
+    if (value.length >= most) return setMiss(`${most} is the most there can be`);
     if (shown) return add(offered[at].handle);
     if (!prefix) return;
     const people = await whoCouldBe(prefix);
@@ -151,7 +155,7 @@ export function MemberPicker({
                   tabIndex={-1}
                   // the field keeps the focus, so typing can go on
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => add(w.handle)}
+                  onClick={() => (value.length >= most ? void take() : add(w.handle))}
                 >
                   <span className="ed__ac-l">@{w.handle}</span>
                   <span className="ed__ac-d dim">{`${w.firstName} ${w.lastName}`.trim()}</span>

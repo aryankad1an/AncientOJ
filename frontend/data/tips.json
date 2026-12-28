@@ -142,6 +142,11 @@
       "keys": true
     },
     {
+      "id": "text-room",
+      "at": "tool-bold",
+      "text": "What you paste is never cut short. Near the limit, you are told how many characters are left."
+    },
+    {
       "id": "maths",
       "at": "tool-maths",
       "text": "This is for maths. Whatever stands between dollar signs, like $n^2$, is set as a formula."
@@ -237,12 +242,12 @@
     {
       "id": "coauthors",
       "at": "coauthors",
-      "text": "Add a co-author by name. They can edit the project, and are credited on the problem."
+      "text": "Add a co-author by name, up to ten of them. They can edit the project, and are credited on the problem."
     },
     {
       "id": "paste-picture",
       "at": "tool-picture",
-      "text": "Add a picture here, or drop or paste one straight into the text. It is kept under Files for you."
+      "text": "Add a picture here, or drop or paste one straight into the text. It is kept under Files for you, with room for thirty."
     },
     {
       "id": "solution-answers",

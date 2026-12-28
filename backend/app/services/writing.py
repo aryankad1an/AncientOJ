@@ -14,9 +14,9 @@ from app.services import inbox
 MENTION = inbox.MENTION
 
 
-def handles(body: str) -> set[str]:
-    """Every handle a text names, lower-cased, whether or not it belongs to anybody."""
-    return {h.lower() for h in MENTION.findall(body)}
+def handles(body: str) -> list[str]:
+    """Every handle a text names, once each and lower-cased, whether or not it belongs to anybody."""
+    return list(dict.fromkeys(h.lower() for h in MENTION.findall(body)))
 
 
 def mentioned(db: Session, bodies: Iterable[str]) -> list[list[str]]:
@@ -83,7 +83,8 @@ def alert_mentions(
     db: Session, viewer: User, post_id: int, comment_id: int | None, body: str, was: str = ""
 ) -> None:
     """Alerts for whoever a text now names that it did not before; an edit does not alert twice."""
-    named = inbox.ids_of(db, handles(body) - handles(was))
+    before = set(handles(was))
+    named = inbox.ids_of(db, [h for h in handles(body) if h not in before])
     inbox.alert(db, viewer, post_id, comment_id, dict.fromkeys(named, "mention"))
 
 

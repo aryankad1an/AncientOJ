@@ -26,7 +26,7 @@ import {
 import { CodeField } from "./CodeField";
 import type { Shelf } from "./LabTemplates";
 import type { Listed } from "./TestStrip";
-import { isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
+import { LAB_LIMITS, isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
 import { JUDGE, verdictLabel, type VerdictCode } from "@/lib/content";
 import { failureOf, printedOther, testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
@@ -135,7 +135,7 @@ export function TestPanel(props: Props) {
               {test.sample && (
                 <label className="tst__field">
                   <span className="mono dim">Explanation, printed under the sample (optional)</span>
-                  <TextArea rows={2} value={test.note} onChange={(v) => onChange({ note: v })} placeholder="Why this input gives this output" />
+                  <TextArea rows={2} maxLength={LAB_LIMITS.note} value={test.note} onChange={(v) => onChange({ note: v })} placeholder="Why this input gives this output" />
                 </label>
               )}
             </div>
