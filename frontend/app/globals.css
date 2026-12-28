@@ -699,9 +699,29 @@ button {
  * it. There it scrolls away with the page, and a section's bar pins at the top
  * edge instead; the nav is one flick up. Tablets keep it pinned.
  */
-@media (max-width: 539px), (max-width: 640px) and (max-height: 480px) {
+@media (max-width: 539px), (max-height: 480px) {
   .mast { position: relative; }
 }
+
+/* ---------- TOO SMALL A WINDOW ---------- */
+
+.guarded { display: contents; }
+html:has(.toosmall, .safemode) { overflow: hidden; }
+/* it is read in the smallest of windows, so it scrolls where even it does not fit */
+.toosmall {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  overflow: auto;
+  padding: 12px;
+  background: var(--paper);
+}
+.toosmall__in { display: grid; justify-items: start; gap: 10px; max-width: 46ch; margin: auto; }
+.toosmall .h2 { font-size: 19px; }
+.toosmall p { font-size: 14px; line-height: 1.45; }
+.toosmall .toosmall__note { font-size: 13px; color: var(--ink-70); }
+.safemode { position: fixed; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--paper); }
 
 /* ---------- LIST ROWS ---------- */
 
@@ -1062,7 +1082,7 @@ button {
 
 .deflist {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: var(--term, 190px) minmax(0, 1fr);
 }
 
 .deflist > * {
@@ -1986,8 +2006,8 @@ button {
 @media (pointer: coarse) { :root { --pbar: 67px; } }
 @media (max-width: 539px) and (pointer: coarse) { :root { --mast: 106px; } }
 
-/* on a phone the masthead scrolls away (see .mast), so nothing clears it */
-@media (max-width: 539px), (max-width: 640px) and (max-height: 480px) { :root { --mast: 0px; } }
+/* on a phone, and in any short window, the masthead scrolls away (see .mast), so nothing clears it */
+@media (max-width: 539px), (max-height: 480px) { :root { --mast: 0px; } }
 
 .subbar {
   position: sticky;
@@ -2217,7 +2237,7 @@ button {
 /* the limits sit side by side at their own widths, each value under its name */
 .phead__limits { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 24px; margin-top: 16px; }
 .phead__limits .deflist {
-  grid-template-columns: repeat(2, max-content) !important;
+  grid-template-columns: repeat(2, max-content);
   grid-template-rows: auto auto;
   grid-auto-flow: column;
   gap: 4px 32px;
@@ -2537,7 +2557,8 @@ button {
 
 /* measured once to place the completion menu; monospace, so 40 chars is enough */
 .ed__rule {
-  position: absolute;
+  /* out of the page's own width, which it is wider than on a phone */
+  position: fixed;
   top: 0;
   left: 0;
   display: block;

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 
 /** Two column term/description list, used wherever facts are paired with labels. */
 export function DefList({
@@ -11,7 +11,7 @@ export function DefList({
   return (
     <div
       className="deflist mono"
-      style={{ gridTemplateColumns: `${termWidth}px minmax(0, 1fr)` }}
+      style={{ "--term": `${termWidth}px` } as CSSProperties}
     >
       {rows.map(([term, desc], i) => (
         <Fragment key={i}>

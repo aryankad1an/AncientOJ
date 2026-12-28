@@ -174,6 +174,11 @@ the same code.
 
 `/setter` is an old address for Labs, and it redirects there.
 
+Every page works in a window of 292 × 271 CSS px or larger. In a smaller one
+the site says so and offers safe mode, which shows it at the nearest size that
+works, shrunk to fit. `frontend/lib/window.ts` holds the size and how it was
+found; measure again after changing what is pinned or how a page narrows.
+
 The frontend keeps nothing a reader sees. `frontend/data/*.json` only holds how
 the site works: its navigation, the help pages, and the judge's and Labs'
 vocabulary. A page asks the API for what it shows and nothing more. A list

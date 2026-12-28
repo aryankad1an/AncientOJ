@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
+import { WindowGuard } from "@/components/WindowGuard";
 import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
 import { SiteTips } from "@/components/ui/SiteTips";
 import { Tips } from "@/components/ui/Tip";
@@ -50,14 +51,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider>
           <QueryProvider>
-            <div className="wrap">
-              <Masthead />
-              {children}
-              <Footer />
-            </div>
-            <Toaster />
-            <Tips />
-            <SiteTips />
+            <WindowGuard>
+              <div className="wrap">
+                <Masthead />
+                {children}
+                <Footer />
+              </div>
+              <Toaster />
+              <Tips />
+              <SiteTips />
+            </WindowGuard>
           </QueryProvider>
         </ThemeProvider>
       </body>
