@@ -16,7 +16,7 @@ export default function PrototypesPage() {
       <ol className="px-designs">
         {DESIGNS.map((d) => (
           <li key={d.id}>
-            <Link href={`/labs/prototypes/${d.id}`}>
+            <Link href={`/prototypes/${d.id}`}>
               <Sketch id={d.id} />
               <h2>{d.name}</h2>
               <p className="px-idea">{d.idea}</p>

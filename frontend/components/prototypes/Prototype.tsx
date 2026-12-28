@@ -23,9 +23,9 @@ export function Prototype({ id }: { id: DesignId }) {
     <main className="pt" data-design={id}>
       <Page key={scene} id={id} scene={scene} />
       <aside className="pt-switch" aria-label="Prototypes">
-        <BarLink href="/labs/prototypes">what changed</BarLink>
+        <BarLink href="/prototypes">what changed</BarLink>
         <Segmented options={DESIGNS.map((d) => d.id)} value={id} label={(d) => d}
-          href={(d) => `/labs/prototypes/${d}${scene === "passing" ? "" : `?set=${scene}`}`} />
+          href={(d) => `/prototypes/${d}${scene === "passing" ? "" : `?set=${scene}`}`} />
         <Segmented options={SCENES} value={scene} label={(s) => SAYS[s]} onChange={(s) => set({ set: s === "passing" ? null : s })} />
       </aside>
     </main>
