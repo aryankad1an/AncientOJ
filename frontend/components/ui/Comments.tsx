@@ -107,14 +107,14 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
             value={draft.text}
             onChange={draft.set}
             onDiscard={draft.clear}
+            saved={draft.saved}
             busy={busy}
             error={error}
             onClose={() => box.set(false)}
             onSubmit={(body) =>
               send(async () => {
                 await acts.reply(comment.id, body);
-                draft.clear();
-                box.set(false);
+                if (draft.clearSubmitted()) box.set(false);
               })
             }
           />
@@ -295,14 +295,14 @@ export function Comments({
             value={draft.text}
             onChange={draft.set}
             onDiscard={draft.clear}
+            saved={draft.saved}
             busy={busy}
             error={error}
             onClose={() => box.set(false)}
             onSubmit={(text) =>
               send(async () => {
                 await add(text);
-                draft.clear();
-                box.set(false);
+                if (draft.clearSubmitted()) box.set(false);
                 // the new comment heads the thread, so the thread is shown
                 setOpen(true);
               })

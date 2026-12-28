@@ -4,8 +4,14 @@ import { SITE } from "@/lib/content";
 import { queryPage, type Query } from "@/lib/nav";
 import { read } from "@/lib/server";
 
+async function homePage(page: number) {
+  const requestedAt = Date.now();
+  const posts = await read("posts", { featured: true, page, per: SITE.home.perPage });
+  return { posts, requestedAt };
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<Query> }) {
   const page = queryPage(await searchParams);
-  const posts = await read("posts", { featured: true, page, per: SITE.home.perPage });
-  return posts ? <FeaturedFeed posts={posts} /> : <Unreachable />;
+  const { posts, requestedAt } = await homePage(page);
+  return posts ? <FeaturedFeed posts={posts} requestedAt={requestedAt} /> : <Unreachable />;
 }

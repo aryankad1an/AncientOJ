@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BarButton } from "./BarButton";
 import { IconButton, type Icon } from "./IconButton";
 import { TextButton } from "./TextButton";
@@ -51,8 +51,12 @@ export function ConfirmButton({
   align?: "start" | "end";
 }) {
   const disabled = useReadOnly() || unready;
+  const [open, setOpen] = useState(false);
+  if (disabled && open) setOpen(false);
   return (
     <Popover
+      open={open}
+      onOpen={setOpen}
       arrow
       align={align}
       width={300}
@@ -76,6 +80,7 @@ export function ConfirmButton({
           detail={detail}
           confirm={confirm}
           onConfirm={() => {
+            if (disabled) return;
             close();
             onConfirm();
           }}

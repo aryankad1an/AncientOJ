@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, renderHook, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { usePostDraft } from "@/lib/posts";
 import { PostEditor } from "@/components/PostEditor";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api, type Draft } from "@/lib/api";
@@ -269,4 +270,51 @@ describe("an entry being changed", () => {
     open(entry);
     expect(screen.getByRole("link", { name: "cancel" })).toHaveAttribute("href", "/blog?read=b029");
   });
+});
+
+it("locks title and body during publication and unlocks on failure", async () => {
+  vi.mocked(api.draft).mockResolvedValue(kept("Old", "Body"));
+  const delayed = later<ReturnType<typeof post>>();
+  const publish = vi.spyOn(api, "publish").mockReturnValue(delayed.promise);
+  await opened();
+  fireEvent.click(button("publish entry"));
+  await waitFor(() => expect(publish).toHaveBeenCalled());
+  expect(title()).toHaveAttribute("readonly");
+  fireEvent.change(title(), { target: { value: "New" } });
+  fireEvent.change(body(), { target: { value: "Changed" } });
+  expect(title()).toHaveValue("Old");
+  expect(body()).toHaveValue("Body");
+  await act(async () => delayed.refuse(new Error("offline")));
+  expect(title()).not.toHaveAttribute("readonly");
+});
+
+it("does not put a discarded draft back when its save finishes", async () => {
+  const wrapper = cached();
+  vi.mocked(api.draft).mockResolvedValue(kept("Old", "Body"));
+  const delayed = later<Draft>();
+  saveDraft.mockReturnValue(delayed.promise);
+  vi.spyOn(api, "dropDraft").mockResolvedValue(undefined);
+  const hook = renderHook(() => usePostDraft(), { wrapper });
+  await waitFor(() => expect(hook.result.current.value?.title).toBe("Old"));
+  await act(async () => { void hook.result.current.save(); });
+  await act(async () => {
+    const done = hook.result.current.discard();
+    delayed.answer(kept("Old", "Body"));
+    await done;
+  });
+  hook.unmount();
+  const next = renderHook(() => usePostDraft(), { wrapper });
+  expect(next.result.current.value?.title).toBe("");
+});
+
+it("loads the next account’s draft without flushing the old account’s typing", async () => {
+  const wrapper = cached();
+  vi.mocked(api.draft).mockResolvedValueOnce(kept("First", "Body")).mockResolvedValue(kept("Second", "Body"));
+  render(<PostEditor handle="ann" />, { wrapper });
+  await screen.findByDisplayValue("First");
+  fireEvent.change(title(), { target: { value: "Private" } });
+  reader(null);
+  reader(profile({ username: "bob" }));
+  await screen.findByDisplayValue("Second");
+  expect(saveDraft).not.toHaveBeenCalled();
 });

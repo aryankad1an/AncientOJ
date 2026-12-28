@@ -38,6 +38,8 @@ export function useFileSource({
   accept: string[];
   global?: boolean;
 }) {
+  const selection = useRef(0);
+  useEffect(() => () => { selection.current++; }, []);
   const wanted = useRef<Intent>("load");
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export function useFileSource({
 
   const take = useCallback(
     async (file: File, intent: Intent) => {
+      const request = ++selection.current;
       // a zone stops the drop from reaching the window handler, so lowering the
       // veil belongs here — the one path every file arrives through
       depth.current = 0;
@@ -58,13 +61,14 @@ export function useFileSource({
       }
       try {
         const text = await readText(file);
+        if (request !== selection.current) return;
         if (text.includes("\u0000")) {
           setError(`${file.name} is not a text file`);
           return;
         }
         onLoad({ name: file.name, text, intent });
       } catch {
-        setError(`${file.name} could not be read`);
+        if (request === selection.current) setError(`${file.name} could not be read`);
       }
     },
     [maxBytes, onLoad],

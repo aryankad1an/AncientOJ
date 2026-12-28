@@ -71,6 +71,6 @@ const NO_DRAFT = { text: "" };
  * never share a draft.
  */
 export function useCommentDraft(key: string) {
-  const { value, patch, reset } = useDraft(key, NO_DRAFT);
-  return { text: value.text, set: (text: string) => patch({ text }), clear: reset };
+  const { value, patch, reset, saved, clearSubmitted } = useDraft(key, NO_DRAFT);
+  return { text: value.text, set: (text: string) => patch({ text }), clear: reset, saved, clearSubmitted };
 }

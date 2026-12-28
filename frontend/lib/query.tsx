@@ -25,6 +25,10 @@ export function makeQueryClient() {
 let browser: QueryClient | undefined;
 const clientHere = () => (isServer ? makeQueryClient() : (browser ??= makeQueryClient()));
 
+export function forgetDrafts() {
+  browser?.removeQueries({ queryKey: ["post-draft"] });
+}
+
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(clientHere);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;

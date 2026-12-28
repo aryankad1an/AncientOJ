@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useRouter } from "next/navigation";
 import { ApiError, api, reason } from "./api";
 import type { Profile } from "./content";
+import { forgetDrafts } from "./query";
 import { resetProjects } from "./projects/store";
 import { resetBuilds } from "./projects/build";
 import { signInHref } from "./nav";
@@ -16,13 +17,18 @@ import { signInHref } from "./nav";
 type Me = Profile | null | undefined;
 
 let me: Me = undefined;
+let session = 0;
+/** Invalidates deferred work even if a member signs out and back in under the same handle. */
+export const sessionId = () => session;
 let asked = false;
 const listeners = new Set<() => void>();
 
 export function setMe(next: Me) {
   const changed = me && me.username !== next?.username;
+  if (me?.username !== next?.username) session++;
   me = next;
   if (changed) {
+    forgetDrafts();
     resetProjects();
     resetBuilds();
   }

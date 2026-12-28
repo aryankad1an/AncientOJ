@@ -23,6 +23,8 @@ import {
   toast,
   type WriteView,
 } from "./ui";
+import { sessionId, useMe } from "@/lib/session";
+import { ReadOnly } from "./ui/ReadOnly";
 import { api } from "@/lib/api";
 import { entryHref, entryNo, type Post } from "@/lib/content";
 import { minutesFor, parseMarkdown, words } from "@/lib/markdown";
@@ -71,7 +73,15 @@ function Preview({ draft, handle, entry }: { draft: PostDraft; handle: string; e
  * Writing a blog entry, or changing `entry`. A new one is a draft kept in the
  * account as it is typed; a change is only kept once it is saved.
  */
-export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) {
+type EditorProps = { handle: string; entry?: Post };
+
+export function PostEditor(props: EditorProps) {
+  const me = useMe();
+  return <Editor key={me?.username} {...props} />;
+}
+
+function Editor({ handle, entry }: EditorProps) {
+  const session = sessionId();
   const router = useRouter();
   const stored = usePostDraft(!entry);
   const [changed, setChanged] = useState<PostDraft>({
@@ -101,7 +111,7 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
   const missing = missingNote({ title, body });
 
   const publish = () => {
-    if (!draft || missing || saved) return;
+    if (!draft || missing || saved || busy || kept.busy) return;
     send(async () => {
       if (entry) {
         const done = await api.savePost(entry.code, { title, body });
@@ -113,7 +123,9 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
       }
       // a save still on its way must land before the entry, which clears the draft
       await stored.flush().catch(() => {});
+      if (sessionId() !== session) return;
       const post = await api.publish({ title, body });
+      if (sessionId() !== session) return;
       stored.forget();
       setFiled(post);
       setView("write");
@@ -202,8 +214,10 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
                 className="desk__title"
                 rows={1}
                 autoCorrect="off"
+                readOnly={busy || saved}
                 value={draft.title}
                 onChange={(e) => {
+                  if (busy || saved) return;
                   patch({ title: e.target.value.replace(/\s*\n\s*/g, " ") });
                   fitTitle(e.target);
                 }}
@@ -223,19 +237,21 @@ export function PostEditor({ handle, entry }: { handle: string; entry?: Post }) 
             meta={count === 0 ? "empty" : `${count} ${count === 1 ? "word" : "words"} · ${minutes} min read`}
           />
           <Block>
-            <MarkdownEditor
-              variant="entry"
-              label="Entry body"
-              value={draft.body}
-              onChange={(v) => patch({ body: v })}
-              placeholder="Write in Markdown, or use the tools above. Enter finishes a line, and it reads as it will be published."
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  publish();
-                }
-              }}
-            />
+            <ReadOnly why={busy || saved ? "entry submitted" : ""}>
+              <MarkdownEditor
+                variant="entry"
+                label="Entry body"
+                value={draft.body}
+                onChange={(v) => { if (!busy && !saved) patch({ body: v }); }}
+                placeholder="Write in Markdown, or use the tools above. Enter finishes a line, and it reads as it will be published."
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    publish();
+                  }
+                }}
+              />
+            </ReadOnly>
           </Block>
         </>
       )}

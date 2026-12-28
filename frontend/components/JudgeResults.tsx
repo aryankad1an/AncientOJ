@@ -194,7 +194,7 @@ export function caseNames(cases: CaseResult[]) {
   });
 }
 
-/** A submission's case, read from the API the first time it is opened. */
+/** A submission's case, refreshed when reopened after a possible rejudge. */
 function SavedCase({ id, n, c, name, open, onToggle }: {
   id: string;
   /** its place in the report, from 1 */
@@ -204,9 +204,7 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
   open: boolean;
   onToggle: () => void;
 }) {
-  const [asked, setAsked] = useState(open);
-  if (open && !asked) setAsked(true);
-  const data = useCase(id, n, asked);
+  const data = useCase(id, n, open);
   return (
     <CaseRow c={c} name={name} open={open} onToggle={onToggle}>
       {data.data ? (

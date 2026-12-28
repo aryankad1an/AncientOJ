@@ -14,7 +14,7 @@ import { useUrlState } from "@/lib/urlstate";
  * first, the latest pin first. The page the server rendered seeds the cache;
  * an entry deleted from it is fetched again from there, not by the router.
  */
-export function FeaturedFeed({ posts }: { posts: PostPage }) {
+export function FeaturedFeed({ posts, requestedAt }: { posts: PostPage; requestedAt?: number }) {
   const { set } = useUrlState();
   const client = useQueryClient();
   const key = homeKey(posts.page);
@@ -22,15 +22,19 @@ export function FeaturedFeed({ posts }: { posts: PostPage }) {
     queryKey: key,
     queryFn: () => api.homePage(posts.page),
     initialData: posts,
+    initialDataUpdatedAt: requestedAt,
   });
 
   // a page the server renders again (after a delete, say) is the latest there is
-  const rendered = useRef(posts);
+  const rendered = useRef<PostPage | null>(null);
   useLayoutEffect(() => {
     if (rendered.current === posts) return;
     rendered.current = posts;
-    client.setQueryData(homeKey(posts.page), posts);
-  }, [client, posts]);
+    const key = homeKey(posts.page);
+    const current = client.getQueryState(key);
+    if (current?.data === posts || (requestedAt && current && current.dataUpdatedAt > requestedAt)) return;
+    client.setQueryData(key, posts, { updatedAt: requestedAt });
+  }, [client, posts, requestedAt]);
 
   // a delete fetches the list again, not the page
   const relist: Relist = () => client.invalidateQueries({ queryKey: HOME });

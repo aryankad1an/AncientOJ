@@ -58,7 +58,7 @@ export const useHydrated = () =>
 
 /* ------------------------------------------------------------ form drafts */
 
-type Entry = { value: unknown; listeners: Set<() => void> };
+type Entry = { value: unknown; saved: boolean; listeners: Set<() => void> };
 
 /**
  * One store per key, module-level so a snapshot keeps its identity between
@@ -70,7 +70,7 @@ const entries = new Map<string, Entry>();
 function slot(key: string): Entry {
   let entry = entries.get(key);
   if (!entry) {
-    entry = { value: null, listeners: new Set() };
+    entry = { value: null, saved: false, listeners: new Set() };
     entries.set(key, entry);
   }
   return entry;
@@ -83,6 +83,7 @@ function entryFor<T extends object>(key: string, empty: T): Entry {
     let value = empty;
     if (raw) {
       try {
+        entry.saved = true;
         value = { ...empty, ...(JSON.parse(raw) as Partial<T>) };
       } catch {
         /* a half-written or hand-edited value is not worth an error */
@@ -109,7 +110,7 @@ function listen(key: string, fn: () => void) {
 function commit<T extends object>(key: string, empty: T, next: T) {
   const entry = entryFor(key, empty);
   entry.value = next;
-  writeStored(key, JSON.stringify(next));
+  entry.saved = writeStored(key, JSON.stringify(next));
   entry.listeners.forEach((l) => l());
 }
 
@@ -134,7 +135,14 @@ export function useDraft<T extends object>(key: string, empty: T) {
     removeStored(key);
   }, [key, empty]);
 
-  return { value, patch, reset, ready: useHydrated() };
+  const saved = useSyncExternalStore(subscribe, () => entryFor(key, empty).saved, () => false);
+
+  const clearSubmitted = () => {
+    if (entryFor(key, empty).value !== value) return false;
+    reset();
+    return true;
+  };
+  return { value, patch, reset, saved, clearSubmitted, ready: useHydrated() };
 }
 
 /* ------------------------------------------------------ what a box says */

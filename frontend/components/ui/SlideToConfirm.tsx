@@ -26,6 +26,10 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false);
   const [done, setDone] = useState(false);
+  if (disabled && done) {
+    setDone(false);
+    setAt(0);
+  }
   const grab = useRef<{ x: number; room: number } | null>(null);
   const handle = useRef<HTMLSpanElement>(null);
   const confirm = useRef(onConfirm);
@@ -39,10 +43,10 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
 
   // put away before the tick is over, it was not meant
   useEffect(() => {
-    if (!done) return;
+    if (!done || disabled) return;
     const timer = setTimeout(() => confirm.current(), TICK_MS);
     return () => clearTimeout(timer);
-  }, [done]);
+  }, [done, disabled]);
 
   const settle = (to: number) => {
     setAt(to >= ENOUGH ? 1 : 0);

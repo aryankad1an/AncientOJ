@@ -20,18 +20,18 @@ export function useSubmission<K extends keyof Part>(id: string, part: K) {
     queryKey: detailKey(id, part),
     queryFn: () =>
       (part === "source" ? graph("submissionSource", { id }) : graph("submissionReport", { id })) as Promise<Part[K]>,
-    staleTime: Infinity,
+    staleTime: part === "source" ? Infinity : 0,
     retry: false,
   });
 }
 
-/** The `n`th case of a submission (from 1), asked for once its row is first opened, then kept. */
+/** The `n`th case of a submission (from 1), refresh on reopen because a rejudge can change its output. */
 export function useCase(id: string, n: number, enabled: boolean) {
   return useQuery({
     queryKey: ["submission", id, "case", n],
     queryFn: () => graph("submissionCase", { id, n }),
     enabled,
-    staleTime: Infinity,
+    staleTime: 0,
     retry: false,
   });
 }

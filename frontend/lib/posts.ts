@@ -1,8 +1,9 @@
 /** The entry being written, kept in the account until it is published or discarded. */
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { sessionId, useMe } from "./session";
 import { api, type Draft } from "./api";
 import { readStored, type DraftStatus } from "./drafts";
 
@@ -14,7 +15,11 @@ export const EMPTY_DRAFT: PostDraft = { title: "", body: "" };
 export const hasDraft = (d: PostDraft) => `${d.title}${d.body}`.trim() !== "";
 
 /** The cache's name for the account's draft. */
-export const DRAFT = ["post-draft"] as const;
+function useDraftKey() {
+  const handle = useMe()?.username;
+  const session = sessionId();
+  return useMemo(() => ["post-draft", handle, session] as const, [handle, session]);
+}
 
 /** How long typing has to pause before what was typed is sent. */
 export const SAVE_AFTER = 700;
@@ -27,7 +32,8 @@ const LOCAL = "aoj:post-draft";
  * still in this browser: it is moved across the first time an empty account
  * draft is read, and the browser's copy is let go.
  */
-export async function loadDraft(): Promise<Draft> {
+async function loadDraft({ signal }: { signal: AbortSignal }): Promise<Draft> {
+  const session = sessionId();
   const kept = await api.draft();
   if (kept.saved) return kept;
   let local: PostDraft | null = null;
@@ -36,7 +42,7 @@ export async function loadDraft(): Promise<Draft> {
   } catch {
     /* a half-written value is not worth an error */
   }
-  if (!local || !hasDraft(local)) return kept;
+  if (signal.aborted || session !== sessionId() || !local || !hasDraft(local)) return kept;
   const moved = await api.saveDraft({ title: String(local.title), body: String(local.body) });
   try {
     window.localStorage.removeItem(LOCAL);
@@ -49,10 +55,13 @@ export async function loadDraft(): Promise<Draft> {
 /** The draft there is, for a page that offers to carry on with it, and the way to be rid of it. */
 export function useKeptDraft(signedIn: boolean) {
   const client = useQueryClient();
-  const { data } = useQuery({ queryKey: DRAFT, queryFn: loadDraft, enabled: signedIn });
+  const key = useDraftKey();
+  const { data } = useQuery({ queryKey: key, queryFn: loadDraft, enabled: signedIn && !!key[1] });
   const drop = async () => {
+    if (sessionId() !== key[2]) return;
     await api.dropDraft();
-    client.setQueryData<Draft>(DRAFT, { ...EMPTY_DRAFT, saved: null });
+    if (sessionId() !== key[2]) return;
+    client.setQueryData<Draft>(key, { ...EMPTY_DRAFT, saved: null });
   };
   return { draft: data && hasDraft(data) ? data : null, drop };
 }
@@ -65,10 +74,11 @@ export function useKeptDraft(signedIn: boolean) {
  */
 export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
   const client = useQueryClient();
+  const key = useDraftKey();
   const read = useQuery({
-    queryKey: DRAFT,
+    queryKey: key,
     queryFn: loadDraft,
-    enabled,
+    enabled: enabled && !!key[1],
     // typing is the source from here on; a refetch must not overwrite it
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -84,32 +94,35 @@ export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
   const latest = useRef<PostDraft | null>(null);
   const pending = useRef<PostDraft | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const version = useRef(0);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Sends the latest unsent draft now; resolves once it, and anything before it, is in. */
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     const next = pending.current;
-    if (!next) return chain.current.then(() => undefined);
+    if (!next || sessionId() !== key[2]) return chain.current.then(() => undefined);
     pending.current = null;
     setStatus("saving");
-    const run = chain.current.then(() => api.saveDraft(next));
+    const saving = version.current;
+    const run = chain.current.then(() => sessionId() === key[2] ? api.saveDraft(next) : undefined);
     chain.current = run.catch(() => {});
     return run.then(
       (kept) => {
-        client.setQueryData(DRAFT, kept);
+        if (!kept || sessionId() !== key[2] || saving !== version.current) return;
+        client.setQueryData(key, kept);
         if (!pending.current) setStatus("saved");
       },
       (e: unknown) => {
-        if (!pending.current) setStatus("failed");
+        if (saving === version.current && !pending.current) setStatus("failed");
         throw e;
       },
     );
-  }, [client]);
+  }, [client, key]);
 
   const patch = useCallback(
     (p: Partial<PostDraft>) => {
-      const kept = client.getQueryData<Draft>(DRAFT);
+      const kept = client.getQueryData<Draft>(key);
       const base = latest.current ?? (kept ? { title: kept.title, body: kept.body } : EMPTY_DRAFT);
       const next = { ...base, ...p };
       latest.current = next;
@@ -119,38 +132,44 @@ export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush().catch(() => {}), wait);
     },
-    [client, flush, wait],
+    [client, flush, key, wait],
   );
 
   /** Sends the draft as it stands, even if nothing changed since the last save. */
   const save = useCallback(() => {
-    const kept = client.getQueryData<Draft>(DRAFT);
+    const kept = client.getQueryData<Draft>(key);
     pending.current ??= latest.current ?? (kept ? { title: kept.title, body: kept.body } : EMPTY_DRAFT);
     return flush();
-  }, [client, flush]);
+  }, [client, flush, key]);
 
   /** Forgets the draft here and in the account, without sending what was waiting. */
   const forget = useCallback(() => {
     clearTimeout(timer.current);
     pending.current = null;
+    version.current++;
     latest.current = EMPTY_DRAFT;
     setTyped(EMPTY_DRAFT);
     setStatus("idle");
-    client.setQueryData<Draft>(DRAFT, { ...EMPTY_DRAFT, saved: null });
-  }, [client]);
+    client.setQueryData<Draft>(key, { ...EMPTY_DRAFT, saved: null });
+  }, [client, key]);
 
   const discard = useCallback(async () => {
     forget();
-    const run = chain.current.then(() => api.dropDraft());
+    const run = chain.current.then(() => sessionId() === key[2] ? api.dropDraft() : undefined);
     chain.current = run.catch(() => {});
-    await run;
-  }, [forget]);
+    try {
+      await run;
+    } catch (error) {
+      await client.invalidateQueries({ queryKey: key });
+      throw error;
+    }
+  }, [client, forget, key]);
 
   // a pause not yet over when the page goes still gets its save, even as the tab closes
   useEffect(() => {
     const out = () => {
       const next = pending.current;
-      if (!next) return;
+      if (!next || sessionId() !== key[2]) return;
       pending.current = null;
       clearTimeout(timer.current);
       void api.saveDraft(next, true).catch(() => {});
@@ -161,7 +180,7 @@ export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
       // leaving for another page of the site: the save carries on without the editor
       if (pending.current) void flush().catch(() => {});
     };
-  }, [flush]);
+  }, [flush, key]);
 
   const saved = read.data?.saved ? "saved" : "idle";
   return {

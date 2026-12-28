@@ -21,6 +21,7 @@ export function Composer({
   onSubmit,
   onClose,
   onDiscard,
+  saved,
   label,
   noun = "comment",
   placeholder = "Say something…",
@@ -37,6 +38,7 @@ export function Composer({
   onClose?: () => void;
   /** throws the kept draft away; given only where the text is a draft kept as it is typed */
   onDiscard?: () => void;
+  saved?: boolean;
   label: string;
   /** what is written, for the note that says it is still missing: "comment", "reply" */
   noun?: string;
@@ -74,7 +76,7 @@ export function Composer({
       <div className="composer__head">
         <ViewSwitch value={view} onChange={setView} />
         <span className="mono dim" role="status">
-          {onDiscard && !missing ? DRAFT_SAYS.saved : null}
+          {onDiscard && !missing ? (saved ? DRAFT_SAYS.saved : DRAFT_SAYS.failed) : null}
         </span>
       </div>
 
