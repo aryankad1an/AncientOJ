@@ -24,8 +24,7 @@ trap 'docker rm -f "$db" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$db" -p 127.0.0.1::5432 \
   -e POSTGRES_USER=ancientoj -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ancientoj_test \
   -e POSTGRES_INITDB_ARGS="--locale=C --encoding=UTF8" postgres:17-alpine >/dev/null
-# the image restarts its server once set up, so ask over TCP, which only the final one answers
-until docker exec "$db" pg_isready -h 127.0.0.1 -U ancientoj -d ancientoj_test -q; do sleep 0.5; done
+bash ../wait-for-test-db.sh "$db" ancientoj ancientoj_test
 
 export TEST_DATABASE_URL="postgresql+psycopg://ancientoj:test@$(docker port "$db" 5432)/ancientoj_test"
 .venv/bin/python -m pytest "$@"

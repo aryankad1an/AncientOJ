@@ -17,7 +17,7 @@ docker network create "$net" >/dev/null
 docker run -d --name "$db" --network "$net" -e POSTGRES_PASSWORD=labs -e POSTGRES_DB=ancientoj postgres:17-alpine >/dev/null
 docker build -q --target test --build-context data=../frontend/data -t ancientoj/labs-test . >/dev/null
 
-until docker exec "$db" pg_isready -U postgres -d ancientoj -q; do sleep 0.5; done
+bash ../wait-for-test-db.sh "$db" postgres ancientoj
 # what Labs reads of the API's tables, as the API keeps them
 docker exec -i "$db" psql -q -v ON_ERROR_STOP=1 -U postgres -d ancientoj <<'SQL' >/dev/null
 CREATE TABLE users (id bigint PRIMARY KEY, handle varchar(24) NOT NULL,

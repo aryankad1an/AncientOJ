@@ -16,10 +16,7 @@ docker run -d --name "$net-db" --network "$net" -p 127.0.0.1::5432 \
 docker run -d --name "$net-judge" --network "$net" -p 127.0.0.1::8080 \
   --cap-add SYS_ADMIN --cgroupns private --security-opt apparmor=unconfined \
   --tmpfs /judge/work:exec,mode=0711 ancientoj/judge-test /judge/target/release/judge >/dev/null
-for i in {1..60}; do
-  if docker exec "$net-db" pg_isready -h 127.0.0.1 -U postgres -q; then break; fi
-  sleep 0.5
-done
+bash ../wait-for-test-db.sh "$net-db" postgres workflow_test
 docker run -d --name "$net-labs" --network "$net" -p 127.0.0.1::8091 \
   -e DATABASE_URL="postgres://postgres:test@$net-db:5432/workflow_test" \
   -e JUDGE_URL="http://$net-judge:8080" ancientoj/labs-test /labs/target/release/labs >/dev/null
