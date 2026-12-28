@@ -322,6 +322,11 @@
       "keys": true
     },
     {
+      "id": "test-kept",
+      "at": "test-run",
+      "text": "Changed your mind? Put the script, solution or checker back as it was, and its earlier results come back without a run."
+    },
+    {
       "id": "seed",
       "at": "seed",
       "text": "The same seed always makes the same test. Click here for a different one."

@@ -24,6 +24,7 @@ import { mergeEdits } from "@/lib/projects/merge";
 import { FILES } from "@/lib/files";
 import { attachPictures } from "@/lib/projects/pictures";
 import { publish, usePublish } from "@/lib/projects/publish";
+import { indexedTerms, KEPT_MOST, keep, keptOf } from "@/lib/projects/kept";
 import { useReadiness, foundIn } from "@/lib/projects/readiness";
 import { placedFiles, toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
@@ -363,9 +364,66 @@ it("calls a test stale from the edit that decides it, and good again once that i
   expect(said()).toEqual([true, false]);
   // Labs has the last word once everything is saved: here a co-author built it again
   await act(() => flush("p1"));
+  act(() => patchProject("p1", { tests: [{ ...project.tests[0], input: "3" }, { ...project.tests[1], input: "4" }] }));
+  await act(() => flush("p1"));
   reply = () => json({ state: "done", tests: [built("a", false), built("b", true)] });
   await act(() => readBuild("p1"));
   expect(said()).toEqual([false, true]);
+});
+
+it("brings back what an earlier run made of a test once it is as it was then, whatever has been run since", async () => {
+  const project = { ...stored(), tests: [newTest({ id: "a", input: "1" }), newTest({ id: "b", input: "2" })] };
+  let made: object = {};
+  server(({ operation }) =>
+    operation === "project" ? json(project) : operation === "patchProject" ? saved(2)
+      : json({ state: "done", ...made, tests: ["a", "b"].map((id) => ({ id, stale: false, staleValid: false, staleVerdict: false, valid: true, answer: "1", verdict: "AC", ...made })) }));
+  await loadProject("p1");
+  await readBuild("p1");
+  const hook = renderHook(() => useBuild("p1"));
+  const checker = async (code: string) => {
+    act(() => patchProject("p1", { checker: { ...project.checker, code } }));
+    await act(() => flush("p1"));
+  };
+  const said = () => Object.values(hook.result.current.tests).map((t) => (t.stale ? "stale" : t.verdict));
+
+  await checker("strict");
+  made = { verdict: "WA" };
+  await act(() => readBuild("p1"));
+  expect(said()).toEqual(["WA", "WA"]);
+  await checker(project.checker.code);
+  expect(said()).toEqual(["AC", "AC"]);
+  await checker("strict");
+  expect(said()).toEqual(["WA", "WA"]);
+
+  // a run that came to nothing is not one to go back to, and what stopped it goes with it
+  await checker("broken");
+  made = { state: "failed", message: "", verdict: null };
+  await act(() => readBuild("p1"));
+  expect(hook.result.current.build.state).toBe("failed");
+  await checker("strict");
+  expect([hook.result.current.build.state, ...said()]).toEqual(["done", "WA", "WA"]);
+  await checker("broken");
+  expect(hook.result.current.build.state).toBe("failed");
+
+  // Labs, which ran another version last, wants these run again: the page says how they stand instead
+  await checker(project.checker.code);
+  const issue = (testId: string) => ({ level: "error" as const, code: "run", testId, section: "tests", where: testId, text: "changed since it was last run" });
+  const report = { ready: false, issues: [issue("a"), issue("b")] };
+  expect(foundIn(report, project.tests, hook.result.current.tests)).toEqual([]);
+  await checker("strict");
+  expect(foundIn(report, project.tests, hook.result.current.tests)).toMatchObject([{ where: "T1, T2", text: expect.stringContaining("checker returned false") }]);
+});
+
+it("keeps no more results than there is room for, and lets the longest unused go first", () => {
+  const project = { ...stored(), tests: [newTest({ id: "a", input: "1" })] };
+  const at = (code: string) => indexedTerms({ ...project, solution: { ...project.solution, code } }).get("a")!;
+  const result = { id: "a", stale: false, staleValid: false, staleVerdict: false, input: "x".repeat(KEPT_MOST * 0.4), inputBytes: 1,
+    answer: "1", answerBytes: 1, output: null, outputBytes: 0, valid: true, fault: null, verdict: "AC", message: null, ms: 1, memoryKb: 1 };
+  keep("p1", at("one"), result);
+  keep("p1", at("two"), result);
+  keptOf("p1", "a", at("one"));
+  keep("p1", at("three"), result);
+  expect(["one", "two", "three"].map((c) => !!keptOf("p1", "a", at(c)))).toEqual([true, false, true]);
 });
 
 it("polls just the counters until the report is ready and stops after loading it", async () => {

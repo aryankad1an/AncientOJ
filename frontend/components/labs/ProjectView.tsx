@@ -105,7 +105,7 @@ function Open({ project }: { project: Stored }) {
   const Panel = PANELS[tab] ?? Overview;
   const index = TABS.findIndex((t) => t.id === tab);
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
-  const found = foundIn(checks.report, project.tests);
+  const found = foundIn(checks.report, project.tests, builds);
   /** which list is open: of the errors, or of the warnings */
   const [listed, setListed] = useState<Level | null>(null);
   /* the last one put right takes its list with it: the next to turn up does not open it by itself */

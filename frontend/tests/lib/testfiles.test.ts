@@ -49,9 +49,11 @@ it("holds each test's files whole, and says which tests are short of one", async
     // its answer is from before a change
     { name: "T2", test: newTest({ id: "c", input: "5" }), build: built("c", { stale: true }) },
     { name: "T3", test: newTest({ id: "d", origin: "script" }), build: undefined },
+    // Labs has the file of a later run, not the rest of this start
+    { name: "T4", test: newTest({ id: "e", origin: "script" }), build: built("e", { kept: true, input: "7 7", inputBytes: long.length }) },
   ]);
-  expect(await unzip(zip!)).toEqual({ "S1.in": "é 3\n", "S1.out": "4\n", "T1.in": long, "T1.out": "9\n", "T2.in": "5" });
-  expect(short).toEqual(["T2", "T3"]);
+  expect(await unzip(zip!)).toEqual({ "S1.in": "é 3\n", "S1.out": "4\n", "T1.in": long, "T1.out": "9\n", "T2.in": "5", "T4.out": "9\n" });
+  expect(short).toEqual(["T2", "T3", "T4"]);
   expect(get.mock.calls).toEqual([["/api/labs/projects/p/build/b/input"]]);
 });
 

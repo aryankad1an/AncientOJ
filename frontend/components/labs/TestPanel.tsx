@@ -217,7 +217,7 @@ function Input({ test, build, failed, files, onChange, onScript }: Props) {
           />
         </StateBox>
       ) : build && build.inputBytes > 0 ? (
-        <Printed by="the script" text={build.input} bytes={build.inputBytes} href={`${files}/input`} stale={build.stale} />
+        <Printed by="the script" text={build.input} bytes={build.inputBytes} href={build.kept ? undefined : `${files}/input`} stale={build.stale} />
       ) : crash ? (
         <StateBox tone="none" title="No input" said={build?.stale ? "from the last run" : "why the script gave none:"}>
           <pre className="sbox__pre" data-old={build?.stale || undefined}>{crash}</pre>
@@ -261,7 +261,7 @@ function Expected({ test, build, failed, files, hasSolution, onChange, onSolutio
       ) : crash.solution ? (
         <Stopped said={crash.solution} stale={stale} />
       ) : build?.answer?.trim() ? (
-        <Printed by={readOnly ? "the solution" : "your solution"} text={build.answer} bytes={build.answerBytes} href={`${files}/answer`} stale={stale} />
+        <Printed by={readOnly ? "the solution" : "your solution"} text={build.answer} bytes={build.answerBytes} href={build.kept ? undefined : `${files}/answer`} stale={stale} />
       ) : (
         <StateBox
           tone="waiting"
@@ -337,7 +337,7 @@ function Result({ test, build, failed, files, checker, onValidator, onChecker }:
                 : `Judged by ${checker}, on the solution’s own output. The solution or the checker is wrong.`}
             </p>
             {other && (
-              <Printed by={readOnly ? "the solution" : "your solution"} text={build.output!} bytes={build.outputBytes} href={`${files}/output`} />
+              <Printed by={readOnly ? "the solution" : "your solution"} text={build.output!} bytes={build.outputBytes} href={build.kept ? undefined : `${files}/output`} />
             )}
           </div>
         )}
@@ -364,7 +364,8 @@ function Printed({ by, text, bytes, href, stale = false }: {
   by: string;
   text: string;
   bytes: number;
-  href: string;
+  /** where the whole file is, where Labs has it */
+  href?: string;
   stale?: boolean;
 }) {
   return (

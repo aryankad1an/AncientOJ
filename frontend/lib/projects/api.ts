@@ -39,6 +39,8 @@ export type TestBuild = {
   id: string;
   /** something that decides this test has changed since */
   stale: boolean;
+  /** from an earlier run, as this page has it: Labs holds the files of a later one */
+  kept?: boolean;
   /** of that, something the validator's word on it hangs on */
   staleValid: boolean;
   /** of that, something the solution's verdict hangs on */

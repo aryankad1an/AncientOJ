@@ -49,10 +49,10 @@ export async function publish(id: string): Promise<string> {
   return problem.code;
 }
 
-/** Is it only that a test has yet to be run, or has changed since it was? Publishing runs it. */
+/** Is it only that a test has yet to be run, or that Labs has not run it as it is now? Publishing runs it. */
 function onlyToRun({ code, testId }: Issue, { tests }: Project, builds: Builds) {
   const t = code === "run" && tests.find((test) => test.id === testId);
-  return !!t && testState(builds[t.id]) === "waiting" && (!t.sample || !tooLongForSample(t, builds[t.id]));
+  return !!t && (testState(builds[t.id]) === "waiting" || (!!builds[t.id].kept && testState(builds[t.id]) === "passed")) && (!t.sample || !tooLongForSample(t, builds[t.id]));
 }
 
 const UNREADY = "Not published: fix the errors first";

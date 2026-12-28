@@ -29,14 +29,14 @@ export function ChecksTab({
   /** opens the list of the errors, or of the warnings */
   onList: (level: Level) => void;
 }) {
-  const { running } = useBuild(project.id);
+  const { tests: builds, running } = useBuild(project.id);
   const { blocking } = publishing;
   const { report, fresh, failed, retry } = checks;
   const { published } = project;
   const live = !!published && !published.withdrawn;
   const current = live && !behind;
 
-  const found = foundIn(report, project.tests);
+  const found = foundIn(report, project.tests, builds);
   /** how many of each kind there are, of a section or of them all, where there are any */
   const tally = (section?: string) =>
     (["error", "warning"] as const).flatMap((level) => {

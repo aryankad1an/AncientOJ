@@ -96,7 +96,7 @@
           "id": "trouble",
           "title": "When a test fails",
           "also": "error wrong wa tle re mle crashed greyed disabled button changed problem",
-          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| validator returned false | The input breaks a rule your validator checks, so your solution was not run on it. Correct the input or the validator. |\n| changed since the last run | You edited something the test depends on. Run it again. |\n| a greyed-out button | Point at it, and it tells you why. |"
+          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| validator returned false | The input breaks a rule your validator checks, so your solution was not run on it. Correct the input or the validator. |\n| changed since the last run | You edited something the test depends on. Run it again, or undo the edit: the result it had comes back without a run. |\n| a greyed-out button | Point at it, and it tells you why. |"
         }
       ]
     },

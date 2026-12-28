@@ -4,32 +4,14 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ApiError, reason } from "../api";
 import { labs, type Build, type TestBuild } from "./api";
+import { concluded, forgetKept, indexedTerms, keep, keptOf, like, same, type Terms } from "./kept";
 import type { Project } from "./model";
-import { validates } from "./rules";
 import { flush, savedProject, useTyped } from "./store";
 
 /** How often a running build is asked about. */
 export const POLL_EVERY = 600;
 /** And how soon at first: a few small tests are done in a moment. */
 export const POLL_FIRST = 200;
-
-/** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it: what the validator's word hangs on, and what the verdict does. */
-const termsOf = (p: Project, t: Project["tests"][number]) => {
-  const { checker: c, solution: s, validator: v, meta } = p;
-  const checked = validates(p);
-  const input = [t.origin, t.input, t.lang, t.code, t.seed];
-  return {
-    valid: [...input, checked && v.lang, checked && v.code],
-    verdict: [
-      ...input, t.answer, t.expected, s.lang, s.code,
-      c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
-    ],
-  };
-};
-type Terms = ReturnType<typeof termsOf>;
-const indexedTerms = (p: Project) => new Map(p.tests.map((test) => [test.id, termsOf(p, test)]));
-const like = (a: unknown[], b: unknown[]) => a.every((x, i) => x === b[i]);
-const same = (a: Terms, b: Terms) => like(a.valid, b.valid) && like(a.verdict, b.verdict);
 
 /**
  * `only` names the tests the last build was asked for; null is all of them.
@@ -79,34 +61,50 @@ const keeping = (build: Build, last: Build | null | undefined): Build =>
   build.state === "running" && last ? { ...build, tests: last.tests } : build;
 
 /** What each test was built from, where Labs' word on what is stale was about the project the page holds. */
-function builtFrom(build: Build, project: Project, last: Held["terms"]): Held["terms"] {
+function builtFrom(id: string, build: Build, project: Project, last: Held["terms"]): Held["terms"] {
   const terms = new Map<string, Terms>();
   const current = indexedTerms(project);
-  for (const { id, stale } of build.tests) {
-    const now = current.get(id);
-    const was = last.get(id);
-    if (!stale && now) terms.set(id, now);
-    else if (was && now && !same(was, now)) terms.set(id, was);
+  for (const t of build.tests) {
+    const now = current.get(t.id);
+    const was = last.get(t.id);
+    if (!t.stale && now) {
+      terms.set(t.id, now);
+      if (build.state === "done") keep(id, now, t);
+    } else if (was && now && !same(was, now)) terms.set(t.id, was);
   }
   return terms;
 }
 
-/** The build beside the project as it is typed: a test is stale from the edit, and good again once it is undone. */
-function beside(build: Build, project: Project | null, terms: Held["terms"]): Build {
+/**
+ * The build beside the project as it is typed: a test is stale from the edit,
+ * and good again once it is undone, or once it is back to anything it was run as.
+ */
+function beside(id: string, build: Build, project: Project | null, terms: Held["terms"]): Build {
   if (!project) return build;
   let moved = false;
   const current = indexedTerms(project);
   const tests = build.tests.map((t) => {
     const was = terms.get(t.id);
-    const now = was && current.get(t.id);
-    if (!was || !now) return t;
-    const staleValid = !like(was.valid, now.valid);
-    const staleVerdict = !like(was.verdict, now.verdict);
-    if (staleValid === t.staleValid && staleVerdict === t.staleVerdict) return t;
+    const now = current.get(t.id);
+    if (!now) return t;
+    current.delete(t.id);
+    const staleValid = was ? !like(was.valid, now.valid) : t.staleValid;
+    const staleVerdict = was ? !like(was.verdict, now.verdict) : t.staleVerdict;
+    const stale = was ? staleValid || staleVerdict : t.stale;
+    const past = stale && keptOf(id, t.id, now);
+    if (!past && stale === t.stale && staleValid === t.staleValid && staleVerdict === t.staleVerdict) return t;
     moved = true;
-    return { ...t, stale: staleValid || staleVerdict, staleValid, staleVerdict };
+    return past || { ...t, stale, staleValid, staleVerdict };
   });
-  return moved ? { ...build, tests } : build;
+  // one taken out and put back has no result of its own any more
+  for (const [test, now] of current) {
+    const past = keptOf(id, test, now);
+    if (past) moved = !!tests.push(past);
+  }
+  if (!moved) return build;
+  // what stopped the last run is gone from the project, and every test stands without it
+  const stands = build.state === "failed" && tests.some((t) => t.kept) && tests.every((t) => !t.stale && concluded(t));
+  return { ...build, tests, ...(stands ? { state: "done", message: null } : null) };
 }
 
 /** Keeps asking while the build runs, and stops once it ends. */
@@ -138,7 +136,7 @@ export async function readBuild(id: string) {
     }
     if (requests.get(id) !== request) return;
     if (build.state === "running") hold(id, { build, error: "" });
-    else if (project && savedProject(id) === project) hold(id, { build, error: "", terms: builtFrom(build, project, terms) });
+    else if (project && savedProject(id) === project) hold(id, { build, error: "", terms: builtFrom(id, build, project, terms) });
     // read under an edit: what was known stands, unless these are new results
     else hold(id, { build, error: "", terms: last?.state === "running" ? NONE.terms : terms });
     follow(id, build);
@@ -216,6 +214,7 @@ export function resetBuilds() {
   refresh.clear();
   held.clear();
   asked.clear();
+  forgetKept();
   emit();
 }
 
@@ -235,7 +234,7 @@ export function useBuild(id: string, revision?: number) {
     } else if (!held.has(id)) void readBuild(id);
   }, [id, revision]);
   const project = useTyped(id);
-  const build = useMemo(() => beside(h.build ?? IDLE, project, h.terms), [h.build, h.terms, project]);
+  const build = useMemo(() => beside(id, h.build ?? IDLE, project, h.terms), [id, h.build, h.terms, project]);
   return { build, tests: byTest(build), error: h.error, only: h.only, running: build.state === "running" };
 }
 
