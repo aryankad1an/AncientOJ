@@ -50,6 +50,8 @@ const brief = (r: Ready) => spans(r.line.split(/(?<=\.) /)[0]).map((s) => s.t).j
 
 const VIEWS = ["default", "own"] as const;
 
+const FIND: Record<ReadyKind, string> = { generator: "find a script", validator: "find a validator", checker: "find a checker" };
+
 type Asked = { name: string; put: Program } | { name: string; drop: string };
 
 function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { close: () => void }) {
@@ -107,7 +109,7 @@ function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { 
           value={readyOf(kind, lang, code)?.id ?? ""}
           options={options}
           searchable
-          searchLabel={kind === "checker" ? "find a checker" : "find a script"}
+          searchLabel={FIND[kind]}
           onChoose={(id) => {
             const ready = LIBRARY[kind].find((r) => r.id === id)!;
             pick(ready.title, { lang, code: readyCode(kind, ready, lang) });
@@ -171,7 +173,7 @@ function Keep({ kind, own, lang, code, keep }: Shelf & Program) {
           ? "That name is already in use."
           : full
             ? `All ${LABS.maxTemplates} kept. Delete one to save another.`
-            : `${own.length} of ${LABS.maxTemplates} kept in this project, scripts and checkers together.`}
+            : `${own.length} of ${LABS.maxTemplates} kept in this project, scripts, validators and checkers together.`}
       </p>
     </>
   );

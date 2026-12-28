@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { StepMeter, Spot, TextButton, spot, tip } from "../ui";
 import { TABS } from "@/lib/labs";
-import type { Checks, SaveState } from "@/lib/projects";
+import type { Checks, Level, SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
 
 /** The page of checks: opened beside the sections, and not one of them. */
@@ -31,7 +31,9 @@ export function ProjectNav({
   const { report, failed, retry } = checks;
   useEffect(() => revealChosen(rail.current, '[aria-current="page"]'), [tab]);
 
-  const pending = new Set(report?.issues.map((issue) => issue.section));
+  const about = (level: Level) => new Set(report?.issues.filter((i) => i.level === level).map((i) => i.section));
+  const pending = about("error");
+  const optional = about("warning");
   const done = TABS.filter((t) => !pending.has(t.id)).length;
   const caption = running
     ? "Building tests…"
@@ -59,7 +61,8 @@ export function ProjectNav({
       </button>
       {TABS.map((t, i) => {
         const issue = pending.has(t.id);
-        const state = !report ? "" : issue ? "needs work" : "ready";
+        const spare = !issue && optional.has(t.id);
+        const state = !report ? "" : issue ? "needs work" : spare ? "optional, has a warning" : "ready";
         return (
           <button
             key={t.id}
@@ -73,8 +76,8 @@ export function ProjectNav({
           >
             <span className="rail__n">{String(i + 1).padStart(2, "0")}</span>
             <span className="rail__l">{t.label}</span>
-            <span className="rail__mark" aria-hidden data-ready={(report && !issue) || undefined}>
-              {report ? (issue ? "○" : "✓") : "·"}
+            <span className="rail__mark" aria-hidden data-ready={(report && !issue && !spare) || undefined} data-optional={spare || undefined}>
+              {report ? (issue ? "○" : spare ? "!" : "✓") : "·"}
             </span>
           </button>
         );

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ApiError, reason } from "../api";
 import { labs, type Build, type TestBuild } from "./api";
 import type { Project } from "./model";
+import { validates } from "./rules";
 import { flush, savedProject, useTyped } from "./store";
 
 /** How often a running build is asked about. */
@@ -14,10 +15,12 @@ export const POLL_FIRST = 200;
 
 /** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it. */
 const termsOf = (p: Project, t: Project["tests"][number]) => {
-  const { checker: c, solution: s, meta } = p;
+  const { checker: c, solution: s, validator: v, meta } = p;
+  const checked = validates(p);
   return [
     t.origin, t.input, t.answer, t.expected, t.lang, t.code, t.seed,
     s.lang, s.code, c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
+    checked && v.lang, checked && v.code,
   ];
 };
 type Terms = ReturnType<typeof termsOf>;

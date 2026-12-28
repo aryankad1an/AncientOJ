@@ -17,9 +17,19 @@ pub struct Section {
     pub done: bool,
 }
 
-/// One thing between a project and publishing, and the section it is fixed in.
+/// Must it be put right before the project is published?
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Error,
+    /// about something optional: the project publishes with it
+    Warning,
+}
+
+/// One thing the checks found, and the section it is fixed in.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Missing {
+    pub level: Level,
     pub code: &'static str,
     #[serde(rename = "testId")]
     pub test_id: Option<String>,
@@ -216,7 +226,7 @@ fn unready_tests(doc: &Doc) -> Vec<String> {
 }
 
 /// Everything between a project and publishing: the sections, then every
-/// test's build.
+/// test's build. After those comes what is only worth a look.
 pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Vec<Missing> {
     let mut out: Vec<Missing> = review(doc, files, built)
         .into_iter()
@@ -231,6 +241,7 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
                 id => vec![why(id).to_string()],
             };
             said.into_iter().map(move |text| Missing {
+                level: Level::Error,
                 code: "section",
                 test_id: None,
                 section: s.id.clone(),
@@ -247,6 +258,7 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
         *n += 1;
         let name = format!("{kind}{n}");
         let test = |code: &'static str, text: String| Missing {
+            level: Level::Error,
             code,
             test_id: Some(t.id.clone()),
             section: "tests".into(),
@@ -285,7 +297,22 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             }));
         }
     }
+    if !doc.validator.written() {
+        out.push(Missing {
+            level: Level::Warning,
+            code: "optional",
+            test_id: None,
+            section: "validator".into(),
+            at: "Validator".into(),
+            text: "there is none, so nothing checks that the tests follow the input format".into(),
+        });
+    }
     out
+}
+
+/// Does nothing that was found stand in the way of publishing?
+pub fn ready(found: &[Missing]) -> bool {
+    found.iter().all(|m| m.level == Level::Warning)
 }
 
 #[cfg(test)]
@@ -315,6 +342,7 @@ mod tests {
         d.doc.output = "the sum".into();
         d.solution = Program { lang: "python3".into(), code: "print(1)".into() };
         d.tests[0].input = "5".into();
+        d.validator.code = "bool valid() { return true; } // mine".into();
         d
     }
 
@@ -336,7 +364,7 @@ mod tests {
             .filter(|s| s.done)
             .map(|s| s.id)
             .collect();
-        assert_eq!(done, ["checker", "files"]);
+        assert_eq!(done, ["validator", "checker", "files"]);
     }
 
     #[test]
@@ -349,9 +377,15 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_and_built_project_is_ready() {
-        let d = ready_doc();
+    fn a_finished_and_built_project_is_ready_with_or_without_a_validator() {
+        let mut d = ready_doc();
         assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
+        d.validator = Doc::blank().validator;
+        let got = readiness(&d, &[], &built_ok(&d));
+        assert_eq!(got.iter().map(|m| (m.level, m.section.as_str())).collect::<Vec<_>>(), [(Level::Warning, "validator")]);
+        assert!(ready(&got));
+        d.meta.title.clear();
+        assert!(!ready(&readiness(&d, &[], &built_ok(&d))));
     }
 
     #[test]

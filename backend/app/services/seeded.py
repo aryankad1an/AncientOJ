@@ -149,7 +149,7 @@ def _shape(db: Session, p: Problem) -> dict:
                    "added": p.added.isoformat(), "url": f"/api/problems/{p.code}/files/{name}"}
                   for name, type_, size in files],
         "format": [],
-        "validator": {**blank, "on": False}, "solution": {"lang": "cpp20", "code": solution},
+        "validator": {**blank, "reads": "stdin"}, "solution": {"lang": "cpp20", "code": solution},
         "tests": [_test(p.code, t) for t in _tests(db, p)],
         "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
                     "eps": str(p.checker.get("eps", "1e-6")), "reads": "answer"},
@@ -174,7 +174,7 @@ def build(db: Session, me: User, code: str) -> dict:
 def readiness(db: Session, me: User, code: str) -> dict:
     if setters.solution(_find(db, me, code).code):
         return {"ready": True, "issues": []}
-    return {"ready": False, "issues": [{"section": "solution", "where": "Solution", "text": UNSOLVED}]}
+    return {"ready": False, "issues": [{"level": "error", "section": "solution", "where": "Solution", "text": UNSOLVED}]}
 
 
 def test_file(db: Session, me: User, code: str, test: str, part: str) -> tuple[str, str]:

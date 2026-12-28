@@ -215,9 +215,14 @@
       "text": "This shows the problem as solvers will see it."
     },
     {
+      "id": "errors",
+      "at": "errors",
+      "text": "Everything to put right before you publish is listed here. Each line takes you to the place."
+    },
+    {
       "id": "warnings",
       "at": "warnings",
-      "text": "Everything to put right before you publish is listed here. Each line takes you to the place."
+      "text": "These are only about optional parts, so you can publish with them. Each line takes you to the place."
     },
     {
       "id": "checks",
@@ -306,6 +311,11 @@
       "id": "lab-templates",
       "at": "lab-templates",
       "text": "Start from a template here, such as a random tree. You can save up to 10 of your own in each project."
+    },
+    {
+      "id": "validator",
+      "at": "validator",
+      "text": "Write a function here that says if a test is valid. It then checks every test you run, so a wrong one never reaches a reader."
     },
     {
       "id": "checker",

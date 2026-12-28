@@ -20,7 +20,7 @@
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - The bar's button publishes: it saves, runs the tests that have changed,
 >   then publishes. It asks first, and is answered by a slide. Where
->   something has to be put right it opens the warnings: one list, behind a
+>   something has to be put right it opens the errors: one list, behind a
 >   mark on the bar that counts them, with a link from each to its place. The
 >   Checks page (`tab=checks`) says which sections are ready, and has the same
 >   button.
@@ -30,8 +30,14 @@
 > - The statement's editors take pictures: chosen, pasted or dropped. A large one
 >   is compressed in the browser first, and each can be given a width and a
 >   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
-> - Input validation is off for now. Its tab and the build's validate step are
->   gone; its code is kept, marked as unused, to come back.
+> - The Validator section holds one optional function that reads a test on its
+>   standard input and says if it is valid. A test it turns down is not answered
+>   or judged, and is an error. Nobody has to write one: without it there is a
+>   warning. What its editor starts with is not run until it is changed.
+> - What the checks find is an error, which has to be put right before
+>   publishing, or a warning, about something optional.
+> - The declared input format is off for now. Its tab and its check in the
+>   build are gone; the code is kept, marked as unused, to come back.
 > - The test script and checker editors offer templates. The default ones are in
 >   `data/library.json`, which the help shows too, with their settings as
 >   constants at the top. A project keeps up to 10 of the setter's own beside
@@ -68,12 +74,12 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Project bar, build/preview switch | `PageBar`, `Segmented`, `BarButton`, unchanged |
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
 | Save state | the existing `mono dim plain` span in the bar: "saved as you type", "saving…", or in accent "not saved: {reason}" |
-| Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the warnings if something is left to fix |
-| Warnings | `Warnings`: an `IconButton` in the bar with a `Count`, there only while there is something to fix, opening a `Popover` with every warning of every section, and "fix" opening its place |
-| Checks, not ready | `ChecksTab`: a row per section with how many warnings it has, which opens them |
+| Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the errors if something is left to fix |
+| Errors and warnings | `Findings`, twice: an `IconButton` in the bar with a `Count`, there only while its list has something in it, opening a `Popover` with a line for each, from every section, that opens its place. Errors have to be put right before publishing, and are lit. Warnings are about what is optional: a mark of their own, and nothing lit |
+| Checks, not ready | `ChecksTab`: a row per section with how many errors and warnings it has, which open their list |
 | Checks, ready | `DefList` of what will be published (code or "next free code", tests, samples, checker), and the bar's publish button |
 | Published | a `strip` under the bar: `TextLink` to `/problemset/{code}`, the approval word, and `SlideToConfirm` "unpublish" |
-| Section rail, panels | unchanged |
+| Section rail, panels | each section's mark: ✓ ready, ○ needs work, ! only a warning, which counts as ready |
 
 ### Overview
 | Element | Rendered by |
@@ -92,7 +98,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | --- | --- |
 | Run all | `BarButton on` "run all" in the section's bar, which reads "3 of 5 passed", or the step it is on while running. The word is "run" everywhere; "build" is the service's |
 | Narrowing the list | `SelectField` beside "run all": all tests, samples, failed, not run, each with its count. A test never run, or changed since, is "not run", not "failed". A narrowed list offers "run these 3" |
-| The strip | `TestStrip`: every test as a square, in a column that scrolls by itself, samples first. Samples are S1, S2 and on, the rest T1, T2 and on, here and wherever a test is named, but for the open test's own bar, which has room for "Sample 1" and "Test 2". Nothing more shows on hover. A square's shape says how its test stands: hatched for no input, dashed for no output, filled for a wrong answer, a green edge for a right one. A folded corner is a script. The arrow keys, Home and End move through it, and it keeps the open test in view. A phone has it as one row that scrolls sideways |
+| The strip | `TestStrip`: every test as a square, in a column that scrolls by itself, samples first. Samples are S1, S2 and on, the rest T1, T2 and on, here and wherever a test is named, but for the open test's own bar, which has room for "Sample 1" and "Test 2". Nothing more shows on hover. A square's shape says how its test stands: hatched for no input, dashed for no output, a hatched accent box for an input the validator turned down, filled for a wrong answer, a green edge for a right one. A folded corner is a script. The arrow keys, Home and End move through it, and it keeps the open test in view. A phone has it as one row that scrolls sideways |
 | Selecting several | Cmd/Ctrl+click a square, or "select" under the strip, which touch needs. From then on a click selects, or lets go, in place of opening. Shift+click selects a range, Cmd/Ctrl+A all, Escape ends it. The selected ones have a ring and a tint. `TestPicks` stands right beside the last one marked with an arrow to it, one bar: how many are selected, all, download, delete, and a cross. Their words are plain, so they have no hover text. A click on anything else, the cross, "select" again, or Escape ends it. On a phone it is under the row of tests. Only tests the strip shows can be selected, so a narrowed strip and "all" is every failed one |
 | Downloading several | one zip, made in the browser: `T1.in` and `T1.out` for each. What a run made before a later change is left out, and a toast names those tests |
 | Deleting several | a `ConfirmButton` whose question counts and names them |
@@ -100,6 +106,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | The result | "running…", "empty", "not run", "changed · run again", the verdict via `VerdictMark` with its time or reason, or what stopped it |
 | The open test | `TestPanel`, one at a time: its name and result, with "sample", duplicate and delete, then input (typed or script) beside expected output (from solution or typed). A script stands at the right in a `SplitPane`, as tall as the window has room for, which grows as the section's bar scrolls away; under 1000px it goes below. Cmd/Ctrl+Enter runs the test. Going from typed to script, the script slides in whole over the right edge and nothing beside it is squeezed (`Glide`) |
 | Right or wrong | `StateBox` under the two files: what the checker returned for the solution's output, and a link to it. A wrong one names the checker and shows what the solution printed. So does a right one, where that is not the answer that was typed |
+| An input that is not valid | `StateBox` under the two files: what the validator returned, or how it failed, and a link to it |
 | No input, or no output | `StateBox` where the file would be, or round the field to type it in |
 | Scrolling past code | the wheel moves the page over an editor or an output (`inPage`), until it is clicked into; a long editor says "click to scroll" in its foot. Escape or a click elsewhere gives the wheel back. The problem page's editor fills its own pane, so there the wheel stays with the code |
 | A run | `Busy` runs a signal along the line under the test's name, and each running square has one at its foot, a little behind the one before. It is `Sweep`, which the problem page shows while a submission is judged. The test's last result stays until the new one is in, and nothing changes size |
@@ -111,6 +118,12 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | A run that ends badly | also a toast, edged in the accent and shown for 9 seconds: "T4: The test script went over its memory limit of 512 MB", or for several, "3 tests failed." and the first reason. Only for a run started from this page |
 | Sample | a `ToggleChip` "sample" by the test's name. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and its tip says why when it is pointed at |
 | Adding | "+ typed" and "+ script", `BarButton`s right under the last test, or at the bottom of the window once the strip is long enough to scroll. The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy after it; a copied script has its own seed |
+
+### Validator
+| Element | Rendered by |
+| --- | --- |
+| Run it on every test | `BarButton on` "run all tests" in the section's bar, off until there is a validator. The bar says "optional, not written" until then |
+| The program | `CodeField` with the validator templates, and a `TextLink` to `/help/validators`. How the run went is a `BuildNote`, as in Solution and Checker |
 
 ### Checker
 | Element | Rendered by |

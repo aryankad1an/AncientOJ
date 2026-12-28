@@ -26,8 +26,14 @@
 > - The statement's editors take pictures: chosen, pasted or dropped. A large one
 >   is compressed in the browser first, and each can be given a width and a
 >   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
-> - Input validation is off for now. Its tab and the build's validate step are
->   gone; its code is kept, marked as unused, to come back.
+> - The Validator section holds one optional function that reads a test on its
+>   standard input and says if it is valid. A test it turns down is not answered
+>   or judged, and is an error. Nobody has to write one: without it there is a
+>   warning. What its editor starts with is not run until it is changed.
+> - What the checks find is an error, which has to be put right before
+>   publishing, or a warning, about something optional.
+> - The declared input format is off for now. Its tab and its check in the
+>   build are gone; the code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
 
 A new Rust service, `labs`, owns projects. The API stays the only thing the
@@ -69,16 +75,13 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   the judge:
   - a generator is handed a seeded random source. The seed is the
     setter's, or else comes from the test's id.
-  - a validator is handed the whole file as lines, or, when a format is
-    declared, the values the format declares. Labs has already parsed the
-    file, so it sends those values in a fixed plain form that the harness
-    reads.
+  - a validator reads the test's file on its standard input, and exits 0 when
+    it is valid.
   - a checker reads the submission's output on its standard input, and the
     test's input and answer from files beside it. It exits 0 to accept.
 - **Builds.** A build is a background task per project:
   1. generate every scripted test;
-  2. validate every test (the format in-process, then the custom
-     validator on the judge);
+  2. validate every test, where the setter has written a validator;
   3. run the reference solution on every input, which gives the answers the
      solution is responsible for;
   4. judge the solution on every test with the project's checker.

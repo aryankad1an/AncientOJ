@@ -12,7 +12,9 @@ from app.core.errors import Conflict
 from app.models.tables import User
 from app.services import problems, seeded, setters
 
-FRAMES = json.loads((Path(__file__).parents[2] / "frontend/data/labs.json").read_text())["frames"]
+DATA = Path(__file__).parents[2] / "frontend/data"
+FRAMES = json.loads((DATA / "labs.json").read_text())["frames"]
+VALIDATORS = json.loads((DATA / "library.json").read_text())["validator"]
 
 
 def submit(gql, client, code, source, language="python3"):
@@ -35,6 +37,10 @@ def built(gql, client, pid):
     return gql(client, "projectBuild", id=pid)
 
 
+def starter(frame, lang):
+    return "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
+
+
 # what a checker starts out as, by what it reads: its frame, and what each of
 # these outputs comes to against the answer beside it
 TOKENS = [("1  2\n\n3", "1 2 3", "AC"), ("é ü", "é ü", "AC"), ("1 2", "1 2 3", "WA"), ("1 2 3 4", "1 2 3", "WA"),
@@ -49,7 +55,7 @@ def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
     echo = ("import sys\nout = sys.stdin.read()\n"
             "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())")
     for reads, frame, cases in [("answer", "checker", TOKENS), ("", "checkerLines", LINES)]:
-        code = "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
+        code = starter(frame, lang)
         gql(ann, "patchProject", id=project["id"], revision=gql(ann, "project", id=project["id"])["revision"], patch={
             "solution": {"lang": "python3", "code": echo},
             "checker": {**project["checker"], "mode": "custom", "lang": lang, "code": code, "reads": reads},
@@ -58,6 +64,34 @@ def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
         })
         got = built(gql, ann, project["id"])["tests"]
         assert [(t["verdict"], t["message"]) for t in got] == [(verdict, None) for *_, verdict in cases], reads
+
+
+@pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
+def test_every_shipped_validator_says_of_its_tests_what_the_help_does(ann, gql, lang):
+    project = gql(ann, "createProject", name="Validated")
+    pid = project["id"]
+    mark = "#" if lang == "python3" else "//"
+    # one that starts as it is counts as none, so the starter is run with a line of its own
+    starting = {"id": "starter", "code": {lang: f"{starter('validator', lang)}\n{mark} mine\n"},
+                "reads": {"right": [{"text": "5"}], "wrong": [{"text": "0"}, {"text": "5 6"}, {"text": "x"}]}}
+    for v in [starting, *VALIDATORS]:
+        said = [(t["text"], ok) for ok, key in ((True, "right"), (False, "wrong")) for t in v["reads"][key]]
+        gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch={
+            "solution": {"lang": "python3", "code": "print(1)"},
+            "validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin"},
+            "tests": [{**project["tests"][0], "id": str(i), "input": f"{text}\n"} for i, (text, _) in enumerate(said)],
+        })
+        got = built(gql, ann, pid)["tests"]
+        assert [(t["valid"], t["fault"], t["verdict"]) for t in got] == [
+            (True, None, "AC") if ok else (False, "the validator returned false", None) for _, ok in said], v["id"]
+    # a crash is not taken for a no
+    crash = {"cpp20": "bool valid() { throw 1; }", "python3": "def valid():\n    return 1 // 0",
+             "java17": "boolean valid() { return new int[0][0] == null || new int[0].length / 0 == 1; }",
+             "rust": "fn valid() -> bool { panic!(\"no\") }"}[lang]
+    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"],
+        patch={"validator": {"lang": lang, "code": crash, "reads": "stdin"}})
+    faults = {t["fault"].split(":")[0].split(" with ")[0] for t in built(gql, ann, pid)["tests"]}
+    assert faults <= {"the validator exited", "the validator crashed"}, faults
 
 
 def test_piles_on_all_generated_cases(db, ann, anon, gql):
@@ -136,7 +170,7 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     patch = {
         "meta": {**project["meta"], "title": "Double"},
         "doc": {**project["doc"], "statement": "Double n.", "input": "n", "output": "2n"},
-        "validator": {"on": True, "lang": "python3", "code": "def valid(n):\n    return n > 0"},
+        "validator": {"lang": "python3", "code": "def valid():\n    return int(input()) > 0", "reads": "stdin"},
         "solution": {"lang": "python3", "code": source},
         "tests": tests,
     }

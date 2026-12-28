@@ -1,6 +1,6 @@
 //! A build turns a project's tests into files the judge can use: it prints the
-//! scripted ones, checks every test has a file, answers them with the reference
-//! solution, then judges that solution the way a contestant's would be. What the
+//! scripted ones, checks every test has a file that the setter's validator
+//! passes, answers them with the reference solution, then judges that solution the way a contestant's would be. What the
 //! last build made of these tests goes as it starts; what this one did is kept
 //! once it ends, however far it got.
 
@@ -26,6 +26,8 @@ const FILE_MB: usize = 30;
 /// What a test script may use; its ten seconds are by the clock too, so one that
 /// only waits is stopped as soon.
 const SCRIPT: Room = Room { time_ms: 10_000, wall_ms: Some(10_000), memory_mb: 512, output_mb: FILE_MB };
+/// A validator has the same; what it prints is not kept.
+const VALIDATOR: Room = Room { output_mb: 1, ..SCRIPT };
 /// Builds that run at once; each holds its tests' files in memory, so the rest wait.
 static BUILDING: Semaphore = Semaphore::const_new(4);
 
@@ -50,6 +52,9 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     }
     if !t.seed.is_empty() {
         what["test"]["seed"] = json!(t.seed);
+    }
+    if doc.validator.written() {
+        what["validator"] = json!({"lang": doc.validator.lang, "code": doc.validator.code});
     }
     let digest = Sha256::digest(what.to_string().as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -166,6 +171,7 @@ async fn steps(db: &Db, judge: &Judge, project: &str, doc: &Doc, tests: &[&Test]
     generate(db, judge, project, tests, rows).await?;
     within(rows)?;
     check(tests, rows);
+    validate(db, judge, project, doc, rows).await?;
     if is_starter("solution", &doc.solution.code) {
         for r in rows.iter_mut().filter(|r| r.valid == Some(true)) {
             r.message = Some("no reference solution yet".into());
@@ -232,7 +238,7 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
             .iter()
             .map(|&i| RunInput { id: &tests[i].id, input: Cow::Owned(format!("{}\n", tests[i].seeded())) })
             .collect();
-        let source = wrap("generator", &lang, &code, &[]);
+        let source = wrap("generator", &lang, &code);
         let mut ex = judge.execute(&lang, &source, &SCRIPT, &runs).await?;
         let kept = printed_in_all(&ex);
         for &i in &at {
@@ -257,8 +263,8 @@ async fn generate(db: &Db, judge: &Judge, project: &str, tests: &[&Test], rows: 
     Ok(())
 }
 
-/// Step 2: a test is one when it has a file. Reading the file against the
-/// input format is off for now, with the Input validation section.
+/// A test is one when it has a file. Reading the file against a declared
+/// input format is off for now, with the section that declares one.
 fn check(tests: &[&Test], rows: &mut [BuildRow]) {
     for (t, r) in tests.iter().zip(rows).filter(|(_, r)| r.valid != Some(false)) {
         if r.input.trim().is_empty() {
@@ -268,6 +274,49 @@ fn check(tests: &[&Test], rows: &mut [BuildRow]) {
             r.valid = Some(true);
         }
     }
+}
+
+/// Step 2: the setter's validator, where there is one, reads every file. A test
+/// it does not pass is answered by nobody.
+async fn validate(db: &Db, judge: &Judge, project: &str, doc: &Doc, rows: &mut [BuildRow]) -> Result<(), Stop> {
+    let v = &doc.validator;
+    let filled: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].valid == Some(true)).collect();
+    if !v.written() || filled.is_empty() {
+        return Ok(());
+    }
+    store::step(db, project, "validate", 0).await?;
+    let runs: Vec<RunInput> = filled
+        .iter()
+        .map(|&i| RunInput { id: &rows[i].test_id, input: Cow::Borrowed(&rows[i].input) })
+        .collect();
+    let ex = judge.execute(&v.lang, &wrap("validator", &v.lang, &v.code), &VALIDATOR, &runs).await?;
+    if let Some(why) = &ex.compile {
+        return Err(Stop(format!("the validator does not compile: {}", clip(why, 2000))));
+    }
+    for i in filled {
+        let r = &mut rows[i];
+        match ex.runs.iter().find(|o| o.id == r.test_id) {
+            Some(o) => {
+                if let Some(why) = refused(o) {
+                    invalid(r, why);
+                }
+            }
+            None => invalid(r, "the judge did not run the validator".into()),
+        }
+    }
+    store::step(db, project, "validate", rows.len() as i32).await?;
+    Ok(())
+}
+
+/// Why a validator's run does not pass the test it read, if it does not: it
+/// said no, by exiting 1, or it broke.
+fn refused(o: &RunOutput) -> Option<String> {
+    if o.clean() {
+        return None;
+    }
+    // Python exits 1 as well where the code around the function fails
+    let said_no = o.exit == Some(1) && matches!(o.outcome.as_str(), "ok" | "re") && !o.stderr.trim().starts_with("Traceback");
+    Some(if said_no { "the validator returned false".into() } else { format!("the validator {}", o.ending(&VALIDATOR)) })
 }
 
 /// Step 3: the reference solution's output for every valid test. A test
@@ -390,6 +439,10 @@ mod tests {
         d.tests[0].note = "explains the sample".into();
         d.tests[0].sample = false;
         assert_eq!(fingerprint(&d, &d.tests[0]), before);
+        // a validator nobody has written changes nothing either, in whatever language
+        d.validator.lang = "rust".into();
+        d.validator.code = crate::vocab::starter("validator", "rust");
+        assert_eq!(fingerprint(&d, &d.tests[0]), before);
         d.meta.time_ms += 1;
         assert_ne!(fingerprint(&d, &d.tests[0]), before);
     }
@@ -412,6 +465,25 @@ mod tests {
         assert_eq!(unprinted(&over, 0, &SCRIPT).unwrap(), "printed more than 30 MB");
         // the tests before it left less room than one file may take
         assert!(unprinted(&over, 99 << 20, &SCRIPT).unwrap().contains("128 MB"));
+    }
+
+    #[test]
+    fn a_validator_that_broke_is_not_taken_for_one_that_said_no() {
+        let ran = |outcome: &str, exit: Option<i32>, stderr: &str| RunOutput {
+            id: "t".into(),
+            outcome: outcome.into(),
+            exit,
+            signal: None,
+            ms: 1,
+            memory_kb: 1,
+            stdout: String::new(),
+            stderr: stderr.into(),
+        };
+        assert_eq!(refused(&ran("ok", Some(0), "")), None);
+        assert_eq!(refused(&ran("re", Some(1), "n is 0")).unwrap(), "the validator returned false");
+        assert!(refused(&ran("re", Some(1), "Traceback\nNameError: x")).unwrap().ends_with("NameError: x\nTraceback\nNameError: x"));
+        assert!(refused(&ran("re", Some(3), "")).unwrap().contains("exited with code 3"));
+        assert!(refused(&ran("tle", None, "")).unwrap().contains("time limit of 10 s"));
     }
 
     #[test]

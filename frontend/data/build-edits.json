@@ -1,6 +1,8 @@
 [
   { "path": "/tests/0/seed", "value": "7919", "stale": true },
   { "path": "/tests/0/input", "value": "new input", "stale": true },
+  { "path": "/validator/code", "value": "new validator", "stale": true },
+  { "path": "/validator/lang", "value": "rust", "stale": false },
   { "path": "/checker/code", "value": "new checker", "stale": true },
   { "path": "/checker/reads", "value": "none", "stale": true },
   { "path": "/solution/code", "value": "new solution", "stale": true },

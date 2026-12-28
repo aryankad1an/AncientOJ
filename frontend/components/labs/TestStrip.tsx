@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Sweep, spot } from "../ui";
 import { type Test } from "@/lib/labs";
-import { testState, type TestBuild } from "@/lib/projects";
+import { refused, testState, type TestBuild } from "@/lib/projects";
 
 /** A test as the section lists it, with what the last build made of it. */
 export type Listed = {
@@ -21,6 +21,7 @@ export type Listed = {
 const LOOKS = {
   busy: ["running", "…"],
   none: ["no input", "no in"],
+  refused: ["not a valid input: the validator turned it down", "bad in"],
   waiting: ["no output yet", "no out"],
   stopped: ["no output", "err"],
   wrong: ["wrong answer: the checker returned false", "WA"],
@@ -35,6 +36,7 @@ function lookOf({ test, build, building, failed }: Listed): keyof typeof LOOKS {
   // a script has no input until a run has it print one
   if (state === "waiting") return test.origin === "script" && !build?.inputBytes ? "none" : "waiting";
   if (state === "passed") return "right";
+  if (refused(build)) return "refused";
   return build!.valid === false ? "none" : build!.verdict === "WA" ? "wrong" : "stopped";
 }
 

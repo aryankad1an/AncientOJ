@@ -185,7 +185,7 @@ input ProjectPatch {
 input DocumentInput {
   origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, notes: [JSON!]!
 }
-type Issue { code: String, testId: ID, section: String!, where: String!, text: String! }
+type Issue { level: String!, code: String, testId: ID, section: String!, where: String!, text: String! }
 type Readiness { ready: Boolean!, issues: [Issue!]! }
 type Build { state: String!, step: String!, done: Int!, of: Int!, message: String, tests: [TestBuild!]! }
 type TestBuild {
@@ -198,8 +198,8 @@ type Prose { statement: String!, input: String!, output: String!, notes: String!
 input ProseInput { statement: String!, input: String!, output: String!, notes: String! }
 type FormatField { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
 input FormatFieldInput { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }
-type Validator { on: Boolean!, lang: String!, code: String! }
-input ValidatorInput { on: Boolean!, lang: String!, code: String! }
+type Validator { lang: String!, code: String!, reads: String! }
+input ValidatorInput { lang: String!, code: String!, reads: String }
 type Program { lang: String!, code: String! }
 input ProgramInput { lang: String!, code: String! }
 type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String! }

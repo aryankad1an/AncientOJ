@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
-/** no input · no output yet · a program that stopped before it printed any · turned down · accepted */
-export type Tone = "none" | "waiting" | "stopped" | "wrong" | "right";
+/** no input · an input that is not valid · no output yet · a program that stopped before it printed any · turned down · accepted */
+export type Tone = "none" | "refused" | "waiting" | "stopped" | "wrong" | "right";
 
 const MARKS: Record<Tone, ReactNode> = {
   none: <path d="M3 3h10v10H3zM3 13 13 3" />,
+  refused: <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM4.2 4.2l7.6 7.6" />,
   waiting: <path d="M3 4.5 6.5 8 3 11.5" />,
   stopped: <path d="M5.5 2.5h5l3 3v5l-3 3h-5l-3-3v-5zM8 5v3.5M8 10.6v.6" />,
   wrong: <path d="m3.5 3.5 9 9M12.5 3.5l-9 9" />,
@@ -13,7 +14,7 @@ const MARKS: Record<Tone, ReactNode> = {
 
 /**
  * How a thing stands, told by the shape of its box as well as its colour: dotted
- * and hatched for nothing there, dashed for not yet, a filled head for wrong, a
+ * and hatched for nothing there, hatched in a firm edge for what may not be there, dashed for not yet, a filled head for wrong, a
  * ruled edge for right. Without a `tone` it is not a box at all, so a field
  * inside one keeps its caret as the box comes and goes; `foot` then puts the
  * words under the field, where their coming moves nothing being typed in.

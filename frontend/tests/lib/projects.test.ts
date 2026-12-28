@@ -24,7 +24,7 @@ import { mergeEdits } from "@/lib/projects/merge";
 import { FILES } from "@/lib/files";
 import { attachPictures } from "@/lib/projects/pictures";
 import { publish, usePublish } from "@/lib/projects/publish";
-import { useReadiness, warningsOf } from "@/lib/projects/readiness";
+import { useReadiness, foundIn } from "@/lib/projects/readiness";
 import { placedFiles, toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
 import { POLL_EVERY, POLL_FIRST, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
@@ -311,8 +311,8 @@ it("agrees with Labs about which edits and undos need a rebuild", async () => {
   await loadProject("p1");
   await readBuild("p1");
   const hook = renderHook(() => useBuild("p1"));
-  const { tests, meta, doc, checker, solution } = project;
-  const original = { tests, meta, doc, checker, solution };
+  const { tests, meta, doc, checker, solution, validator } = project;
+  const original = { tests, meta, doc, checker, solution, validator };
   for (const { path, value, stale } of buildEdits) {
     const next = structuredClone(original);
     if (path === "/tests") next.tests.reverse();
@@ -407,13 +407,13 @@ it("checks only samples for the display limit and finds issues by ID after reord
   const project = stored();
   const ordinary = newTest({ input: "x".repeat(1025), sample: false });
   project.tests = [newTest({ input: "1", sample: true }), ordinary];
-  const issue = { section: "tests", where: "second row", code: "run", testId: ordinary.id, text: "run it" };
+  const issue = { level: "error" as const, section: "tests", where: "second row", code: "run", testId: ordinary.id, text: "run it" };
   const report = { ready: false, issues: [issue] };
   const checks = { report, fresh: true, failed: false, retry: vi.fn() };
   const { result, rerender } = renderHook(() => usePublish(project, checks, {}, vi.fn()));
   expect(result.current.blocking).toBe(0);
   project.tests.reverse();
-  expect(warningsOf(report, project.tests)[0]).toMatchObject({ test: 0, where: "T1" });
+  expect(foundIn(report, project.tests)[0]).toMatchObject({ test: 0, where: "T1" });
   ordinary.sample = true;
   rerender();
   expect(result.current.blocking).toBe(1);

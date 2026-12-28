@@ -1,145 +1,16 @@
-//! The setter writes a function: `generate`, `valid` (or `validCase`) or
-//! `check`. The judge runs whole programs. These are the programs around
+//! The setter writes a function: `generate`, `valid` or `check`. The judge runs whole programs. These are the programs around
 //! those functions, one per kind and language. The reference solution is a
 //! whole program already and runs as written.
 //!
 //! - A generator reads a seed from stdin and prints one test file.
-//! - An untyped validator reads the test file as lines; exit 0 is valid, 1 is
-//!   not.
-//! - A typed validator reads `K`, then each call's parameters (see `stream`),
-//!   and exits 1 at the first call that says no.
+//! - A validator has the test file on stdin, as a solution would; exit 0 is
+//!   valid, 1 is not.
 //! - A checker has the submission's output on stdin, and is handed
 //!   `input.txt` and `answer.txt` as streams; exit 0 accepts,
 //!   1 rejects. One written before that is handed all three files as lines.
 //!
 //! Anything else, including an exception the setter's code throws, is an exit
 //! that is neither 0 nor 1, which the caller reports as the program failing.
-
-use std::collections::HashSet;
-
-use crate::model::Field;
-use crate::rules::validate::{Parsed, Read};
-use crate::rules::{base_name, name_list, repeat_at};
-
-/// The shape a validator's parameter takes, as `lib/labs/programs.ts` writes it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Of {
-    Int,
-    Ints,
-    Grid,
-    Text,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Param {
-    pub name: String,
-    pub of: Of,
-}
-
-fn var_name(raw: &str, fallback: &str) -> String {
-    let base: String = base_name(raw)
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-        .collect();
-    match base.chars().next() {
-        Some(c) if c.is_ascii_alphabetic() || c == '_' => base,
-        _ => fallback.to_string(),
-    }
-}
-
-/// What one format line hands a validator, with no dedup yet.
-fn field_params(f: &Field) -> Vec<Param> {
-    let p = |name: String, of| Param { name, of };
-    match f.kind.as_str() {
-        "ints" => name_list(&f.names)
-            .iter()
-            .map(|n| p(var_name(n, "x"), Of::Int))
-            .collect(),
-        "array" => vec![p(var_name(&f.of, "a"), Of::Ints)],
-        "sized" => {
-            let mut out = Vec::new();
-            if !base_name(&f.count).is_empty() {
-                out.push(p(var_name(&f.count, "k"), Of::Int));
-            }
-            out.push(p(var_name(&f.of, "a"), Of::Ints));
-            out
-        }
-        "matrix" => vec![p(var_name(&f.of, "a"), Of::Grid)],
-        "string" => vec![p(var_name(&f.of, "s"), Of::Text)],
-        _ => vec![],
-    }
-}
-
-/// The lines a validator is handed: the repeated block of a multi-case file,
-/// or the whole format.
-fn handed(format: &[Field]) -> (&[Field], bool) {
-    match repeat_at(format) {
-        Some(s) => (&format[s + 1..], true),
-        None => (format, false),
-    }
-}
-
-/// A validator's parameters, and whether it runs once per test case. A name
-/// said twice is handed once, the first time.
-pub fn params(format: &[Field]) -> (Vec<Param>, bool) {
-    let (lines, per_case) = handed(format);
-    let mut seen = HashSet::new();
-    let params = lines
-        .iter()
-        .flat_map(field_params)
-        .filter(|p| seen.insert(p.name.clone()))
-        .collect();
-    (params, per_case)
-}
-
-/// What a typed validator reads on stdin: the number of calls, then each
-/// call's parameters in order. An int is one token; ints are a length then
-/// the values; a grid is rows, cols, then the values; text is its length then
-/// itself, when it has one.
-#[allow(dead_code)] // input validation is off for now: see `check` in build.rs
-pub fn stream(parsed: &Parsed, format: &[Field]) -> String {
-    let (lines, per_case) = handed(format);
-    let calls: Vec<&Vec<Read>> = if per_case {
-        parsed.cases.iter().collect()
-    } else {
-        vec![&parsed.head]
-    };
-    let mut out = format!("{}\n", calls.len());
-    let join = |v: &[i128]| v.iter().map(i128::to_string).collect::<Vec<_>>().join(" ");
-    for reads in calls {
-        let mut seen = HashSet::new();
-        for (f, read) in lines.iter().zip(reads) {
-            // each parameter of the line, with the value it reads
-            let mut values: Vec<String> = match read {
-                Read::Ints(v) => v.iter().map(i128::to_string).collect(),
-                Read::Array(v) => vec![format!("{} {}", v.len(), join(v))],
-                Read::Sized(k, v) => {
-                    let mut out = Vec::new();
-                    if !base_name(&f.count).is_empty() {
-                        out.push(k.to_string());
-                    }
-                    out.push(format!("{} {}", v.len(), join(v)));
-                    out
-                }
-                Read::Matrix(rows) => {
-                    let cols = rows.first().map_or(0, Vec::len);
-                    let cells: Vec<i128> = rows.iter().flatten().copied().collect();
-                    vec![format!("{} {}\n{}", rows.len(), cols, join(&cells))]
-                }
-                Read::Text(s) if s.is_empty() => vec!["0".into()],
-                Read::Text(s) => vec![format!("{} {s}", s.len())],
-                Read::Nothing => vec![],
-            };
-            for (p, v) in field_params(f).iter().zip(values.drain(..)) {
-                if seen.insert(p.name.clone()) {
-                    out.push_str(v.trim_end());
-                    out.push('\n');
-                }
-            }
-        }
-    }
-    out
-}
 
 /// FNV-1a of a test's id: the seed its script is run with, so a test prints
 /// the same file at every build.
@@ -150,17 +21,13 @@ pub fn seed(test_id: &str) -> u64 {
 }
 
 /// The whole program for a kind, in a language, around the setter's code.
-/// `format` decides whether a validator is typed.
-pub fn wrap(kind: &str, lang: &str, code: &str, format: &[Field]) -> String {
-    let (ps, per_case) = params(format);
-    let typed = kind == "validator" && !ps.is_empty();
-    let name = if per_case { "validCase" } else { "valid" };
+pub fn wrap(kind: &str, lang: &str, code: &str) -> String {
     match (kind, lang) {
         ("solution", _) => code.to_string(),
-        (_, "python3") => python(kind, code, typed.then_some((&ps[..], name))),
-        (_, "java17") => java(kind, code, typed.then_some((&ps[..], name))),
-        (_, "rust") => rust(kind, code, typed.then_some((&ps[..], name))),
-        _ => cpp(kind, code, typed.then_some((&ps[..], name))),
+        (_, "python3") => python(kind, code),
+        (_, "java17") => java(kind, code),
+        (_, "rust") => rust(kind, code),
+        _ => cpp(kind, code),
     }
 }
 
@@ -168,10 +35,8 @@ pub fn wrap(kind: &str, lang: &str, code: &str, format: &[Field]) -> String {
 /// `Checker::reads`.
 pub fn wrap_checker(reads: &str, lang: &str, code: &str) -> String {
     let kind = if reads.is_empty() { "checker lines" } else { "checker" };
-    wrap(kind, lang, code, &[])
+    wrap(kind, lang, code)
 }
-
-type Typed<'a> = Option<(&'a [Param], &'a str)>;
 
 /* -------------------------------------------------------------------- C++ */
 
@@ -224,46 +89,15 @@ static vector<string> aoj_file(const char* path) {
     ifstream f(path);
     return aoj_split(f, true);
 }
-static long long aoj_int() { long long x = 0; cin >> x; return x; }
-static vector<long long> aoj_ints() {
-    size_t n = 0; cin >> n;
-    vector<long long> v(n);
-    for (auto& x : v) cin >> x;
-    return v;
-}
-static vector<vector<long long>> aoj_grid() {
-    size_t r = 0, c = 0; cin >> r >> c;
-    vector<vector<long long>> g(r, vector<long long>(c));
-    for (auto& row : g) for (auto& x : row) cin >> x;
-    return g;
-}
-static string aoj_text() { size_t n = 0; cin >> n; string s; if (n) cin >> s; return s; }
 
 "#;
 
-fn cpp(kind: &str, code: &str, typed: Typed) -> String {
+fn cpp(kind: &str, code: &str) -> String {
     let main = match kind {
-        "generator" => "int main() {\n    unsigned long long seed;\n    if (!(cin >> seed)) return 2;\n    Rng rnd(seed);\n    generate(rnd);\n    fflush(stdout);\n    return 0;\n}\n".to_string(),
-        "checker lines" => "int main() {\n    auto in = aoj_file(\"input.txt\"), ans = aoj_file(\"answer.txt\"), out = aoj_file(\"output.txt\");\n    return check(in, ans, out) ? 0 : 1;\n}\n".to_string(),
-        "checker" => "int main() {\n    ifstream inp(\"input.txt\"), ans(\"answer.txt\");\n    return check(inp, ans) ? 0 : 1;\n}\n".to_string(),
-        _ => match typed {
-            None => "int main() {\n    return valid(aoj_split(cin, false)) ? 0 : 1;\n}\n".to_string(),
-            Some((ps, name)) => {
-                let mut body = String::from("int main() {\n    long long K = 0;\n    cin >> K;\n    for (long long k = 0; k < K; k++) {\n");
-                for (i, p) in ps.iter().enumerate() {
-                    let read = match p.of {
-                        Of::Int => "aoj_int",
-                        Of::Ints => "aoj_ints",
-                        Of::Grid => "aoj_grid",
-                        Of::Text => "aoj_text",
-                    };
-                    body += &format!("        auto p{i} = {read}();\n");
-                }
-                let args = (0..ps.len()).map(|i| format!("p{i}")).collect::<Vec<_>>().join(", ");
-                body += &format!("        if (!{name}({args})) return 1;\n    }}\n    return 0;\n}}\n");
-                body
-            }
-        },
+        "generator" => "int main() {\n    unsigned long long seed;\n    if (!(cin >> seed)) return 2;\n    Rng rnd(seed);\n    generate(rnd);\n    fflush(stdout);\n    return 0;\n}\n",
+        "checker lines" => "int main() {\n    auto in = aoj_file(\"input.txt\"), ans = aoj_file(\"answer.txt\"), out = aoj_file(\"output.txt\");\n    return check(in, ans, out) ? 0 : 1;\n}\n",
+        "checker" => "int main() {\n    ifstream inp(\"input.txt\"), ans(\"answer.txt\");\n    return check(inp, ans) ? 0 : 1;\n}\n",
+        _ => "int main() {\n    return valid() ? 0 : 1;\n}\n",
     };
     format!("{CPP_HEAD}{code}\n\n{main}")
 }
@@ -315,32 +149,12 @@ def _aoj_verdict(call):
 
 "#;
 
-fn python(kind: &str, code: &str, typed: Typed) -> String {
+fn python(kind: &str, code: &str) -> String {
     let main = match kind {
-        "generator" => "\n\n_aoj_seed = int(sys.stdin.read().split()[0])\ngenerate(Rng(_aoj_seed))\nsys.stdout.flush()\n".to_string(),
-        "checker lines" => "\n\n_aoj_verdict(lambda: check(_aoj_file(\"input.txt\"), _aoj_file(\"answer.txt\"), _aoj_file(\"output.txt\")))\n".to_string(),
-        "checker" => "\n\n_aoj_verdict(lambda: check(_aoj_open(\"input.txt\"), _aoj_open(\"answer.txt\")))\n".to_string(),
-        _ => match typed {
-            None => "\n\n_aoj_verdict(lambda: valid(_aoj_split(sys.stdin.read(), False)))\n".to_string(),
-            Some((ps, name)) => {
-                let mut s = String::from(
-                    "\n\n_aoj_it = iter(sys.stdin.read().split())\n\n\ndef _aoj_int():\n    return int(next(_aoj_it))\n\n\ndef _aoj_ints():\n    return [_aoj_int() for _ in range(_aoj_int())]\n\n\ndef _aoj_grid():\n    r, c = _aoj_int(), _aoj_int()\n    return [[_aoj_int() for _ in range(c)] for _ in range(r)]\n\n\ndef _aoj_text():\n    return next(_aoj_it) if _aoj_int() else \"\"\n\n\ndef _aoj_all():\n    for _ in range(_aoj_int()):\n",
-                );
-                let args = ps
-                    .iter()
-                    .map(|p| match p.of {
-                        Of::Int => "_aoj_int()",
-                        Of::Ints => "_aoj_ints()",
-                        Of::Grid => "_aoj_grid()",
-                        Of::Text => "_aoj_text()",
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                // arguments are evaluated left to right, which is the order they were written
-                s += &format!("        if not {name}({args}):\n            return False\n    return True\n\n\n_aoj_verdict(_aoj_all)\n");
-                s
-            }
-        },
+        "generator" => "\n\n_aoj_seed = int(sys.stdin.read().split()[0])\ngenerate(Rng(_aoj_seed))\nsys.stdout.flush()\n",
+        "checker lines" => "\n\n_aoj_verdict(lambda: check(_aoj_file(\"input.txt\"), _aoj_file(\"answer.txt\"), _aoj_file(\"output.txt\")))\n",
+        "checker" => "\n\n_aoj_verdict(lambda: check(_aoj_open(\"input.txt\"), _aoj_open(\"answer.txt\")))\n",
+        _ => "\n\n_aoj_verdict(valid)\n",
     };
     format!("{PY_HEAD}\n{code}{main}")
 }
@@ -406,16 +220,6 @@ public class Main {
     static String aojStdin() throws IOException {
         return new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
     }
-    static StringTokenizer aojTok;
-    static long aojInt() { return Long.parseLong(aojTok.nextToken()); }
-    static long[] aojInts() { long[] v = new long[(int) aojInt()]; for (int i = 0; i < v.length; i++) v[i] = aojInt(); return v; }
-    static long[][] aojGrid() {
-        int r = (int) aojInt(), c = (int) aojInt();
-        long[][] g = new long[r][c];
-        for (long[] row : g) for (int j = 0; j < c; j++) row[j] = aojInt();
-        return g;
-    }
-    static String aojText() { return aojInt() == 0 ? "" : aojTok.nextToken(); }
     interface AojCall { boolean run() throws Exception; }
     static void aojVerdict(AojCall call) {
         boolean ok;
@@ -425,29 +229,12 @@ public class Main {
 
 "#;
 
-fn java(kind: &str, code: &str, typed: Typed) -> String {
+fn java(kind: &str, code: &str) -> String {
     let main = match kind {
-        "generator" => "    public static void main(String[] args) throws Exception {\n        long seed = Long.parseUnsignedLong(aojStdin().trim().split(\"\\\\s+\")[0]);\n        new Main().generate(new Rng(seed));\n        System.out.flush();\n    }\n".to_string(),
-        "checker lines" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojFile(\"input.txt\"), aojFile(\"answer.txt\"), aojFile(\"output.txt\")));\n    }\n".to_string(),
-        "checker" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojOpen(\"input.txt\"), aojOpen(\"answer.txt\")));\n    }\n".to_string(),
-        _ => match typed {
-            None => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().valid(aojSplit(aojStdin(), false)));\n    }\n".to_string(),
-            Some((ps, name)) => {
-                let mut s = String::from("    public static void main(String[] args) {\n        aojVerdict(() -> {\n            aojTok = new StringTokenizer(aojStdin());\n            Main m = new Main();\n            long K = aojInt();\n            for (long k = 0; k < K; k++) {\n");
-                for (i, p) in ps.iter().enumerate() {
-                    let (ty, read) = match p.of {
-                        Of::Int => ("long", "aojInt"),
-                        Of::Ints => ("long[]", "aojInts"),
-                        Of::Grid => ("long[][]", "aojGrid"),
-                        Of::Text => ("String", "aojText"),
-                    };
-                    s += &format!("                {ty} p{i} = {read}();\n");
-                }
-                let args = (0..ps.len()).map(|i| format!("p{i}")).collect::<Vec<_>>().join(", ");
-                s += &format!("                if (!m.{name}({args})) return false;\n            }}\n            return true;\n        }});\n    }}\n");
-                s
-            }
-        },
+        "generator" => "    public static void main(String[] args) throws Exception {\n        long seed = Long.parseUnsignedLong(aojStdin().trim().split(\"\\\\s+\")[0]);\n        new Main().generate(new Rng(seed));\n        System.out.flush();\n    }\n",
+        "checker lines" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojFile(\"input.txt\"), aojFile(\"answer.txt\"), aojFile(\"output.txt\")));\n    }\n",
+        "checker" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojOpen(\"input.txt\"), aojOpen(\"answer.txt\")));\n    }\n",
+        _ => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().valid());\n    }\n",
     };
     let indented: String = code.lines().map(|l| format!("    {l}\n")).collect();
     format!("{JAVA_HEAD}{indented}\n{main}}}\n")
@@ -525,47 +312,15 @@ fn aoj_stdin() -> String {
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut s).expect("stdin reads");
     s
 }
-struct AojTokens(std::vec::IntoIter<String>);
-impl AojTokens {
-    fn int(&mut self) -> i64 { self.0.next().expect("a token").parse().expect("an integer") }
-    fn ints(&mut self) -> Vec<i64> { let n = self.int(); (0..n).map(|_| self.int()).collect() }
-    fn grid(&mut self) -> Vec<Vec<i64>> {
-        let (r, c) = (self.int(), self.int());
-        (0..r).map(|_| (0..c).map(|_| self.int()).collect()).collect()
-    }
-    fn text(&mut self) -> String { if self.int() == 0 { String::new() } else { self.0.next().expect("a token") } }
-}
 
 "#;
 
-fn rust(kind: &str, code: &str, typed: Typed) -> String {
+fn rust(kind: &str, code: &str) -> String {
     let main = match kind {
-        "generator" => "fn main() {\n    let seed: u64 = aoj_stdin().split_whitespace().next().expect(\"a seed\").parse().expect(\"a seed\");\n    let mut rnd = Rng { s: seed };\n    generate(&mut rnd);\n    std::io::Write::flush(&mut std::io::stdout()).ok();\n}\n".to_string(),
-        "checker lines" => "fn main() {\n    let ok = check(&aoj_file(\"input.txt\"), &aoj_file(\"answer.txt\"), &aoj_file(\"output.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
-        "checker" => "fn main() {\n    let ok = check(&aoj_text(\"input.txt\"), &aoj_text(\"answer.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
-        _ => match typed {
-            None => "fn main() {\n    let ok = valid(&aoj_split(&aoj_stdin(), false));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n".to_string(),
-            Some((ps, name)) => {
-                let mut s = String::from("fn main() {\n    let toks: Vec<String> = aoj_stdin().split_whitespace().map(String::from).collect();\n    let mut t = AojTokens(toks.into_iter());\n    let k = t.int();\n    for _ in 0..k {\n");
-                for (i, p) in ps.iter().enumerate() {
-                    let read = match p.of {
-                        Of::Int => "int",
-                        Of::Ints => "ints",
-                        Of::Grid => "grid",
-                        Of::Text => "text",
-                    };
-                    s += &format!("        let p{i} = t.{read}();\n");
-                }
-                let args = ps
-                    .iter()
-                    .enumerate()
-                    .map(|(i, p)| if p.of == Of::Int { format!("p{i}") } else { format!("&p{i}") })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                s += &format!("        if !{name}({args}) {{\n            std::process::exit(1);\n        }}\n    }}\n}}\n");
-                s
-            }
-        },
+        "generator" => "fn main() {\n    let seed: u64 = aoj_stdin().split_whitespace().next().expect(\"a seed\").parse().expect(\"a seed\");\n    let mut rnd = Rng { s: seed };\n    generate(&mut rnd);\n    std::io::Write::flush(&mut std::io::stdout()).ok();\n}\n",
+        "checker lines" => "fn main() {\n    let ok = check(&aoj_file(\"input.txt\"), &aoj_file(\"answer.txt\"), &aoj_file(\"output.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n",
+        "checker" => "fn main() {\n    let ok = check(&aoj_text(\"input.txt\"), &aoj_text(\"answer.txt\"));\n    std::process::exit(if ok { 0 } else { 1 });\n}\n",
+        _ => "fn main() {\n    let ok = valid();\n    std::process::exit(if ok { 0 } else { 1 });\n}\n",
     };
     format!("{RUST_HEAD}{code}\n\n{main}")
 }
@@ -573,46 +328,6 @@ fn rust(kind: &str, code: &str, typed: Typed) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::validate::{Validation, validate};
-
-    fn field(kind: &str, names: &str, count: &str, of: &str) -> Field {
-        Field {
-            names: names.into(),
-            count: count.into(),
-            of: of.into(),
-            ..Field::new(kind)
-        }
-    }
-
-    #[test]
-    fn a_validator_is_handed_the_repeated_block_once_per_name() {
-        let format = vec![
-            field("ints", "t", "", ""),
-            field("repeat", "", "t", ""),
-            field("ints", "n m", "", ""),
-            field("sized", "", "n", "a[i]"),
-            field("ints", "n", "", ""),
-        ];
-        let (ps, per_case) = params(&format);
-        let got: Vec<_> = ps.iter().map(|p| (p.name.as_str(), p.of)).collect();
-        assert_eq!(got, [("n", Of::Int), ("m", Of::Int), ("a", Of::Ints)]);
-        assert!(per_case);
-    }
-
-    #[test]
-    fn the_stream_carries_each_call_in_the_order_its_parameters_are_declared() {
-        let format = vec![
-            field("ints", "t", "", ""),
-            field("repeat", "", "t", ""),
-            field("ints", "n", "", ""),
-            field("array", "", "n", "a"),
-            field("string", "", "", "s"),
-        ];
-        let Validation::Ok { parsed, .. } = validate("2\n3\n1 2 3\nab\n1\n9\nz\n", &format) else {
-            panic!("the file is valid");
-        };
-        assert_eq!(stream(&parsed, &format), "2\n3\n3 1 2 3\n2 ab\n1\n1 9\n1 z\n");
-    }
 
     #[test]
     fn a_seed_is_fixed_per_id_and_differs_between_ids() {
@@ -620,14 +335,4 @@ mod tests {
         assert_eq!(seed("a"), 0xaf63_dc4c_8601_ec8c);
         assert_ne!(seed("t1"), seed("t2"));
     }
-
-    #[test]
-    fn a_validator_is_typed_only_when_the_format_names_something() {
-        let typed = wrap("validator", "cpp20", "bool valid(long long n) { return true; }", &[field("ints", "n", "", "")]);
-        assert!(typed.contains("auto p0 = aoj_int();") && typed.contains("valid(p0)"));
-        let lines = wrap("validator", "cpp20", "bool valid(vector<string> input) { return true; }", &[]);
-        assert!(lines.contains("valid(aoj_split(cin, false))"));
-        assert_eq!(wrap("solution", "rust", "fn main() {}", &[]), "fn main() {}");
-    }
 }
-

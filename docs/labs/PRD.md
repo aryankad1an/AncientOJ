@@ -26,8 +26,14 @@
 > - The statement's editors take pictures: chosen, pasted or dropped. A large one
 >   is compressed in the browser first, and each can be given a width and a
 >   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
-> - Input validation is off for now. Its tab and the build's validate step are
->   gone; its code is kept, marked as unused, to come back.
+> - The Validator section holds one optional function that reads a test on its
+>   standard input and says if it is valid. A test it turns down is not answered
+>   or judged, and is an error. Nobody has to write one: without it there is a
+>   warning. What its editor starts with is not run until it is changed.
+> - What the checks find is an error, which has to be put right before
+>   publishing, or a warning, about something optional.
+> - The declared input format is off for now. Its tab and its check in the
+>   build are gone; the code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
 
 ## Why
@@ -61,8 +67,8 @@ they keep everything in one browser and fake every run. This makes them real.
 
 ### Sections
 A project has the sections the screens already have, in this order:
-Overview, Statement, Solution, Tests, Checker, Files. (There are no
-constraints: limits are written in the input format. Input validation is off.) Each keeps what it does today, and adds:
+Overview, Statement, Solution, Tests, Validator, Checker, Files. (There are no
+constraints: limits are written in the input format.) Each keeps what it does today, and adds:
 
 - S1. **Overview.** Coauthors are picked from real accounts by handle, as the
   blog's mentions are. The organisation can only be one the author is in.
@@ -70,7 +76,9 @@ constraints: limits are written in the input format. Input validation is off.) E
 - S3. **Files.** Pictures are kept with the project in the account, not in the
   browser. The same limits apply: 400 kB a picture, 30 pictures and 1.5 MB a
   project, the same five kinds.
-- S4. **Input validation** (off for now). The checks stay live as the
+- S4. **Validator.** Optional. A function reads a test and returns whether it is
+  valid. Without one the author is warned, and can publish. The declared
+  input format is off for now. Its checks stay live as the
   author types. The same checks run again on the server before publishing, so
   a problem cannot be published around them.
 - S5. **Solution.** The reference solution can be **run** against every test.
@@ -80,9 +88,7 @@ constraints: limits are written in the input format. Input validation is off.) E
   - A test script really runs. The judge compiles it, gives it the test's
     seed, and keeps what it prints as the test's input. The same seed always
     gives the same file.
-  - Each test says whether its input is valid against the declared
-    format.
-  - When the custom validator is on, it runs on the judge too, and a test it
+  - When there is a validator, it runs on the judge too, and a test it
     rejects says so.
   - **Build all** runs every script, then the validator, then the solution, in
     that order. It reports test by test.
@@ -91,8 +97,8 @@ constraints: limits are written in the input format. Input validation is off.) E
   checker can be tried on the tests: the reference solution's output must
   pass it on every test.
 - S8. The programs are written as the functions the starters show (a
-  generator gets a seeded `rnd`, a validator gets the values the format
-  declares, a checker gets the output on standard input and the test's input
+  generator gets a seeded `rnd`, a validator gets the test on standard
+  input, a checker gets the output on standard input and the test's input
   and answer as streams). The
   setter never writes the reading or printing around them.
 

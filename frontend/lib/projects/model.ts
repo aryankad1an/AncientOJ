@@ -53,7 +53,8 @@ export type Project = {
   /** optional — an empty format declares nothing and validates everything */
   format: Field[];
   /** the program that enforces what the format cannot say, run on the judge rather than here */
-  validator: { on: boolean; lang: string; code: string };
+  /** optional. `reads` is empty on one from before there was a step to run it, which counts as none */
+  validator: { lang: string; code: string; reads: string };
   /** the reference solution: what a correct answer is, in code */
   solution: { lang: string; code: string };
   tests: Test[];
@@ -91,7 +92,7 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
     doc: { statement: "", input: "", output: "", notes: "" },
     files: [],
     format: [field({ kind: "ints", names: "n" })],
-    validator: { on: false, lang: "cpp20", code: starterOf("validator", "cpp20") },
+    validator: { lang: "cpp20", code: starterOf("validator", "cpp20"), reads: "stdin" },
     solution: { lang: "cpp20", code: starterOf("solution", "cpp20") },
     tests: [test({ sample: true })],
     checker: {

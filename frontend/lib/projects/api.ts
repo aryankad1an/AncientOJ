@@ -68,7 +68,9 @@ export type Build = {
 };
 
 /** One thing between a project and publishing, and the section that fixes it. */
-export type Issue = { code?: string | null; testId?: string | null; section: string; where: string; text: string };
+/** An error has to be put right before publishing; a warning is about something optional. */
+export type Level = "error" | "warning";
+export type Issue = { level: Level; code?: string | null; testId?: string | null; section: string; where: string; text: string };
 export type Readiness = { ready: boolean; issues: Issue[] };
 
 /** A picture on its way up: the file's bytes as a data URL. */

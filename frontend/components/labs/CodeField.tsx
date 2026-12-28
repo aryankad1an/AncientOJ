@@ -43,7 +43,7 @@ export function CodeField({
   slot: string;
   lang: string;
   code: string;
-  /** the signature the declared format asks for, when there is one */
+  /** what it starts from, where that is not the kind's own frame */
   frame?: Frame;
   /** offers the templates of this kind, the default ones and the project's own */
   templates?: Shelf;
@@ -65,9 +65,8 @@ export function CodeField({
     onChange(next);
   };
 
-  /* the validator's signature is the declared format's to name, so while the
-     function is still the starter it follows what the format says. Nothing
-     written is ever rewritten, and an emptied field stays empty. */
+  /* while the function is still a starter it follows the frame. Nothing written
+     is ever rewritten, and an emptied field stays empty. */
   useEffect(() => {
     if (!locked && frame && untouched && code.trim() !== "" && code !== starter) onChange({ code: starter });
   }, [locked, frame, untouched, code, starter, onChange]);

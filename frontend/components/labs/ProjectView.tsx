@@ -15,7 +15,8 @@ import { SolutionTab } from "./tabs/SolutionTab";
 import { TestsTab } from "./tabs/TestsTab";
 import { CheckerTab } from "./tabs/CheckerTab";
 import { ChecksTab } from "./tabs/ChecksTab";
-import { Warnings } from "./Warnings";
+import { ValidatorTab } from "./tabs/ValidatorTab";
+import { Findings } from "./Findings";
 import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
@@ -29,8 +30,9 @@ import {
   useBuild,
   usePublish,
   useReadiness,
-  warningsOf,
+  foundIn,
   useSaveState,
+  type Level,
   type Stored,
 } from "@/lib/projects";
 import { useUrlState } from "@/lib/urlstate";
@@ -40,14 +42,16 @@ import { readStored, writeStored } from "@/lib/drafts";
 const RAIL_KEY = "aoj:labs:rail";
 
 const VIEWS = ["build", "preview"] as const;
+const LEVELS = ["error", "warning"] as const;
 
 const PANELS: Record<string, (p: { project: Stored }) => ReactNode> = {
   overview: Overview,
   statement: StatementTab,
   files: FilesTab,
-  /* input validation is off for now: its section comes back with its tab in data/labs.json */
+  /* the declared input format is off for now: its section comes back with its tab in data/labs.json */
   format: FormatTab,
   solution: SolutionTab,
+  validator: ValidatorTab,
   checker: CheckerTab,
 };
 
@@ -99,20 +103,22 @@ function Open({ project }: { project: Stored }) {
   const Panel = PANELS[tab] ?? Overview;
   const index = TABS.findIndex((t) => t.id === tab);
   const publishing = usePublish(project, checks, builds, (text, error) => toast(text, { error }));
-  const warnings = warningsOf(checks.report, project.tests);
-  const [warned, setWarned] = useState(false);
-  /* the last one put right takes the list with it: the next to turn up does not open it by itself */
-  const [some, setSome] = useState(false);
-  if (some !== warnings.length > 0) {
-    setSome(!some);
-    if (some) setWarned(false);
+  const found = foundIn(checks.report, project.tests);
+  /** which list is open: of the errors, or of the warnings */
+  const [listed, setListed] = useState<Level | null>(null);
+  /* the last one put right takes its list with it: the next to turn up does not open it by itself */
+  const [had, setHad] = useState({ error: false, warning: false });
+  const has = { error: found.some((f) => f.level === "error"), warning: found.some((f) => f.level === "warning") };
+  if (LEVELS.some((l) => had[l] !== has[l])) {
+    setHad(has);
+    if (listed && had[listed] && !has[listed]) setListed(null);
   }
   const publish = () =>
     void publishing.go().then((unready) => {
       if (!unready) return;
       // it may have been found out only by asking
       checks.retry();
-      setWarned(true);
+      setListed("error");
     });
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<Piece>();
@@ -144,7 +150,10 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            <Warnings project={project} list={warnings} open={warned} onOpen={setWarned} onPick={pick} />
+            {LEVELS.map((level) => (
+              <Findings key={level} level={level} project={project} list={found.filter((f) => f.level === level)}
+                open={listed === level} onOpen={(open) => setListed((was) => (open ? level : was === level ? null : was))} onPick={pick} />
+            ))}
             <Segmented
               options={VIEWS}
               spots={{ preview: "lab-preview" }}
@@ -232,7 +241,7 @@ function Open({ project }: { project: Stored }) {
           />
           <div className="tabs__panel" data-untold={viewing || undefined} ref={panel} tabIndex={-1} role="region" aria-label={checking ? "Checks" : TABS[index].label}>
             {checking ? (
-              <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPublish={publish} onWarnings={() => setWarned(true)} />
+              <ChecksTab project={project} checks={checks} publishing={publishing} behind={behind} onPublish={publish} onList={setListed} />
             ) : tab === "tests" ? (
               <TestsTab project={project} target={target} />
             ) : (

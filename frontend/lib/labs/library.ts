@@ -1,5 +1,5 @@
 /**
- * The templates of test scripts and checkers. The default ones come from
+ * The templates of test scripts, validators and checkers. The default ones come from
  * `data/library.json`: the editors offer them and the help shows them, from this
  * one list. A project keeps the setter's own beside them.
  */
@@ -7,7 +7,7 @@ import libraryJson from "@/data/library.json";
 import { isStarter, starterOf } from "./programs";
 
 /** The programs there are templates of. */
-export type ReadyKind = "generator" | "checker";
+export type ReadyKind = "generator" | "validator" | "checker";
 
 export type Ready = {
   id: string;
@@ -16,7 +16,7 @@ export type Ready = {
   title: string;
   /** other words it may be looked for by */
   also: string;
-  /** Markdown: what a script prints, or the problem a checker is for */
+  /** Markdown: what a script prints, what a validator allows, or the problem a checker is for */
   line: string;
   /** the one an editor starts with, whose code is the kind's frame */
   starter?: boolean;
@@ -24,6 +24,8 @@ export type Ready = {
   prints?: { with: string; text: string };
   /** what a checker says of a few outputs, with `why` for each */
   tries?: { input: string; expected: string; right: Try[]; wrong: Try[] };
+  /** a few tests a validator finds valid, and a few it does not, with `why` for each */
+  reads?: { right: Try[]; wrong: Try[] };
   code?: Record<string, string>;
 };
 

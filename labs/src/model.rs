@@ -57,9 +57,18 @@ pub struct Program {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Validator {
-    pub on: bool,
     pub lang: String,
     pub code: String,
+    /// `stdin`: the test is on its standard input. Empty, it is from before there
+    /// was a step to run it, was handed something else, and counts as none.
+    pub reads: String,
+}
+
+impl Validator {
+    /// Is there one? The step is optional: left as it starts out, tests go unchecked.
+    pub fn written(&self) -> bool {
+        self.reads == "stdin" && !vocab::is_starter("validator", &self.code)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -114,12 +123,12 @@ pub struct Checker {
     pub reads: String,
 }
 
-/// A test script or a checker kept to start others from.
+/// A test script, a validator or a checker kept to start others from.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Template {
     pub id: String,
-    /// `generator` or `checker`
+    /// `generator`, `validator` or `checker`
     pub kind: String,
     pub name: String,
     /// what it is for, where that was said
@@ -181,9 +190,9 @@ impl Doc {
                 ..Field::new("ints")
             }],
             validator: Validator {
-                on: false,
                 lang: "cpp20".into(),
                 code: vocab::starter("validator", "cpp20"),
+                reads: "stdin".into(),
             },
             solution: Program {
                 lang: "cpp20".into(),

@@ -6,7 +6,7 @@ import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, resetBuilds, resetProjects, useProject, type Readiness, type Stored, type TestBuild } from "@/lib/projects";
 import { blankProject } from "@/lib/projects/model";
-import { starterOf, test as newTest, type Test } from "@/lib/labs";
+import { LIBRARY, starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
@@ -22,7 +22,7 @@ function draft(): Stored {
     owner: "ann",
     role: "owner",
     done: 2,
-    of: 6,
+    of: 7,
     published: null,
     revision: 1,
     tests: [newTest({ id: "a", sample: true, input: "3" }), newTest({ id: "b", input: "1" })],
@@ -49,7 +49,7 @@ beforeEach(() => {
   });
   vi.spyOn(labs, "readiness").mockResolvedValue({
     ready: false,
-    issues: [{ section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" }],
+    issues: [{ level: "error", section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" }],
   });
 });
 afterEach(() => {
@@ -93,10 +93,10 @@ it("allows a co-author to inspect issues and opens the exact test without offeri
   const user = userEvent.setup();
   render(<ProjectView project={{ ...draft(), role: "coauthor" }} />);
   expect(screen.queryByRole("button", { name: "publish" })).toBeNull();
-  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "5");
+  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   expect(screen.queryByRole("button", { name: /publish/ })).toBeNull();
-  await user.click(await screen.findByRole("button", { name: "1 warning" }));
+  await user.click(await screen.findByRole("button", { name: "1 error" }));
   await user.click(screen.getByRole("button", { name: /T1.*not run yet/ }));
   expect(square("T1")).toHaveFocus();
   expect(opened()).toBe("T1");
@@ -231,7 +231,7 @@ it("publishes edits from the bar: runs the test that changed, then sends the sta
   expect(screen.getByRole("button", { name: "publish edits" })).toBeDisabled();
 });
 
-it("opens the warnings when they stand in the way of publishing, known or found out by asking", async () => {
+it("opens the errors when they stand in the way of publishing, known or found out by asking", async () => {
   const user = userEvent.setup();
   const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
@@ -239,13 +239,13 @@ it("opens the warnings when they stand in the way of publishing, known or found 
     state: "done", done: 2, of: 2, step: "", message: null, tests: [madeOf("a", "1"), madeOf("b", "1")],
   });
   const ready = vi.spyOn(labs, "readiness")
-    .mockResolvedValue({ ready: false, issues: [{ section: "statement", where: "Statement", text: "write it" }] });
+    .mockResolvedValue({ ready: false, issues: [{ level: "error", section: "statement", where: "Statement", text: "write it" }] });
   const send = vi.spyOn(labs, "publish").mockRejectedValue(new ApiError(409, "not ready to publish"));
   const page = render(<><LiveProject /><Toaster /></>);
   await screen.findByRole("button", { name: "Statement, needs work" });
   await user.click(screen.getByRole("button", { name: "publish edits" }));
-  expect(screen.getByText("Not published: fix the warnings first")).toBeVisible();
-  expect(within(screen.getByRole("region", { name: "Warnings" })).getByRole("button", { name: /write it/ })).toBeVisible();
+  expect(screen.getByText("Not published: fix the errors first")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Errors" })).getByRole("button", { name: /write it/ })).toBeVisible();
   expect(send).not.toHaveBeenCalled();
   page.unmount();
 
@@ -255,9 +255,9 @@ it("opens the warnings when they stand in the way of publishing, known or found 
   await screen.findByRole("button", { name: "Statement, ready" });
   await user.click(screen.getByRole("button", { name: "publish edits" }));
   await user.keyboard("{End}");
-  expect(await screen.findByText("Not published: fix the warnings first")).toBeVisible();
+  expect(await screen.findByText("Not published: fix the errors first")).toBeVisible();
   // the report it had said there was nothing, so another is asked for
-  expect(within(await screen.findByRole("region", { name: "Warnings" })).getByRole("button", { name: /write it/ })).toBeVisible();
+  expect(within(await screen.findByRole("region", { name: "Errors" })).getByRole("button", { name: /write it/ })).toBeVisible();
 });
 
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
@@ -719,45 +719,107 @@ it("offers a checker on streams no draft that was written to read lines", async 
     { checker: { ...own, lang: "python3", code: starterOf("checker", "python3") } }, false));
 });
 
-it("keeps every warning folded behind one mark that counts them, with the same one said once for many tests", async () => {
+it("keeps every error folded behind one mark that counts them, with the same one said once for many tests", async () => {
   const user = userEvent.setup();
   vi.spyOn(labs, "readiness").mockResolvedValue({
     ready: false,
     issues: [
-      { section: "overview", where: "Overview", text: "give it a title" },
-      { section: "tests", where: "Tests", text: "this problem has no sample" },
-      { section: "tests", where: "S1", code: "run", testId: "a", text: "not run yet" },
-      { section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" },
+      { level: "error", section: "overview", where: "Overview", text: "give it a title" },
+      { level: "error", section: "tests", where: "Tests", text: "this problem has no sample" },
+      { level: "error", section: "tests", where: "S1", code: "run", testId: "a", text: "not run yet" },
+      { level: "error", section: "tests", where: "T1", code: "run", testId: "b", text: "not run yet" },
     ],
   });
   visit("/labs?project=h&tab=tests");
   render(<ProjectView project={draft()} />);
-  const mark = await screen.findByRole("button", { name: "3 warnings" });
+  const mark = await screen.findByRole("button", { name: "3 errors" });
   expect(screen.queryByText(/no sample/)).toBeNull();
   await user.click(mark);
-  const lines = within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("button");
+  const lines = within(screen.getByRole("region", { name: "Errors" })).getAllByRole("button");
   expect(lines.map((l) => l.textContent)).toEqual([
     "Overviewgive it a titlefix →", "Teststhis problem has no samplefix →", "S1, T1not run yetfix →",
   ]);
   await user.click(lines[0]);
-  expect(screen.queryByRole("region", { name: "Warnings" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Errors" })).toBeNull();
   expect(screen.getByRole("region", { name: "Overview" })).toBeVisible();
 });
 
-it("has no warning mark while there is nothing to warn of, and does not open its list by itself when there is again", async () => {
+it("keeps a warning apart from the errors, and lets the project be published with it", async () => {
   const user = userEvent.setup();
-  const wrong: Readiness = { ready: false, issues: [{ section: "overview", where: "Overview", text: "give it a title" }] };
+  const spare: Readiness["issues"][number] = { level: "warning", section: "validator", where: "Validator", text: "there is none" };
+  const asked = vi.spyOn(labs, "readiness")
+    .mockResolvedValue({ ready: false, issues: [{ level: "error", section: "overview", where: "Overview", text: "give it a title" }, spare] });
+  const { rerender } = render(<><ProjectView project={draft()} /><Toaster /></>);
+  await user.click(await screen.findByRole("button", { name: "1 warning" }));
+  const lines = () => within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("button").map((l) => l.textContent);
+  expect(lines()).toEqual(["Validatorthere is noneopen →"]);
+  // one list at a time, and publishing opens the errors
+  await user.click(screen.getByRole("button", { name: "publish" }));
+  expect(screen.queryByRole("region", { name: "Warnings" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Errors" })).toHaveTextContent("give it a title");
+
+  asked.mockResolvedValue({ ready: true, issues: [spare] });
+  rerender(<><ProjectView project={{ ...draft(), revision: 92 }} /><Toaster /></>);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "1 error" })).toBeNull());
+  expect(screen.getByRole("button", { name: "Validator, optional, has a warning" })).toBeVisible();
+  // every section counts as ready, and the handle to publish with is there
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "7");
+  await user.click(screen.getByRole("button", { name: "publish" }));
+  expect(screen.getByRole("slider")).toBeVisible();
+});
+
+it("shows a test the validator turned down as one of its own, and the way to the validator", async () => {
+  const user = userEvent.setup();
+  const no = { ...madeOf("a", ""), valid: false, answer: null, output: null, verdict: null };
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null,
+    tests: [{ ...no, fault: "the validator returned false" }, { ...no, id: "b", fault: "the validator exited with code 3: a script broke" }],
+  });
+  const tests = [newTest({ id: "a", input: "0" }), newTest({ id: "b", origin: "script", code: "print(1)" })];
+  open(tests);
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), tests, validator: { lang: "cpp20", code: "bool valid() { return false; }", reads: "stdin" } });
+  render(<LiveProject />);
+  await waitFor(() => expect(square("T1")!.dataset.look).toBe("refused"));
+  const box = () => screen.getByText("Not a valid input").closest(".sbox");
+  expect(box()).toHaveTextContent(/validator returned false/);
+  await user.click(square("T2")!);
+  // its own words may name a script, which is not to say that the script failed
+  expect(square("T2")!.dataset.look).toBe("refused");
+  expect(box()).toHaveTextContent(/failed on it.*exited with code 3/);
+  await user.click(screen.getByRole("button", { name: "open validator →" }));
+  expect(screen.getByRole("region", { name: "Validator" })).toHaveTextContent("2 tests are not valid");
+});
+
+it("starts a validator from before there was a step to run it again, and saves what it reads with an edit", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), validator: { lang: "python3", code: "def valid(n):\n    return n > 0", reads: "" } });
+  const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  visit("/labs?project=h&tab=validator");
+  render(<LiveProject />);
+  const code = await screen.findByRole("textbox", { name: "Validator program" });
+  expect(code).toHaveTextContent("def valid():");
+  expect(screen.getByRole("button", { name: "run all tests" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "templates" }));
+  await user.click(screen.getByRole("option", { name: /^A tree/ }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith("h", 1,
+    { validator: { lang: "python3", code: LIBRARY.validator.find((r) => r.id === "tree")!.code!.python3, reads: "stdin" } }, false));
+  expect(screen.getByRole("button", { name: "run all tests" })).toBeEnabled();
+});
+
+it("has no mark while there is nothing wrong, and does not open its list by itself when there is again", async () => {
+  const user = userEvent.setup();
+  const wrong: Readiness = { ready: false, issues: [{ level: "error", section: "overview", where: "Overview", text: "give it a title" }] };
   const ready: Readiness = { ready: true, issues: [] };
   const asked = vi.spyOn(labs, "readiness").mockResolvedValue(wrong);
   visit("/labs?project=h&tab=tests");
   const { rerender } = render(<ProjectView project={draft()} />);
-  await user.click(await screen.findByRole("button", { name: "1 warning" }));
+  await user.click(await screen.findByRole("button", { name: "1 error" }));
   asked.mockResolvedValue(ready);
   rerender(<ProjectView project={{ ...draft(), revision: 90 }} />);
-  await waitFor(() => expect(screen.queryByRole("button", { name: /warning/ })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: /error/ })).toBeNull());
   asked.mockResolvedValue(wrong);
   rerender(<ProjectView project={{ ...draft(), revision: 91 }} />);
-  expect(await screen.findByRole("button", { name: "1 warning" })).toHaveAttribute("aria-expanded", "false");
+  expect(await screen.findByRole("button", { name: "1 error" })).toHaveAttribute("aria-expanded", "false");
 });
 
 it("puts the caret in the program of a section or a script as it is switched to, and leaves a field being typed in", async () => {

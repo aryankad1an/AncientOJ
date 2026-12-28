@@ -25,6 +25,8 @@ export type HelpSection = {
   toolkit?: "generator";
   /** what a checker can read, and how */
   streams?: boolean;
+  /** what a validator reads the test from */
+  stdin?: boolean;
   /** a problem's test, and what is said of a few outputs */
   tries?: NonNullable<Ready["tries"]> & { problem: string };
   /** text as it is typed, then `reads`: the same as a reader sees it */

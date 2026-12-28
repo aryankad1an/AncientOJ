@@ -20,7 +20,7 @@
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - The bar's button publishes: it saves, runs the tests that have changed,
 >   then publishes. It asks first, and is answered by a slide. Where
->   something has to be put right it opens the warnings: one list, behind a
+>   something has to be put right it opens the errors: one list, behind a
 >   mark on the bar that counts them, with a link from each to its place. The
 >   Checks page (`tab=checks`) says which sections are ready, and has the same
 >   button.
@@ -30,8 +30,14 @@
 > - The statement's editors take pictures: chosen, pasted or dropped. A large one
 >   is compressed in the browser first, and each can be given a width and a
 >   height: `![](tree.webp =300x200)`, or one side of it, `=300x`.
-> - Input validation is off for now. Its tab and the build's validate step are
->   gone; its code is kept, marked as unused, to come back.
+> - The Validator section holds one optional function that reads a test on its
+>   standard input and says if it is valid. A test it turns down is not answered
+>   or judged, and is an error. Nobody has to write one: without it there is a
+>   warning. What its editor starts with is not run until it is changed.
+> - What the checks find is an error, which has to be put right before
+>   publishing, or a warning, about something optional.
+> - The declared input format is off for now. Its tab and its check in the
+>   build are gone; the code is kept, marked as unused, to come back.
 > - A section's own button sits on that section's bar, not the project's.
 
 ## labs service (`labs/`, Rust 2024)
@@ -133,7 +139,7 @@ Straight ports, same messages:
 `name_list`, `repeat_at`, `base_name`;
 `verify_format`;
 `validate(input, format) -> Validation`, which also returns
-the parsed values field by field (`Parsed`) for the typed validator;
+the parsed values field by field (`Parsed`);
 `is_starter(kind, code)` against the frames in `frontend/data/labs.json`,
 which is copied into the image at build time and read with
 `include_str!`; `review(doc, files, refs) -> Vec<Section>` with "files done"
@@ -143,33 +149,29 @@ patterns of `lib/markdown.ts` and `lib/latex.ts`.
 
 `readiness(project, builds)` is `review` plus, for every test: built, not
 stale, valid, verdict AC; plus at least one sample, and none with a file over
-`sampleBytes`: the statement prints a sample whole.
+`sampleBytes`: the statement prints a sample whole. Each thing it finds has a
+`level`. All of these are errors. That there is no validator is the one
+warning, and `ready` counts errors alone.
 
 ### Programs (`programs.rs`)
-`wrap(kind, lang, code, params) -> String`:
+`wrap(kind, lang, code) -> String`:
 - generator: reads a `u64` seed from stdin, makes `Rng`, calls
   `generate`. `Rng` has the toolkit's calls in each language (`next`,
   `pick`, `shuffle`, `perm`, `word`; Python subclasses `random.Random` and
   adds `perm`, `word`). C++, Java and Rust use splitmix64.
-- validator, untyped: stdin as lines (trailing `\r` and trailing empty lines
-  dropped); exit 0 if `valid(lines)`, 1 if not.
-- validator, typed: stdin is `K` then, per call, each parameter in order:
-  an int is one token; ints are a length, then the values; a grid is rows,
-  cols, then the values; text is one token. Calls `valid` once, or
-  `validCase` `K` times. Exit 1 at the first false.
+- validator: stdin is the test's file, as a solution has it. Exit 0 if
+  `valid()`, 1 if not.
 - checker: stdin is the submission's output, and `input.txt`, `answer.txt` and
   `output.txt` are in its working directory. `check` is passed the input as a
   stream, and the answer as a second one; with `reads` empty it is passed all three files as lines. Exit 0 if `check`, 1 if not.
-`params(format)` is `validatorParams` from `lib/labs/programs.ts`.
-`stream(parsed, format) -> String` writes the typed validator's stdin.
 A test's seed is the one its setter gave it, or else `seed(test_id) -> u64`,
 FNV-1a of the id.
 
 ### Fingerprint
 `sha256` over the canonical JSON of: the test (minus `note`, `sample`),
-`format`, `validator`, `solution`, `checker`,
-`meta.timeMs`, `meta.memoryMb`. `checker.reads` and the test's `seed` count
-only when set, so builds from before them stay good. Stale when it differs from the build row.
+`solution`, `checker`,
+`meta.timeMs`, `meta.memoryMb`. `checker.reads`, the test's `seed` and the
+`validator` count only when set, so builds from before them stay good. Stale when it differs from the build row.
 The page compares the same things (`termsOf` in `lib/projects/build.ts`), so an
 edit marks its tests stale before it is saved; once it is, Labs' answer stands.
 
@@ -181,8 +183,11 @@ edit marks its tests stale before it is saved; once it is, Labs' answer stands.
    output. A compile error marks the group's tests "the test script does not
    compile" with the message. The starter script runs like any other. A run that does not exit 0 marks its test with
    how it ended.
-2. **validate**: `validate()` in process; then, if `validator.on`, one
-   `execute` of the wrapped validator over the valid tests.
+2. **validate**: where there is a validator (`reads` is `stdin` and it is no
+   starter), one `execute` of it over every test with a file, with 10 s and
+   512 MB each. Exit 1 marks the test "the validator returned false"; any other
+   ending says how it failed. Neither is answered or judged. One that does not
+   compile stops the build.
 3. **answer**: one `execute` of the solution, under the project's limits
    and with 30 MB of output.
    Tests answered by the solution take its stdout; others take `expected`.

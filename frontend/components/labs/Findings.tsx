@@ -2,25 +2,31 @@
 
 import { IconButton, Popover, Spot } from "../ui";
 import { firstLine } from "@/lib/firstline";
-import type { Stored, Warning } from "@/lib/projects";
+import type { Found, Level, Stored } from "@/lib/projects";
+
+export const counted = (n: number, level: Level) => `${n} ${level}${n === 1 ? "" : "s"}`;
 
 /**
- * Everything that stands between the project and publishing, in one list
- * behind one mark on the project's bar, which is there only while there is
- * something in it. The mark says how many there are from every section, and a
- * line opens the place it is put right in.
+ * What the checks found of one kind, from every section, in one list behind one
+ * mark on the project's bar: the errors, which stand between the project and
+ * publishing, or the warnings, about what is optional. The mark is there only
+ * while there is something in its list, and says how many there are. A line
+ * opens the place it is put right in.
  */
-export function Warnings({ project, list, open, onOpen, onPick }: {
+export function Findings({ level, project, list, open, onOpen, onPick }: {
+  level: Level;
   project: Stored;
-  list: Warning[];
+  /** those of this kind alone */
+  list: Found[];
   open: boolean;
   onOpen: (open: boolean) => void;
   onPick: (section: string, test?: string) => void;
 }) {
   if (!list.length) return null;
-  const said = `${list.length} ${list.length === 1 ? "warning" : "warnings"}`;
+  const said = counted(list.length, level);
+  const optional = level === "warning";
   return (
-    <Spot name="warnings">
+    <Spot name={optional ? "warnings" : "errors"}>
       <Popover
         arrow
         align="end"
@@ -28,12 +34,12 @@ export function Warnings({ project, list, open, onOpen, onPick }: {
         open={open}
         onOpen={onOpen}
         trigger={({ open, toggle }) => (
-          <IconButton icon="warning" label={said} count={list.length} expanded={open} onClick={toggle} />
+          <IconButton icon={level} quiet={optional} label={said} count={list.length} expanded={open} onClick={toggle} />
         )}
       >
         {(close) => (
-          <section className="warn" aria-label="Warnings">
-            <h2 className="mono">{said}</h2>
+          <section className="warn" aria-label={optional ? "Warnings" : "Errors"}>
+            <h2 className="mono">{said}{optional && <span className="dim plain"> · optional, you can publish without</span>}</h2>
             <ul>
               {list.map((w) => (
                 <li key={`${w.section} ${w.where} ${w.text}`}>
@@ -50,7 +56,7 @@ export function Warnings({ project, list, open, onOpen, onPick }: {
                       {firstLine(w.text)}
                     </span>
                     <span className="mono plain chk__fix" aria-hidden>
-                      {project.role === "viewer" ? "open →" : "fix →"}
+                      {optional || project.role === "viewer" ? "open →" : "fix →"}
                     </span>
                   </button>
                 </li>

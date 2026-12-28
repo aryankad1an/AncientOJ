@@ -43,6 +43,10 @@
       "label": "Tests"
     },
     {
+      "id": "validator",
+      "label": "Validator"
+    },
+    {
       "id": "checker",
       "label": "Checker"
     },
@@ -320,19 +324,19 @@
     "validator": [
       {
         "what": "what you get",
-        "how": "the input, already read into the quantities the format declares"
+        "how": "one whole test on stdin, just as a solution reads it"
       },
       {
         "what": "what you return",
-        "how": "true when the file is a legal test, false when it is not"
+        "how": "true when it is a valid test, false when it is not"
       },
       {
         "what": "what belongs here",
-        "how": "what a format cannot state — a limit, a permutation, a palindrome, a tree"
+        "how": "everything the input format promises: how many, how large, all different, a tree"
       },
       {
-        "what": "already done for you",
-        "how": "every line is checked against the format before your function runs"
+        "what": "what you do not write",
+        "how": "no main and no opening files, as the judge calls your function"
       }
     ],
     "generator": [
@@ -397,24 +401,24 @@
     },
     "validator": {
       "cpp20": {
-        "head": "bool valid(vector<string> input) {",
-        "body": "    // the format is checked already — state what it cannot\n    long long n = stoll(input[0]);\n    return n % 2 == 0;",
-        "tail": "}"
+        "head": "// cin is one whole test, as a solution would read it.",
+        "body": "bool valid() {\n    // return false for anything the input format does not allow\n    int n;\n    if (!(cin >> n) || n < 1 || n > 100000) return false;\n\n    // read and check the rest of the test here\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "tail": ""
       },
       "python3": {
-        "head": "def valid(input):",
-        "body": "    # the format is checked already — state what it cannot\n    n = int(input[0])\n    return n % 2 == 0",
+        "head": "# sys.stdin is one whole test, as a solution would read it.",
+        "body": "def valid():\n    words = sys.stdin.read().split()\n\n    # return False for anything the input format does not allow\n    if not words or not words[0].isdigit() or not 1 <= int(words[0]) <= 100000:\n        return False\n\n    # check the rest of the test here\n\n    # nothing may be left over\n    return len(words) == 1",
         "tail": ""
       },
       "java17": {
-        "head": "boolean valid(List<String> input) {",
-        "body": "    // the format is checked already — state what it cannot\n    long n = Long.parseLong(input.get(0).trim());\n    return n % 2 == 0;",
-        "tail": "}"
+        "head": "// System.in is one whole test, as a solution would read it.",
+        "body": "boolean valid() {\n    Scanner in = new Scanner(System.in);\n\n    // return false for anything the input format does not allow\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > 100000) return false;\n\n    // read and check the rest of the test here\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "tail": ""
       },
       "rust": {
-        "head": "fn valid(input: &[String]) -> bool {",
-        "body": "    // the format is checked already — state what it cannot\n    let n: i64 = input[0].trim().parse().unwrap();\n    n % 2 == 0",
-        "tail": "}"
+        "head": "// stdin is one whole test, as a solution would read it.",
+        "body": "fn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut words = text.split_whitespace();\n\n    // return false for anything the input format does not allow\n    let Some(Ok(n)) = words.next().map(|w| w.parse::<usize>()) else { return false };\n    if !(1..=100000).contains(&n) {\n        return false;\n    }\n\n    // read and check the rest of the test here\n\n    // nothing may be left over\n    words.next().is_none()\n}",
+        "tail": ""
       }
     },
     "generator": {
@@ -459,28 +463,6 @@
         "head": "",
         "body": "use std::io::{self, Read};\n\nfn main() {\n    let mut src = String::new();\n    io::stdin().read_to_string(&mut src).unwrap();\n\n    // read the input the format declares, print the answer\n    let n: i64 = src.split_whitespace().next().unwrap().parse().unwrap();\n    println!(\"{}\", n * (n + 1) / 2);\n}",
         "tail": ""
-      }
-    },
-    "validatorTyped": {
-      "cpp20": {
-        "head": "",
-        "body": "    // the format is checked already — state what it cannot\n    return true;",
-        "tail": "}"
-      },
-      "python3": {
-        "head": "",
-        "body": "    # the format is checked already — state what it cannot\n    return True",
-        "tail": ""
-      },
-      "java17": {
-        "head": "",
-        "body": "    // the format is checked already — state what it cannot\n    return true;",
-        "tail": "}"
-      },
-      "rust": {
-        "head": "",
-        "body": "    // the format is checked already — state what it cannot\n    true",
-        "tail": "}"
       }
     },
     "solutionOld": {

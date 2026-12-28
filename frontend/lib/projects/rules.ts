@@ -17,7 +17,7 @@ import {
   verdictLabel,
   type VerdictCode,
 } from "../content";
-import { builtinById, testNames, type Test } from "../labs";
+import { builtinById, isStarter, testNames, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
 import type { Build, Stored, TestBuild } from "./api";
 
@@ -59,6 +59,9 @@ export function readOnlyWhy(p: Project & Partial<Pick<Stored, "role" | "owner">>
 /** Why the tests cannot be run now, or nothing if they can. */
 export const cannotRun = (p: Project, running: boolean) =>
   readOnlyWhy(p) ? readOnlyWhy(p) : running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
+
+/** Has the project a validator? One nobody has written is no validator, as `Validator::written` in labs has it. */
+export const validates = ({ validator: v }: Pick<Project, "validator">) => v.reads === "stdin" && !isStarter("validator", v.code);
 
 /** What the last build made of each test, by id. */
 export type Builds = Record<string, TestBuild>;
@@ -119,16 +122,20 @@ export function printedOther(b: TestBuild): boolean {
 /** Is it the reference solution that stopped a whole build, by not compiling? */
 export const solutionStopped = (said: string) => said.startsWith("the reference solution");
 
+/** Did the setter's validator turn this test down, or break on it? */
+export const refused = (b: TestBuild | undefined) => !!b?.fault?.startsWith("the validator");
+
 /**
  * What went wrong with a test, by where it shows: in place of what the script
  * would have printed, in place of what the solution would have, or, where it is
- * neither's crash, under them. `stopped` is why the build ended before it had a
+ * neither's crash, under them, the validator's word in a box of its own. `stopped` is why the build ended before it had a
  * result. A crash is told until the next run, a verdict only while it stands.
  */
-export function failureOf(t: Test, b: TestBuild | undefined, stopped: string): { script?: string; solution?: string; rest?: string } {
+export function failureOf(t: Test, b: TestBuild | undefined, stopped: string): { script?: string; validator?: string; solution?: string; rest?: string } {
   if (stopped) return { [solutionStopped(stopped) ? "solution" : "rest"]: stopped.trim() };
   if (!b) return {};
   const said = (b.fault || b.message || "").trim();
+  if (refused(b)) return testState(b) === "failed" ? { validator: said } : {};
   if (b.fault && t.origin === "script" && /\bscript\b/.test(b.fault)) return { script: said };
   if (!b.fault && b.verdict !== "AC" && b.verdict !== "WA" && (said || b.verdict) && !said.startsWith("the checker"))
     return { solution: said || whyFailed(t, b) };

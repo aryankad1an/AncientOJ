@@ -2,13 +2,14 @@
 
 import { BarButton, Block, DefList, Loading, SectionBar, TextButton } from "../../ui";
 import { PublishButton } from "../PublishButton";
+import { counted } from "../Findings";
 import { TABS, checkerLabel } from "@/lib/labs";
-import { toChecker, useBuild, warningsOf, type Checks, type Publishing, type Stored } from "@/lib/projects";
+import { foundIn, toChecker, useBuild, type Checks, type Level, type Publishing, type Stored } from "@/lib/projects";
 
 /**
  * Which sections are ready, what publishing will do, and the button that does
- * it. What is wrong with the others is said in one place, the warnings on the
- * project's bar. A problem is shown at once, marked unreviewed until an
+ * it. What is wrong with the others is said in one place, the errors and the
+ * warnings on the project's bar. A problem is shown at once, marked unreviewed until an
  * operator approves it.
  */
 export function ChecksTab({
@@ -17,7 +18,7 @@ export function ChecksTab({
   publishing,
   behind,
   onPublish,
-  onWarnings,
+  onList,
 }: {
   project: Stored;
   checks: Checks;
@@ -25,8 +26,8 @@ export function ChecksTab({
   /** there are edits the public page does not have */
   behind: boolean;
   onPublish: () => void;
-  /** opens the list of what is left to fix */
-  onWarnings: () => void;
+  /** opens the list of the errors, or of the warnings */
+  onList: (level: Level) => void;
 }) {
   const { running } = useBuild(project.id);
   const { blocking } = publishing;
@@ -35,9 +36,14 @@ export function ChecksTab({
   const live = !!published && !published.withdrawn;
   const current = live && !behind;
 
-  const warnings = warningsOf(report, project.tests);
-  const left = warnings.length;
-  const counted = (n: number) => `${n} ${n === 1 ? "warning" : "warnings"}`;
+  const found = foundIn(report, project.tests);
+  /** how many of each kind there are, of a section or of them all, where there are any */
+  const tally = (section?: string) =>
+    (["error", "warning"] as const).flatMap((level) => {
+      const n = found.filter((f) => f.level === level && (!section || f.section === section)).length;
+      return n ? [{ level, said: counted(n, level) }] : [];
+    });
+  const left = found.some((f) => f.level === "error");
   const samples = project.tests.filter((t) => t.sample).length;
 
   return (
@@ -51,9 +57,7 @@ export function ChecksTab({
               ? undefined
               : !fresh
                 ? "checking…"
-                : left
-                  ? counted(left)
-                  : "all passed"
+                : tally().map((t) => t.said).join(" · ") || "all passed"
         }
         actions={
           project.role === "owner" && (
@@ -86,7 +90,7 @@ export function ChecksTab({
                       : published.approved
                         ? "Your edits replace the public version at once, and the problem goes back to unreviewed."
                         : "Your edits replace the public version at once."}
-                  {left > 0 && project.role !== "viewer" && " Tests that have changed are run first."}
+                  {left && project.role !== "viewer" && " Tests that have changed are run first."}
                 </p>
                 <DefList
                   termWidth={96}
@@ -103,20 +107,22 @@ export function ChecksTab({
           )}
           <ul className="chk">
             {TABS.map((t, i) => {
-              const n = warnings.filter((w) => w.section === t.id).length;
+              const of = tally(t.id);
               return (
-                <li key={t.id} className="chk__row" data-bad={n > 0 || undefined}>
+                <li key={t.id} className="chk__row" data-bad={of[0]?.level === "error" || undefined} data-optional={of[0]?.level === "warning" || undefined}>
                   <span className="mono chk__name">
                     <span className="chk__n">{String(i + 1).padStart(2, "0")}</span>
                     {t.label}
                   </span>
-                  {n === 0 ? (
-                    <span className="mono plain chk__ok">
+                  {of.length === 0 ? (
+                    <span className="mono plain chk__ok" data-ready>
                       <span aria-hidden>✓ </span>ready
                     </span>
                   ) : (
                     <span className="chk__ok">
-                      <TextButton onClick={onWarnings}>{counted(n)}<span className="sr-only"> in {t.label}</span></TextButton>
+                      {of.map(({ level, said }) => (
+                        <TextButton key={level} onClick={() => onList(level)}>{said}<span className="sr-only"> in {t.label}</span></TextButton>
+                      ))}
                     </span>
                   )}
                 </li>

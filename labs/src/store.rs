@@ -206,7 +206,8 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
     .bind(id)
     .bind(&doc)
     .bind(name)
-    .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "templates"))
+    // neither is any part of the published problem
+    .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "templates" || k == "validator"))
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

@@ -1,7 +1,6 @@
 "use client";
 
-import { AddRow, BarButton, Block, ConfirmButton, FormRow, SectionBar, Segmented, SelectField, TextField } from "../../ui";
-import { CodeField } from "../CodeField";
+import { AddRow, BarButton, ConfirmButton, FormRow, SectionBar, SelectField, TextField } from "../../ui";
 import { Verify } from "../Verify";
 import { patchProject, type Project } from "@/lib/projects";
 import {
@@ -12,8 +11,6 @@ import {
   fieldDesc,
   fieldHint,
   repeatAt,
-  validatorFrame,
-  validatorGets,
   verifyFormat,
   type Field,
   type FieldKind,
@@ -25,18 +22,14 @@ const KIND_DESCS = Object.fromEntries(FIELDS.map((f) => [f.id, fieldDesc(f.id)])
 const ALPHABET_IDS = ALPHABETS.map((a) => a.id);
 const ALPHABET_LABELS = Object.fromEntries(ALPHABETS.map((a) => [a.id, a.label]));
 
-const SWITCH = ["off", "on"] as const;
-
-/** The shape of an input file, and the validator that enforces what the shape cannot say. All optional. */
+/** The shape of an input file. Optional. */
 export function FormatTab({ project }: { project: Project }) {
-  const { format, validator } = project;
+  const { format } = project;
   const issues = verifyFormat(format);
   const at = repeatAt(format);
   const preview = formatPreview(format);
 
   const setFormat = (next: Field[]) => patchProject(project.id, { format: next });
-  const setValidator = (patch: Partial<Project["validator"]>) =>
-    patchProject(project.id, { validator: { ...validator, ...patch } });
   const edit = (id: string, patch: Partial<Field>) =>
     setFormat(format.map((f) => (f.id === id ? { ...f, ...patch } : f)));
 
@@ -227,36 +220,6 @@ export function FormatTab({ project }: { project: Project }) {
           </div>
         </aside>
       </div>
-
-      <SectionBar
-        label="Custom test validator"
-        meta={validator.on ? validator.lang : "off"}
-        actions={
-          <Segmented
-            options={SWITCH}
-            value={validator.on ? "on" : "off"}
-            onChange={(v) => setValidator({ on: v === "on" })}
-          />
-        }
-      />
-      <Block>
-        {validator.on ? (
-          <CodeField
-            label="Custom test validator"
-            hint={validatorGets(format)}
-            kind="validator"
-            lang={validator.lang}
-            code={validator.code}
-            slot={`${project.id}:validator`}
-            frame={validatorFrame(validator.lang, format)}
-            onChange={setValidator}
-          />
-        ) : (
-          <p className="mono dim plain ck__note">
-            Off. The format above is still checked.
-          </p>
-        )}
-      </Block>
     </>
   );
 }

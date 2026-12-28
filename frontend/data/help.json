@@ -69,28 +69,34 @@
           "after": "| Test | What it finds |\n| :-- | :-- |\n| One or two small samples | A statement that was misread. |\n| The smallest input, such as `n = 1` | Loops that expect more. |\n| [The largest input](/help/scripts#largest) | Slow code, and sums that overflow. |\n| [Sorted numbers](/help/scripts#sorted) | Slow sorts, and lucky guesses. |\n| [Many small cases](/help/scripts#cases) | Values left over from the case before. |\n| [Random numbers](/help/scripts#array) | What you did not think of. |"
         },
         {
+          "id": "validator",
+          "title": "5. Validator",
+          "also": "validate input check limits range format valid invalid optional function stdin",
+          "body": "A validator is a small program that makes sure every test keeps to the **input format** you wrote. It finds a number out of range or a missing line before a reader does.\n\nIt is **optional**. Without one there is a warning, and you can still publish. See [Writing a validator](/help/validators)."
+        },
+        {
           "id": "checker",
-          "title": "5. Checker",
+          "title": "6. Checker",
           "also": "compare tokens reals tolerance own checker several answers any",
           "body": "The checker decides if an output is right.\n\n| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is chosen already |\n| asks for a decimal number | **reals**, and how far off an answer may be |\n| has several right answers | **your own checker**. See [Writing a checker](/help/checkers) |"
         },
         {
           "id": "publish",
-          "title": "6. Publish",
-          "also": "warning sign warnings ready public unreviewed operator edits unpublish code",
-          "body": "1. Look for a **warning sign** at the top. It is there only when something needs fixing. Click it to see the list, then click a line to go to the place.\n2. Press **preview** to see the problem as readers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and is public at once. It is marked *unreviewed* until an operator approves it.\n\nTo change it later, edit the project and press **publish edits**. Until you do, readers see the old version.\n\nTo take the problem out, press its code at the top and slide to unpublish. Its page and submissions stay."
+          "title": "7. Publish",
+          "also": "error warning sign errors warnings optional ready public unreviewed operator edits unpublish code",
+          "body": "1. Look at the marks at the top. An **error** has to be put right first. A **warning** is about something optional, and you can publish with it. Click a mark to see its list, then click a line to go to the place.\n2. Press **preview** to see the problem as readers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and is public at once. It is marked *unreviewed* until an operator approves it.\n\nTo change it later, edit the project and press **publish edits**. Until you do, readers see the old version.\n\nTo take the problem out, press its code at the top and slide to unpublish. Its page and submissions stay."
         },
         {
           "id": "limits",
           "title": "Limits",
           "also": "size maximum file too large big mb kb how many tests seconds",
-          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | 50 |\n| Each of the four statement fields | 20,000 characters |\n| Pictures in a project | 30, at 400 kB each and 1.5 MB together |\n| Tests in a project | 60 |\n| An input or answer you type | 2 MB |\n| A script, checker or solution | 64 kB |\n| What a script or your solution prints for one test | 30 MB |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | 512 MB |\n| New problems you publish | 5 a day |\n| A sample's input or output | 1 kB |\n| A test script | 10 seconds and 512 MB of memory |"
+          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | 50 |\n| Each of the four statement fields | 20,000 characters |\n| Pictures in a project | 30, at 400 kB each and 1.5 MB together |\n| Tests in a project | 60 |\n| An input or answer you type | 2 MB |\n| A script, validator, checker or solution | 64 kB |\n| What a script or your solution prints for one test | 30 MB |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | 512 MB |\n| New problems you publish | 5 a day |\n| A sample's input or output | 1 kB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |"
         },
         {
           "id": "trouble",
           "title": "When a test fails",
           "also": "error wrong wa tle re mle crashed greyed disabled button changed problem",
-          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| changed since the last run | You edited something the test depends on. Run it again. |\n| a greyed-out button | Point at it, and it tells you why. |"
+          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| validator returned false | The input breaks a rule your validator checks, so your solution was not run on it. Correct the input or the validator. |\n| changed since the last run | You edited something the test depends on. Run it again. |\n| a greyed-out button | Point at it, and it tells you why. |"
         }
       ]
     },
@@ -135,6 +141,57 @@
           "title": "Before you publish",
           "also": "limits mistakes wrong crash compile size mb seconds",
           "body": "- Print exactly what your **input format** says. A stray \"done\" becomes part of the test.\n- Keep every number within the limits in your statement.\n- A script may run for 10 seconds, use 512 MB of memory and print 30 MB.\n- If a script crashes or does not compile, the reason shows where its output would be."
+        }
+      ]
+    },
+    {
+      "id": "validators",
+      "label": "Writing a validator",
+      "short": "validators",
+      "blurb": "Makes sure every test follows your input format.",
+      "sections": [
+        {
+          "id": "need",
+          "title": "Do you need one?",
+          "also": "optional why when warning skip publish",
+          "body": "No, but it is worth having. Your statement promises things about the input: how many numbers there are, how large they get, that a graph is a tree. If a test breaks a promise, right solutions fail on it, and nobody can tell why.\n\nA validator checks those promises on every test, each time the tests are run.\n\nLeave it as it is and nothing is checked. There is a **warning** at the top of the project, and you can publish all the same."
+        },
+        {
+          "id": "start",
+          "title": "In short",
+          "also": "begin first add new how to",
+          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project.\n2. Press **templates** and pick the one closest to your input format.\n3. Change the limits at the top to those in your statement.\n4. Press **run all tests**. Every test should pass.",
+          "example": {
+            "kind": "validator",
+            "id": "array"
+          }
+        },
+        {
+          "id": "ready",
+          "title": "Validator templates",
+          "also": "",
+          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and which tests it finds valid.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. A project keeps up to 10 in all: scripts, validators and checkers. Only the people who write the project see them.",
+          "library": "validator"
+        },
+        {
+          "id": "own",
+          "title": "Write your own",
+          "also": "cin stdin read function true false bool",
+          "body": "You write one function, `valid`. Return **true** if the test is valid, or **false** if it is not. There is no `main`, and no files to open.\n\nIt reads the test the way a solution does:",
+          "stdin": true,
+          "after": "What it prints is not shown. It may use 10 seconds and 512 MB of memory on each test."
+        },
+        {
+          "id": "check",
+          "title": "What to check",
+          "also": "range limits count missing extra distinct sum tree connected",
+          "body": "Go through your **input format** line by line.\n\n| The statement says | Check |\n| :-- | :-- |\n| $1 \\le n \\le 10^5$ | Both ends of the range. |\n| $n$ numbers | That each one is there, and nothing is left after the last. |\n| the sum of $n$ is at most $10^5$ | The total over all the cases. |\n| all different | That none has been seen before. |\n| a tree, or a connected graph | That the edges really make one. |\n\nSpaces and line breaks do not matter when you read word by word, as the templates do."
+        },
+        {
+          "id": "try",
+          "title": "Test your validator",
+          "also": "verify break wrong strict false",
+          "body": "1. Press **run all tests**. Every test should pass.\n2. Add a typed test that breaks a rule, such as `n = 0`, and run it. It should say **validator returned false**.\n3. Delete that test.\n\nA test the validator turns down is not run on your solution, and is an **error** until you correct the test or the validator."
         }
       ]
     },

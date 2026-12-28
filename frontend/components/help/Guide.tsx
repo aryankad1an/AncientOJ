@@ -13,8 +13,8 @@ import { useUrlState } from "@/lib/urlstate";
 
 const LANGS = LANGUAGES.map((l) => l.id);
 
-/** How each language reads what a submission printed; the other two are the function's own arguments. */
-const PRINTED: Record<string, string> = {
+/** How each language reads its standard input: the test, or for a checker what a submission printed. */
+const STDIN: Record<string, string> = {
   cpp20: "cin",
   python3: "sys.stdin",
   java17: "System.in",
@@ -89,7 +89,8 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
                   <div className="guide__words">
                     <RichText blocks={parseMarkdown(s.body)} />
                     {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
-                    {s.streams && pairs([["what the submission printed", PRINTED[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
+                    {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
+                    {s.stdin && pairs([["the test", STDIN[lang]]])}
                     {s.after && <RichText blocks={parseMarkdown(s.after)} />}
                   </div>
                   {beside && <div className="guide__pic">{beside}</div>}

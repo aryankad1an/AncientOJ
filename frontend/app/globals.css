@@ -288,6 +288,7 @@ button {
   padding: 7px 0;
   border-top: 1px solid var(--line);
 }
+.tries__say { width: 5ch; }
 .tries__out { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; }
 
 /* ---------- TIP ---------- */
@@ -371,6 +372,7 @@ button {
 /* a mark with a number beside it is as wide as the two */
 .icnbtn:has(.count) { grid-auto-flow: column; width: auto; min-width: 28px; padding-inline: 4px; }
 .icnbtn .count { margin-left: 3px; }
+.icnbtn[data-quiet] .count { background: var(--ink-50); }
 .icnbtn:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) { .icnbtn { width: 44px; height: 44px; } }
 
@@ -4987,6 +4989,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 .rail__mark { color: var(--ink-50); margin-left: auto; font-size: 14px; line-height: 1; }
 .rail__mark[data-ready] { color: var(--accepted); }
+.rail__mark[data-optional] { color: var(--ink-70); }
 .rail__t[aria-current] .rail__n { color: var(--accent); }
 @media (max-width: 899px) {
   .rail__n { display: none; }
@@ -5047,6 +5050,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
     font-size: 0;
   }
   .rail__mark[data-ready] { background: var(--accepted); border-color: var(--accepted); }
+  .rail__mark[data-optional] { background: var(--ink-50); }
 }
 @media (min-width: 540px) and (max-width: 899px) and (min-height: 600px) {
   .lab-project { --strip: 45px; }
@@ -5485,9 +5489,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 .chk__name { display: flex; gap: 14px; padding-block: 14px; }
 .chk__n { width: 17px; color: var(--ink-30); font-variant-numeric: tabular-nums; }
-.chk__row:not([data-bad]) .chk__name { color: var(--ink-50); }
-.chk__ok { padding-block: 14px; color: var(--ink-50); }
-.chk__ok > span { color: var(--accepted); }
+.chk__row:not([data-bad], [data-optional]) .chk__name { color: var(--ink-50); }
+.chk__ok { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-block: 14px; color: var(--ink-50); }
+.chk__ok[data-ready] { display: block; color: var(--accepted); }
 .chk__go {
   display: flex;
   align-items: baseline;
@@ -5607,17 +5611,22 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   border: 1px dotted var(--ink-50);
   background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 6px);
 }
+.tsq[data-look="refused"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent) 0 1px, transparent 1px 6px);
+}
 .tsq[data-look="waiting"] { color: var(--ink-50); border: 1px dashed var(--line-2); }
 .tsq[data-look="stopped"] { color: var(--accent); border: 1px dashed var(--accent); }
 .tsq[data-look="wrong"] { color: var(--accent-ink); border-color: var(--accent); background-color: var(--accent); }
-.tsq:is([data-look="stopped"], [data-look="wrong"]), .tsq:is([data-look="stopped"], [data-look="wrong"]) > .tsq__tag { font-weight: 700; }
+.tsq:is([data-look="refused"], [data-look="stopped"], [data-look="wrong"]), .tsq:is([data-look="refused"], [data-look="stopped"], [data-look="wrong"]) > .tsq__tag { font-weight: 700; }
 .tsq[data-look="right"] { border-color: color-mix(in srgb, var(--accepted) 35%, transparent); box-shadow: inset 3px 0 0 var(--accepted); }
 .tsq[data-look="right"] > .tsq__tag { color: var(--accepted); }
 /* the open one is filled, and keeps how it stands in its foot */
 .tsq[aria-current] { color: var(--paper); border: 1px solid var(--ink); font-weight: 700; }
 .tsq[aria-current]::before { transform: none; }
 .tsq[aria-current] > .tsq__tag { color: inherit; }
-.tsq[aria-current]:is([data-look="wrong"], [data-look="stopped"])::after { background: var(--accent); }
+.tsq[aria-current]:is([data-look="wrong"], [data-look="refused"], [data-look="stopped"])::after { background: var(--accent); }
 .tsq[aria-current][data-look="right"]::after { background: var(--accepted); }
 
 /* while tests are being selected, those that are have a ring and a tint; the open one's fill
@@ -5799,6 +5808,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .sbox[data-tone="none"] { border: 2px dotted var(--line-2); background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 9px); }
 .sbox[data-tone="none"] > :is(.sbox__line, .sbox__pre) { background: var(--paper); }
 /* not yet: a prompt that waits for something to print */
+.sbox[data-tone="refused"] { --tone: var(--accent); border-color: var(--accent); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 1px, transparent 1px 9px); }
+.sbox[data-tone="refused"] > * { background: var(--paper); }
 .sbox[data-tone="waiting"] { border-style: dashed; background: var(--paper-2); }
 /* as tall as the pane of a short file, which takes its place */
 .sbox:is([data-tone="none"], [data-tone="waiting"]):not([data-foot]) { min-height: 119px; }

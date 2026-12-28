@@ -51,16 +51,16 @@ export function useReadiness(project: Stored, save: SaveState, running: boolean)
   };
 }
 
-/** A line of the warnings; `test` is where in the list the first test it is about stands. */
-export type Warning = Issue & { test?: number };
+/** A line of the errors or the warnings; `test` is where in the list the first test it is about stands. */
+export type Found = Issue & { test?: number };
 
 /** What a report found, with the tests that have the same thing wrong said in one line. */
-export function warningsOf(report: Readiness | null, tests: Stored["tests"]): Warning[] {
+export function foundIn(report: Readiness | null, tests: Stored["tests"]): Found[] {
   const names = testNames(tests);
-  const out: (Warning & { of: string[] })[] = [];
+  const out: (Found & { of: string[] })[] = [];
   for (const issue of report?.issues ?? []) {
     const name = issue.testId && names.get(issue.testId);
-    const same = name && out.find((w) => w.of.length > 0 && w.code === issue.code && w.text === issue.text);
+    const same = name && out.find((w) => w.of.length > 0 && w.level === issue.level && w.code === issue.code && w.text === issue.text);
     if (!same) {
       const about = name ? { where: name, of: [name], test: tests.findIndex((t) => t.id === issue.testId) } : { of: [] };
       out.push({ ...issue, ...about });

@@ -262,6 +262,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 onCopy={() => insert({ ...open.test, id: newId(), sample: false, note: "", seed: "" }, tests.indexOf(open.test) + 1)}
                 onRemove={() => remove([openId])}
                 onSolution={() => go({ tab: "solution" })}
+                onValidator={() => go({ tab: "validator" })}
                 onChecker={() => go({ tab: "checker" })}
               />
             ) : (

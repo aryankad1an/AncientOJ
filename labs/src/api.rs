@@ -20,7 +20,7 @@ use crate::build;
 use crate::judge::Judge;
 use crate::limits;
 use crate::model::{self, Doc, KEYS};
-use crate::rules::review::{Built, progress_of, readiness};
+use crate::rules::review::{Built, Level, Missing, progress_of, readiness, ready};
 use crate::store::{self, BuildHead, BuildRow, Db, FileRow, Head, ProjectRow, Role};
 use crate::vocab;
 
@@ -346,8 +346,8 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
             if id.is_empty() || id.chars().count() > 64 || !ids.insert(id) {
                 return Err(unprocessable("each template needs a unique id of 1–64 characters".into()));
             }
-            if !["generator", "checker"].contains(&kind) || !vocab::LANGUAGES.contains(&of("lang")) {
-                return Err(unprocessable("a template is a test script or a checker, in one of the four languages".into()));
+            if !["generator", "validator", "checker"].contains(&kind) || !vocab::LANGUAGES.contains(&of("lang")) {
+                return Err(unprocessable("a template is a test script, a validator or a checker, in one of the four languages".into()));
             }
             if name.is_empty() || name.chars().count() > 60 || of("about").chars().count() > 140 {
                 return Err(unprocessable("a template has a name of up to 60 characters, and up to 140 to say what it is for".into()));
@@ -617,7 +617,7 @@ async fn read_build(
     Ok(Json(build_json(&app, &row).await?))
 }
 
-async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Value> {
+async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Vec<Missing>> {
     let doc = Doc::from_value(&row.doc);
     let files = store::files(&app.db, std::slice::from_ref(&row.id)).await?;
     let names: Vec<String> = files.into_iter().map(|f| f.name).collect();
@@ -630,17 +630,16 @@ async fn issues(app: &App, row: &ProjectRow, builds: &[BuildHead]) -> Answer<Val
         Some("wait for the tests to finish running")
     } else { None };
     if let Some(text) = reason {
-        issues.push(crate::rules::review::Missing { code: "build", test_id: None, section: "tests".into(), at: "Tests".into(), text: text.into() });
+        issues.insert(0, Missing { level: Level::Error, code: "build", test_id: None, section: "tests".into(), at: "Tests".into(), text: text.into() });
     }
-    Ok(json!(issues))
+    Ok(issues)
 }
 
 async fn read_readiness(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
     let (row, _) = looking(&app, &id, &who).await?;
     let builds = store::build_heads(&app.db, std::slice::from_ref(&id), 0).await?;
     let issues = issues(&app, &row, &builds).await?;
-    let ready = issues.as_array().is_some_and(Vec::is_empty);
-    Ok(Json(json!({"ready": ready, "issues": issues})))
+    Ok(Json(json!({"ready": ready(&issues), "issues": issues})))
 }
 
 /* ---------------------------------------------------------- publishing */
@@ -661,8 +660,8 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
     let rows = store::builds(&app.db, &id).await?;
     let heads: Vec<BuildHead> = rows.iter().map(BuildHead::from).collect();
     let issues = issues(&app, &row, &heads).await?;
-    if issues.as_array().is_some_and(|i| !i.is_empty()) {
-        return Err(Refusal(StatusCode::CONFLICT, "not ready to publish".into(), Some(issues)));
+    if !ready(&issues) {
+        return Err(Refusal(StatusCode::CONFLICT, "not ready to publish".into(), Some(json!(issues))));
     }
     let doc = Doc::from_value(&row.doc);
     // Package the exact rows that passed readiness, even if a rebuild starts now.

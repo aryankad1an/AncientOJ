@@ -203,8 +203,9 @@ filter by publication status or sort by recent edits. Your filters stay in the
 address when you open a project and return to the list.
 
 The section list shows which parts are ready. While something is left to
-fix, a warning sign on the project's bar counts it. Open it and select a line to
-go to the section or test that needs work. Switch between **Edit**
+fix, a mark on the project's bar counts the errors. A second one counts the
+warnings, which are about optional parts and don't stop you publishing. Open
+either and select a line to go to the section or test it is about. Switch between **Edit**
 and **Preview** to see the problem as a reader would. Labs saves as you type
 and offers **retry save** if a request fails.
 
@@ -214,10 +215,11 @@ and offers **retry save** if a request fails.
 | Statement | statement, input format (with how big each number can be), output format, notes: each in the blog's Markdown editor, maths between `$` signs, pictures chosen, pasted or dropped |
 | Solution | the reference solution, which answers every test |
 | Tests | samples, tests typed in and tests a script prints, each built on the judge |
+| Validator | optional: a function that reads a test and returns whether it is valid, run on every test |
 | Checker | tokens, or reals within a tolerance; or a custom one in any of the four languages, reading the output and the input, or the answer too |
 | Files | the pictures the statement places, named by the reference that places them |
 
-Test scripts and checkers can start from a template, in any of the four
+Test scripts, validators and checkers can start from a template, in any of the four
 languages. The default ones are in `frontend/data/library.json`, which the
 editors' "templates" menu and the help pages both read. A project also keeps up
 to 10 of its own.
@@ -227,15 +229,17 @@ text, a missing sample, empty tests, and pictures the statement places but
 doesn't have. Everything else runs where the problem will be judged.
 
 The labs service wraps each program in a harness that reads its input. It
-generates the tests on the judge and answers them with the reference solution.
+generates the tests on the judge, checks them with the validator if there is one,
+and answers them with the reference solution.
 Then it judges that solution with the checker. While a build runs, Labs polls
 for progress without fetching the test files on each update. When the build
 finishes, it loads the full report. Once all publication checks pass, the
 owner can publish the problem.
 
 A published problem starts unrated and untagged, since setters don't rate their
-own problems. Rating and tagging on the problemset is still to build. Input
-validation is switched off for now, and we kept its code so it can come back.
+own problems. Rating and tagging on the problemset is still to build. Declaring
+the input format line by line is switched off for now, and we kept its code so it
+can come back.
 
 ### Screens kept for later
 

@@ -55,16 +55,18 @@ function onlyToRun({ code, testId }: Issue, { tests }: Project, builds: Builds) 
   return !!t && testState(builds[t.id]) === "waiting" && (!t.sample || !tooLongForSample(t, builds[t.id]));
 }
 
+const UNREADY = "Not published: fix the errors first";
+
 /** The one way to publish an open project, whichever button asks; `say` is told how it went. */
 export function usePublish(project: Stored, checks: Checks, builds: Builds, say: (text: string, failed: boolean) => void) {
   const [busy, setBusy] = useState(false);
   const { report, fresh } = checks;
   /** what the setter has to put right first, as far as is known */
-  const blocking = fresh && report ? report.issues.filter((i) => !onlyToRun(i, project, builds)).length : 0;
+  const blocking = fresh && report ? report.issues.filter((i) => i.level === "error" && !onlyToRun(i, project, builds)).length : 0;
   /** Answers whether it is the checks that stand in the way. */
   const go = async (): Promise<boolean> => {
     if (blocking) {
-      say("Not published: fix the warnings first", true);
+      say(UNREADY, true);
       return true;
     }
     setBusy(true);
@@ -73,7 +75,7 @@ export function usePublish(project: Stored, checks: Checks, builds: Builds, say:
       return false;
     } catch (e) {
       const unready = e instanceof ApiError && e.status === 409 && e.message === "not ready to publish";
-      say(unready ? "Not published: fix the warnings first" : `Not published. ${reason(e)}`, true);
+      say(unready ? UNREADY : `Not published. ${reason(e)}`, true);
       return unready;
     } finally {
       setBusy(false);

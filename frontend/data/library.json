@@ -217,6 +217,257 @@
       }
     }
   ],
+  "validator": [
+    {
+      "id": "array",
+      "group": "Numbers",
+      "title": "One array",
+      "also": "numbers list sequence n limits range default",
+      "line": "`n`, then `n` numbers. `n` is from 1 to `MAX_N`, and every number is from `LOW` to `HIGH`.",
+      "reads": {
+        "right": [
+          {
+            "text": "3\n4 9 2",
+            "why": "three numbers, all in range"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "3\n4 9",
+            "why": "one is missing"
+          },
+          {
+            "text": "3\n4 9 2 7",
+            "why": "one too many"
+          },
+          {
+            "text": "0",
+            "why": "n is below 1"
+          },
+          {
+            "text": "2\n5 0",
+            "why": "0 is below LOW"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n, then n numbers. cin is the test.\nconst int MAX_N = 100000;           // the most numbers there can be\nconst long long LOW = 1;            // the smallest a number can be\nconst long long HIGH = 1000000000;  // the largest it can be\n\nbool valid() {\n    // how many there are\n    int n;\n    if (!(cin >> n) || n < 1 || n > MAX_N) return false;\n\n    // every number is there, and in range\n    for (int i = 0; i < n; i++) {\n        long long x;\n        if (!(cin >> x) || x < LOW || x > HIGH) return false;\n    }\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is n, then n numbers. sys.stdin is the test.\nMAX_N = 100000     # the most numbers there can be\nLOW = 1            # the smallest a number can be\nHIGH = 1000000000  # the largest it can be\n\n\ndef valid():\n    try:\n        n, *a = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # empty, or not a number\n    # as many as it says, and every one in range\n    return 1 <= n <= MAX_N and len(a) == n and all(LOW <= x <= HIGH for x in a)",
+        "java17": "// A test is n, then n numbers. System.in is the test.\nfinal int MAX_N = 100000;     // the most numbers there can be\nfinal long LOW = 1;           // the smallest a number can be\nfinal long HIGH = 1000000000; // the largest it can be\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n\n    // how many there are\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N) return false;\n\n    // every number is there, and in range\n    for (int i = 0; i < n; i++) {\n        if (!in.hasNextLong()) return false;\n        long x = in.nextLong();\n        if (x < LOW || x > HIGH) return false;\n    }\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n, then n numbers. stdin is the test.\nconst MAX_N: usize = 100000; // the most numbers there can be\nconst LOW: i64 = 1; // the smallest a number can be\nconst HIGH: i64 = 1000000000; // the largest it can be\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut words = text.split_whitespace();\n\n    // how many there are\n    let Some(Ok(n)) = words.next().map(|w| w.parse::<usize>()) else { return false };\n\n    // every word after it is a number in range, and there are n of them\n    let a: Vec<Option<i64>> = words.map(|w| w.parse().ok()).collect();\n    (1..=MAX_N).contains(&n)\n        && a.len() == n\n        && a.iter().all(|x| x.is_some_and(|x| (LOW..=HIGH).contains(&x)))\n}"
+      }
+    },
+    {
+      "id": "cases",
+      "group": "Numbers",
+      "title": "Many cases, with a limit on the sum of n",
+      "also": "multiple test cases t sum total limit",
+      "line": "`t`, then `t` cases, each `n` and `n` numbers. The sum of `n` over all of them is at most `SUM_N`.",
+      "reads": {
+        "right": [
+          {
+            "text": "2\n3\n4 9 2\n1\n5",
+            "why": "two cases"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "3\n3\n4 9 2\n1\n5",
+            "why": "the third case is missing"
+          },
+          {
+            "text": "1\n0",
+            "why": "n is below 1"
+          },
+          {
+            "text": "1\n1\n5\n7",
+            "why": "something is left over"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is t, then t cases, each n and n numbers. cin is the test.\nconst int MAX_T = 10000;            // the most cases there can be\nconst int SUM_N = 200000;           // the most numbers in all the cases together\nconst long long HIGH = 1000000000;  // the largest a number can be; the smallest is 1\n\nbool valid() {\n    // how many cases there are\n    int t;\n    if (!(cin >> t) || t < 1 || t > MAX_T) return false;\n\n    // what is left of the limit on the sum of n\n    int left = SUM_N;\n    while (t--) {\n        int n;\n        if (!(cin >> n) || n < 1 || n > left) return false;\n        left -= n;\n        for (int i = 0; i < n; i++) {\n            long long x;\n            if (!(cin >> x) || x < 1 || x > HIGH) return false;\n        }\n    }\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is t, then t cases, each n and n numbers. sys.stdin is the test.\nMAX_T = 10000      # the most cases there can be\nSUM_N = 200000     # the most numbers in all the cases together\nHIGH = 1000000000  # the largest a number can be; the smallest is 1\n\n\ndef valid():\n    try:\n        words = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # not a number\n    if not words or not 1 <= words[0] <= MAX_T:\n        return False\n\n    # at is the word being read, and left is what is left of the limit on the sum of n\n    at, left = 1, SUM_N\n    for _ in range(words[0]):\n        if at >= len(words) or not 1 <= words[at] <= left:\n            return False\n        n = words[at]\n        left -= n\n        a = words[at + 1 : at + 1 + n]\n        if len(a) < n or not all(1 <= x <= HIGH for x in a):\n            return False\n        at += 1 + n\n\n    # nothing may be left over\n    return at == len(words)",
+        "java17": "// A test is t, then t cases, each n and n numbers. System.in is the test.\nfinal int MAX_T = 10000;      // the most cases there can be\nfinal int SUM_N = 200000;     // the most numbers in all the cases together\nfinal long HIGH = 1000000000; // the largest a number can be; the smallest is 1\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n\n    // how many cases there are\n    if (!in.hasNextInt()) return false;\n    int t = in.nextInt();\n    if (t < 1 || t > MAX_T) return false;\n\n    // what is left of the limit on the sum of n\n    int left = SUM_N;\n    while (t-- > 0) {\n        if (!in.hasNextInt()) return false;\n        int n = in.nextInt();\n        if (n < 1 || n > left) return false;\n        left -= n;\n        for (int i = 0; i < n; i++) {\n            if (!in.hasNextLong()) return false;\n            long x = in.nextLong();\n            if (x < 1 || x > HIGH) return false;\n        }\n    }\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is t, then t cases, each n and n numbers. stdin is the test.\nconst MAX_T: i64 = 10000; // the most cases there can be\nconst SUM_N: i64 = 200000; // the most numbers in all the cases together\nconst HIGH: i64 = 1000000000; // the largest a number can be; the smallest is 1\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut words = text.split_whitespace();\n    // the next number, if there is one and it is from 1 to most\n    let mut next = |most: i64| words.next()?.parse().ok().filter(|x| (1..=most).contains(x));\n\n    // how many cases there are\n    let Some(t) = next(MAX_T) else { return false };\n\n    // what is left of the limit on the sum of n\n    let mut left = SUM_N;\n    for _ in 0..t {\n        let Some(n) = next(left) else { return false };\n        left -= n;\n        if !(0..n).all(|_| next(HIGH).is_some()) {\n            return false;\n        }\n    }\n\n    // nothing may be left over\n    words.next().is_none()\n}"
+      }
+    },
+    {
+      "id": "permutation",
+      "group": "Numbers",
+      "title": "A permutation",
+      "also": "distinct different order 1 to n each once",
+      "line": "`n`, then the numbers from 1 to `n`, each of them once, in any order.",
+      "reads": {
+        "right": [
+          {
+            "text": "4\n2 4 1 3",
+            "why": "each number once"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "4\n2 4 1 1",
+            "why": "1 is there twice"
+          },
+          {
+            "text": "4\n2 5 1 3",
+            "why": "5 is above n"
+          },
+          {
+            "text": "4\n2 4 1",
+            "why": "one is missing"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n, then a permutation of 1 to n. cin is the test.\nconst int MAX_N = 100000;  // the largest n can be\n\nbool valid() {\n    int n;\n    if (!(cin >> n) || n < 1 || n > MAX_N) return false;\n\n    // each number is in range, and has not been seen before\n    vector<bool> seen(n + 1);\n    for (int i = 0; i < n; i++) {\n        int x;\n        if (!(cin >> x) || x < 1 || x > n || seen[x]) return false;\n        seen[x] = true;\n    }\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is n, then a permutation of 1 to n. sys.stdin is the test.\nMAX_N = 100000  # the largest n can be\n\n\ndef valid():\n    try:\n        n, *p = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # empty, or not a number\n    # sorted, a permutation is 1, 2, 3 and so on up to n\n    return 1 <= n <= MAX_N and sorted(p) == list(range(1, n + 1))",
+        "java17": "// A test is n, then a permutation of 1 to n. System.in is the test.\nfinal int MAX_N = 100000; // the largest n can be\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N) return false;\n\n    // each number is in range, and has not been seen before\n    boolean[] seen = new boolean[n + 1];\n    for (int i = 0; i < n; i++) {\n        if (!in.hasNextInt()) return false;\n        int x = in.nextInt();\n        if (x < 1 || x > n || seen[x]) return false;\n        seen[x] = true;\n    }\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n, then a permutation of 1 to n. stdin is the test.\nconst MAX_N: usize = 100000; // the largest n can be\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // every word as a number\n    let words: Option<Vec<usize>> = text.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(mut p) = words else { return false };\n    if p.is_empty() {\n        return false;\n    }\n\n    // sorted, a permutation is 1, 2, 3 and so on up to n\n    let n = p.remove(0);\n    p.sort();\n    (1..=MAX_N).contains(&n) && p.into_iter().eq(1..=n)\n}"
+      }
+    },
+    {
+      "id": "string",
+      "group": "Text and grids",
+      "title": "A string",
+      "also": "letters lowercase word text alphabet length",
+      "line": "`n`, then a string of `n` lowercase letters.",
+      "reads": {
+        "right": [
+          {
+            "text": "5\nhello",
+            "why": "five letters"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "5\nhell",
+            "why": "four letters"
+          },
+          {
+            "text": "5\nHello",
+            "why": "a capital letter"
+          },
+          {
+            "text": "5\nhello you",
+            "why": "a second word"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n, then a string of n letters. cin is the test.\nconst int MAX_N = 100000;                              // the longest it can be\nconst string ALPHABET = \"abcdefghijklmnopqrstuvwxyz\";  // what it is made of\n\nbool valid() {\n    int n;\n    string s;\n    if (!(cin >> n >> s) || n < 1 || n > MAX_N) return false;\n\n    // as long as it says, of these letters alone\n    if ((int)s.size() != n || s.find_first_not_of(ALPHABET) != string::npos) return false;\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is n, then a string of n letters. sys.stdin is the test.\nMAX_N = 100000                           # the longest it can be\nALPHABET = \"abcdefghijklmnopqrstuvwxyz\"  # what it is made of\n\n\ndef valid():\n    words = sys.stdin.read().split()\n    # two words, and the first is a number\n    if len(words) != 2 or not words[0].isdigit():\n        return False\n    n, s = int(words[0]), words[1]\n    # as long as it says, of these letters alone\n    return 1 <= n <= MAX_N and len(s) == n and set(s) <= set(ALPHABET)",
+        "java17": "// A test is n, then a string of n letters. System.in is the test.\nfinal int MAX_N = 100000;                             // the longest it can be\nfinal String ALPHABET = \"abcdefghijklmnopqrstuvwxyz\"; // what it is made of\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N || !in.hasNext()) return false;\n\n    // as long as it says, of these letters alone\n    String s = in.next();\n    if (s.length() != n) return false;\n    for (char c : s.toCharArray())\n        if (ALPHABET.indexOf(c) < 0) return false;\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n, then a string of n letters. stdin is the test.\nconst MAX_N: usize = 100000; // the longest it can be\nconst ALPHABET: &str = \"abcdefghijklmnopqrstuvwxyz\"; // what it is made of\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // two words, and nothing more\n    let words: Vec<&str> = text.split_whitespace().collect();\n    let [n, s] = words[..] else { return false };\n    let Ok(n) = n.parse::<usize>() else { return false };\n\n    // as long as it says, of these letters alone\n    (1..=MAX_N).contains(&n) && s.len() == n && s.chars().all(|c| ALPHABET.contains(c))\n}"
+      }
+    },
+    {
+      "id": "grid",
+      "group": "Text and grids",
+      "title": "A grid",
+      "also": "matrix maze walls rows columns cells characters",
+      "line": "`n` and `m`, then `n` rows of `m` cells, each `.` or `#`.",
+      "reads": {
+        "right": [
+          {
+            "text": "2 3\n..#\n#..",
+            "why": "two rows of three"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "2 3\n..#",
+            "why": "a row is missing"
+          },
+          {
+            "text": "2 3\n..#\n#.",
+            "why": "a short row"
+          },
+          {
+            "text": "2 3\n..#\n#.x",
+            "why": "x is no cell"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n and m, then n rows of m cells. cin is the test.\nconst int MAX_N = 1000;      // the most rows, and the most columns\nconst string CELLS = \".#\";   // what a cell can be\n\nbool valid() {\n    int n, m;\n    if (!(cin >> n >> m) || n < 1 || n > MAX_N || m < 1 || m > MAX_N) return false;\n\n    // every row is there, as wide as it says, of these cells alone\n    string row;\n    for (int i = 0; i < n; i++) {\n        if (!(cin >> row) || (int)row.size() != m) return false;\n        if (row.find_first_not_of(CELLS) != string::npos) return false;\n    }\n\n    // nothing may be left over\n    return !(cin >> row);\n}",
+        "python3": "# A test is n and m, then n rows of m cells. sys.stdin is the test.\nMAX_N = 1000  # the most rows, and the most columns\nCELLS = \".#\"  # what a cell can be\n\n\ndef valid():\n    words = sys.stdin.read().split()\n    # the first two are numbers\n    if len(words) < 2 or not (words[0].isdigit() and words[1].isdigit()):\n        return False\n    n, m, rows = int(words[0]), int(words[1]), words[2:]\n    if not (1 <= n <= MAX_N and 1 <= m <= MAX_N and len(rows) == n):\n        return False\n    # every row is as wide as it says, of these cells alone\n    return all(len(row) == m and set(row) <= set(CELLS) for row in rows)",
+        "java17": "// A test is n and m, then n rows of m cells. System.in is the test.\nfinal int MAX_N = 1000;     // the most rows, and the most columns\nfinal String CELLS = \".#\";  // what a cell can be\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (!in.hasNextInt()) return false;\n    int m = in.nextInt();\n    if (n < 1 || n > MAX_N || m < 1 || m > MAX_N) return false;\n\n    // every row is there, as wide as it says, of these cells alone\n    for (int i = 0; i < n; i++) {\n        if (!in.hasNext()) return false;\n        String row = in.next();\n        if (row.length() != m) return false;\n        for (char c : row.toCharArray())\n            if (CELLS.indexOf(c) < 0) return false;\n    }\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n and m, then n rows of m cells. stdin is the test.\nconst MAX_N: usize = 1000; // the most rows, and the most columns\nconst CELLS: &str = \".#\"; // what a cell can be\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let words: Vec<&str> = text.split_whitespace().collect();\n    // two numbers, and the rows are the rest\n    let [n, m, rows @ ..] = &words[..] else { return false };\n    let (Ok(n), Ok(m)) = (n.parse::<usize>(), m.parse::<usize>()) else { return false };\n\n    // every row is there, as wide as it says, of these cells alone\n    (1..=MAX_N).contains(&n)\n        && (1..=MAX_N).contains(&m)\n        && rows.len() == n\n        && rows.iter().all(|row| row.len() == m && row.chars().all(|c| CELLS.contains(c)))\n}"
+      }
+    },
+    {
+      "id": "tree",
+      "group": "Trees and graphs",
+      "title": "A tree",
+      "also": "nodes edges connected no cycle acyclic union find",
+      "line": "`n`, then the `n - 1` edges of a tree: they join every node, and make no cycle.",
+      "reads": {
+        "right": [
+          {
+            "text": "4\n1 2\n2 3\n2 4",
+            "why": "every node is joined"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "4\n1 2\n2 3\n3 1",
+            "why": "a cycle, and 4 is on its own"
+          },
+          {
+            "text": "4\n1 2\n2 3",
+            "why": "an edge is missing"
+          },
+          {
+            "text": "2\n1 3",
+            "why": "there is no node 3"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n, then the n - 1 edges of a tree. cin is the test.\nconst int MAX_N = 100000;  // the most nodes there can be\n\nbool valid() {\n    int n;\n    if (!(cin >> n) || n < 1 || n > MAX_N) return false;\n\n    // up leads from a node to the one that stands for all it is joined to\n    vector<int> up(n + 1);\n    iota(up.begin(), up.end(), 0);\n    auto top = [&](int v) {\n        while (up[v] != v) v = up[v] = up[up[v]];\n        return v;\n    };\n\n    for (int i = 1; i < n; i++) {\n        int u, v;\n        if (!(cin >> u >> v) || u < 1 || u > n || v < 1 || v > n) return false;\n        // joined already, so this edge would make a cycle\n        if (top(u) == top(v)) return false;\n        up[top(u)] = top(v);\n    }\n\n    // n - 1 edges and no cycle: every node is joined. Nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is n, then the n - 1 edges of a tree. sys.stdin is the test.\nMAX_N = 100000  # the most nodes there can be\n\n\ndef valid():\n    try:\n        n, *ends = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # empty, or not a number\n    # n - 1 edges, between nodes that are there\n    if not 1 <= n <= MAX_N or len(ends) != 2 * (n - 1) or not all(1 <= v <= n for v in ends):\n        return False\n\n    # up leads from a node to the one that stands for all it is joined to\n    up = list(range(n + 1))\n\n    def top(v):\n        while up[v] != v:\n            up[v] = up[up[v]]\n            v = up[v]\n        return v\n\n    for u, v in zip(ends[::2], ends[1::2]):\n        u, v = top(u), top(v)\n        if u == v:\n            return False  # joined already, so this edge would make a cycle\n        up[u] = v\n\n    # n - 1 edges and no cycle: every node is joined\n    return True",
+        "java17": "// A test is n, then the n - 1 edges of a tree. System.in is the test.\nfinal int MAX_N = 100000; // the most nodes there can be\n\n// up leads from a node to the one that stands for all it is joined to\nint[] up;\n\nint top(int v) {\n    while (up[v] != v) v = up[v] = up[up[v]];\n    return v;\n}\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N) return false;\n    up = new int[n + 1];\n    for (int v = 1; v <= n; v++) up[v] = v;\n\n    for (int i = 1; i < n; i++) {\n        if (!in.hasNextInt()) return false;\n        int u = in.nextInt();\n        if (!in.hasNextInt()) return false;\n        int v = in.nextInt();\n        if (u < 1 || u > n || v < 1 || v > n) return false;\n        // joined already, so this edge would make a cycle\n        if (top(u) == top(v)) return false;\n        up[top(u)] = top(v);\n    }\n\n    // n - 1 edges and no cycle: every node is joined. Nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n, then the n - 1 edges of a tree. stdin is the test.\nconst MAX_N: usize = 100000; // the most nodes there can be\n\n// up leads from a node to the one that stands for all it is joined to\nfn top(up: &mut [usize], mut v: usize) -> usize {\n    while up[v] != v {\n        up[v] = up[up[v]];\n        v = up[v];\n    }\n    v\n}\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // every word as a number: n, then the ends of the edges\n    let words: Option<Vec<usize>> = text.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(words) = words else { return false };\n    let [n, ends @ ..] = &words[..] else { return false };\n    let n = *n;\n\n    // n - 1 edges, between nodes that are there\n    if !(1..=MAX_N).contains(&n) || ends.len() != 2 * (n - 1) || !ends.iter().all(|v| (1..=n).contains(v)) {\n        return false;\n    }\n\n    let mut up: Vec<usize> = (0..=n).collect();\n    for edge in ends.chunks(2) {\n        let (u, v) = (top(&mut up, edge[0]), top(&mut up, edge[1]));\n        if u == v {\n            return false; // joined already, so this edge would make a cycle\n        }\n        up[u] = v;\n    }\n\n    // n - 1 edges and no cycle: every node is joined\n    true\n}"
+      }
+    },
+    {
+      "id": "graph",
+      "group": "Trees and graphs",
+      "title": "A graph with no loops and no edge twice",
+      "also": "simple undirected nodes edges self loop multiple duplicate",
+      "line": "`n` and `m`, then `m` edges. No edge joins a node to itself, and no two join the same pair.",
+      "reads": {
+        "right": [
+          {
+            "text": "3 2\n1 2\n3 2",
+            "why": "two different edges"
+          }
+        ],
+        "wrong": [
+          {
+            "text": "3 1\n2 2",
+            "why": "2 is joined to itself"
+          },
+          {
+            "text": "3 2\n1 2\n2 1",
+            "why": "the same edge twice"
+          },
+          {
+            "text": "3 2\n1 2",
+            "why": "an edge is missing"
+          }
+        ]
+      },
+      "code": {
+        "cpp20": "// A test is n and m, then m edges of a graph. cin is the test.\nconst int MAX_N = 100000;  // the most nodes there can be\nconst int MAX_M = 200000;  // the most edges there can be\n\nbool valid() {\n    int n, m;\n    if (!(cin >> n >> m) || n < 1 || n > MAX_N || m < 0 || m > MAX_M) return false;\n\n    // each edge as it is first seen, the smaller end first\n    set<pair<int, int>> seen;\n    for (int i = 0; i < m; i++) {\n        int u, v;\n        if (!(cin >> u >> v) || u < 1 || u > n || v < 1 || v > n) return false;\n        if (u == v) return false; // joined to itself\n        if (!seen.insert({min(u, v), max(u, v)}).second) return false; // there already\n    }\n\n    // nothing may be left over\n    string extra;\n    return !(cin >> extra);\n}",
+        "python3": "# A test is n and m, then m edges of a graph. sys.stdin is the test.\nMAX_N = 100000  # the most nodes there can be\nMAX_M = 200000  # the most edges there can be\n\n\ndef valid():\n    try:\n        n, m, *ends = [int(w) for w in sys.stdin.read().split()]\n    except ValueError:\n        return False  # too short, or not a number\n    # m edges, between nodes that are there\n    if not (1 <= n <= MAX_N and 0 <= m <= MAX_M and len(ends) == 2 * m):\n        return False\n    if not all(1 <= v <= n for v in ends):\n        return False\n\n    # each edge with its smaller end first: all different, and none from a node to itself\n    edges = [(min(e), max(e)) for e in zip(ends[::2], ends[1::2])]\n    return len(set(edges)) == m and all(u != v for u, v in edges)",
+        "java17": "// A test is n and m, then m edges of a graph. System.in is the test.\nfinal int MAX_N = 100000; // the most nodes there can be\nfinal int MAX_M = 200000; // the most edges there can be\n\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (!in.hasNextInt()) return false;\n    int m = in.nextInt();\n    if (n < 1 || n > MAX_N || m < 0 || m > MAX_M) return false;\n\n    // each edge as it is first seen, as one number made of its smaller end and its larger\n    Set<Long> seen = new HashSet<>();\n    for (int i = 0; i < m; i++) {\n        if (!in.hasNextInt()) return false;\n        int u = in.nextInt();\n        if (!in.hasNextInt()) return false;\n        int v = in.nextInt();\n        if (u < 1 || u > n || v < 1 || v > n) return false;\n        if (u == v) return false; // joined to itself\n        if (!seen.add((long) Math.min(u, v) * (n + 1) + Math.max(u, v))) return false; // there already\n    }\n\n    // nothing may be left over\n    return !in.hasNext();\n}",
+        "rust": "// A test is n and m, then m edges of a graph. stdin is the test.\nconst MAX_N: usize = 100000; // the most nodes there can be\nconst MAX_M: usize = 200000; // the most edges there can be\n\nfn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // every word as a number: n and m, then the ends of the edges\n    let words: Option<Vec<usize>> = text.split_whitespace().map(|w| w.parse().ok()).collect();\n    let Some(words) = words else { return false };\n    let [n, m, ends @ ..] = &words[..] else { return false };\n    let (n, m) = (*n, *m);\n\n    // m edges, between nodes that are there\n    if !(1..=MAX_N).contains(&n) || m > MAX_M || ends.len() != 2 * m || !ends.iter().all(|v| (1..=n).contains(v)) {\n        return false;\n    }\n\n    // each edge, the smaller end first: none from a node to itself, and all different\n    let mut seen = HashSet::new();\n    ends.chunks(2).all(|e| e[0] != e[1] && seen.insert((e[0].min(e[1]), e[0].max(e[1]))))\n}"
+      }
+    }
+  ],
   "checker": [
     {
       "id": "tokens",

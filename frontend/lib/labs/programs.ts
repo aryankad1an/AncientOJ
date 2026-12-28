@@ -1,6 +1,4 @@
 /** The programs a problem needs — checker, validator, generator, solution — as functions framed per language. */
-import type { Field } from "./model";
-import { baseName, nameList, repeatAt } from "./quantities";
 import { FRAMES, TOOLKITS, type Frame, type Recipe } from "./vocab";
 
 /** Which of the three programs a code field is editing. */
@@ -15,7 +13,7 @@ export type Reads = "answer" | "";
 
 const EMPTY_FRAME: Frame = { head: "", body: "", tail: "" };
 
-/** The shipped frame, before the declared format has had its say. */
+/** The shipped frame. */
 const frameOf = (kind: ProgramKind, lang: string): Frame =>
   FRAMES[kind]?.[lang] ?? EMPTY_FRAME;
 
@@ -33,124 +31,11 @@ export const checkerFrame = (reads: Reads, lang: string): Frame =>
 export function isStarter(kind: ProgramKind, code: string): boolean {
   const written = code.trim();
   if (written === "") return true;
-  // Only validators have a generated signature. Preserve user code before any other starter.
   const shapes = Object.entries(FRAMES)
     .filter(([key]) => key.startsWith(kind))
     .flatMap(([, byLang]) => Object.values(byLang));
-  return shapes.some((f) => {
-    if (written === joinFrame(f).trim()) return true;
-    if (kind !== "validator") return false;
-    const [signature, ...body] = written.split("\n");
-    return /^(?:def|fn|boolean|bool) valid(?:Case)?\(/.test(signature)
-      && body.join("\n").trim() === [f.body, f.tail].join("\n").trim();
-  });
+  return shapes.some((f) => written === joinFrame(f).trim());
 }
 
 export const toolkitOf = (kind: ProgramKind, lang: string): Recipe[] =>
   TOOLKITS[kind]?.[lang] ?? [];
-
-/* ------------------------------------------------------------ signatures */
-
-/** How a language writes a validator's parameters. */
-type Types = { int: string; ints: string; grid: string; text: string };
-
-const TYPES: Record<string, Types> = {
-  cpp20: {
-    int: "long long ",
-    ints: "vector<long long> ",
-    grid: "vector<vector<long long>> ",
-    text: "string ",
-  },
-  java17: { int: "long ", ints: "long[] ", grid: "long[][] ", text: "String " },
-  rust: { int: "i64", ints: "&[i64]", grid: "&[Vec<i64>]", text: "&str" },
-  python3: { int: "", ints: "", grid: "", text: "" },
-};
-
-/** A name a program can carry: what was declared, with anything else dropped. */
-const varName = (raw: string, fallback: string) => {
-  const base = baseName(raw).replace(/[^A-Za-z0-9_]/g, "");
-  return /^[A-Za-z_]/.test(base) ? base : fallback;
-};
-
-/** One parameter: what it is called, and which of the four shapes it has. */
-type Param = { name: string; of: keyof Types };
-
-/** What one format line hands a validator: `n` and `a`, not a file to parse again. */
-function fieldParams(f: Field): Param[] {
-  switch (f.kind) {
-    case "ints":
-      return nameList(f.names).map((n) => ({
-        name: varName(n, "x"),
-        of: "int" as const,
-      }));
-    case "array":
-      return [{ name: varName(f.of, "a"), of: "ints" }];
-    case "sized":
-      return [
-        ...(baseName(f.count) ? [{ name: varName(f.count, "k"), of: "int" as const }] : []),
-        { name: varName(f.of, "a"), of: "ints" },
-      ];
-    case "matrix":
-      return [{ name: varName(f.of, "a"), of: "grid" }];
-    case "string":
-      return [{ name: varName(f.of, "s") || "s", of: "text" }];
-    default:
-      return [];
-  }
-}
-
-/**
- * A validator's parameters, and whether it runs once per file or once per test
- * case. A file that repeats a block is handed one case at a time.
- */
-function validatorParams(format: Field[]): {
-  params: Param[];
-  perCase: boolean;
-} {
-  const start = repeatAt(format);
-  const lines = start === -1 ? format : format.slice(start + 1);
-  const params = lines.flatMap(fieldParams);
-  // names repeat across the block of a multi-case file; the first one wins
-  const seen = new Set<string>();
-  return {
-    params: params.filter((p) => (seen.has(p.name) ? false : (seen.add(p.name), true))),
-    perCase: start !== -1,
-  };
-}
-
-/** `long long n, vector<long long> a` — the parameter list, as it is written. */
-const paramList = (params: Param[], lang: string) => {
-  const t = TYPES[lang] ?? TYPES.cpp20;
-  if (lang === "rust") return params.map((p) => `${p.name}: ${t[p.of]}`).join(", ");
-  if (lang === "python3") return params.map((p) => p.name).join(", ");
-  return params.map((p) => `${t[p.of]}${p.name}`).join(", ");
-};
-
-/** The validator, framed by the format. With nothing declared, the whole file as lines. */
-export function validatorFrame(lang: string, format: Field[]): Frame {
-  const shipped = frameOf("validator", lang);
-  const { params, perCase } = validatorParams(format);
-  if (params.length === 0) return shipped;
-
-  const name = perCase ? "validCase" : "valid";
-  const args = paramList(params, lang);
-
-  const head =
-    lang === "python3"
-      ? `def ${name}(${args}):`
-      : lang === "rust"
-        ? `fn ${name}(${args}) -> bool {`
-        : lang === "java17"
-          ? `boolean ${name}(${args}) {`
-          : `bool ${name}(${args}) {`;
-
-  return { ...(FRAMES.validatorTyped?.[lang] ?? shipped), head };
-}
-
-/** What the validator's contract says it is handed, in the setter's own names. */
-export const validatorGets = (format: Field[]) => {
-  const { params, perCase } = validatorParams(format);
-  if (params.length === 0) return "the whole test file as lines — no format is declared";
-  const names = params.map((p) => p.name).join(", ");
-  return perCase ? `${names} — one test case at a time` : names;
-};

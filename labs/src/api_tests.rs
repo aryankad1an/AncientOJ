@@ -205,7 +205,9 @@ async fn a_build_is_read_by_the_start_of_its_files_and_packaged_with_the_whole_o
     assert_eq!((long["answer"].as_str().map(str::len), long["answerBytes"].as_i64()), (Some(1024), Some(5000)));
     assert_eq!((long["verdict"].as_str(), long["stale"].as_bool(), long["ms"].as_i64()), (Some("AC"), Some(false), Some(2)));
     let (_, ready) = ann.go("GET", &format!("/projects/{id}/readiness"), None).await;
-    assert_eq!(ready, json!({"ready": true, "issues": []}));
+    // it has no validator, which is worth a warning and stops nothing
+    assert_eq!((&ready["ready"], ready["issues"].as_array().map(Vec::len)), (&json!(true), Some(1)));
+    assert_eq!((ready["issues"][0]["level"].as_str(), ready["issues"][0]["section"].as_str()), (Some("warning"), Some("validator")));
 
     let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
     let (_, pkg) = inside.go("GET", &format!("/projects/{id}/package"), None).await;

@@ -59,8 +59,9 @@ type Props = Listed & {
   /** another like it, after it */
   onCopy: () => void;
   onRemove: () => void;
-  /** opens the section the reference solution, or the checker, is written in */
+  /** opens the section the reference solution, the validator or the checker is written in */
   onSolution: () => void;
+  onValidator: () => void;
   onChecker: () => void;
 };
 
@@ -267,6 +268,7 @@ function Expected({ test, build, failed, files, hasSolution, onChange, onSolutio
           said={
             test.origin !== "script" && !test.input.trim() ? "there is no input to run the solution on"
               : crash.script ? "the solution was not run, as the script gave it no input"
+              : crash.validator ? "the solution was not run, as the input is not valid"
               : build?.answer != null ? "the solution printed nothing"
               : !hasSolution ? "the reference solution fills this in, once there is one"
               : testState(build) === "failed" ? "the last run gave no answer"
@@ -287,15 +289,35 @@ const Stopped = ({ said, stale }: { said: string; stale: boolean }) => (
 );
 
 /**
- * How the test went, under its two files. Right or wrong is what the checker
+ * How the test went, under its two files. Whether its input is valid is what
+ * the setter's validator said of it, and right or wrong is what the checker
  * said of the reference solution's output, whatever the two look like; anything
  * else that went wrong is told where it does not stand in place of a file.
  */
-function Result({ test, build, failed, files, checker, onChecker }: Props) {
+function Result({ test, build, failed, files, checker, onValidator, onChecker }: Props) {
   const readOnly = useReadOnly();
-  const { solution, rest } = failureOf(test, build, failed);
+  const { validator, solution, rest } = failureOf(test, build, failed);
   const typed = test.answer === "custom";
   const stale = !!build?.stale;
+  if (validator) {
+    const no = validator === "the validator returned false";
+    return (
+      <StateBox
+        tone="refused"
+        title="Not a valid input"
+        said={no ? "validator returned false" : "the validator failed on it:"}
+        act={<TextButton onClick={onValidator}>open validator →</TextButton>}
+      >
+        {no ? (
+          <div className="sbox__body">
+            <p>The solution was not run on this test. Correct the input or the validator.</p>
+          </div>
+        ) : (
+          <pre className="sbox__pre">{validator}</pre>
+        )}
+      </StateBox>
+    );
+  }
   if (!failed && build && !stale && (build.verdict === "AC" || build.verdict === "WA")) {
     const wrong = build.verdict === "WA";
     const other = typed && build.output !== null && (wrong || printedOther(build));
