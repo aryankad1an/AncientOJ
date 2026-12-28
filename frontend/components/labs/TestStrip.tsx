@@ -34,7 +34,8 @@ function lookOf({ test, build, building, failed }: Listed): keyof typeof LOOKS {
   if (test.origin !== "script" && !test.input.trim()) return "none";
   if (failed) return "stopped";
   const state = testState(build);
-  if (state === "waiting") return "waiting";
+  // a script has no input until a run has it print one
+  if (state === "waiting") return test.origin === "script" && !build?.inputBytes ? "none" : "waiting";
   if (state === "passed") return "right";
   return build!.valid === false ? "none" : build!.verdict === "WA" ? "wrong" : "stopped";
 }

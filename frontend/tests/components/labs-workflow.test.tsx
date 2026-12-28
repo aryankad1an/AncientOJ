@@ -539,6 +539,8 @@ it("puts a copy after its original and a new test last, open and ready to be wri
 
   await user.click(screen.getByRole("button", { name: "+ script" }));
   expect(opened()).toBe("T4");
+  // what a script prints is not there until it is run
+  expect(square("T4")).toHaveAccessibleName("T4, no input");
   expect(document.activeElement).toHaveClass("ed__text");
 });
 
