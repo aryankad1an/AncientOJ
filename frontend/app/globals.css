@@ -86,7 +86,7 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
-/* what lies under the end of a page has a spring of its own (`PullUp`) */
+/* what lies under the end of a page comes out by itself (`PullUp`), with no bounce of the browser's */
 @media (pointer: fine) { html { overscroll-behavior-y: none; } }
 
 body {
@@ -1285,7 +1285,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* ---------- FOOTER ---------- */
 
 /* out of sight under the end of the page: `PullUp` gives it its height */
-.foot { flex: none; margin-top: auto; height: 0; overflow: clip; }
+.foot { flex: none; margin-top: auto; height: 0; overflow: clip; transition: height var(--t-2) var(--ease); }
+@media (prefers-reduced-motion: reduce) { .foot { transition: none; } }
 
 .foot__in {
   border-top: 1px solid var(--line-2);

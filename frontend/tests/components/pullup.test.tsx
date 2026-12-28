@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { HARD, PullUp, REST_MS, SNAP } from "@/components/ui/PullUp";
+import { HARD, PullUp, REST_MS } from "@/components/ui/PullUp";
 import { visit } from "../navigation";
 
 const FULL = 63;
@@ -8,8 +8,8 @@ const FULL = 63;
 let left = 0;
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   left = 0;
   vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(() => window.innerHeight + left);
 });
@@ -26,30 +26,18 @@ function show() {
   return () => parseFloat(el.style.height || "0");
 }
 
-it("follows the pull and jumps back in when let go too soon", () => {
+it("stays in until one scroll goes far enough past the end, and then stays out until scrolled back", () => {
   const height = show();
   wheel(HARD * 0.8);
-  wait(REST_MS - 10);
-  const pulled = height();
-  expect(pulled).toBeGreaterThan(FULL * SNAP * 0.6);
-  expect(pulled).toBeLessThan(FULL * SNAP);
-  wait(REST_MS + 200);
-  expect(height()).toBeLessThan(1);
-});
-
-it("springs past its place and settles once it is pulled far enough, and stays until scrolled back", () => {
-  const height = show();
-  wheel(HARD);
-  let most = 0;
-  for (let ms = 0; ms < 3000; ms += 16) {
-    wait(16);
-    most = Math.max(most, height());
-  }
-  expect(most).toBeGreaterThan(FULL * 1.02);
-  expect(most).toBeLessThan(FULL * 1.1);
+  expect(height()).toBe(0);
+  wait(REST_MS + 10);
+  wheel(HARD * 0.8);
+  expect(height()).toBe(0);
+  wheel(HARD * 0.2);
+  expect(height()).toBe(FULL);
+  wait(3000);
   expect(height()).toBe(FULL);
   wheel(-20);
-  wait(3000);
   expect(height()).toBe(0);
 });
 
