@@ -32,6 +32,7 @@ export function CodeField({
   onRun,
   actions,
   autoFocus = false,
+  pane = false,
   onChange,
 }: {
   label: string;
@@ -53,6 +54,8 @@ export function CodeField({
   actions?: ReactNode;
   /** the caret goes to the editor as it appears, where whoever asked for it can write */
   autoFocus?: boolean;
+  /** it fills a pane of its own, so the wheel over it is always the code's and never the page's */
+  pane?: boolean;
   /** one patch, so the language and the code it belongs to never disagree */
   onChange: (patch: CodePatch) => void;
 }) {
@@ -143,7 +146,7 @@ export function CodeField({
             onRun={onRun}
             language={languageById(lang)}
             ariaLabel={label}
-            inPage
+            inPage={!pane}
             autoFocus={autoFocus && !locked}
           />
         </div>

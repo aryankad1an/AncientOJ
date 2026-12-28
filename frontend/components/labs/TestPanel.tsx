@@ -164,6 +164,7 @@ export function TestPanel(props: Props) {
                     </Spot>
                   </div>
                 }
+                pane
                 kind="generator"
                 templates={props.templates}
                 slot={`${props.slot}:${test.id}`}

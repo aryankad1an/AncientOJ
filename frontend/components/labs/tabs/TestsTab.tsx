@@ -20,6 +20,13 @@ type Filter = "all" | (typeof FILTERS)[number];
 /** Where the caret goes once a test is open: into what is written there, or to its square. */
 type Focus = { id: string; to: "write" | "script" | "square" };
 
+/** Back to the start of the open test: it scrolls by itself, or with the page in a small window. */
+const toTop = (box: HTMLElement | null) => {
+  window.scrollTo(0, 0);
+  const open = box?.querySelector(".sp__main");
+  if (open) open.scrollTop = 0;
+};
+
 /** The program that decides every verdict, as a sentence names it. */
 const checkerName = (c: Project["checker"]) =>
   c.mode === "custom" ? `your own ${languageById(c.lang).label} checker` : `the ready-made “${builtinById(c.builtin).label}” checker`;
@@ -92,10 +99,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     if (openId) openTest.set(project.id, openId);
   }, [project.id, openId]);
 
-  /** Opens a test from its beginning, however far down the last one the page was. */
+  const box = useRef<HTMLDivElement>(null);
+  /** Opens a test from its beginning, however far down the last one was read: in its own part, or in the page. */
   const pick = (id: string) => {
     setAt(id);
-    window.scrollTo(0, 0);
+    toTop(box.current);
   };
   /* only what the strip shows is ever selected, so nothing out of sight is deleted */
   const picks = picked ? order.filter((p) => picked.has(p.test.id)) : [];
@@ -111,7 +119,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setPicked(next.size ? next : null);
   };
   const markAll = () => setPicked(new Set(picks.length === order.length ? [] : order.map((p) => p.test.id)));
-  const box = useRef<HTMLDivElement>(null);
   /** Starts or ends the selecting. The button pressed may go, so the focus is put on the open test. */
   const selecting = (on: boolean) => {
     setPicked(on ? new Set() : null);
@@ -121,7 +128,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     if (!focus) return;
     const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
     const into = focus.to === "square" ? null : find(CODE) ?? (focus.to === "write" ? find("[aria-label='Test input']") : null);
-    if (focus.to !== "write") window.scrollTo(0, 0);
+    if (focus.to !== "write") toTop(box.current);
     (into ?? find("[aria-current]"))?.focus({ preventScroll: true });
   }, [focus]);
 

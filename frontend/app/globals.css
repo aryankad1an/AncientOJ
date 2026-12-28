@@ -5539,9 +5539,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /*
  * Every test is a square in a strip down the side, and one is open beside it.
- * A script's editor is as tall as the window has room for under the bars. The
- * strip is as tall as its tests, with the buttons that add one right under the
- * last, and no taller than that room: from there it scrolls by itself.
+ * The strip is as tall as its tests, with the buttons that add one right under
+ * the last, and no taller than the window has room for: from there it scrolls
+ * by itself. Where a script stands beside its test, the page is the window and
+ * does not scroll: see the frame at the end of this part.
  */
 .tst {
   --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head)));
@@ -5550,18 +5551,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   grid-template-columns: 108px minmax(0, 1fr);
 }
 .tst__open { min-width: 0; border-left: 1px solid var(--line-2); }
-/* as the page scrolls, the section's bar goes, and what stays in view grows into the room it had */
-@supports (animation-timeline: scroll()) {
-  .tst { --grow-end: calc(var(--tall) + var(--lab-head)); }
-  @media (min-width: 700px) {
-    .tstrip { animation: tstrip-grow linear both; animation-timeline: scroll(root); animation-range: 0px var(--lab-head); }
-  }
-  @media (min-width: 1001px) {
-    .tst .sp[data-open="true"] .sp__side { animation: tst-grow linear both; animation-timeline: scroll(root); animation-range: 0px var(--lab-head); }
-  }
-}
-@keyframes tst-grow { from { height: var(--tall); } to { height: var(--grow-end); } }
-@keyframes tstrip-grow { from { max-height: var(--tall); } to { max-height: var(--grow-end); } }
 
 .tstrip {
   position: sticky;
@@ -5795,6 +5784,30 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tpicks > .seg:last-child { flex: none; width: 44px; }
   .tpicks::before { left: calc(var(--at, 0px) - 15px); top: -6px; border-width: 1px 0 0 1px; }
   .tpicks[data-none]::before { content: none; }
+}
+
+/*
+ * The frame: the page is as tall as the window, so its bars, the strip and a
+ * script's editor each keep their own part of it, and only the open test
+ * scrolls, inside its part. What comes and goes over them, like the line about a
+ * run, takes its room from the frame. A shorter window scrolls as a page does.
+ */
+@media (min-width: 1001px) and (min-height: 600px) {
+  .wrap:has(.tst) { height: 100dvh; min-height: 0; }
+  .wrap:has(.tst) > .foot { display: none; }
+  .lab-project:has(.tst) { min-height: 0; }
+  .lab-project:has(.tst) > :not(.wsp) { flex: none; }
+  .wsp:has(.tst) { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .wsp:has(.tst) > .rail { max-height: 100%; }
+  .tabs__panel:has(.tst) { min-height: 0; }
+  .tabs__panel > :not(.tst) { flex: none; }
+  .tst { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .tstrip { position: relative; top: 0; max-height: 100%; }
+  .tst :is(.tst__open, .glide, .sp, .sp__main) { height: 100%; min-height: 0; }
+  .tst .sp__main { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .tst .sp[data-open="true"] .sp__side { position: relative; top: 0; height: 100%; }
+  /* its grab strip reaches past its ends, which would give the page somewhere to scroll */
+  .tst .sp__bar .rsz::after { inset-block: 0; }
 }
 
 /* ---------- STATE BOX ---------- */
