@@ -21,9 +21,6 @@ Every pull request runs the tests below by itself (`.github/workflows/tests.yml`
 We plan to have a merge to `main` deploy the site by itself too. Until then, the
 maintainer deploys `main` by hand after each merge.
 
-[`TODO.md`](TODO.md) lists what we still need to build. Each item there makes a
-good first issue.
-
 ## Before you open a pull request
 
 - Try your change on the running stack. One command runs the whole site on your

@@ -1,6 +1,7 @@
-# ---- agent notes: kept by whoever uses them, never in the repo ----
+# ---- notes: kept by whoever writes them, never in the repo ----
 AGENTS.md
 CLAUDE.md
+TODO.md
 
 # ---- node / next ----
 node_modules/
@@ -43,7 +44,7 @@ htmlcov/
 *.log
 
 # ---- local tool state ----
-.claude/settings.local.json
+.claude/
 # the Competitive Programming Helper extension's per-file test cache
 .cph/
 .vercel
