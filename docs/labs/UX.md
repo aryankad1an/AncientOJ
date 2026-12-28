@@ -107,7 +107,7 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Any other failure | under the two files: what happened |
 | A run that ends badly | also a toast, edged in the accent and shown for 9 seconds: "T4: The test script went over its memory limit of 512 MB", or for several, "3 tests failed." and the first reason. Only for a run started from this page |
 | Sample | a `ToggleChip` "sample" by the test's name. On, the test is printed in the statement, and its explanation can be written. A test with a file that would be truncated cannot be one: the chip is off and its tip says why when it is pointed at |
-| Adding | "+ typed" and "+ script", `BarButton`s at the foot of the strip. The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy after it; a copied script has its own seed |
+| Adding | "+ typed" and "+ script", `BarButton`s right under the last test, or at the bottom of the window once the strip is long enough to scroll. The new test opens with the caret in it. Duplicate, an `IconButton`, puts a copy after it; a copied script has its own seed |
 
 ### Checker
 | Element | Rendered by |

@@ -5505,12 +5505,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /*
  * Every test is a square in a strip down the side, and one is open beside it.
- * The strip and a script's editor are both as tall as the window has room for
- * under the bars, so each scrolls by itself and neither leaves the screen.
+ * A script's editor is as tall as the window has room for under the bars. The
+ * strip is as tall as its tests, with the buttons that add one right under the
+ * last, and no taller than that room: from there it scrolls by itself.
  */
 .tst {
-  --tall: calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head) - 56px);
+  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--lab-head) - 56px));
   display: grid;
+  min-height: var(--tall);
   grid-template-columns: 108px minmax(0, 1fr);
 }
 .tst__open { min-width: 0; border-left: 1px solid var(--line-2); }
@@ -5519,13 +5521,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   position: sticky;
   top: calc(var(--mast) + var(--pbar) + var(--strip, 0px));
   align-self: start;
-  height: var(--tall);
-  min-height: 320px;
+  max-height: var(--tall);
   display: flex;
   flex-direction: column;
 }
 .tstrip__list {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   padding: 10px;
   overflow-y: auto;
@@ -5629,7 +5630,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__shown[data-old] .cpane__body, .sbox__pre[data-old] { color: var(--ink-50); }
 
 /* a script's editor fills the side it is given, from its controls to its foot */
-.tst .sp[data-open="true"] .sp__side { top: calc(var(--sp-top) + var(--strip, 0px)); height: var(--tall); min-height: 320px; }
+.tst .sp[data-open="true"] .sp__side { top: calc(var(--sp-top) + var(--strip, 0px)); height: var(--tall); }
 /* the side hides what slides past its edge; an open menu may be wider than it */
 .tst .sp__side:has(.pop__panel) { overflow: visible; }
 .tst__code { height: 100%; min-height: 0; display: flex; flex-direction: column; }
@@ -5671,9 +5672,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* a phone has no width to give a column: the strip lies down, in one row that scrolls */
 @media (max-width: 699px) {
-  .tst { grid-template-columns: minmax(0, 1fr); }
+  .tst { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .tst__open { border-left: 0; border-top: 1px solid var(--line-2); }
-  .tstrip { position: static; height: auto; min-height: 0; }
+  .tstrip { position: static; max-height: none; }
   .tstrip__list { display: flex; overflow: auto hidden; }
   .tstrip__group { display: flex; }
   .tstrip__group + .tstrip__group { margin: 0 0 0 10px; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid var(--line); }

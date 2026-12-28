@@ -71,7 +71,7 @@ export function TestStrip({ tests, at, onPick, end }: {
   /** the open test's id */
   at: string;
   onPick: (id: string) => void;
-  /** what stands at the foot, in view however far the strip is scrolled */
+  /** what stands right under the last test, in view however far the strip is scrolled */
   end: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
