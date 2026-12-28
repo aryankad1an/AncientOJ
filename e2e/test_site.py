@@ -1,0 +1,170 @@
+"""The site as somebody meets it: its pages, and what they ask for, through the web app. Run with e2e/test.sh."""
+
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+import pytest
+from graphql import build_schema
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+from scripts.generate_graphql import SCHEMA, operations  # noqa: E402
+
+SITE = os.environ["SITE_URL"]
+QUERIES = {name: query for name, _, query in operations(build_schema(SCHEMA.read_text()))}
+
+
+class Browser(httpx.Client):
+    """Keeps its cookies, and says where a write comes from, as a browser does."""
+
+    def __init__(self):
+        super().__init__(base_url=SITE, headers={"Origin": SITE}, timeout=60)
+
+    def ask(self, name, /, **variables):
+        r = self.post("/api/graphql", json={"query": QUERIES[name], "operationName": name, "variables": variables})
+        assert r.status_code == 200, r.text
+        assert "errors" not in r.json(), r.text
+        return r.json()["data"][name]
+
+    def page(self, path):
+        r = self.get(path, follow_redirects=True)
+        assert r.status_code == 200, (path, r.status_code)
+        return r.text
+
+
+def join(handle):
+    browser = Browser()
+    r = browser.post("/api/auth/signup", json={"handle": handle, "firstName": handle.title(), "password": "correct horse"})
+    assert r.status_code == 201, r.text
+    return browser
+
+
+@pytest.fixture(scope="module")
+def ann():
+    return join("ann")
+
+
+@pytest.fixture(scope="module")
+def bob():
+    return join("bob")
+
+
+@pytest.fixture
+def anon():
+    return Browser()
+
+
+def command(*args):
+    """One of the site's own commands, in the API's container."""
+    subprocess.run(["docker", "compose", "exec", "-T", "api", "python", "-m", "app.cli", *args],
+                   cwd=ROOT, check=True, capture_output=True)
+
+
+def test_every_service_answers(anon):
+    assert anon.ask("status") == {"judge": True, "labs": True}
+
+
+@pytest.mark.parametrize("path, says", [
+    ("/", "AncientOJ"),
+    ("/problemset", "P002"),
+    ("/problemset/p002", "<h1"),
+    ("/blog", "Blog"),
+    ("/edu", "Edu"),
+    ("/help", "Writing on the blog"),
+    ("/help/scripts", "Writing a test script"),
+    ("/labs", "Labs"),
+    ("/status", "Judge"),
+    ("/signin", "Sign in"),
+])
+def test_a_page_comes_whole(anon, path, says):
+    html = anon.page(path)
+    assert says in html
+    # its styles and its code are there too
+    parts = set(re.findall(r'(?:href|src)="(/_next/static/[^"]+\.(?:css|js))"', html))
+    assert any(p.endswith(".css") for p in parts) and any(p.endswith(".js") for p in parts)
+    assert {anon.get(p).status_code for p in parts} == {200}
+
+
+def test_what_is_not_there_says_so(anon):
+    assert anon.get("/no-such-page").status_code == 404
+    assert anon.get("/problemset/p999").status_code == 404
+    assert anon.get("/help/nothing").status_code == 404
+
+
+def test_an_account_is_made_kept_and_left():
+    cat = join("cat")
+    cookie = next(c for c in cat.cookies.jar if c.name == "aoj_session")
+    assert cookie.has_nonstandard_attr("HttpOnly")
+    # the page made on the server knows who asked for it
+    assert "cat" in cat.page("/profile")
+    # a page of another site cannot write as them
+    refused = cat.post("/api/graphql", headers={"Origin": "http://elsewhere.test"},
+                       json={"query": QUERIES["createProject"], "variables": {"name": "Theirs"}})
+    assert refused.status_code == 403 or "errors" in refused.json()
+    assert cat.ask("projects") == []
+
+    old = cookie.value
+    assert cat.post("/api/auth/logout").status_code == 204
+    again = Browser()
+    again.cookies.set("aoj_session", old)
+    assert again.ask("viewer") is None
+    wrong = again.post("/api/auth/login", json={"handle": "cat", "password": "not it at all"})
+    assert wrong.status_code == 401
+    assert again.post("/api/auth/login", json={"handle": "cat", "password": "correct horse"}).status_code == 200
+    assert again.ask("viewer")["username"] == "cat"
+
+
+def test_an_entry_is_read_by_all_and_told_to_whoever_it_names(ann, bob, anon):
+    entry = ann.ask("publishPost", input={"title": "On sweeping lines", "body": "Ask @bob about **events**."})
+    html = anon.page(f"/blog?read={entry['code'].removeprefix('AOJ-').lower()}")
+    assert "On sweeping lines" in html and "<strong>events</strong>" in html
+    assert "On sweeping lines" in anon.page("/blog")
+    assert bob.ask("unread")["alerts"] == 1
+
+
+def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon):
+    """Every service has a part in this one: the web app, the API, Labs, the judge and the database."""
+    project = ann.ask("createProject", name="Double")
+    pid = project["id"]
+    typed = {**project["tests"][0], "id": "s", "sample": True, "input": "3"}
+    made = {**project["tests"][0], "id": "t", "sample": False, "origin": "script", "lang": "python3",
+            "code": "def generate(rnd):\n    print(rnd.randint(10, 99))"}
+    text = {"statement": "Double n.", "input": "One number, n.", "output": "Twice n."}
+    revision = ann.ask("patchProject", id=pid, revision=project["revision"], patch={
+        "meta": {**project["meta"], "title": "Twice as much"},
+        "doc": {**project["doc"], **text},
+        "solution": {"lang": "cpp20", "code": "#include <iostream>\nint main() { long long n; std::cin >> n; std::cout << 2 * n; }"},
+        "tests": [typed, made],
+    })["revision"]
+    ann.ask("buildProject", id=pid)
+    until = time.monotonic() + 90
+    while (build := ann.ask("buildProgress", id=pid))["state"] == "running" and time.monotonic() < until:
+        time.sleep(0.3)
+    assert build["state"] == "done", build
+    assert [(t["verdict"], t["fault"]) for t in ann.ask("projectBuild", id=pid)["tests"]] == [("AC", None)] * 2
+    doc = {k: [{"k": "p", "s": [{"t": v}]}] for k, v in text.items()}
+    code = ann.ask("publishProject", id=pid, revision=revision, doc={**doc, "origin": [], "notes": []})["code"]
+
+    command("operator", "ann")
+    ann.ask("approveProblem", code=code, approved=True, edition=ann.ask("problem", code=code)["edition"])
+    short = code.removeprefix("AOJ-")
+    assert "Twice as much" in anon.page("/problemset")
+    assert "Double n." in anon.page(f"/problemset/{short.lower()}")
+
+    def submit(source):
+        return bob.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
+
+    assert submit("print(6)")["verdict"] == "WA"
+    right = submit("print(2 * int(input()))")
+    assert right["verdict"] == "AC"
+    mine = next(p for p in bob.ask("problems") if p["code"] == code)
+    assert mine["solved"] == 1
+    # a stranger reads the submission, and a hidden test's file through it
+    case = anon.ask("submissionCase", id=right["id"], n=2)
+    assert int(anon.get(case["downloads"]["answer"]).text) == 2 * int(case["input"])

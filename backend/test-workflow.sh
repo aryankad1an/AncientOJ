@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Exercise the FastAPI test client against a real judge, Labs and a disposable database.
+# The services together: the API against a real judge, a real Labs and a database
+# of their own, all thrown away afterwards.
+#   backend/test-workflow.sh [pytest arguments]
 set -euo pipefail
 cd "$(dirname "$0")"
+./venv.sh
 net=aoj-workflow-$$
-docker build -q --target test -t ancientoj/judge-test ../judge >/dev/null
+docker build -q --target test -t ancientoj/judge-test ../judge >/dev/null &
 docker build -q --target test --build-context data=../frontend/data -t ancientoj/labs-test ../labs >/dev/null
+wait $!
 docker network create "$net" >/dev/null
 cleanup() {
   docker rm -f "$net-labs" "$net-judge" "$net-db" >/dev/null 2>&1 || true
@@ -27,4 +31,4 @@ export JUDGE_URL="http://$(docker port "$net-judge" 8080)"
 for service in "$JUDGE_URL" "$LABS_URL"; do
   curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$service/health" >/dev/null
 done
-.venv/bin/python -m pytest -q tests/judging_workflow.py
+.venv/bin/python -m pytest -q tests/judging_workflow.py "$@"
