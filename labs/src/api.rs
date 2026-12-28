@@ -161,7 +161,7 @@ fn built_map(doc: &Doc, builds: &[BuildHead]) -> HashMap<String, Built> {
         .iter()
         .map(|r| {
             let b = Built {
-                stale: prints.get(r.test_id.as_str()) != Some(&r.fingerprint),
+                stale: build::stale(&r.fingerprint, prints.get(r.test_id.as_str()).map(String::as_str)),
                 // one of nothing but blanks was turned down as it was built
                 has_input: r.input_bytes > 0 && r.valid != Some(false),
                 longest: r.input_bytes.max(r.answer_bytes.unwrap_or(0)) as usize,
@@ -549,9 +549,10 @@ async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
     let tests: Vec<Value> = rows
         .iter()
         .map(|r| {
+            let stale = built.get(&r.test_id).map(|b| b.stale).unwrap_or_default();
             json!({
                 "id": r.test_id,
-                "stale": built.get(&r.test_id).is_some_and(|b| b.stale),
+                "stale": stale.any, "staleValid": stale.valid, "staleVerdict": stale.verdict,
                 "input": shown(&r.input), "inputBytes": r.input_bytes,
                 "answer": r.answer.as_deref().map(shown),
                 "answerBytes": r.answer_bytes.unwrap_or(0),

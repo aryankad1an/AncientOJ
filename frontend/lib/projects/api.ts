@@ -39,6 +39,10 @@ export type TestBuild = {
   id: string;
   /** something that decides this test has changed since */
   stale: boolean;
+  /** of that, something the validator's word on it hangs on */
+  staleValid: boolean;
+  /** of that, something the solution's verdict hangs on */
+  staleVerdict: boolean;
   input: string;
   inputBytes: number;
   answer: string | null;

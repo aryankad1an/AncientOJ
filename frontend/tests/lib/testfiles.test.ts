@@ -34,7 +34,7 @@ async function unzip(blob: Blob) {
 }
 
 const built = (id: string, more: Partial<TestBuild> = {}): TestBuild => ({
-  id, stale: false, input: "", inputBytes: 0, answer: "9\n", answerBytes: 2, output: "9\n", outputBytes: 2,
+  id, stale: false, staleValid: false, staleVerdict: false, input: "", inputBytes: 0, answer: "9\n", answerBytes: 2, output: "9\n", outputBytes: 2,
   valid: true, fault: null, verdict: "AC", message: null, ms: 1, memoryKb: 1, ...more,
 });
 

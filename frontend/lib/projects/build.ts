@@ -13,19 +13,23 @@ export const POLL_EVERY = 600;
 /** And how soon at first: a few small tests are done in a moment. */
 export const POLL_FIRST = 200;
 
-/** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it. */
+/** Everything that decides a test's build, as `fingerprint` in `labs/src/build.rs` has it: what the validator's word hangs on, and what the verdict does. */
 const termsOf = (p: Project, t: Project["tests"][number]) => {
   const { checker: c, solution: s, validator: v, meta } = p;
   const checked = validates(p);
-  return [
-    t.origin, t.input, t.answer, t.expected, t.lang, t.code, t.seed,
-    s.lang, s.code, c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
-    checked && v.lang, checked && v.code,
-  ];
+  const input = [t.origin, t.input, t.lang, t.code, t.seed];
+  return {
+    valid: [...input, checked && v.lang, checked && v.code],
+    verdict: [
+      ...input, t.answer, t.expected, s.lang, s.code,
+      c.mode, c.builtin, c.eps, c.lang, c.code, c.reads, meta.timeMs, meta.memoryMb,
+    ],
+  };
 };
 type Terms = ReturnType<typeof termsOf>;
 const indexedTerms = (p: Project) => new Map(p.tests.map((test) => [test.id, termsOf(p, test)]));
-const same = (a: Terms, b: Terms) => a.every((x, i) => x === b[i]);
+const like = (a: unknown[], b: unknown[]) => a.every((x, i) => x === b[i]);
+const same = (a: Terms, b: Terms) => like(a.valid, b.valid) && like(a.verdict, b.verdict);
 
 /**
  * `only` names the tests the last build was asked for; null is all of them.
@@ -95,10 +99,12 @@ function beside(build: Build, project: Project | null, terms: Held["terms"]): Bu
   const tests = build.tests.map((t) => {
     const was = terms.get(t.id);
     const now = was && current.get(t.id);
-    const stale = was && now ? !same(was, now) : t.stale;
-    if (stale === t.stale) return t;
+    if (!was || !now) return t;
+    const staleValid = !like(was.valid, now.valid);
+    const staleVerdict = !like(was.verdict, now.verdict);
+    if (staleValid === t.staleValid && staleVerdict === t.staleVerdict) return t;
     moved = true;
-    return { ...t, stale };
+    return { ...t, stale: staleValid || staleVerdict, staleValid, staleVerdict };
   });
   return moved ? { ...build, tests } : build;
 }

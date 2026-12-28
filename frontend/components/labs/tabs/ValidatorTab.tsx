@@ -67,7 +67,7 @@ export function ValidatorTab({ project, onPick }: {
       />
       {on ? (
         <>
-          <BuildNote id={project.id} tally />
+          <BuildNote id={project.id} of="valid" />
           <div className="cwk">
             <CodeField
               label="Validator program"

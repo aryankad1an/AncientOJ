@@ -39,7 +39,7 @@ export function SolutionTab({ project }: { project: Project }) {
         }
         meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
       />
-      {(written || !locked) && <BuildNote id={project.id} tally />}
+      {(written || !locked) && <BuildNote id={project.id} of="verdict" />}
       <Block>
         <CodeField
           label="Reference solution"

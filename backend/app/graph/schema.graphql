@@ -201,7 +201,7 @@ type Issue { level: String!, code: String, testId: ID, section: String!, where: 
 type Readiness { ready: Boolean!, issues: [Issue!]! }
 type Build { state: String!, step: String!, done: Int!, of: Int!, message: String, tests: [TestBuild!]! }
 type TestBuild {
-  id: ID!, stale: Boolean!, input: String!, inputBytes: Int!, answer: String, answerBytes: Int!
+  id: ID!, stale: Boolean!, staleValid: Boolean!, staleVerdict: Boolean!, input: String!, inputBytes: Int!, answer: String, answerBytes: Int!
   output: String, outputBytes: Int!, valid: Boolean, fault: String, verdict: String, message: String, ms: Int!, memoryKb: Int!
 }
 type Meta { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }

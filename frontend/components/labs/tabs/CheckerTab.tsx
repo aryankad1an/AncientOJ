@@ -63,7 +63,7 @@ export function CheckerTab({ project }: { project: Project }) {
           </BarButton>
         }
       />
-      {!(locked && isStarter("solution", project.solution.code)) && <BuildNote id={project.id} tally />}
+      {!(locked && isStarter("solution", project.solution.code)) && <BuildNote id={project.id} of="verdict" />}
       <Block>
         <FormGrid>
           <FormRow

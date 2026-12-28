@@ -140,6 +140,8 @@ describe("the preview", () => {
   const built = (b: Partial<TestBuild>): TestBuild => ({
     id: "t",
     stale: false,
+    staleValid: false,
+    staleVerdict: false,
     input: "",
     inputBytes: 0,
     answer: null,

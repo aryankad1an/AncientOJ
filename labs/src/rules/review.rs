@@ -42,7 +42,7 @@ pub struct Missing {
 /// What a build left for one test, as far as the rules care.
 #[derive(Clone, Debug, Default)]
 pub struct Built {
-    pub stale: bool,
+    pub stale: crate::build::Stale,
     /// the script printed something
     pub has_input: bool,
     /// the bytes of its longer file, input or answer
@@ -146,7 +146,7 @@ fn has_sample(doc: &Doc, built: &HashMap<String, Built>) -> bool {
 /// samples whole, so they are kept to what can be read there.
 fn too_long(t: &Test, b: Option<&Built>) -> bool {
     let typed = if t.scripted() { 0 } else { t.input.len() }.max(if t.from_solution() { 0 } else { t.expected.len() });
-    t.sample && typed.max(b.filter(|b| !b.stale).map_or(0, |b| b.longest)) > vocab::sample_bytes()
+    t.sample && typed.max(b.filter(|b| !b.stale.any).map_or(0, |b| b.longest)) > vocab::sample_bytes()
 }
 
 pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Vec<Section> {
@@ -280,7 +280,7 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             out.push(test("run", "not run yet".into()));
             continue;
         };
-        if b.stale {
+        if b.stale.any {
             out.push(test("run", "changed since it was last run".into()));
         } else if b.valid != Some(true) {
             out.push(test("invalid", b.fault.clone().unwrap_or_else(|| "not a valid test".into())));
@@ -412,7 +412,7 @@ mod tests {
         }
         let mut built = built_ok(&d);
         built.remove(&d.tests[0].id);
-        built.get_mut(&d.tests[1].id).unwrap().stale = true;
+        built.get_mut(&d.tests[1].id).unwrap().stale.any = true;
         built.get_mut(&d.tests[2].id).unwrap().verdict = Some("WA".into());
         built.get_mut(&d.tests[3].id).unwrap().valid = Some(false);
         let got: Vec<_> = readiness(&d, &[], &built).into_iter().map(|m| (m.at, m.text)).collect();

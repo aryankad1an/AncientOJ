@@ -376,7 +376,7 @@ it("keeps a script's crash to one line by the test's name, and gives the rest wh
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null,
     tests: [{
-      id: "b", stale: false, input: "", inputBytes: 0, answer: null, answerBytes: 0, output: null, outputBytes: 0,
+      id: "b", stale: false, staleValid: false, staleVerdict: false, input: "", inputBytes: 0, answer: null, answerBytes: 0, output: null, outputBytes: 0,
       valid: false, fault: report, verdict: null, message: null, ms: 0, memoryKb: 0,
     }],
   });
@@ -439,7 +439,7 @@ it("says why the solution stopped where its output would be, or under the output
 });
 
 const madeOf = (id: string, answer: string): TestBuild => ({
-  id, stale: false, input: "", inputBytes: 0, answer, answerBytes: answer.length, output: answer, outputBytes: answer.length,
+  id, stale: false, staleValid: false, staleVerdict: false, input: "", inputBytes: 0, answer, answerBytes: answer.length, output: answer, outputBytes: answer.length,
   valid: true, fault: null, verdict: "AC", message: null, ms: 1, memoryKb: 1,
 });
 
@@ -765,6 +765,28 @@ it("shows a test the validator turned down as one of its own, and the way to the
   expect(box()).toHaveTextContent(/failed on it.*exited with code 3/);
   await user.click(screen.getByRole("button", { name: "open validator →" }));
   expect(screen.getByRole("region", { name: "Validator" })).toHaveTextContent("2 tests are not valid");
+});
+
+it("does not call the verdicts changed for an edit to the validator, nor the validator's word for one to the checker", async () => {
+  const user = userEvent.setup();
+  const on = { lang: "python3", code: "def valid():\n    return True", reads: "stdin", on: true };
+  vi.spyOn(labs, "readBuild").mockResolvedValue({ state: "done", done: 1, of: 1, step: "", message: null, tests: [madeOf("a", "1")] });
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), tests: [newTest({ id: "a", input: "1" })], validator: on });
+  visit("/labs?project=h&tab=validator");
+  render(<LiveProject />);
+  const strip = () => document.querySelector(".strip")!;
+  await waitFor(() => expect(strip()).toHaveTextContent("the test is valid"));
+
+  act(() => patchProject("h", { validator: { ...on, code: "def valid():\n    return 1" } }));
+  expect(strip()).toHaveTextContent("changed since the last run");
+  await user.click(screen.getByRole("button", { name: /^Checker/ }));
+  expect(strip()).toHaveTextContent("accepted on 1 of 1 test");
+
+  act(() => patchProject("h", { validator: on, checker: { ...draft().checker, builtin: "yesno" } }));
+  expect(strip()).toHaveTextContent("changed since the last run");
+  await user.click(screen.getByRole("button", { name: /^Validator/ }));
+  expect(strip()).toHaveTextContent("the test is valid");
 });
 
 it("switches the validator on with the sample to write in and the input format beside it, and keeps what is written once off", async () => {

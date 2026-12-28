@@ -31,7 +31,9 @@ const VALIDATOR: Room = Room { output_mb: 1, ..SCRIPT };
 /// Builds that run at once; each holds its tests' files in memory, so the rest wait.
 static BUILDING: Semaphore = Semaphore::const_new(4);
 
-/// What decides a test's build: if any of it changes, the build is stale.
+/// What decides a test's build: if any of it changes, the build is stale. After
+/// the print of all of it come two of a part: what the validator's word hangs on,
+/// and what the solution's verdict does, neither of which is the other's business.
 pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     // the notes are prose for the statement: they change no file and no verdict
     let c = &doc.checker;
@@ -53,11 +55,40 @@ pub fn fingerprint(doc: &Doc, t: &Test) -> String {
     if !t.seed.is_empty() {
         what["test"]["seed"] = json!(t.seed);
     }
+    let verdict = digest(&what);
+    let mut valid = json!({
+        "origin": t.origin, "input": t.input, "lang": t.lang, "code": t.code, "seed": t.seed,
+    });
     if doc.validator.runs() {
-        what["validator"] = json!({"lang": doc.validator.lang, "code": doc.validator.code});
+        let v = json!({"lang": doc.validator.lang, "code": doc.validator.code});
+        valid["validator"] = v.clone();
+        what["validator"] = v;
     }
-    let digest = Sha256::digest(what.to_string().as_bytes());
-    digest.iter().map(|b| format!("{b:02x}")).collect()
+    format!("{}.{}.{verdict}", digest(&what), digest(&valid))
+}
+
+fn digest(what: &Value) -> String {
+    Sha256::digest(what.to_string().as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// What of a build has changed since: anything, what the validator said, and the verdict.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stale {
+    pub any: bool,
+    pub valid: bool,
+    pub verdict: bool,
+}
+
+/// A build beside its test as it is now, by their fingerprints. One from before
+/// there were prints of the parts has that of the whole, which has to do.
+pub fn stale(built: &str, now: Option<&str>) -> Stale {
+    let now: Vec<&str> = now.unwrap_or_default().split('.').collect();
+    let built: Vec<&str> = built.split('.').collect();
+    if built[0] == now[0] {
+        return Stale::default();
+    }
+    let changed = |part: usize| built.get(part).is_none_or(|b| now.get(part) != Some(b));
+    Stale { any: true, valid: changed(1), verdict: changed(2) }
 }
 
 /// How the judge compares a contestant's output, for this project.
@@ -431,6 +462,31 @@ mod tests {
             *value.pointer_mut(path).unwrap() = original;
             assert_eq!(fingerprint_of(&Doc::from_value(&value)), before, "{path}");
         }
+    }
+
+    #[test]
+    fn a_validator_s_word_and_a_verdict_go_stale_each_by_what_decides_it() {
+        let mut d = Doc::blank();
+        d.validator.on = Some(true);
+        let built = fingerprint(&d, &d.tests[0]);
+        let since = |change: &dyn Fn(&mut Doc)| {
+            let mut now = d.clone();
+            change(&mut now);
+            let s = stale(&built, Some(&fingerprint(&now, &now.tests[0])));
+            (s.any, s.valid, s.verdict)
+        };
+        assert_eq!(since(&|_| {}), (false, false, false));
+        assert_eq!(since(&|d| d.validator.code.push(' ')), (true, true, false));
+        assert_eq!(since(&|d| d.validator.on = Some(false)), (true, true, false));
+        assert_eq!(since(&|d| d.checker.builtin = "yesno".into()), (true, false, true));
+        assert_eq!(since(&|d| d.solution.code.push(' ')), (true, false, true));
+        assert_eq!(since(&|d| d.meta.time_ms += 1), (true, false, true));
+        assert_eq!(since(&|d| d.tests[0].input = "7".into()), (true, true, true));
+        // kept from before the parts had prints: good while nothing changed, and all of it stale once something has
+        let old = built.split('.').next().unwrap();
+        assert_eq!(stale(old, Some(&built)), Stale::default());
+        assert_eq!(stale(old, Some("x.y.z")), Stale { any: true, valid: true, verdict: true });
+        assert!(stale(&built, None).any);
     }
 
     #[test]

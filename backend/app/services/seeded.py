@@ -164,7 +164,8 @@ def build(db: Session, me: User, code: str) -> dict:
     return {
         "state": "done", "step": "judge", "done": len(rows), "of": len(rows), "message": None,
         "tests": [{
-            "id": f"t{t.id}", "stale": False, "input": t.input, "inputBytes": t.input_bytes,
+            "id": f"t{t.id}", "stale": False, "staleValid": False, "staleVerdict": False,
+            "input": t.input, "inputBytes": t.input_bytes,
             "answer": t.answer, "answerBytes": t.answer_bytes, "output": None, "outputBytes": 0,
             "valid": True, "fault": None, "verdict": "AC", "message": None, "ms": 0, "memoryKb": 0,
         } for t in rows],
