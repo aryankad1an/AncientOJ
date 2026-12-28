@@ -6,3 +6,6 @@ export function testNames(tests: readonly Pick<Test, "id" | "sample">[]): Map<st
   let t = 0;
   return new Map(tests.map((x) => [x.id, x.sample ? `S${++s}` : `T${++t}`]));
 }
+
+/** The same name in full, where there is room for it: "Sample 1", "Test 2". */
+export const fullName = (name: string) => `${name[0] === "S" ? "Sample" : "Test"} ${name.slice(1)}`;

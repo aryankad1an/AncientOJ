@@ -27,7 +27,7 @@ import {
 import { CodeField } from "./CodeField";
 import type { Shelf } from "./LabTemplates";
 import type { Listed } from "./TestStrip";
-import { LAB_LIMITS, isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
+import { LAB_LIMITS, fullName, isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
 import { JUDGE, verdictLabel, type VerdictCode } from "@/lib/content";
 import { failureOf, printedOther, testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
@@ -70,6 +70,8 @@ type Props = Listed & {
  */
 export function TestPanel(props: Props) {
   const { test, name, build, building, failed, locked, onChange, onRun } = props;
+  const title = fullName(name);
+  const inText = title.toLowerCase();
   const mod = useModKey();
   const readOnly = useReadOnly();
   const scripted = test.origin === "script";
@@ -97,9 +99,9 @@ export function TestPanel(props: Props) {
         open={scripted}
         stack
         main={
-          <div className="tst__main" key={test.id} role="group" aria-label={name} onKeyDown={onKeyDown}>
+          <div className="tst__main" key={test.id} role="group" aria-label={title} onKeyDown={onKeyDown}>
             <div className="tst__head">
-              <h2 className="tst__name">{name}</h2>
+              <h2 className="tst__name">{title}</h2>
               <span className="mono tst__status">
                 <Status build={build} building={building} failed={failed} empty={empty} />
               </span>
@@ -114,18 +116,18 @@ export function TestPanel(props: Props) {
                     sample
                   </ToggleChip>
                 </Spot>
-                <IconButton icon="duplicate" label={`Duplicate ${name}`} onClick={props.onCopy} disabled={props.full} />
+                <IconButton icon="duplicate" label={`Duplicate ${inText}`} onClick={props.onCopy} disabled={props.full} />
                 <ConfirmButton
                   icon="delete"
-                  title={`Delete ${name}`}
+                  title={`Delete ${inText}`}
                   onConfirm={props.onRemove}
-                  question={`Delete ${name}?`}
+                  question={`Delete ${inText}?`}
                   detail={test.sample ? "The statement stops printing it, and the samples after it move up by one." : "The tests after it move up by one."}
                   confirm="delete"
                 />
               </span>
             </div>
-            <Busy on={building} label={`Running ${name}`}>
+            <Busy on={building} label={`Running ${inText}`}>
               <div className="tst__body">
                 <div className="tst__files">
                   <Input {...props} />

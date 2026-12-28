@@ -522,7 +522,7 @@ it("puts a copy after its original and a new test last, open and ready to be wri
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "Duplicate S1" }));
+  await user.click(await screen.findByRole("button", { name: "Duplicate sample 1" }));
   const input = () => screen.getByRole("textbox", { name: "Test input" });
   // the copy is no sample, so the statement still shows the one
   expect(strip()).toEqual(["S1", "T1", "T2"]);
@@ -532,6 +532,8 @@ it("puts a copy after its original and a new test last, open and ready to be wri
 
   await user.click(screen.getByRole("button", { name: "+ typed" }));
   expect(square("T3")).toHaveAccessibleName("T3, no input");
+  // its square says all there is to say
+  expect(square("T3")).not.toHaveAttribute("data-tip");
   // the box round an empty field goes as it is filled, and the caret stays
   await user.keyboard("78");
   expect(input()).toHaveValue("78");
@@ -561,6 +563,9 @@ it("offers no test the statement could not print whole as a sample, and lets go 
   await waitFor(() => expect(screen.getByText("truncated · first 3 B of 684 kB")).toBeVisible());
   expect(screen.getByRole("link", { name: "download printed by the script" }))
     .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
+  // on hover, only what the squares do not show
+  expect(square("S1")!.dataset.tip).toBe("C++20 · 684 kB · 9 9");
+  expect(square("T1")!.dataset.tip).toBe(`${"7 ".repeat(14)}…`);
   const sample = () => screen.getByRole("button", { name: "sample" });
   await user.click(sample());
   expect(sample()).toBeDisabled();
@@ -576,7 +581,7 @@ it("starts a script's random values from the seed it is given, and a copy from i
   const seed = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Seed" });
   await user.type(await screen.findByRole("textbox", { name: "Seed" }), "0x42");
   expect(seed()).toHaveValue("42");
-  await user.click(screen.getByRole("button", { name: "Duplicate S1" }));
+  await user.click(screen.getByRole("button", { name: "Duplicate sample 1" }));
   expect(seed()).toHaveValue("");
   await user.click(screen.getByRole("button", { name: "random" }));
   expect(seed().value).toMatch(/^[1-9]\d*$/);
@@ -592,7 +597,8 @@ it("renames the tests as one becomes a sample, and opens the next in place of on
   await user.click(screen.getByRole("button", { name: "sample" }));
   expect(strip()).toEqual(["S1", "T1", "T2"]);
   expect(opened()).toBe("S1");
-  await user.click(screen.getByRole("button", { name: "Delete S1" }));
+  expect(screen.getByRole("heading", { name: "Sample 1" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Delete sample 1" }));
   await slide("delete");
   expect(strip()).toEqual(["T1", "T2"]);
   expect(opened()).toBe("T1");

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { spot, tip } from "../ui";
 import { size } from "@/lib/bytes";
-import { languageById, verdictLabel, type VerdictCode } from "@/lib/content";
+import { languageById } from "@/lib/content";
 import { testLine, type Test } from "@/lib/labs";
 import { testState, type TestBuild } from "@/lib/projects";
 
@@ -40,18 +40,14 @@ function lookOf({ test, build, building, failed }: Listed): keyof typeof LOOKS {
   return build!.valid === false ? "none" : build!.verdict === "WA" ? "wrong" : "stopped";
 }
 
-/** What a square has no room for: its result in words, and the start of its file. */
-function about(p: Listed) {
-  const { test, name, build } = p;
-  const look = lookOf(p);
+/** What the square itself does not say, in a few words: a script's language, and the start of its input. */
+function about({ test, build }: Listed) {
   const script = test.origin === "script";
   const line = testLine(script ? (build?.input ?? "") : test.input);
   return [
-    name,
-    LOOKS[look][0],
-    look === "stopped" && build?.verdict && verdictLabel(build.verdict as VerdictCode).toLowerCase(),
-    script ? `${languageById(test.lang).label} script${build?.inputBytes ? `, ${size(build.inputBytes)}` : ""}` : "typed",
-    line.length > 44 ? `${line.slice(0, 44)}…` : line,
+    script && languageById(test.lang).label,
+    script && !!build?.inputBytes && size(build.inputBytes),
+    line.length > 28 ? `${line.slice(0, 28)}…` : line,
   ].filter(Boolean).join(" · ");
 }
 

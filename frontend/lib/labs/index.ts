@@ -27,7 +27,7 @@ export {
 } from "./vocab";
 export { repeatAt } from "./quantities";
 export * from "./model";
-export { testNames } from "./names";
+export { fullName, testNames } from "./names";
 export * from "./verify";
 export * from "./programs";
 export * from "./library";
