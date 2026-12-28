@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { Sweep, spot, tip } from "../ui";
-import { size } from "@/lib/bytes";
-import { languageById } from "@/lib/content";
-import { testLine, type Test } from "@/lib/labs";
+import { Sweep, spot } from "../ui";
+import { type Test } from "@/lib/labs";
 import { testState, type TestBuild } from "@/lib/projects";
 
 /** A test as the section lists it, with what the last build made of it. */
@@ -38,17 +36,6 @@ function lookOf({ test, build, building, failed }: Listed): keyof typeof LOOKS {
   if (state === "waiting") return test.origin === "script" && !build?.inputBytes ? "none" : "waiting";
   if (state === "passed") return "right";
   return build!.valid === false ? "none" : build!.verdict === "WA" ? "wrong" : "stopped";
-}
-
-/** What the square itself does not say, in a few words: a script's language, and the start of its input. */
-function about({ test, build }: Listed) {
-  const script = test.origin === "script";
-  const line = testLine(script ? (build?.input ?? "") : test.input);
-  return [
-    script && languageById(test.lang).label,
-    script && !!build?.inputBytes && size(build.inputBytes),
-    line.length > 28 ? `${line.slice(0, 28)}…` : line,
-  ].filter(Boolean).join(" · ");
 }
 
 /** where a click is part of the selecting: the tests, what can be done with them, and "select" itself */
@@ -188,7 +175,6 @@ export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMark
               aria-label={`${p.name}, ${LOOKS[look][0]}`}
               tabIndex={id === at ? 0 : -1}
               onClick={(e) => (picked || e.metaKey || e.ctrlKey || e.shiftKey ? onMark(id, e.shiftKey) : onPick(id))}
-              {...tip(about(p), true)}
             >
               <span>{p.name}</span>
               <span className="tsq__tag">{(look === "stopped" && !p.failed && p.build?.verdict) || LOOKS[look][1]}</span>

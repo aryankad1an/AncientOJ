@@ -563,9 +563,6 @@ it("offers no test the statement could not print whole as a sample, and lets go 
   await waitFor(() => expect(screen.getByText("truncated · first 3 B of 684 kB")).toBeVisible());
   expect(screen.getByRole("link", { name: "download printed by the script" }))
     .toHaveAttribute("href", "/api/labs/projects/h/build/a/input");
-  // on hover, only what the squares do not show
-  expect(square("S1")!.dataset.tip).toBe("C++20 · 684 kB · 9 9");
-  expect(square("T1")!.dataset.tip).toBe(`${"7 ".repeat(14)}…`);
   const sample = () => screen.getByRole("button", { name: "sample" });
   await user.click(sample());
   expect(sample()).toBeDisabled();

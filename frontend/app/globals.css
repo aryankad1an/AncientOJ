@@ -5531,6 +5531,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   grid-template-columns: 108px minmax(0, 1fr);
 }
 .tst__open { min-width: 0; border-left: 1px solid var(--line-2); }
+/* as the page scrolls, the section's bar goes, and what stays in view grows into the room it had */
+@supports (animation-timeline: scroll()) {
+  .tst { --grow-end: calc(var(--tall) + var(--lab-head)); }
+  @media (min-width: 700px) {
+    .tstrip { animation: tstrip-grow linear both; animation-timeline: scroll(root); animation-range: 0px var(--lab-head); }
+  }
+  @media (min-width: 1001px) {
+    .tst .sp[data-open="true"] .sp__side { animation: tst-grow linear both; animation-timeline: scroll(root); animation-range: 0px var(--lab-head); }
+  }
+}
+@keyframes tst-grow { from { height: var(--tall); } to { height: var(--grow-end); } }
+@keyframes tstrip-grow { from { max-height: var(--tall); } to { max-height: var(--grow-end); } }
 
 .tstrip {
   position: sticky;

@@ -69,7 +69,3 @@ export function formatPreview(format: Field[]): PreviewLine[] {
 
   return out;
 }
-
-/** A file on one line, for a row to be known by: its lines joined, and cut where no row could show more. */
-export const testLine = (text: string) =>
-  text.slice(0, 240).trim().split(/\s*\n\s*/).join(" ↵ ");
