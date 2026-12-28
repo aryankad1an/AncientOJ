@@ -266,6 +266,12 @@
       "keys": true
     },
     {
+      "id": "test-select",
+      "at": "test-select",
+      "text": "{mod} click selects several tests, and Shift click all of them up to one. Then download or delete them together.",
+      "keys": true
+    },
+    {
       "id": "next-failed",
       "at": "next-failed",
       "text": "This opens the next test that failed, however many there are between."

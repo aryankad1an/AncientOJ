@@ -5593,6 +5593,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tsq[aria-current]:is([data-look="wrong"], [data-look="stopped"])::after { background: var(--accent); }
 .tsq[aria-current][data-look="right"]::after { background: var(--accepted); }
 
+/* while tests are being selected, those that are stand out with a ring and the rest step back */
+.tstrip__list { user-select: none; }
+.tsq[aria-pressed] { transition: color var(--t-1) var(--ease), border-color var(--t-1) var(--ease), opacity var(--t-1) var(--ease), outline-color var(--t-1) var(--ease), transform var(--t-tap) var(--ease); }
+.tsq[aria-pressed="false"]:not(:hover, :focus-visible) { opacity: 0.5; }
+.tsq[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 0; }
+
 /* the open test: its name and what is done to it, its two files, how it went */
 .tst .sp__main { --gut: clamp(16px, 4cqi, 24px); }
 .tst__head {
@@ -5679,7 +5685,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tstrip__group { display: flex; }
   .tstrip__group + .tstrip__group { margin: 0 0 0 10px; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid var(--line); }
   .tsq { flex: none; width: auto; min-width: 48px; }
-  .tstrip__end { grid-template-columns: 1fr 1fr; }
+  .tstrip__end { grid-template-columns: repeat(3, 1fr); }
 }
 
 /* ---------- STATE BOX ---------- */

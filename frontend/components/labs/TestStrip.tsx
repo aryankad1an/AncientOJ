@@ -64,14 +64,22 @@ const past = (from: number, to: number, lo: number, hi: number) =>
 
 /**
  * Every test as a square, in a column that scrolls by itself, the samples apart
- * from the rest. It is one stop for Tab; the arrows go from test to test.
+ * from the rest. It is one stop for Tab; the arrows go from test to test. With
+ * Cmd or Ctrl a click selects a test in place of opening it, with Shift all up
+ * to it, and from then on every click does until the selecting is done.
  */
-export function TestStrip({ tests, at, onPick, end }: {
+export function TestStrip({ tests, at, onPick, picked, onMark, onMarkAll, onMarkDone, end }: {
   /** in the order they stand in, samples first */
   tests: Listed[];
   /** the open test's id */
   at: string;
   onPick: (id: string) => void;
+  /** the tests selected to do something with at once; null while none are being selected */
+  picked: ReadonlySet<string> | null;
+  /** selects a test, or lets it go; as a `range`, every one from the last selected to it */
+  onMark: (id: string, range: boolean) => void;
+  onMarkAll: () => void;
+  onMarkDone: () => void;
   /** what stands right under the last test, in view however far the strip is scrolled */
   end: ReactNode;
 }) {
@@ -97,6 +105,11 @@ export function TestStrip({ tests, at, onPick, end }: {
   }, [at]);
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && picked) return onMarkDone();
+    if (e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      return onMarkAll();
+    }
     const i = tests.findIndex((p) => p.test.id === at);
     const to = { ArrowUp: i - 1, ArrowLeft: i - 1, ArrowDown: i + 1, ArrowRight: i + 1, Home: 0, End: tests.length - 1 }[e.key];
     if (to === undefined) return;
@@ -121,9 +134,10 @@ export function TestStrip({ tests, at, onPick, end }: {
               data-look={look}
               data-script={origin === "script" || undefined}
               aria-current={id === at || undefined}
+              aria-pressed={picked ? picked.has(id) : undefined}
               aria-label={`${p.name}, ${LOOKS[look][0]}`}
               tabIndex={id === at ? 0 : -1}
-              onClick={() => onPick(id)}
+              onClick={(e) => (picked || e.metaKey || e.ctrlKey || e.shiftKey ? onMark(id, e.shiftKey) : onPick(id))}
               {...tip(about(p), true)}
             >
               <span>{p.name}</span>

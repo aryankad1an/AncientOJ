@@ -600,6 +600,58 @@ it("renames the tests as one becomes a sample, and opens the next in place of on
   expect(screen.getByLabelText("Test input")).toHaveValue("1");
 });
 
+it("selects tests with a modifier, a range with Shift, and deletes just those", async () => {
+  const user = userEvent.setup();
+  open(["1", "2", "3", "4", "5", "6"].map((input) => newTest({ id: `t${input}`, input, sample: input === "6" })));
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: /^T1, / }));
+  const chosen = () => [...document.querySelectorAll('.tsq[aria-pressed="true"]')].map((el) => el.firstChild!.textContent);
+
+  await user.keyboard("{Control>}");
+  await user.click(square("T1")!);
+  await user.click(square("T3")!);
+  await user.keyboard("{/Control}");
+  // from here a plain click selects too, and what is open stays open
+  await user.click(square("T5")!);
+  await user.click(square("T1")!);
+  expect(chosen()).toEqual(["T3", "T5"]);
+  expect(opened()).toBe("T1");
+  await user.keyboard("{Escape}");
+  expect(chosen()).toEqual([]);
+
+  await user.click(square("T2")!);
+  expect(opened()).toBe("T2");
+  await user.keyboard("{Shift>}");
+  await user.click(square("T4")!);
+  await user.keyboard("{/Shift}");
+  expect(chosen()).toEqual(["T2", "T3", "T4"]);
+  await user.click(screen.getByRole("button", { name: "delete" }));
+  expect(screen.getByText("Delete 3 tests?")).toBeVisible();
+  expect(screen.getByText(/^T2, T3, T4\. This cannot be undone/)).toBeVisible();
+  await slide("delete");
+  // the open one went, so the next that stays is open in its place
+  expect(strip()).toEqual(["S1", "T1", "T2"]);
+  expect(opened()).toBe("T2");
+  expect(screen.getByLabelText("Test input")).toHaveValue("5");
+  expect(screen.getByRole("button", { name: "run all" })).toBeVisible();
+});
+
+it("selects no test the strip does not show", async () => {
+  const user = userEvent.setup();
+  open([newTest({ id: "a", input: "1", sample: true }), newTest({ id: "b", input: "2" }), newTest({ id: "c", input: "3", sample: true })]);
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: "select" }));
+  expect(screen.getByRole("button", { name: "delete" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "done" }));
+  await narrow(user, "samples · 2");
+  await user.click(screen.getByRole("button", { name: "select" }));
+  await user.click(screen.getByRole("button", { name: "select all" }));
+  await user.click(screen.getByRole("button", { name: "delete" }));
+  await slide("delete");
+  await user.click(screen.getByRole("button", { name: "show all" }));
+  expect(strip()).toEqual(["T1"]);
+});
+
 it("says in a toast what went wrong with the tests it ran, and nothing about a build it only read", async () => {
   const user = userEvent.setup();
   visit("/labs?project=h&tab=tests");

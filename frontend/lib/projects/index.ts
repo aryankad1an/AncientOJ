@@ -23,3 +23,4 @@ export { publish, unpublish, usePublish, type Publishing } from "./publish";
 export { attachPictures, figureRef } from "./pictures";
 export { useReadiness, warningsOf, type Checks, type Warning } from "./readiness";
 export * from "./rules";
+export { zipTests } from "./testfiles";

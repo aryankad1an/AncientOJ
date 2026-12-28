@@ -6,6 +6,7 @@ import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { shelfOf } from "../LabTemplates";
 import { TestPanel } from "../TestPanel";
+import { TestPicks } from "../TestPicks";
 import { TestStrip } from "../TestStrip";
 import { LABS, builtinById, isStarter, newId, starterOf, test as newTest, testNames, type Origin, type Test } from "@/lib/labs";
 import { languageById } from "@/lib/content";
@@ -51,7 +52,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   /* a test run, fixed or unmarked while the strip is narrowed stays until the strip is asked for
      again, rather than going from under the reader */
   const [listed, setListed] = useState<ReadonlySet<string>>(new Set());
+  /* the tests selected in the strip; null while none are being selected */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const lastMark = useRef("");
   const show = (next: Filter) => {
+    setPicked(null);
     setFilter(next);
     setListed(new Set(next === "all" ? [] : groups[next].map((t) => t.id)));
   };
@@ -93,7 +98,26 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setAt(id);
     window.scrollTo(0, 0);
   };
+  /* only what the strip shows is ever selected, so nothing out of sight is deleted */
+  const picks = picked ? order.filter((p) => picked.has(p.test.id)) : [];
+  const mark = (id: string, range: boolean) => {
+    const at = (x: string) => order.findIndex((p) => p.test.id === x);
+    const next = new Set(picks.map((p) => p.test.id));
+    if (range) {
+      const from = at(lastMark.current) < 0 || !picked ? i : at(lastMark.current);
+      const [a, b] = [from, at(id)].sort((x, y) => x - y);
+      order.slice(a, b + 1).forEach((p) => next.add(p.test.id));
+    } else if (!next.delete(id)) next.add(id);
+    lastMark.current = id;
+    setPicked(next.size ? next : null);
+  };
+  const markAll = () => setPicked(new Set(picks.length === order.length ? [] : order.map((p) => p.test.id)));
   const box = useRef<HTMLDivElement>(null);
+  /** Starts or ends the selecting. The button pressed may go, so the focus is put on the open test. */
+  const selecting = (on: boolean) => {
+    setPicked(on ? new Set() : null);
+    box.current?.querySelector<HTMLElement>(".tsq[aria-current]")?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     if (!focus) return;
     const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
@@ -111,10 +135,12 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     setFocus({ id: made.id, to: "write" });
   };
   const add = (origin: Origin) => insert(newTest({ origin, code: starterOf("generator", "cpp20") }));
-  /** The one after it takes its place. */
-  const remove = (id: string) => {
-    setTests(tests.filter((x) => x.id !== id));
-    const beside = (next ?? prev)?.test.id ?? "";
+  /** Where the open one goes, the next that stays takes its place. */
+  const remove = (ids: string[]) => {
+    setTests(tests.filter((x) => !ids.includes(x.id)));
+    const stays = (p: { test: Test }) => !ids.includes(p.test.id);
+    const beside = (order.slice(i).find(stays) ?? order.slice(0, i).findLast(stays))?.test.id ?? "";
+    setPicked(null);
     pick(beside);
     setFocus({ id: beside, to: "square" });
   };
@@ -133,7 +159,16 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     <>
       <SectionBar
         label="Tests"
-        actions={
+        actions={picked && order.length ? (
+          <TestPicks
+            project={project}
+            picks={picks}
+            of={order.length}
+            onAll={markAll}
+            onDelete={() => remove(picks.map((p) => p.test.id))}
+            onDone={() => selecting(false)}
+          />
+        ) : (
           <>
             <TextLink href="/help/scripts">help with scripts</TextLink>
             {nextFailed && (
@@ -169,9 +204,11 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
               {running && !only ? "running…" : "run all"}
             </BarButton>
           </>
-        }
+        )}
         meta={
-          running && !only
+          picked && order.length
+            ? <span role="status">{picks.length} of {order.length} selected</span>
+            : running && !only
             ? buildStep(build)
             : tests.length === 0
               ? "none yet"
@@ -190,7 +227,25 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
         </div>
       ) : (
         <div className="tst" ref={box}>
-          <TestStrip tests={order} at={openId} onPick={pick} end={adds} />
+          <TestStrip
+            tests={order}
+            at={openId}
+            onPick={pick}
+            picked={picked}
+            onMark={mark}
+            onMarkAll={markAll}
+            onMarkDone={() => selecting(false)}
+            end={
+              <>
+                {adds}
+                <Spot name={!!order[1] && "test-select"}>
+                  <BarButton onClick={() => selecting(!picked)} pressed={!!picked} on={!!picked} disabled={!order.length && "no test is shown"} title="select tests, to download or delete them together">
+                    select
+                  </BarButton>
+                </Spot>
+              </>
+            }
+          />
           <div className="tst__open">
             {open ? (
               <TestPanel
@@ -206,7 +261,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 onScript={() => setFocus({ id: openId, to: "write" })}
                 onRun={() => void startBuild(project.id, [openId])}
                 onCopy={() => insert({ ...open.test, id: newId(), sample: false, note: "", seed: "" }, tests.indexOf(open.test) + 1)}
-                onRemove={() => remove(openId)}
+                onRemove={() => remove([openId])}
                 onSolution={() => go({ tab: "solution" })}
                 onChecker={() => go({ tab: "checker" })}
                 turn={(prev || next) && (
