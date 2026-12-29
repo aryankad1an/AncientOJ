@@ -154,7 +154,7 @@ QUERIES = {
     "myProblems": lambda c: problems.states(c.db, c.member, c.response),
     "problemPosts": lambda c, code: problems.discussed(code, c.db),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
-    "templates": lambda c: templates.listing(c.db, c.member),
+    "templates": lambda c, labs=False: templates.listing(c.db, c.member, bool(labs)),
     "profileSubmissions": history,
     "mySubmissions": lambda c, code, before=None: problems.mine(code, c.db, c.member, c.response, cursor(before)),
     "submission": lambda c, id: problems.detail(positive(id), c.db),

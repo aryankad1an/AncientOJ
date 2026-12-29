@@ -9,6 +9,8 @@ import { LIMITS } from "@/lib/limits";
 import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
 import type { Solution } from "@/lib/solution";
 
+const MOST = MOST_TEMPLATES.solutions;
+
 type Item = { id?: string; name: string; source: string };
 type Props = Pick<Solution, "source" | "language" | "dirty"> & { onApply: (source: string) => void };
 
@@ -28,10 +30,10 @@ export function Templates(props: Props) {
 
 function TemplateList({ source, language, dirty, onApply, close }: Props & { close: () => void }) {
   const me = useMe();
-  const kept = useTemplates(Boolean(me));
+  const kept = useTemplates("solutions", Boolean(me));
   const starter: Item = { name: "Starter", source: language.template };
   const mine = kept.all?.filter((t) => t.language === language.id) ?? [];
-  const full = (kept.all?.length ?? 0) >= MOST_TEMPLATES;
+  const full = (kept.all?.length ?? 0) >= MOST;
   const [name, setName] = useState("");
   const [pending, setPending] = useState<{ action: "apply" | "delete"; item: Item } | null>(null);
 
@@ -124,8 +126,8 @@ function Keeping({ me, kept, full, name, source, onName, onSave }: {
       </form>
       <p className="res__meta">
         {full
-          ? `All ${MOST_TEMPLATES} kept. Delete one to save another.`
-          : `${kept.length} of ${MOST_TEMPLATES} kept in your account, across languages.`}
+          ? `All ${MOST} kept. Delete one to save another.`
+          : `${kept.length} of ${MOST} kept in your account, across languages.`}
       </p>
     </>
   );

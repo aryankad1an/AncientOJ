@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { BarButton, Spot, StatusAction, StatusBar, TextButton, useReadOnly } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
-import { shelfOf } from "../LabTemplates";
 import { TestPanel } from "../TestPanel";
 import { TestPicks } from "../TestPicks";
 import { TestStrip } from "../TestStrip";
@@ -191,7 +190,6 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
               full={full}
               hasSolution={hasSolution}
               checker={checkerName(project.checker)}
-              templates={shelfOf("generator", project)}
               onChange={(patch) => setTests(tests.map((x) => (x.id === openId ? { ...x, ...patch } : x)))}
               onScript={() => setFocus({ id: openId, to: "write" })}
               onRun={() => void startBuild(project.id, [openId])}

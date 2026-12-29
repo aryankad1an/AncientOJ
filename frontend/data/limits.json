@@ -9,8 +9,10 @@
   "avatarBytes": 524288,
   "template": {
     "name": 60,
+    "about": 140,
     "source": 64000,
-    "most": 10
+    "most": 10,
+    "mostForLabs": 30
   },
   "tags": {
     "most": 8,

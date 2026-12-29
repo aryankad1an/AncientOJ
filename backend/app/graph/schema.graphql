@@ -21,7 +21,7 @@ type Query {
   problemPosts(code: String!): [PostLink!]!
   """What an operator opens to look a problem over: its Labs project, or its own code where it came with the site."""
   problemProject(code: String!): ID!
-  templates: [Template!]!
+  templates(labs: Boolean): [Template!]!
   profileSubmissions(handle: String!, page: Int = 1): SubmissionPages!
   mySubmissions(code: String!, before: ID): SubmissionPage!
   submission(id: ID!): Submission!
@@ -145,8 +145,8 @@ type Problem {
 }
 type Sample { id: ID!, input: String!, output: String!, note: String }
 type Limits { timeMs: Int!, memoryMb: Int! }
-input TemplateInput { name: String!, language: String!, source: String! }
-type Template { id: ID!, name: String!, language: String!, source: String!, made: String! }
+input TemplateInput { kind: String, name: String!, about: String, language: String!, source: String! }
+type Template { id: ID!, kind: String!, about: String!, name: String!, language: String!, source: String!, made: String! }
 input CaseInput { id: ID!, input: String!, expected: String! }
 input RunInput { problem: String!, language: String!, source: String!, cases: [CaseInput!]! }
 input SubmitInput { problem: String!, language: String!, source: String!, requestId: ID }
@@ -184,7 +184,7 @@ type Project {
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!
   meta: Meta!, doc: Prose!, files: [ProjectFile!]!
   format: [FormatField!]!, validator: Validator!, solution: Program!
-  tests: [ProjectTest!]!, checker: Checker!, templates: [ProjectTemplate!]!
+  tests: [ProjectTest!]!, checker: Checker!
 }
 type Revision { revision: Int!, updated: String! }
 type ProjectFile { revision: Int, id: ID!, name: String!, type: String!, bytes: Int!, w: Int!, h: Int!, added: String!, url: String! }
@@ -192,7 +192,7 @@ input FileInput { name: String!, type: String!, w: Int!, h: Int!, data: String! 
 input ProjectPatch {
   name: String, meta: MetaInput, doc: ProseInput
   format: [FormatFieldInput!], validator: ValidatorInput, solution: ProgramInput
-  tests: [ProjectTestInput!], checker: CheckerInput, templates: [ProjectTemplateInput!]
+  tests: [ProjectTestInput!], checker: CheckerInput
 }
 input DocumentInput {
   origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!, notes: [JSON!]!
@@ -218,5 +218,3 @@ type ProjectTest { id: ID!, origin: String!, sample: Boolean!, input: String!, a
 input ProjectTestInput { id: ID!, origin: String!, sample: Boolean!, input: String!, answer: String!, expected: String!, note: String!, lang: String!, code: String!, seed: String }
 type Checker { mode: String!, builtin: String!, eps: String!, lang: String!, code: String!, reads: String! }
 input CheckerInput { mode: String!, builtin: String!, eps: String!, lang: String!, code: String!, reads: String }
-type ProjectTemplate { id: ID!, kind: String!, name: String!, about: String!, lang: String!, code: String! }
-input ProjectTemplateInput { id: ID!, kind: String!, name: String!, about: String!, lang: String!, code: String! }

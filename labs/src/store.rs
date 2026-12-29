@@ -172,7 +172,6 @@ pub enum PatchResult {
 }
 
 /// Writes the keys given over the stored document, and the name when given.
-/// Templates are the setter's own tools and no part of the problem, so keeping one is no edit to it.
 /// Answers the new revision and when it was made.
 pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>,
     credits: Option<&[i64]>, max_bytes: usize, expected: i32,
@@ -206,8 +205,8 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
     .bind(id)
     .bind(&doc)
     .bind(name)
-    // neither is any part of the published problem
-    .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "templates" || k == "validator"))
+    // the validator is no part of the published problem
+    .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "validator"))
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;

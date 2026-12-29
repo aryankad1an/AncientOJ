@@ -24,6 +24,11 @@ CREATE TABLE users (id bigint PRIMARY KEY, handle varchar(24) NOT NULL,
                     operator boolean NOT NULL DEFAULT false);
 CREATE TABLE problems (code varchar(16) PRIMARY KEY, approved boolean NOT NULL DEFAULT true,
                        withdrawn boolean NOT NULL DEFAULT false);
+CREATE TABLE code_templates (id bigserial PRIMARY KEY, user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+                             kind varchar(16) NOT NULL DEFAULT 'solution', language varchar(16) NOT NULL,
+                             name varchar(60) NOT NULL, about varchar(140) NOT NULL DEFAULT '', source text NOT NULL,
+                             made_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX uq_code_templates_name ON code_templates (user_id, kind, language, lower(name));
 INSERT INTO users VALUES (101, 'ann', false), (102, 'bob', false), (103, 'cat', false), (104, 'opal', true);
 INSERT INTO problems VALUES ('AOJ-P901', true, false), ('AOJ-P902', false, true);
 CREATE SCHEMA labs;

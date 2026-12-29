@@ -120,7 +120,7 @@
           "id": "ready",
           "title": "Script templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code and what it prints.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. A project keeps up to 10, scripts and checkers together. Only the people who write the project see them.",
+          "body": "Each of these is in the editor too, under **templates**. Click one to see its code and what it prints.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
           "library": "generator"
         },
         {
@@ -170,7 +170,7 @@
           "id": "ready",
           "title": "Validator templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and which tests it finds valid.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. A project keeps up to 10 in all: scripts, validators and checkers. Only the people who write the project see them.",
+          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and which tests it finds valid.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
           "library": "validator"
         },
         {
@@ -221,7 +221,7 @@
           "id": "ready",
           "title": "Checker templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and what it accepts and refuses.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. A project keeps up to 10, scripts and checkers together. Only the people who write the project see them.",
+          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and what it accepts and refuses.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
           "library": "checker"
         },
         {

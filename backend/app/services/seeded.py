@@ -153,7 +153,6 @@ def _shape(db: Session, p: Problem) -> dict:
         "tests": [_test(p.code, t) for t in _tests(db, p)],
         "checker": {**blank, "mode": "builtin", "builtin": "rcmp" if kind == "float" else "wcmp",
                     "eps": str(p.checker.get("eps", "1e-6")), "reads": "answer"},
-        "templates": [],
     }
 
 

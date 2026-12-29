@@ -236,9 +236,9 @@ export function useSaveState(id: string): SaveState {
   );
 }
 
-/** What is saved after publishing is not public until it is published in its turn. Templates never are, nor is the validator. */
+/** What is saved after publishing is not public until it is published in its turn. The validator never is. */
 const behind = (p: Stored, patch?: Patch): Stored =>
-  p.published && !(patch && Object.keys(patch).every((k) => k === "templates" || k === "validator")) ? { ...p, published: { ...p.published, edited: true } } : p;
+  p.published && !(patch && Object.keys(patch).every((k) => k === "validator")) ? { ...p, published: { ...p.published, edited: true } } : p;
 
 /** File edits and document patches all advance the same revision. Send them in order. */
 function enqueue<T>(id: string, work: (start: number) => Promise<T>) {

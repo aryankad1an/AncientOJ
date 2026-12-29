@@ -25,7 +25,6 @@ import {
   type Why,
 } from "../ui";
 import { CodeField } from "./CodeField";
-import type { Shelf } from "./LabTemplates";
 import type { Listed } from "./TestStrip";
 import { LAB_LIMITS, fullName, isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
@@ -49,8 +48,6 @@ type Props = Listed & {
   hasSolution: boolean;
   /** the program that decides every verdict here, by name */
   checker: string;
-  /** the scripts one can start from */
-  templates: Shelf;
   onChange: (patch: Partial<Test>) => void;
   /** a script was just asked for, so it is there to be written */
   onScript: () => void;
@@ -166,7 +163,7 @@ export function TestPanel(props: Props) {
                 }
                 pane
                 kind="generator"
-                templates={props.templates}
+                templates
                 slot={`${props.slot}:${test.id}`}
                 lang={test.lang}
                 code={test.code}

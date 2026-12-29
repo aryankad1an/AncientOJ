@@ -8,8 +8,7 @@ use crate::vocab;
 
 /// What is written at length, each held to a limit of its own. Any other text is a
 /// word or two: an id, a name, a count.
-const LONG: [&str; 11] =
-    ["title", "origin", "statement", "input", "output", "notes", "code", "expected", "note", "name", "about"];
+const LONG: [&str; 9] = ["title", "origin", "statement", "input", "output", "notes", "code", "expected", "note"];
 const SHORT: usize = 200;
 
 fn grouped(n: usize) -> String {
@@ -61,9 +60,6 @@ pub fn too_long(key: &str, v: &Value) -> Option<String> {
         "solution" => bytes("the reference solution", v, "code", most.code_bytes),
         "checker" => bytes("the checker", v, "code", most.code_bytes),
         "validator" => bytes("the validator", v, "code", most.code_bytes),
-        "templates" => rows.iter().find_map(|t| {
-            bytes(&format!("the template {}", t["name"].as_str().unwrap_or_default()), t, "code", most.code_bytes)
-        }),
         "tests" => {
             let (mut samples, mut rest) = (0, 0);
             rows.iter().find_map(|t| {

@@ -221,36 +221,42 @@ async fn a_build_is_read_by_the_start_of_its_files_and_packaged_with_the_whole_o
     assert_eq!(ann.go("GET", &format!("/projects/{id}"), None).await.1["published"]["edited"], json!(true));
 }
 
+/// Runs again on what it left, as it runs once on a database from before accounts kept templates.
 #[tokio::test]
-async fn a_project_keeps_ten_templates_and_keeping_one_is_no_edit_to_publish() {
-    let judge = FakeJudge::default();
-    let Some(app) = service_with(&judge.start().await).await else { return };
-    let ann = Ask::new(&app, ANN);
-    let id = finished(&ann, "shelf", json!([{"id": "a", "origin": "manual", "sample": true, "input": "5\n"}])).await;
-    build(&ann, &id).await;
-    let inside = Ask { internal: true, ..Ask::new(&app, ANN) };
-    let (_, pkg) = inside.go("GET", &format!("/projects/{id}/package"), None).await;
-    assert!(pkg.get("templates").is_none(), "{pkg}");
-    published(&id, "AOJ-P901").await;
-
-    let path = format!("/projects/{id}");
-    let made = |n: usize| json!({"id": format!("t{n}"), "kind": "generator", "name": format!("T{n}"), "about": "", "lang": "python3", "code": "x"});
-    let shelf = |n: usize| json!({"templates": (0..n).map(made).collect::<Vec<_>>()});
-    assert_eq!(ann.go("PATCH", &path, Some(shelf(10))).await.0, StatusCode::OK);
-    let (status, said) = ann.go("PATCH", &path, Some(shelf(11))).await;
-    assert_eq!((status, said["detail"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("a project keeps at most 10 templates")));
-    for (key, bad) in [("id", ""), ("kind", "solution"), ("name", " "), ("lang", "perl"), ("code", "\n")] {
-        let mut one = made(0);
-        one[key] = json!(bad);
-        let (status, said) = ann.go("PATCH", &path, Some(json!({"templates": [one]}))).await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{key}: {said}");
+async fn templates_that_projects_held_move_to_their_owners_and_none_is_lost() {
+    let Some(app) = service().await else { return };
+    let cat = Ask::new(&app, CAT);
+    let db = sqlx::PgPool::connect(&std::env::var("LABS_TEST_DATABASE_URL").unwrap()).await.unwrap();
+    let made = |kind: &str, name: &str, code: &str| json!({"id": "t", "kind": kind, "name": name, "about": "", "lang": "python3", "code": code});
+    let long = "n".repeat(60);
+    let held = [
+        json!([made("generator", "Tree", "a"), made("checker", "Tree", "a"), made("generator", &long, "a")]),
+        // a copy of the first, in which one was then changed, and one is new
+        json!([made("generator", "Tree", "a"), made("generator", "tree", "b"), made("generator", &long, "b")]),
+    ];
+    let mut paths = Vec::new();
+    for templates in held {
+        let (_, p) = cat.go("POST", "/projects", Some(json!({"name": "holds some"}))).await;
+        let id = p["id"].as_str().unwrap().to_string();
+        sqlx::query("UPDATE labs.projects SET doc = jsonb_set(doc, '{templates}', $2) WHERE id = $1")
+            .bind(&id).bind(templates).execute(&db).await.unwrap();
+        paths.push(format!("/projects/{id}"));
     }
-    let mut twin = made(1);
-    twin["name"] = json!("t0");
-    assert_eq!(ann.go("PATCH", &path, Some(json!({"templates": [made(0), twin]}))).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-
-    let (_, kept) = ann.go("GET", &path, None).await;
-    assert_eq!((kept["templates"].as_array().map(Vec::len), &kept["published"]["edited"]), (Some(10), &json!(false)));
+    for _ in 0..2 {
+        sqlx::raw_sql(include_str!("../migrations/0003_templates_to_accounts.sql")).execute(&db).await.unwrap();
+    }
+    let kept: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT kind, name, source FROM public.code_templates WHERE user_id = $1 ORDER BY id")
+            .bind(CAT).fetch_all(&db).await.unwrap();
+    let row = |kind: &str, name: &str, code: &str| (kind.to_string(), name.to_string(), code.to_string());
+    assert_eq!(kept, [
+        row("generator", "Tree", "a"), row("checker", "Tree", "a"), row("generator", &long, "a"),
+        row("generator", "tree (2)", "b"), row("generator", &format!("{} (2)", "n".repeat(56)), "b"),
+    ]);
+    for path in paths {
+        assert!(cat.go("GET", &path, None).await.1.get("templates").is_none());
+    }
+    db.close().await;
 }
 
 #[tokio::test]
@@ -430,6 +436,10 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     let (_, p) = ann.go("GET", &path, None).await;
     // test.sh files AOJ-P901 as approved and in the problemset
     assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false, "edited": false}));
+    // the validator is no part of what is published
+    let validator = json!({"lang": "python3", "code": "x", "reads": "stdin", "on": true});
+    assert_eq!(ann.go("PATCH", &path, Some(json!({"validator": validator}))).await.0, StatusCode::OK);
+    assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(false));
     // an edit is not public until it is published in its turn
     ann.go("PATCH", &path, Some(json!({"name": "renamed"}))).await;
     assert_eq!(ann.go("GET", &path, None).await.1["published"]["edited"], json!(true));

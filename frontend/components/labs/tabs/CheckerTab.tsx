@@ -15,7 +15,6 @@ import {
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
-import { shelfOf } from "../LabTemplates";
 import {
   BUILTINS,
   builtinById,
@@ -138,7 +137,7 @@ export function CheckerTab({ project }: { project: Project }) {
               label="Checker"
               kind="checker"
               // they read streams, which a checker of the older form does not
-              templates={c.reads ? shelfOf("checker", project) : undefined}
+              templates={!!c.reads}
               // drafts of the one form are no use to the other
               slot={`${project.id}:checker${c.reads && ":streams"}`}
               lang={c.lang}

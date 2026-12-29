@@ -2,8 +2,7 @@
   "defaults": {
     "timeMs": 1000,
     "memoryMb": 256,
-    "maxTests": 60,
-    "maxTemplates": 10
+    "maxTests": 60
   },
   "limits": {
     "projects": 50,

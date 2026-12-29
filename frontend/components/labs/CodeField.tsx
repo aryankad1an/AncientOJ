@@ -4,7 +4,8 @@ import { useEffect, type ReactNode } from "react";
 import { CodeEditor, ConfirmButton, SelectField, Spot, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, isWritten, readyCode, readyOf, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
-import { LabTemplates, type Shelf } from "./LabTemplates";
+import { useKept } from "@/lib/templates";
+import { LabTemplates } from "./LabTemplates";
 import { readStored, writeStored } from "@/lib/drafts";
 
 const LANG_IDS = LANGUAGES.map((l) => l.id);
@@ -28,7 +29,7 @@ export function CodeField({
   lang,
   code,
   frame,
-  templates,
+  templates = false,
   onRun,
   actions,
   autoFocus = false,
@@ -46,8 +47,8 @@ export function CodeField({
   code: string;
   /** what it starts from, where that is not the kind's own frame */
   frame?: Frame;
-  /** offers the templates of this kind, the default ones and the project's own */
-  templates?: Shelf;
+  /** offers the templates of this kind, the default ones and those of the setter's account */
+  templates?: boolean;
   /** Cmd/Ctrl+Enter, where running it means something */
   onRun?: () => void;
   /** what is done with the program, at the end of the row */
@@ -62,6 +63,8 @@ export function CodeField({
   const starter = starterOf(kind, lang, frame);
   const untouched = isStarter(kind, code);
   const locked = useReadOnly();
+  const ready = templates && kind !== "solution" ? kind : null;
+  const own = useKept("labs", !!ready && !locked);
 
   const write = (next: CodePatch) => {
     if (next.code !== undefined) writeStored(cacheKey(slot, next.lang ?? lang), next.code);
@@ -82,10 +85,10 @@ export function CodeField({
     // a starter nobody has written in is no draft, and may be from before the one of today
     const draft = readStored(cacheKey(slot, next));
     const kept = draft !== null && !isStarter(kind, draft) ? draft : null;
-    const same = templates && readyOf(templates.kind, lang, code);
+    const same = ready && readyOf(ready, lang, code);
     write({
       lang: next,
-      code: same && !isWritten(templates.kind, next, kept ?? "", templates.own) ? readyCode(templates.kind, same, next) : (kept ?? starterOf(kind, next)),
+      code: same && !isWritten(ready, next, kept ?? "", own ?? []) ? readyCode(ready, same, next) : (kept ?? starterOf(kind, next)),
     });
   };
 
@@ -101,10 +104,10 @@ export function CodeField({
         {lead}
         {hint && <span className="mono dim plain fnc__hint">{hint}</span>}
         <span className="fnc__acts">
-          {templates && (
+          {ready && (
             <Spot name="lab-templates">
               <LabTemplates
-                {...templates}
+                kind={ready}
                 lang={lang}
                 code={code}
                 draft={(of) => (of === lang ? code : (readStored(cacheKey(slot, of)) ?? ""))}

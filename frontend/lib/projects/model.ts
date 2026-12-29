@@ -9,7 +9,6 @@ import {
   test,
   type Field,
   type Reads,
-  type Template,
   type Test,
 } from "../labs";
 
@@ -69,8 +68,6 @@ export type Project = {
     /** what the program is handed beside the output it reads; see `Reads` */
     reads: Reads;
   };
-  /** the setter's own scripts and checkers, kept to start others from; no part of the problem */
-  templates: Template[];
 };
 
 
@@ -103,6 +100,5 @@ export function blankProject(name: string, kind: ProjectKind = "problem"): Proje
       code: starterOf("checker", "cpp20"),
       reads: "answer",
     },
-    templates: [],
   };
 }

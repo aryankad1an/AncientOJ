@@ -10,8 +10,8 @@ router = APIRouter(tags=["templates"])
 
 
 @router.get("/templates")
-def listing(db: Db, me: Member) -> list[TemplateOut]:
-    return templates.listing(db, me)
+def listing(db: Db, me: Member, labs: bool = False) -> list[TemplateOut]:
+    return templates.listing(db, me, labs)
 
 
 @router.post("/templates", status_code=201)

@@ -11,6 +11,7 @@ import type { Profile } from "./content";
 import { forgetDrafts } from "./query";
 import { resetProjects } from "./projects/store";
 import { resetBuilds } from "./projects/build";
+import { resetTemplates } from "./templates";
 import { signInHref } from "./nav";
 
 /** `undefined` until the API has answered; `null` for nobody. */
@@ -31,6 +32,7 @@ export function setMe(next: Me) {
     forgetDrafts();
     resetProjects();
     resetBuilds();
+    resetTemplates();
   }
   listeners.forEach((l) => l());
 }

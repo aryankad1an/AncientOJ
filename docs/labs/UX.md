@@ -40,8 +40,8 @@
 >   build are gone; the code is kept, marked as unused, to come back.
 > - The test script and checker editors offer templates. The default ones are in
 >   `data/library.json`, which the help shows too, with their settings as
->   constants at the top. A project keeps up to 10 of the setter's own beside
->   them; saving one is not an edit to publish. A template replaces the starting
+>   constants at the top. The setter's account keeps up to 30 of
+>   their own beside them, for every project. A template replaces the starting
 >   code, or another template, at once; it asks before it replaces anything the
 >   setter wrote.
 > - A section's own button sits on that section's bar, not the project's.

@@ -17,7 +17,6 @@ pub struct Defaults {
     pub time_ms: i64,
     pub memory_mb: i64,
     pub max_tests: usize,
-    pub max_templates: usize,
 }
 
 /// The most of each thing a member may keep. A length is in characters, unless it says bytes.

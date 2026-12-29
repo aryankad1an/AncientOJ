@@ -61,6 +61,8 @@ def test_template_ownership(gql, ann, bob):
     row = gql(ann, "addTemplate", input={"name": "one", "language": "python3", "source": "print(1)"})
     assert gql(ann, "templates") == [row]
     assert gql(bob, "templates") == []
+    script = gql(ann, "addTemplate", input={"kind": "generator", "name": "one", "language": "python3", "source": "print(1)"})
+    assert (gql(ann, "templates"), gql(ann, "templates", labs=True)) == ([row], [script])
     assert gql(ann, "removeTemplate", id=row["id"])
 
 

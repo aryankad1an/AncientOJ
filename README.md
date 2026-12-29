@@ -224,8 +224,8 @@ and offers **retry save** if a request fails.
 
 Test scripts, validators and checkers can start from a template, in any of the four
 languages. The default ones are in `frontend/data/library.json`, which the
-editors' "templates" menu and the help pages both read. A project also keeps up
-to 10 of its own.
+editors' "templates" menu and the help pages both read. An account also keeps up
+to 30 of its own, for all its projects.
 
 The labs service checks the project each time it is saved. It looks for missing
 text, a missing sample, empty tests, and pictures the statement places but

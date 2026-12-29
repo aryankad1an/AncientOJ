@@ -1,9 +1,10 @@
 /**
  * The templates of test scripts, validators and checkers. The default ones come from
  * `data/library.json`: the editors offer them and the help shows them, from this
- * one list. A project keeps the setter's own beside them.
+ * one list. The setter's account keeps their own beside them.
  */
 import libraryJson from "@/data/library.json";
+import type { Template } from "../templates";
 import { isStarter, starterOf } from "./programs";
 
 /** The programs there are templates of. */
@@ -40,18 +41,7 @@ export const readyCode = (kind: ReadyKind, ready: Ready, lang: string) =>
 export const readyOf = (kind: ReadyKind, lang: string, code: string): Ready | null =>
   LIBRARY[kind].find((r) => readyCode(kind, r, lang).trim() === code.trim()) ?? null;
 
-/** A program of the setter's own, kept with the project to start others from. */
-export type Template = {
-  id: string;
-  kind: string;
-  name: string;
-  /** what it is for, where they said */
-  about: string;
-  lang: string;
-  code: string;
-};
-
 /** Would putting another program here lose something the setter wrote? */
 export const isWritten = (kind: ReadyKind, lang: string, code: string, kept: readonly Template[] = []) =>
   !isStarter(kind, code) && !readyOf(kind, lang, code) &&
-  !kept.some((t) => t.kind === kind && t.lang === lang && t.code.trim() === code.trim());
+  !kept.some((t) => t.kind === kind && t.language === lang && t.source.trim() === code.trim());

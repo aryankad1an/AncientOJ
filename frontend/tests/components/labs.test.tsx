@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { CodeField } from "@/components/labs/CodeField";
 import { ProjectRow } from "@/components/labs/ProjectList";
 import { TestPanel } from "@/components/labs/TestPanel";
@@ -11,8 +11,23 @@ import { FRAMES } from "@/lib/labs/vocab";
 import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import type { Summary } from "@/lib/projects/api";
-import type { Shelf } from "@/components/labs/LabTemplates";
+import { MOST_TEMPLATES, templatesApi, type Template } from "@/lib/templates";
 import { slide } from "../things";
+
+/** What the account keeps for Labs. */
+let kept: Template[];
+beforeEach(() => {
+  kept = [];
+  vi.spyOn(templatesApi, "list").mockImplementation(async (shelf) => (shelf === "labs" ? [...kept] : []));
+  vi.spyOn(templatesApi, "add").mockImplementation(async (t) => {
+    const made = { id: `t${kept.length}`, ...t };
+    kept.push(made);
+    return made;
+  });
+  vi.spyOn(templatesApi, "remove").mockImplementation(async (id) => {
+    kept = kept.filter((t) => t.id !== id);
+  });
+});
 
 const summary = (published: Summary["published"]): Summary => ({
   id: "p1",
@@ -79,8 +94,6 @@ it("credits a member found by handle, and takes one off with a click", async () 
   expect(screen.getAllByRole("button", { name: /^remove @/ }).map((b) => b.textContent)).toEqual(["@cat ×", "@cal ×"]);
 });
 
-const none: Shelf = { kind: "generator", own: [], keep: () => {} };
-
 it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const nothing = () => {};
@@ -90,7 +103,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
     const [test, setTest] = useState(newTest({ id: "a", input: "1\n", code: `${old.head}\n${old.body}\n${old.tail}` }));
     return (
       <TestPanel test={test} name="T1" slot="p1" files="/f" build={undefined} building={false} locked={false} full={false} failed=""
-        hasSolution checker="yours" templates={none} onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
+        hasSolution checker="yours" onChange={(patch) => setTest((was) => ({ ...was, ...patch }))}
         onScript={nothing} onRun={nothing} onCopy={nothing} onRemove={nothing} onSolution={nothing} onValidator={() => {}} onChecker={nothing} />
     );
   }
@@ -114,7 +127,7 @@ it("puts a default template in at once, keeps it across languages, and asks befo
     const [at, setAt] = useState(start);
     useEffect(() => changed(at), [at]);
     return (
-      <CodeField label="Test script" kind="generator" templates={none} slot="p1:ready" lang={at.lang} code={at.code}
+      <CodeField label="Test script" kind="generator" templates slot="p1:ready" lang={at.lang} code={at.code}
         onChange={(patch) => setAt((was) => ({ ...was, ...patch }))} />
     );
   }
@@ -167,17 +180,15 @@ it("keeps the setter's own code as a template, and asks before one takes the pla
   const mine = "def generate(rnd):\n    print(7)";
   const changed = vi.fn<(at: { lang: string; code: string }) => void>();
   const now = () => changed.mock.lastCall![0];
-  let kept: Shelf["own"] = [];
-  function Field() {
+  function Field({ project }: { project: string }) {
     const [at, setAt] = useState({ lang: "python3", code: mine });
-    const [own, setOwn] = useState<Shelf["own"]>([]);
-    useEffect(() => { changed(at); kept = own; }, [at, own]);
+    useEffect(() => changed(at), [at]);
     return (
-      <CodeField label="Test script" kind="generator" templates={{ kind: "generator", own, keep: setOwn }} slot="p1:own" lang={at.lang}
+      <CodeField label="Test script" kind="generator" templates slot={`${project}:own`} lang={at.lang}
         code={at.code} onChange={(patch) => setAt((was) => ({ ...was, ...patch }))} />
     );
   }
-  render(<Field />);
+  render(<Field project="p1" />);
   const user = userEvent.setup();
   const open = () => user.click(screen.getByRole("button", { name: "templates" }));
 
@@ -185,7 +196,8 @@ it("keeps the setter's own code as a template, and asks before one takes the pla
   await user.click(screen.getByRole("button", { name: "your own" }));
   await user.type(screen.getByRole("textbox", { name: "Save this code as" }), "Seven");
   await user.type(screen.getByRole("textbox", { name: /What it is for/ }), "one lucky number{Enter}");
-  expect(kept).toMatchObject([{ kind: "generator", name: "Seven", about: "one lucky number", lang: "python3", code: mine }]);
+  expect(await screen.findByRole("button", { name: /^Seven/ })).toBeVisible();
+  expect(kept).toMatchObject([{ kind: "generator", name: "Seven", about: "one lucky number", language: "python3", source: mine }]);
   await user.type(screen.getByRole("textbox", { name: "Save this code as" }), "seven");
   expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
 
@@ -213,5 +225,28 @@ it("keeps the setter's own code as a template, and asks before one takes the pla
   await open();
   await user.click(screen.getByRole("button", { name: "Delete Seven" }));
   await slide("delete");
-  expect(kept).toEqual([]);
+  await waitFor(() => expect(kept).toEqual([]));
+  expect(await screen.findByRole("button", { name: "your own" })).toBeVisible();
+});
+
+it("offers what was saved in one project in the next, of the editor's own kind, until the account is full", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const user = userEvent.setup();
+  kept = Array.from({ length: MOST_TEMPLATES.labs - 1 }, (_, i) =>
+    ({ id: `k${i}`, kind: "checker", about: "", language: "python3", name: `C${i}`, source: "x" }));
+  const field = (project: string, code: string) => render(
+    <CodeField label="Test script" kind="generator" templates slot={`${project}:s`} lang="python3" code={code} onChange={() => {}} />);
+  const first = field("p1", "print(7)");
+  await user.click(screen.getByRole("button", { name: "templates" }));
+  await user.click(screen.getByRole("button", { name: "your own" }));
+  await user.type(await screen.findByRole("textbox", { name: "Save this code as" }), "Seven{Enter}");
+  expect(await screen.findByText(`All ${MOST_TEMPLATES.labs} kept. Delete one to save another.`)).toBeVisible();
+  first.unmount();
+
+  field("p2", "print(8)");
+  await user.click(screen.getByRole("button", { name: "templates" }));
+  expect(await screen.findByRole("button", { name: /^Seven/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^C1/ })).toBeNull();
+  await user.type(screen.getByRole("textbox", { name: "Save this code as" }), "Eight");
+  expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
 });

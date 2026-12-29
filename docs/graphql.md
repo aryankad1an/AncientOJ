@@ -66,7 +66,7 @@ and the API both read, and in `limits` and `files` of
 | Comment | 10,000 characters; 10 a minute, 300 a day |
 | Message | 4,000 characters; 30 a minute, 1,000 a day |
 | Bio, profile picture | 400 characters, 512 kB |
-| Code template | 10 of 64,000 characters |
+| Code template | 64,000 characters; 10 for solutions, and 30 for Labs' scripts, validators and checkers together |
 | Submission | 64 kB; 10 a minute, 300 a day; 128 MB of long outputs kept a day |
 | Problem | 5 new ones published a day |
 | Alerts sent | 50 people by one text, 500 a day |

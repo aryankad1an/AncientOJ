@@ -7,6 +7,7 @@ import { forgetToasts } from "@/components/ui/Toast";
 import { forgetHandles } from "@/lib/handles";
 import { clearUnread } from "@/lib/inbox";
 import { forgetMentions } from "@/lib/mentions";
+import { resetTemplates } from "@/lib/templates";
 
 vi.mock("next/navigation", () => import("./navigation"));
 vi.mock("next/link", () => import("./link"));
@@ -31,4 +32,5 @@ afterEach(() => {
   forgetToasts();
   forgetMentions();
   clearUnread();
+  resetTemplates();
 });

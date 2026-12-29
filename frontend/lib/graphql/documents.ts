@@ -7,12 +7,12 @@ export type ProfileInput = { username: string; firstName: string; lastName: stri
 export type PostInput = { title: string; body: string };
 export type PlacementInput = { home: boolean; pinned?: boolean };
 export type DraftInput = { title?: string; body?: string };
-export type TemplateInput = { name: string; language: string; source: string };
+export type TemplateInput = { kind?: string; name: string; about?: string; language: string; source: string };
 export type CaseInput = { id: string; input: string; expected: string };
 export type RunInput = { problem: string; language: string; source: string; cases: Array<CaseInput> };
 export type SubmitInput = { problem: string; language: string; source: string; requestId?: string };
 export type FileInput = { name: string; type: string; w: number; h: number; data: string };
-export type ProjectPatch = { name?: string; meta?: MetaInput; doc?: ProseInput; format?: Array<FormatFieldInput>; validator?: ValidatorInput; solution?: ProgramInput; tests?: Array<ProjectTestInput>; checker?: CheckerInput; templates?: Array<ProjectTemplateInput> };
+export type ProjectPatch = { name?: string; meta?: MetaInput; doc?: ProseInput; format?: Array<FormatFieldInput>; validator?: ValidatorInput; solution?: ProgramInput; tests?: Array<ProjectTestInput>; checker?: CheckerInput };
 export type DocumentInput = { origin: Array<unknown>; statement: Array<unknown>; input: Array<unknown>; output: Array<unknown>; notes: Array<unknown> };
 export type MetaInput = { title: string; origin: string; timeMs: number; memoryMb: number; coauthors: Array<string> };
 export type ProseInput = { statement: string; input: string; output: string; notes: string };
@@ -21,7 +21,6 @@ export type ValidatorInput = { lang: string; code: string; reads?: string; on?: 
 export type ProgramInput = { lang: string; code: string };
 export type ProjectTestInput = { id: string; origin: string; sample: boolean; input: string; answer: string; expected: string; note: string; lang: string; code: string; seed?: string };
 export type CheckerInput = { mode: string; builtin: string; eps: string; lang: string; code: string; reads?: string };
-export type ProjectTemplateInput = { id: string; kind: string; name: string; about: string; lang: string; code: string };
 
 export type Variables = {
   me: Record<string, never>;
@@ -40,7 +39,7 @@ export type Variables = {
   myProblems: Record<string, never>;
   problemPosts: { code: string };
   problemProject: { code: string };
-  templates: Record<string, never>;
+  templates: { labs?: boolean };
   profileSubmissions: { handle: string; page?: number };
   mySubmissions: { code: string; before?: string };
   submission: { id: string };
@@ -112,7 +111,7 @@ export const documents = {
   myProblems: "query myProblems { myProblems { code solved } }",
   problemPosts: "query problemPosts($code: String!) { problemPosts(code: $code) { code title author date } }",
   problemProject: "query problemProject($code: String!) { problemProject(code: $code) }",
-  templates: "query templates { templates { id name language source made } }",
+  templates: "query templates($labs: Boolean) { templates(labs: $labs) { id kind about name language source made } }",
   profileSubmissions: "query profileSubmissions($handle: String!, $page: Int) { profileSubmissions(handle: $handle, page: $page) { items { title at id problem language verdict } page pages total } }",
   mySubmissions: "query mySubmissions($code: String!, $before: ID) { mySubmissions(code: $code, before: $before) { items { title at id problem language verdict } next } }",
   submission: "query submission($id: ID!) { submission(id: $id) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
@@ -121,7 +120,7 @@ export const documents = {
   submissionSource: "query submissionSource($id: ID!) { submissionSource(id: $id) }",
   submissionCase: "query submissionCase($id: ID!, $n: Int!) { submissionCase(id: $id, n: $n) { downloads { input answer output } input inputBytes expected expectedBytes output outputBytes message changed } }",
   projects: "query projects { projects { id name kind created updated title owner role done of published { code approved withdrawn edited } } }",
-  project: "query project($id: ID!) { project(id: $id) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } templates { id kind name about lang code } } }",
+  project: "query project($id: ID!) { project(id: $id) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   projectBuild: "query projectBuild($id: ID!) { projectBuild(id: $id) { state step done of message tests { id stale staleValid staleVerdict input inputBytes answer answerBytes output outputBytes valid fault verdict message ms memoryKb } } }",
   projectStanding: "query projectStanding($id: ID!) { projectStanding(id: $id) { code approved withdrawn edited } }",
   projectReadiness: "query projectReadiness($id: ID!) { projectReadiness(id: $id) { ready issues { level code testId section where text } } }",
@@ -149,13 +148,13 @@ export const documents = {
   sendMessage: "mutation sendMessage($handle: String!, $body: String!) { sendMessage(handle: $handle, body: $body) { id mine body date } }",
   approveProblem: "mutation approveProblem($code: String!, $approved: Boolean!, $edition: Int!) { approveProblem(code: $code, approved: $approved, edition: $edition) { edition code title difficulty tags author coauthors org added solved acceptance approved withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   rateProblem: "mutation rateProblem($code: String!, $level: Level!, $tags: [String!]!) { rateProblem(code: $code, level: $level, tags: $tags) { edition code title difficulty tags author coauthors org added solved acceptance approved withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
-  addTemplate: "mutation addTemplate($input: TemplateInput!) { addTemplate(input: $input) { id name language source made } }",
+  addTemplate: "mutation addTemplate($input: TemplateInput!) { addTemplate(input: $input) { id kind about name language source made } }",
   removeTemplate: "mutation removeTemplate($id: ID!) { removeTemplate(id: $id) }",
   run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message } }",
   submit: "mutation submit($input: SubmitInput!) { submit(input: $input) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
-  createProject: "mutation createProject($name: String!, $kind: String) { createProject(name: $name, kind: $kind) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } templates { id kind name about lang code } } }",
+  createProject: "mutation createProject($name: String!, $kind: String) { createProject(name: $name, kind: $kind) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   patchProject: "mutation patchProject($id: ID!, $revision: Int!, $patch: ProjectPatch!) { patchProject(id: $id, revision: $revision, patch: $patch) { revision updated } }",
-  duplicateProject: "mutation duplicateProject($id: ID!) { duplicateProject(id: $id) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } templates { id kind name about lang code } } }",
+  duplicateProject: "mutation duplicateProject($id: ID!) { duplicateProject(id: $id) { id name kind created updated title owner role done of published { code approved withdrawn edited } revision meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   removeProject: "mutation removeProject($id: ID!) { removeProject(id: $id) }",
   uploadProjectFile: "mutation uploadProjectFile($id: ID!, $input: FileInput!) { uploadProjectFile(id: $id, input: $input) { revision id name type bytes w h added url } }",
   dropProjectFile: "mutation dropProjectFile($id: ID!, $file: ID!) { dropProjectFile(id: $id, file: $file) }",

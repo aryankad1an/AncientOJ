@@ -5,7 +5,6 @@ import { BarButton, Block, RichText, SectionBar, Segmented, TextButton, TextLink
 import type { Piece } from "../../ProblemStatement";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
-import { shelfOf } from "../LabTemplates";
 import { isStarter, starterOf } from "@/lib/labs";
 import { parseMarkdown } from "@/lib/markdown";
 import { cannotRun, patchProject, resolver, startBuild, useBuild, validates, type Project } from "@/lib/projects";
@@ -73,7 +72,7 @@ export function ValidatorTab({ project, onPick }: {
               label="Validator program"
               hint="Reads one test from standard input, and returns true if it is valid."
               kind="validator"
-              templates={shelfOf("validator", project)}
+              templates
               slot={`${project.id}:validator`}
               lang={v.lang}
               code={v.code}

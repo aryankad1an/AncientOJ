@@ -3,21 +3,16 @@
 import { useState } from "react";
 import { BarButton, Confirm, FormRow, IconButton, MenuPanel, Popover, Segmented, TextButton, TextField, useReadOnly, type MenuOption } from "../ui";
 import { languageById } from "@/lib/content";
-import { LABS, LIBRARY, isWritten, newId, readyCode, readyOf, type Ready, type ReadyKind, type Template } from "@/lib/labs";
+import { LIBRARY, isWritten, readyCode, readyOf, type Ready, type ReadyKind } from "@/lib/labs";
+import { LIMITS } from "@/lib/limits";
 import { spans } from "@/lib/markdown";
-import { patchProject, type Project } from "@/lib/projects";
+import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
 
-/** What an editor's templates are: the kind of program, the project's own, and how those are kept. */
-export type Shelf = { kind: ReadyKind; own: Template[]; keep: (next: Template[]) => void };
-
-export const shelfOf = (kind: ReadyKind, project: Project): Shelf => ({
-  kind,
-  own: project.templates,
-  keep: (templates) => patchProject(project.id, { templates }),
-});
+const MOST = MOST_TEMPLATES.labs;
 
 type Program = { lang: string; code: string };
-type Props = Shelf & Program & {
+type Props = Program & {
+  kind: ReadyKind;
   /** what is written in a language, here or before the last switch from it */
   draft: (lang: string) => string;
   onPick: (next: Program) => void;
@@ -25,7 +20,7 @@ type Props = Shelf & Program & {
 
 /**
  * The templates, behind a word in the editor's row: the default ones, and those
- * the project keeps. One is put in at once where nothing would be lost; over
+ * the setter's account keeps. One is put in at once where nothing would be lost; over
  * code the setter wrote, it asks first.
  */
 export function LabTemplates(props: Props) {
@@ -54,7 +49,9 @@ const FIND: Record<ReadyKind, string> = { generator: "find a script", validator:
 
 type Asked = { name: string; put: Program } | { name: string; drop: string };
 
-function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { close: () => void }) {
+function Panel({ kind, lang, code, draft, onPick, close }: Props & { close: () => void }) {
+  const kept = useTemplates("labs", true);
+  const own = kept.all ?? [];
   const mine = own.filter((t) => t.kind === kind);
   const [view, setView] = useState<(typeof VIEWS)[number]>(mine.length ? "own" : "default");
   /** what waits for a yes: one put over the setter's code, or one to delete */
@@ -85,12 +82,9 @@ function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { 
     return (
       <Confirm
         question="Delete this template?"
-        detail={`“${asked.name}” goes from this project. The code in its editors stays.`}
+        detail={`“${asked.name}” goes from your account. The code in your editors stays.`}
         confirm="delete"
-        onConfirm={() => {
-          keep(own.filter((t) => t.id !== asked.drop));
-          setAsked(null);
-        }}
+        onConfirm={() => void kept.remove(asked.drop).then(() => setAsked(null))}
       />
     );
   }
@@ -121,17 +115,19 @@ function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { 
             <ul>
               {mine.map((t) => (
                 <li key={t.id}>
-                  <button type="button" onClick={() => pick(t.name, { lang: t.lang, code: t.code })}>
+                  <button type="button" onClick={() => pick(t.name, { lang: t.language, code: t.source })}>
                     {t.name}
                     {t.about && <span className="menu__desc plain">{t.about}</span>}
                   </button>
-                  <span className="mono dim">{languageById(t.lang).label}</span>
+                  <span className="mono dim">{languageById(t.language).label}</span>
                   <IconButton icon="delete" label={`Delete ${t.name}`} onClick={() => setAsked({ name: t.name, drop: t.id })} />
                 </li>
               ))}
             </ul>
           )}
-          <Keep kind={kind} own={own} lang={lang} code={code} keep={keep} />
+          {kept.all ? <Keep kind={kind} kept={kept} lang={lang} code={code} />
+            : !kept.error && <p className="res__meta">Loading your templates…</p>}
+          {kept.error && <p role="alert" className="acc">{kept.error}</p>}
         </>
       )}
     </div>
@@ -139,12 +135,13 @@ function Panel({ kind, own, keep, lang, code, draft, onPick, close }: Props & { 
 }
 
 /** Keeps the code in the editor as a template, under a name. */
-function Keep({ kind, own, lang, code, keep }: Shelf & Program) {
+function Keep({ kind, kept, lang, code }: Program & { kind: ReadyKind; kept: ReturnType<typeof useTemplates> }) {
+  const own = kept.all ?? [];
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const label = name.trim();
-  const full = own.length >= LABS.maxTemplates;
-  const taken = own.some((t) => t.kind === kind && t.name.toLowerCase() === label.toLowerCase());
+  const full = own.length >= MOST;
+  const taken = own.some((t) => t.kind === kind && t.language === lang && t.name.toLowerCase() === label.toLowerCase());
   const why = full ? "delete a template to save another"
     : !label ? "name the template first"
       : taken ? "that name is already in use"
@@ -155,16 +152,18 @@ function Keep({ kind, own, lang, code, keep }: Shelf & Program) {
         onSubmit={(e) => {
           e.preventDefault();
           if (why) return;
-          keep([...own, { id: newId(), kind, name: label, about: about.trim(), lang, code }]);
-          setName("");
-          setAbout("");
+          void kept.add({ kind, name: label, about: about.trim(), language: lang, source: code }).then((ok) => {
+            if (!ok) return;
+            setName("");
+            setAbout("");
+          });
         }}
       >
         <FormRow label="Save this code as">
-          <TextField value={name} maxLength={60} placeholder="e.g. Two sorted halves" onChange={setName} />
+          <TextField value={name} maxLength={LIMITS.template.name} placeholder="e.g. Two sorted halves" onChange={setName} />
         </FormRow>
         <FormRow label="What it is for (optional)">
-          <TextField value={about} maxLength={140} placeholder="e.g. the worst case for a slow merge" onChange={setAbout} />
+          <TextField value={about} maxLength={LIMITS.template.about} placeholder="e.g. the worst case for a slow merge" onChange={setAbout} />
         </FormRow>
         <BarButton submit on disabled={why}>save</BarButton>
       </form>
@@ -172,8 +171,8 @@ function Keep({ kind, own, lang, code, keep }: Shelf & Program) {
         {taken && !full
           ? "That name is already in use."
           : full
-            ? `All ${LABS.maxTemplates} kept. Delete one to save another.`
-            : `${own.length} of ${LABS.maxTemplates} kept in this project, scripts, validators and checkers together.`}
+            ? `All ${MOST} kept. Delete one to save another.`
+            : `${own.length} of ${MOST} kept in your account, scripts, validators and checkers together.`}
       </p>
     </>
   );

@@ -402,8 +402,10 @@ def _not_blank(s: str) -> str:
 
 
 class TemplateIn(Wire):
+    kind: Literal["solution", "generator", "validator", "checker"] = "solution"
     language: text(1, 16)
     name: Annotated[text(1, LIMITS["template"]["name"]), AfterValidator(_one_line)]
+    about: Annotated[text(0, LIMITS["template"]["about"]), AfterValidator(lambda s: " ".join(s.split()))] = ""
     # kept as written: its indentation is the point of it
     source: Annotated[raw(LIMITS["template"]["source"]), AfterValidator(_not_blank)]
 

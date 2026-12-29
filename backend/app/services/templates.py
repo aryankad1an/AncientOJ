@@ -1,4 +1,5 @@
-"""Code a member keeps to start solutions from: a few each, one name once per language."""
+"""Code a member keeps to start from: solutions on one shelf, and on another the scripts,
+validators and checkers of their Labs projects. A few on each, one name once per kind and language."""
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -11,34 +12,38 @@ from app.models.tables import CodeTemplate, User
 from app.services.judging import LANGUAGES
 
 MOST = LIMITS["template"]["most"]
+MOST_FOR_LABS = LIMITS["template"]["mostForLabs"]
+
+
+def _shelf(owner: User, labs: bool):
+    of_solutions = CodeTemplate.kind == "solution"
+    return CodeTemplate.user_id == owner.id, ~of_solutions if labs else of_solutions
 
 
 def _out(t: CodeTemplate) -> TemplateOut:
-    return TemplateOut(id=str(t.id), language=t.language, name=t.name, source=t.source,
+    return TemplateOut(id=str(t.id), kind=t.kind, about=t.about, language=t.language, name=t.name, source=t.source,
                        made=t.made_at)
 
 
-def listing(db: Session, owner: User) -> list[TemplateOut]:
+def listing(db: Session, owner: User, labs: bool = False) -> list[TemplateOut]:
     """Every language's, oldest first: the order they were made in is the order they are shown."""
-    rows = db.scalars(
-        select(CodeTemplate).where(CodeTemplate.user_id == owner.id).order_by(CodeTemplate.id)
-    )
+    rows = db.scalars(select(CodeTemplate).where(*_shelf(owner, labs)).order_by(CodeTemplate.id))
     return [_out(t) for t in rows]
 
 
 def add(db: Session, owner: User, form: TemplateIn) -> TemplateOut:
     if form.language not in LANGUAGES:
         raise Unprocessable(f"the judge does not run {form.language}")
-    # two tabs saving at once would both count nine; the owner's row makes them take turns
+    # two tabs saving at once would both count one short of the most; the owner's row makes them take turns
     db.execute(select(User.id).where(User.id == owner.id).with_for_update())
-    kept = db.scalar(
-        select(func.count()).select_from(CodeTemplate).where(CodeTemplate.user_id == owner.id)
-    )
-    if kept >= MOST:
+    labs = form.kind != "solution"
+    most = MOST_FOR_LABS if labs else MOST
+    kept = db.scalar(select(func.count()).select_from(CodeTemplate).where(*_shelf(owner, labs)))
+    if kept >= most:
         db.rollback()
-        raise Conflict(f"you can keep {MOST} templates; delete one to save another")
-    made = CodeTemplate(user_id=owner.id, language=form.language, name=form.name,
-                        source=form.source)
+        raise Conflict(f"you can keep {most} templates; delete one to save another")
+    made = CodeTemplate(user_id=owner.id, kind=form.kind, language=form.language, name=form.name,
+                        about=form.about, source=form.source)
     db.add(made)
     try:
         db.commit()
