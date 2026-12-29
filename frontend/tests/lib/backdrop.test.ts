@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
+import { EVERY, FORMS, arrangement, place } from "@/lib/backdrop/beams";
 import { camera } from "@/lib/backdrop/blocks";
-import { site } from "@/lib/backdrop/tower";
 
 it("lets nothing stand in front of the words, and more the further off it is", () => {
   const look = camera(40, 50), v = { w: 1200, h: 800, words: [[100, 300, 500, 420], [900, 300, 1000, 340]] as const };
@@ -12,27 +12,42 @@ it("lets nothing stand in front of the words, and more the further off it is", (
   expect(at(300, 700)).toBeGreaterThan(at(300, 560));
 });
 
-/** The widest plate, seen corner on, and the depth of the top one, in units of the tower. */
-const REACH = 1.05, DEPTH = 0.47, FAR = 1e4;
+const FRAME = 1 / 60, ROUND = EVERY * FORMS.length;
+const moments = Array.from({ length: Math.ceil(ROUND / FRAME) + 2 }, (_, i) => arrangement(i * FRAME));
 
-it("stands the tower beside the words, whole, wherever there is room", () => {
-  for (const [w, h, right] of [[1280, 210, 420], [2200, 210, 420], [900, 700, 560], [375, 250, 200]]) {
-    const on = site({ w, h, words: [[-FAR, 20, right, 180]] });
-    expect(on.x - on.unit * REACH).toBeGreaterThan(right);
-    expect(on.x + on.unit * REACH).toBeLessThan(w);
+it("keeps the decks of beams apart, and the beams of a deck, all the way from one arrangement to the next", () => {
+  for (const { decks } of moments) {
+    decks.forEach((d, i) => {
+      expect(d.wide * 2).toBeLessThan(d.every);
+      if (i) expect(d.y - d.thick).toBeGreaterThan(decks[i - 1].y + decks[i - 1].thick - 1e-9);
+    });
   }
 });
 
-it("lights only the plates that show, where the header is too low for the whole tower", () => {
-  const words = [[-FAR, 20, 420, 180]] as const;
-  expect(site({ w: 1280, h: 210, words }).seen).toBeLessThan(16);
-  expect(site({ w: 1280, h: 900, words }).seen).toBeGreaterThan(20);
+it("goes through every arrangement and round again without a jump", () => {
+  FORMS.forEach((form, i) => expect(arrangement(i * EVERY)).toMatchObject({ yaw: form.yaw, pitch: form.pitch, change: 0 }));
+  // what a deck that is not there does is not seen
+  const seen = (m: (typeof moments)[number], i: number) => Math.min(...m.decks[i].empty) < 1;
+  for (let k = 1; k < moments.length; k++) {
+    const a = moments[k - 1], b = moments[k];
+    expect(Math.abs(b.yaw - a.yaw)).toBeLessThan(0.02);
+    b.decks.forEach((d, i) => {
+      if (!seen(a, i) || !seen(b, i)) return;
+      expect(Math.abs(d.angle - a.decks[i].angle)).toBeLessThan(2.5);
+      for (const n of ["y", "thick", "wide", "every", "cut", "gap"] as const) expect(Math.abs(d[n] - a.decks[i][n])).toBeLessThan(0.04);
+    });
+  }
 });
 
-it("puts the tower under words as wide as the page, and leaves it out where nothing is left", () => {
-  const on = site({ w: 375, h: 760, words: [[-FAR, 40, 375 + FAR, 420]] });
-  const top = on.y - (on.storeys * 0.118 * Math.cos(0.46) + DEPTH) * on.unit;
-  expect(on.storeys).toBeGreaterThan(3);
-  expect(top).toBeGreaterThan(420);
-  expect(site({ w: 375, h: 430, words: [[-FAR, 40, 375 + FAR, 420]] }).storeys).toBe(0);
+it("lays the beams beside the words, or below them where nothing is left beside", () => {
+  const FAR = 1e4, at = (w: number, words: readonly [number, number, number, number]) => place({ w, h: 700, words: [words] });
+  for (const [w, right] of [[1280, 420], [900, 560], [375, 200]]) {
+    const [x, y] = at(w, [-FAR, 20, right, 180]);
+    expect(x).toBeGreaterThan(right);
+    expect(x).toBeLessThan(w - 100);
+    expect(y).toBeLessThan(0);
+  }
+  const [x, y] = at(375, [-FAR, 40, 375 + FAR, 420]);
+  expect(x).toBeLessThan(0);
+  expect(y).toBeGreaterThan(420);
 });

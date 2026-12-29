@@ -31,7 +31,7 @@ beforeEach(() => {
     ({ left: 0, top: 0, right: size.width, bottom: size.height, ...size }) as DOMRect);
 });
 
-it.each(["slabs", "tower"] as const)("%s moves, and is given back when it goes", (scene) => {
+it.each(["slabs", "beams"] as const)("%s moves, and is given back when it goes", (scene) => {
   motion(false);
   const said = surface();
   const { unmount, container } = render(<main><Backdrop scene={scene} /></main>);
@@ -45,7 +45,7 @@ it.each(["slabs", "tower"] as const)("%s moves, and is given back when it goes",
   expect(container.querySelector("canvas")).toBeNull();
 });
 
-it.each(["slabs", "tower"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
+it.each(["slabs", "beams"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
   motion(true);
   const said = surface();
   render(<main><Backdrop scene={scene} /></main>);
@@ -56,7 +56,7 @@ it.each(["slabs", "tower"] as const)("%s is one picture for somebody who asked f
 it("is drawn at the size of what it lies behind, and again when that changes", () => {
   motion(true);
   const said = surface();
-  const { container } = render(<main><Backdrop scene="tower" /></main>);
+  const { container } = render(<main><Backdrop scene="beams" /></main>);
   const canvas = container.querySelector("canvas")!, first = said.drawn;
   act(() => grown());
   expect([canvas.style.height, said.drawn]).toEqual(["600px", first]);

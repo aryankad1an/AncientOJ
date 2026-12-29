@@ -23,6 +23,8 @@ export interface View {
 }
 
 export interface Scene {
+  /** the most points to a px it is worth drawing with, where each of them costs a lot */
+  sharpest?: number;
   resize(v: View): void;
   frame(v: View, dt: number): void;
 }
@@ -96,7 +98,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     const now = JSON.stringify([w, h, words.map((b) => b.map(Math.round)), v.still]);
     if (now === fitted) return;
     fitted = now;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MOST_POINTS / (w * h)));
+    const dpr = Math.min(window.devicePixelRatio || 1, scene?.sharpest ?? 2, Math.sqrt(MOST_POINTS / (w * h)));
     Object.assign(v, { w, h, words });
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);

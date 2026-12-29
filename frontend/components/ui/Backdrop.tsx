@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { beams } from "@/lib/backdrop/beams";
 import { slabs } from "@/lib/backdrop/slabs";
 import { stage } from "@/lib/backdrop/stage";
-import { tower } from "@/lib/backdrop/tower";
 
-const SCENES = { slabs, tower };
+const SCENES = { slabs, beams };
 
 /**
  * A moving drawing under a part of the page. It goes first in the element it
