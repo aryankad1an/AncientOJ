@@ -7,6 +7,7 @@ import { NewProject } from "./NewProject";
 import { standing } from "./PublishState";
 import { Start } from "./Start";
 import {
+  Backdrop,
   BarButton,
   ConfirmButton,
   Feed,
@@ -93,80 +94,85 @@ export function ProjectList() {
         <Start action={<NewProject align="start" onCreated={opened} />} />
       ) : (
         <main className="shelf">
+          <Backdrop scene="labyrinth" />
           <header className="shelf__head">
-            <div>
+            <div data-clear>
               <span className="mono acc">Labs</span>
               <h1 className="pgtitle">Projects</h1>
               <TextLink href="/help/problems">how to create a problem</TextLink>
             </div>
-            <NewProject onCreated={opened}>
-              <span aria-hidden>＋ </span>new project
-            </NewProject>
+            <div data-clear>
+              <NewProject onCreated={opened}>
+                <span aria-hidden>＋ </span>new project
+              </NewProject>
+            </div>
           </header>
-          <FilterBar
-            end={
-              <Field label="Sort">
-                <SelectField
-                  options={["recent", "name"]}
-                  value={sort}
-                  allowNone={false}
-                  labels={{ recent: "last saved", name: "name A–Z" }}
-                  onChange={(v) => set({ sort: v === "recent" ? null : v })}
-                />
-              </Field>
-            }
-            onReset={query || filter !== "all" || sort !== "recent" ? reset : undefined}
-          >
-            <Segmented
-              options={STATES.filter(
-                (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
-              )}
-              value={filter}
-              onChange={(s) => set({ status: s === "all" ? null : s })}
-              label={(s) =>
-                `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
+          <div className="shelf__sheet">
+            <FilterBar
+              end={
+                <Field label="Sort">
+                  <SelectField
+                    options={["recent", "name"]}
+                    value={sort}
+                    allowNone={false}
+                    labels={{ recent: "last saved", name: "name A–Z" }}
+                    onChange={(v) => set({ sort: v === "recent" ? null : v })}
+                  />
+                </Field>
               }
-            />
-            <SearchField
-              value={query}
-              onChange={(v) => setAll("q", v ? [v] : [], true)}
-              label="Search by project, title, owner or code"
-              placeholder="Name, @owner or code"
-            />
-          </FilterBar>
-          <span className="sr-only" role="status">
-            {matches.length} projects found
-          </span>
-          {state === "failed" && (
-            <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
-              {`Showing the last project list. ${reason}`}
-            </FeedEmpty>
-          )}
-          <Feed>
-            {matches.map((p, i) => (
-              <ProjectRow
-                key={p.id}
-                project={p}
-                n={i + 1}
-                href={href(p.id)}
-                busy={busy}
-                onDuplicate={() =>
-                  void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
-                }
-                onRemove={() =>
-                  void attempt(async () => {
-                    await removeProject(p.id);
-                    toast(`Removed ${p.name}`);
-                  })
+              onReset={query || filter !== "all" || sort !== "recent" ? reset : undefined}
+            >
+              <Segmented
+                options={STATES.filter(
+                  (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
+                )}
+                value={filter}
+                onChange={(s) => set({ status: s === "all" ? null : s })}
+                label={(s) =>
+                  `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
                 }
               />
-            ))}
-          </Feed>
-          {!matches.length && (
-            <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
-              No projects match these filters.
-            </FeedEmpty>
-          )}
+              <SearchField
+                value={query}
+                onChange={(v) => setAll("q", v ? [v] : [], true)}
+                label="Search by project, title, owner or code"
+                placeholder="Name, @owner or code"
+              />
+            </FilterBar>
+            <span className="sr-only" role="status">
+              {matches.length} projects found
+            </span>
+            {state === "failed" && (
+              <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
+                {`Showing the last project list. ${reason}`}
+              </FeedEmpty>
+            )}
+            <Feed>
+              {matches.map((p, i) => (
+                <ProjectRow
+                  key={p.id}
+                  project={p}
+                  n={i + 1}
+                  href={href(p.id)}
+                  busy={busy}
+                  onDuplicate={() =>
+                    void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
+                  }
+                  onRemove={() =>
+                    void attempt(async () => {
+                      await removeProject(p.id);
+                      toast(`Removed ${p.name}`);
+                    })
+                  }
+                />
+              ))}
+            </Feed>
+            {!matches.length && (
+              <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
+                No projects match these filters.
+              </FeedEmpty>
+            )}
+          </div>
         </main>
       )}
     </>

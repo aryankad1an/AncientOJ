@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import { ProblemReel, TextLink } from "../ui";
+import { Backdrop, TextLink } from "../ui";
 import { SignInFirst } from "../SignInFirst";
 
 /** The same introduction before sign-in and on an empty shelf. */
 export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: string }) {
   return (
     <main className="lab-start">
-      <div className="lab-start__intro">
+      <Backdrop scene="labyrinth" />
+      <div className="lab-start__intro" data-clear>
         <span className="mono acc">Labs</span>
         <h1 className="pgtitle">Set a problem</h1>
         <p>
@@ -19,7 +20,6 @@ export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: s
           <SignInFirst next={next}>Sign in to create a project or open a shared draft.</SignInFirst>
         )}
       </div>
-      <ProblemReel />
     </main>
   );
 }

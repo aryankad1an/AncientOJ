@@ -73,6 +73,8 @@ it("keeps the filtered shelf in project links and recovers from empty results", 
   ]);
   render(<ProjectList />);
   const find = await screen.findByRole("searchbox");
+  // the labyrinth is under a shelf with projects on it as it is under an empty one
+  expect(document.querySelector("main > .backdrop")).toBeInTheDocument();
   await user.type(find, "@zoe");
   expect(screen.getByRole("link", { name: "Shortest paths" })).toHaveAttribute(
     "href",

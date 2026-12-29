@@ -39,8 +39,8 @@ Nothing new is drawn where a primitive exists.
 - Edited entry or comment: "edited" after the date.
 - Nav: signed out, *Profile* reads *Sign in*.
 - A section not built yet: its name and "Under construction",
-  beside `BuildingSite`: a crane that puts up the site's mark, which is judged, fails and falls down.
-  With reduced motion it is the finished tree, still.
+  over `Backdrop`: concrete slabs that rise out of the page and sink again, clear of the words.
+  With reduced motion they stand still.
 - Opening an entry: the loading mark in its place; if it fails, "The entry could not be fetched." and *try again*.
 - A nav link whose page is slow to come: the rule under it beats.
 - Handle, as typed: the rule until there is something to check; "checking…";

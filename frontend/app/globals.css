@@ -4629,28 +4629,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .done__acts { display: flex; gap: 10px; flex-wrap: wrap; }
 .done__said { display: grid; align-content: start; gap: 20px; min-width: 0; }
 
-/* ---------- BUILDING SITE ---------- */
+/* ---------- BACKDROP ---------- */
 
-/* the words and the site side by side, or the site under them where there is no room */
-.done--site { gap: clamp(28px, 5vw, 64px); }
-@media (min-width: 1001px) {
-  .done--site { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; }
-}
+/* a drawing under a part of the page, which gives it a floor of its own to lie on; `lib/backdrop` draws it */
+:has(> .backdrop) { position: relative; isolation: isolate; }
+.backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.backdrop canvas { display: block; }
+/* a page longer than the drawing: its last lines run out into the paper */
+.backdrop[data-cut] canvas { -webkit-mask: linear-gradient(#000 calc(100% - 80px), #0000); mask: linear-gradient(#000 calc(100% - 80px), #0000); }
 
-/* the frames come from `lib/site`; here is only the ink they are drawn in, the crane quieter than what it builds */
-.bsite { min-width: 0; max-width: 760px; }
-.bsite svg { display: block; width: 100%; height: auto; overflow: visible; }
-.bsite__line { fill: none; stroke: var(--ink-30); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-/* the crane is one quiet shape, so that what it builds is what is looked at */
-.bsite__crane { fill: var(--ink); opacity: 0.42; }
-.bsite__window { fill: var(--accent); }
-.bsite__cable { fill: none; stroke: var(--ink-50); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-.bsite__rig { fill: var(--ink-70); }
-.bsite__hook { fill: none; stroke: var(--ink-70); stroke-width: 2; stroke-linecap: round; }
-.bsite__leg { fill: none; stroke: var(--ink); stroke-width: 16.2; stroke-linecap: round; stroke-linejoin: round; }
-
-.bsite__say { margin-top: 14px; text-align: center; }
-.bsite__say[data-bad] { color: var(--accent); }
+/* the words of a page that is nothing else yet, in the middle of all the room there is */
+.done--site { flex: 1; align-items: center; min-height: 420px; padding-bottom: clamp(90px, 16vh, 180px); }
+@media (max-width: 720px) { .done--site { align-items: start; min-height: 560px; } }
 
 /* ---------- STAFF LINK ---------- */
 
@@ -4695,13 +4685,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .staff:focus-visible { outline: 2px solid var(--ink); }
 @media (pointer: coarse) { .staff { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .staff::before { display: none; } }
-
-/* ---------- PROBLEM REEL ---------- */
-
-/* the frames come from `lib/reel` */
-.reel { display: block; width: 100%; height: auto; min-width: 0; overflow: visible; }
-.reel__box { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.reel__t { font-family: var(--font-mono), monospace; text-anchor: middle; font-variant-numeric: tabular-nums; }
 
 
 /* ==========================================================
@@ -4763,24 +4746,21 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* ---------- SHELF ---------- */
 
-.lab-start {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 40px;
-  align-items: center;
-  padding: clamp(48px, 9vw, 140px) var(--gut);
-  border-bottom: 1px solid var(--line);
-}
+.lab-start { flex: 1; display: grid; align-items: center; padding: clamp(48px, 9vw, 140px) var(--gut); }
 .lab-start__intro { display: grid; justify-items: start; gap: 18px; }
 .lab-start__intro p { max-width: 48ch; font-size: clamp(16px, 1.5vw, 20px); color: var(--ink-70); }
 .lab-start .empty { padding: 6px 0 0; gap: 12px; }
 .lab-start .empty > .mono { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-size: 12px; }
+/* the list is a sheet of paper laid on the labyrinth, which shows all round it */
+.shelf { flex: 1; padding-bottom: clamp(72px, 14vh, 150px); }
+.shelf__sheet { margin-inline: min(var(--gut), 4vw); border: 1px solid var(--line-2); background: var(--paper); }
+.shelf__sheet > * { --gut: clamp(12px, 2vw, 26px); }
 .shelf__head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 26px var(--gut) 30px;
-  border-bottom: 1px solid var(--line-2);
+  gap: 24px;
+  padding: clamp(44px, 6vw, 84px) var(--gut);
 }
 .shelf__head .pgtitle { margin-block: 6px 8px; font-size: clamp(36px, 4vw, 52px); }
 :is(.shelf__head, .lab-start) .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
@@ -4810,12 +4790,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .prj .row__go { grid-column: 2; }
   .prj__end { flex-wrap: wrap; gap: 14px; justify-content: space-between; }
   .prj__acts { min-width: 0; }
-  .lab-start { grid-template-columns: minmax(0, 1fr); }
+  .lab-start { align-items: start; min-height: 620px; }
   .shelf .bsearch { max-width: none; }
 }
 /* a laptop's half: the search gives way, so the sort stays beside it */
 @media (min-width: 540px) and (max-width: 699px) {
-  .shelf__head { padding-block: 16px 18px; }
   .shelf .bsearch { flex-basis: 90px; }
   .shelf .bar__end .bar__field > .mono:first-child { display: none; }
 }
