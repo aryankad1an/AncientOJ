@@ -589,7 +589,8 @@ button {
   display: flex;
   align-items: center;
   gap: 18px;
-  height: 60px;
+  /* with the line under it, it is --mast */
+  height: 59px;
 }
 
 .nav {
@@ -2078,14 +2079,15 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .backlink { white-space: nowrap; }
 .backlink:hover { color: var(--accent); }
 
-/* pulled up, it comes in front of the results, which are pinned to the foot of the window */
-.pv ~ .foot { position: relative; z-index: 50; background: var(--paper); }
+/* the foot of the window is taken by the results, so there is no footer to pull up */
+.pv ~ .foot { display: none; }
 .pv .dim, .pv .tags, .pv .cpane__copy { color: var(--ink-70); }
 .pv .cpane__copy { opacity: 1; }
 .pv .cpane__save { display: grid; place-items: center; color: var(--ink-50); }
 .cpane__head > span + .cpane__save { margin-left: auto; }
 :is(.cpane__copy, .cpane__save):hover { color: var(--accent); }
-.pv > .subbar .bar { min-height: var(--pbar); gap: 10px; }
+/* the panes under it are measured against --pbar, so a row of controls has to fit in it, an operator's too */
+.pv > .subbar .bar { min-height: var(--pbar); padding-block: 5px; gap: 10px; }
 @media (max-width: 440px) {
   .pv > .subbar .bar { padding-inline: 12px; }
   .pv > .subbar .bar:has(.pv__verdict) > span.dim { display: none; }
@@ -5821,6 +5823,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  */
 @media (min-width: 1001px) and (min-height: 600px) {
   .wrap:has(.tst) { height: 100dvh; min-height: 0; }
+  /* it would take its room from the frame at every scroll, as the page has no end to come to */
+  .wrap:has(.tst) > .foot { display: none; }
   .lab-project:has(.tst) { min-height: 0; }
   .lab-project:has(.tst) > :not(.wsp) { flex: none; }
   .wsp:has(.tst) { min-height: 0; grid-template-rows: minmax(0, 1fr); }

@@ -27,7 +27,8 @@ const atEnd = () => left() < 2;
  * What lies under the end of every page, out of sight until the page is
  * scrolled hard past its end. Nothing moves until then; it slides out, and
  * stays until the page is scrolled back. A keyboard brings it up by going to a
- * link in it. The page makes room for it, so it covers nothing.
+ * link in it. The page makes room for it, so it covers nothing; a page with
+ * something of its own at the foot of the window has it hidden (globals.css).
  */
 export function PullUp({ className, children }: { className: string; children: ReactNode }) {
   const box = useRef<HTMLElement>(null);
@@ -48,6 +49,8 @@ export function PullUp({ className, children }: { className: string; children: R
     const full = () => (el.firstElementChild as HTMLElement).offsetHeight;
     const open = () => {
       pulled = 0;
+      // a page whose foot is taken does not show it
+      if (!full()) return;
       up = true;
       el.style.height = `${full()}px`;
     };

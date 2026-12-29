@@ -20,7 +20,7 @@ const wheel = (deltaY: number, at: Element = document.body) => fireEvent.wheel(a
 function show() {
   render(<><textarea aria-label="code" /><PullUp className="foot"><div><a href="/status">Status</a></div></PullUp></>);
   const el = document.querySelector<HTMLElement>(".foot")!;
-  Object.defineProperty(el.firstElementChild, "offsetHeight", { value: FULL });
+  Object.defineProperty(el.firstElementChild, "offsetHeight", { value: FULL, configurable: true });
   // away from whatever scroll brought the page here
   wait(1000);
   return () => parseFloat(el.style.height || "0");
@@ -80,4 +80,15 @@ it("comes up for a keyboard that goes to a link in it, and is gone on another pa
   act(() => visit("/status"));
   wait(3000);
   expect(height()).toBe(0);
+});
+
+it("does nothing on a page that hides it, and is ready on the next that does not", () => {
+  const height = show();
+  const inner = document.querySelector(".foot")!.firstElementChild!;
+  Object.defineProperty(inner, "offsetHeight", { value: 0, configurable: true });
+  wheel(HARD);
+  expect(height()).toBe(0);
+  Object.defineProperty(inner, "offsetHeight", { value: FULL });
+  wheel(HARD);
+  expect(height()).toBe(FULL);
 });
