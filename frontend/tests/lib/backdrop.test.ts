@@ -23,18 +23,23 @@ it("topples blocks into one another never, over the edge never, nor anywhere the
   const { blocks, step } = crowd(floor, room);
   const size = (b: Block) => [b.w, b.h, b.d].sort().join();
   const sizes = blocks.map(size), gone = new Set<Block>();
+  const inside = (x: number, z: number) => x >= floor.x0 && x < floor.x0 + floor.nx && z >= floor.z0 && z < floor.z0 + floor.nz;
+  let shared = 0, outside = 0, cramped = 0;
   for (let t = 0; t < 120; t += STEP) {
     step(STEP, NOBODY);
-    const cells = blocks.flatMap(held);
-    expect(new Set(cells.map(String)).size).toBe(cells.length);
+    const taken = new Set<number>();
     for (const b of blocks) {
       if (b.over) gone.add(b);
       for (const [x, z] of held(b)) {
-        expect(x >= floor.x0 && x < floor.x0 + floor.nx && z >= floor.z0 && z < floor.z0 + floor.nz).toBe(true);
-        expect(room(x)).toBeGreaterThanOrEqual(b.over ? reach(b, b.way) : b.h);
+        const cell = x * 1000 + z;
+        if (taken.has(cell)) shared++;
+        taken.add(cell);
+        if (!inside(x, z)) outside++;
+        if (room(x) < (b.over ? reach(b, b.way) : b.h)) cramped++;
       }
     }
   }
+  expect({ shared, outside, cramped }).toEqual({ shared: 0, outside: 0, cramped: 0 });
   expect(gone.size).toBeGreaterThan(blocks.length / 2);
   expect(blocks.map(size)).toEqual(sizes);
 });
