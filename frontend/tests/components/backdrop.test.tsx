@@ -7,7 +7,7 @@ function surface() {
   const said = { drawn: 0, lost: 0 };
   const gl = new Proxy({} as Record<string, unknown>, {
     get: (_, name) =>
-      name === "drawArraysInstanced" ? () => void said.drawn++
+      name === "drawArraysInstanced" || name === "drawArrays" ? () => void said.drawn++
         : name === "getExtension" ? () => ({ loseContext: () => void said.lost++ })
           : /^[A-Z]/.test(String(name)) ? 1 : () => ({}),
   });
@@ -31,7 +31,7 @@ beforeEach(() => {
     ({ left: 0, top: 0, right: size.width, bottom: size.height, ...size }) as DOMRect);
 });
 
-it.each(["slabs", "labyrinth"] as const)("%s moves, and is given back when it goes", (scene) => {
+it.each(["slabs", "tower"] as const)("%s moves, and is given back when it goes", (scene) => {
   motion(false);
   const said = surface();
   const { unmount, container } = render(<main><Backdrop scene={scene} /></main>);
@@ -45,7 +45,7 @@ it.each(["slabs", "labyrinth"] as const)("%s moves, and is given back when it go
   expect(container.querySelector("canvas")).toBeNull();
 });
 
-it.each(["slabs", "labyrinth"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
+it.each(["slabs", "tower"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
   motion(true);
   const said = surface();
   render(<main><Backdrop scene={scene} /></main>);
@@ -53,17 +53,14 @@ it.each(["slabs", "labyrinth"] as const)("%s is one picture for somebody who ask
   expect(frames).toEqual([]);
 });
 
-it("stays as it is while a list gets shorter, and is made again only for a longer one", () => {
+it("is drawn at the size of what it lies behind, and again when that changes", () => {
   motion(true);
   const said = surface();
-  const { container } = render(<main><Backdrop scene="labyrinth" /></main>);
+  const { container } = render(<main><Backdrop scene="tower" /></main>);
   const canvas = container.querySelector("canvas")!, first = said.drawn;
-  size = { width: 900, height: 420 };
   act(() => grown());
   expect([canvas.style.height, said.drawn]).toEqual(["600px", first]);
-  size = { width: 900, height: 9000 };
+  size = { width: 900, height: 420 };
   act(() => grown());
-  // and however long the page, the drawing ends
-  expect(canvas.style.height).toBe("1800px");
-  expect(container.querySelector(".backdrop")).toHaveAttribute("data-cut");
+  expect([canvas.style.height, said.drawn]).toEqual(["420px", first + 1]);
 });

@@ -19,6 +19,7 @@ import {
   SearchField,
   Segmented,
   SelectField,
+  Spot,
   StepMeter,
   TextLink,
   When,
@@ -94,20 +95,20 @@ export function ProjectList() {
         <Start action={<NewProject align="start" onCreated={opened} />} />
       ) : (
         <main className="shelf">
-          <Backdrop scene="labyrinth" />
           <header className="shelf__head">
+            <Backdrop scene="tower" />
             <div data-clear>
               <span className="mono acc">Labs</span>
               <h1 className="pgtitle">Projects</h1>
-              <TextLink href="/help/problems">how to create a problem</TextLink>
-            </div>
-            <div data-clear>
-              <NewProject onCreated={opened}>
-                <span aria-hidden>＋ </span>new project
-              </NewProject>
+              <div className="shelf__acts">
+                <NewProject align="start" onCreated={opened}>
+                  <span aria-hidden>＋ </span>new project
+                </NewProject>
+                <TextLink href="/help/problems">how to create a problem</TextLink>
+              </div>
             </div>
           </header>
-          <div className="shelf__sheet">
+          <div className="subbar">
             <FilterBar
               end={
                 <Field label="Sort">
@@ -139,40 +140,40 @@ export function ProjectList() {
                 placeholder="Name, @owner or code"
               />
             </FilterBar>
-            <span className="sr-only" role="status">
-              {matches.length} projects found
-            </span>
-            {state === "failed" && (
-              <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
-                {`Showing the last project list. ${reason}`}
-              </FeedEmpty>
-            )}
-            <Feed>
-              {matches.map((p, i) => (
-                <ProjectRow
-                  key={p.id}
-                  project={p}
-                  n={i + 1}
-                  href={href(p.id)}
-                  busy={busy}
-                  onDuplicate={() =>
-                    void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
-                  }
-                  onRemove={() =>
-                    void attempt(async () => {
-                      await removeProject(p.id);
-                      toast(`Removed ${p.name}`);
-                    })
-                  }
-                />
-              ))}
-            </Feed>
-            {!matches.length && (
-              <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
-                No projects match these filters.
-              </FeedEmpty>
-            )}
           </div>
+          <span className="sr-only" role="status">
+            {matches.length} projects found
+          </span>
+          {state === "failed" && (
+            <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
+              {`Showing the last project list. ${reason}`}
+            </FeedEmpty>
+          )}
+          <Feed>
+            {matches.map((p, i) => (
+              <ProjectRow
+                key={p.id}
+                project={p}
+                n={i + 1}
+                href={href(p.id)}
+                busy={busy}
+                onDuplicate={() =>
+                  void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
+                }
+                onRemove={() =>
+                  void attempt(async () => {
+                    await removeProject(p.id);
+                    toast(`Removed ${p.name}`);
+                  })
+                }
+              />
+            ))}
+          </Feed>
+          {!matches.length && (
+            <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
+              No projects match these filters.
+            </FeedEmpty>
+          )}
         </main>
       )}
     </>
@@ -202,9 +203,11 @@ export function ProjectRow({
       lead={String(n).padStart(2, "0")}
       title={
         <>
-          <Link className="row__link prj__open" href={href}>
-            {name}
-          </Link>
+          <Spot name="project-row">
+            <Link className="row__link prj__open" href={href}>
+              {name}
+            </Link>
+          </Spot>
           <span className="mono prj__kind" data-live={live || undefined}>
             {live ? "published" : published ? "withdrawn" : "draft"}
           </span>

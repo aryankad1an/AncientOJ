@@ -1,4 +1,5 @@
 /** Boxes standing on a grid, seen from a corner with no perspective, in one hard light that casts real shadows. */
+import { build } from "./program";
 import type { View } from "./stage";
 
 const VERTEX = `#version 300 es
@@ -88,20 +89,6 @@ export const FIELDS = 6;
 /** Clear floor kept around the words, in px. */
 const MARGIN = 22;
 
-function build(gl: WebGL2RenderingContext) {
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
-    throw new Error(`backdrop: ${gl.getProgramInfoLog(program)}`);
-  return program;
-}
-
 /** Where the floor is looked at from: `yaw` and `pitch` in degrees. */
 export function camera(yaw: number, pitch: number) {
   const a = (yaw * Math.PI) / 180, e = (pitch * Math.PI) / 180;
@@ -139,7 +126,7 @@ export function camera(yaw: number, pitch: number) {
 
 /** `grain` is how plainly the casting shows on the sides; nothing stands higher than `top`. */
 export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camera>, { top, grain }: { top: number; grain: number }) {
-  const program = build(gl);
+  const program = build(gl, VERTEX, FRAGMENT);
   const at = (name: string) => gl.getUniformLocation(program, name);
   const places = Object.fromEntries(["R", "U", "V", "size", "unit", "origin", "paper", "ink", "accent", "dark", "top", "grain"].map((n) => [n, at(n)]));
 

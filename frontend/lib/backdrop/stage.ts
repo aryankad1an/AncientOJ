@@ -9,8 +9,6 @@ export interface View {
   h: number;
   /** what is written over it, and has to stay readable */
   words: readonly Box[];
-  /** nothing stands past here: the drawing stops before the page does */
-  end: number;
   pointer: readonly [number, number];
   /** 0 to 1, as the pointer comes and goes */
   near: number;
@@ -30,8 +28,7 @@ export interface Scene {
 }
 export type MakeScene = (gl: WebGL2RenderingContext) => Scene;
 
-/** A long page is not drawn on all the way down, and no screen needs more points than this. */
-export const DEEPEST = 1800;
+/** No screen needs more points than this. */
 const MOST_POINTS = 6e6;
 /** Words this near the edge have nothing drawn in the margin, where it would be a sliver. */
 const EDGE = 64;
@@ -72,7 +69,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
 
   const quiet = window.matchMedia("(prefers-reduced-motion: reduce)");
   const v: View = {
-    w: 0, h: 0, words: [], end: 0, pointer: [-FAR, -FAR], near: 0, t: 0, still: quiet.matches,
+    w: 0, h: 0, words: [], pointer: [-FAR, -FAR], near: 0, t: 0, still: quiet.matches,
     dark: false, paper: [0, 0, 0], ink: [0, 0, 0], accent: [0, 0, 0],
   };
   const aim = { x: -FAR, y: -FAR, on: false };
@@ -93,17 +90,14 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   };
 
   const fit = () => {
-    const at = over.getBoundingClientRect(), w = Math.round(at.width);
-    if (!w) return;
-    // a list that gets shorter leaves the drawing as it is, under the end of the page; only one that outgrows it is a new one
-    const need = Math.min(DEEPEST, Math.round(at.height)), h = w === v.w ? Math.max(need, v.h) : need;
+    const at = over.getBoundingClientRect(), w = Math.round(at.width), h = Math.round(at.height);
+    if (!w || !h) return;
     const words = [...over.querySelectorAll("[data-clear]")].map((el) => wordsOf(el, at, w)).filter((b) => b !== null);
     const now = JSON.stringify([w, h, words.map((b) => b.map(Math.round)), v.still]);
     if (now === fitted) return;
     fitted = now;
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MOST_POINTS / (w * h)));
-    Object.assign(v, { w, h, words, end: h < DEEPEST ? Infinity : h - 90 });
-    host.toggleAttribute("data-cut", h >= DEEPEST);
+    Object.assign(v, { w, h, words });
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`;

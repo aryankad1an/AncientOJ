@@ -4635,8 +4635,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 :has(> .backdrop) { position: relative; isolation: isolate; }
 .backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .backdrop canvas { display: block; }
-/* a page longer than the drawing: its last lines run out into the paper */
-.backdrop[data-cut] canvas { -webkit-mask: linear-gradient(#000 calc(100% - 80px), #0000); mask: linear-gradient(#000 calc(100% - 80px), #0000); }
 
 /* the words of a page that is nothing else yet, in the middle of all the room there is */
 .done--site { flex: 1; align-items: center; min-height: 420px; padding-bottom: clamp(90px, 16vh, 180px); }
@@ -4751,20 +4749,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-start__intro p { max-width: 48ch; font-size: clamp(16px, 1.5vw, 20px); color: var(--ink-70); }
 .lab-start .empty { padding: 6px 0 0; gap: 12px; }
 .lab-start .empty > .mono { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-size: 12px; }
-/* the list is a sheet of paper laid on the labyrinth, which shows all round it */
-.shelf { flex: 1; padding-bottom: clamp(72px, 14vh, 150px); }
-.shelf__sheet { margin-inline: min(var(--gut), 4vw); border: 1px solid var(--line-2); background: var(--paper); }
-.shelf__sheet > * { --gut: clamp(12px, 2vw, 26px); }
-.shelf__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  padding: clamp(44px, 6vw, 84px) var(--gut);
-}
-.shelf__head .pgtitle { margin-block: 6px 8px; font-size: clamp(36px, 4vw, 52px); }
+.shelf { flex: 1; padding-bottom: 60px; }
+/* low, so that the list starts near the top of the window */
+.shelf__head { padding: 22px var(--gut) 24px; border-bottom: 1px solid var(--line-2); }
+/* the form that starts a project hangs over the bar, which is pinned over the list */
+.shelf__head:has(.pop__panel) { z-index: 31; }
+.shelf__head .pgtitle { margin-block: 2px 14px; font-size: clamp(44px, 5.4vw, 72px); }
+.shelf__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 :is(.shelf__head, .lab-start) .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
-.shelf .bar { gap: 10px 16px; background: var(--paper-2); }
+.shelf .bar { gap: 10px 16px; }
 .shelf .bar__end { gap: 8px; }
 .shelf .bsearch { flex: 1 1 215px; max-width: 380px; }
 @media (min-width: 700px) and (max-width: 899px) { .shelf .bsearch { flex-basis: 150px; } }
@@ -4781,6 +4774,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .prj__end { gap: clamp(24px, 6vw, 96px); }
 @media (max-width: 899px) { .prj__end { gap: 16px; } }
 .prj__acts { min-width: 165px; justify-content: flex-end; }
+/* what else can be done with a project waits until it is pointed at; a finger, and a narrow window, has it in sight always */
+@media (hover: hover) and (min-width: 700px) {
+  .prj__acts { opacity: 0; transition: opacity var(--t-1) var(--ease); }
+  .prj:is(:hover, :focus-within) .prj__acts, .prj__acts:has([aria-expanded="true"]) { opacity: 1; }
+}
 .prj__meter { display: grid; gap: 6px; text-align: left; min-width: 130px; color: var(--ink-70); }
 .prj__kind { font-weight: 400; color: var(--ink-70); border: 1px solid var(--line-2); padding: 2px 6px; }
 .prj__kind[data-live] { color: var(--accepted); border-color: currentColor; }
@@ -4792,6 +4790,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .prj__acts { min-width: 0; }
   .lab-start { align-items: start; min-height: 620px; }
   .shelf .bsearch { max-width: none; }
+  /* three rows of filters are too much to keep over a short list */
+  .shelf .subbar { position: static; }
+  /* one under the other, which leaves the tower its room beside them */
+  .shelf__acts { flex-direction: column-reverse; align-items: flex-start; }
 }
 /* a laptop's half: the search gives way, so the sort stays beside it */
 @media (min-width: 540px) and (max-width: 699px) {
