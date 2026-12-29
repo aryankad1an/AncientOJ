@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { EVERY, FORMS, arrangement, place } from "@/lib/backdrop/beams";
 import { camera } from "@/lib/backdrop/blocks";
+import { FADES, after, crowd, reach, type Block } from "@/lib/backdrop/crowd";
 
 it("lets nothing stand in front of the words, and more the further off it is", () => {
   const look = camera(40, 50), v = { w: 1200, h: 800, words: [[100, 300, 500, 420], [900, 300, 1000, 340]] as const };
@@ -12,42 +12,56 @@ it("lets nothing stand in front of the words, and more the further off it is", (
   expect(at(300, 700)).toBeGreaterThan(at(300, 560));
 });
 
-const FRAME = 1 / 60, ROUND = EVERY * FORMS.length;
-const moments = Array.from({ length: Math.ceil(ROUND / FRAME) + 2 }, (_, i) => arrangement(i * FRAME));
+const floor = { x0: -12, z0: -9, nx: 24, nz: 18 }, STEP = 1 / 20, NOBODY = { x: 0, z: 0, near: 0 };
+/** What a block has to itself: where it stands, and where it is coming down. */
+const held = (b: Block) => (b.over ? [b, after(b, b.way)] : [b]).flatMap((s) =>
+  Array.from({ length: s.w * s.d }, (_, i) => [s.x + (i % s.w), s.z + Math.floor(i / s.w)] as const));
 
-it("keeps the decks of beams apart, and the beams of a deck, all the way from one arrangement to the next", () => {
-  for (const { decks } of moments) {
-    decks.forEach((d, i) => {
-      expect(d.wide * 2).toBeLessThan(d.every);
-      if (i) expect(d.y - d.thick).toBeGreaterThan(decks[i - 1].y + decks[i - 1].thick - 1e-9);
-    });
+it("topples blocks into one another never, over the edge never, nor anywhere there is no room for them", () => {
+  // the words are over one end, and what stands nearer to them has to be lower
+  const room = (x: number) => Math.max(0, (x + 5) / 2);
+  const { blocks, step } = crowd(floor, room);
+  const size = (b: Block) => [b.w, b.h, b.d].sort().join();
+  const sizes = blocks.map(size), gone = new Set<Block>();
+  for (let t = 0; t < 120; t += STEP) {
+    step(STEP, NOBODY);
+    const cells = blocks.flatMap(held);
+    expect(new Set(cells.map(String)).size).toBe(cells.length);
+    for (const b of blocks) {
+      if (b.over) gone.add(b);
+      for (const [x, z] of held(b)) {
+        expect(x >= floor.x0 && x < floor.x0 + floor.nx && z >= floor.z0 && z < floor.z0 + floor.nz).toBe(true);
+        expect(room(x)).toBeGreaterThanOrEqual(b.over ? reach(b, b.way) : b.h);
+      }
+    }
   }
+  expect(gone.size).toBeGreaterThan(blocks.length / 2);
+  expect(blocks.map(size)).toEqual(sizes);
 });
 
-it("goes through every arrangement and round again without a jump", () => {
-  FORMS.forEach((form, i) => expect(arrangement(i * EVERY)).toMatchObject({ yaw: form.yaw, pitch: form.pitch, change: 0 }));
-  // what a deck that is not there does is not seen
-  const seen = (m: (typeof moments)[number], i: number) => Math.min(...m.decks[i].empty) < 1;
-  for (let k = 1; k < moments.length; k++) {
-    const a = moments[k - 1], b = moments[k];
-    expect(Math.abs(b.yaw - a.yaw)).toBeLessThan(0.02);
-    b.decks.forEach((d, i) => {
-      if (!seen(a, i) || !seen(b, i)) return;
-      expect(Math.abs(d.angle - a.decks[i].angle)).toBeLessThan(2.5);
-      for (const n of ["y", "thick", "wide", "every", "cut", "gap"] as const) expect(Math.abs(d[n] - a.decks[i][n])).toBeLessThan(0.04);
-    });
-  }
+it("keeps the crowd spread out over the floor, however long it goes on", () => {
+  const { blocks, step } = crowd(floor, () => Infinity);
+  for (let t = 0; t < 400; t += STEP) step(STEP, NOBODY);
+  for (const b of blocks) expect(Math.hypot(b.x + b.w / 2 - b.home[0], b.z + b.d / 2 - b.home[1])).toBeLessThan(11);
 });
 
-it("lays the beams beside the words, or below them where nothing is left beside", () => {
-  const FAR = 1e4, at = (w: number, words: readonly [number, number, number, number]) => place({ w, h: 700, words: [words] });
-  for (const [w, right] of [[1280, 420], [900, 560], [375, 200]]) {
-    const [x, y] = at(w, [-FAR, 20, right, 180]);
-    expect(x).toBeGreaterThan(right);
-    expect(x).toBeLessThan(w - 100);
-    expect(y).toBeLessThan(0);
-  }
-  const [x, y] = at(375, [-FAR, 40, 375 + FAR, 420]);
-  expect(x).toBeLessThan(0);
-  expect(y).toBeGreaterThan(420);
+it("clears the floor around the pointer", () => {
+  const { blocks, step } = crowd(floor, () => Infinity);
+  const near = () => blocks.filter((b) => Math.hypot(b.x + b.w / 2, b.z + b.d / 2) < 3).length;
+  const before = near();
+  for (let t = 0; t < 12; t += STEP) step(STEP, { x: 0, z: 0, near: 1 });
+  expect(before).toBeGreaterThan(1);
+  expect(near()).toBeLessThan(before / 2);
+});
+
+it("leaves a print where a block stood, which fades away", () => {
+  const { blocks, prints, step } = crowd(floor, () => Infinity);
+  while (!blocks.some((b) => b.over)) step(STEP, NOBODY);
+  const b = blocks.find((k) => k.over)!, at = ((b.z - floor.z0) * floor.nx + b.x - floor.x0) * 2 + (b.hot ? 1 : 0);
+  expect(prints[at]).toBe(1);
+  blocks.length = 0;
+  step(FADES / 2, NOBODY);
+  expect(prints[at]).toBeCloseTo(0.5);
+  step(FADES, NOBODY);
+  expect(prints[at]).toBe(0);
 });

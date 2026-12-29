@@ -96,7 +96,7 @@ export function ProjectList() {
       ) : (
         <main className="shelf">
           <header className="shelf__head">
-            <Backdrop scene="beams" />
+            <Backdrop scene="monoliths" />
             <div data-clear>
               <span className="mono acc">Labs</span>
               <h1 className="pgtitle">Projects</h1>

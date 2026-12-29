@@ -4792,7 +4792,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .shelf .bsearch { max-width: none; }
   /* three rows of filters are too much to keep over a short list */
   .shelf .subbar { position: static; }
-  /* one under the other, which leaves the beams their room beside them */
+  /* one under the other, which leaves the blocks their room beside them */
   .shelf__acts { flex-direction: column-reverse; align-items: flex-start; }
 }
 /* a laptop's half: the search gives way, so the sort stays beside it */

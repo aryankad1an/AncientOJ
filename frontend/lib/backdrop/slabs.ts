@@ -1,20 +1,10 @@
 /** Concrete slabs of uneven size, pushed up out of the page and let down again. */
 import { FIELDS, blocks, camera, type Grid } from "./blocks";
+import { hash, noise } from "./noise";
 import type { MakeScene } from "./stage";
 
 const TOP = 7;
 const look = camera(38, 36);
-
-const frac = (n: number) => n - Math.floor(n);
-const hash = (x: number, y: number, s: number) => frac(Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453);
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Smooth noise in three directions, 0 to 1. */
-function noise(x: number, y: number, z: number) {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t: number) => t * t * (3 - 2 * t);
-  const u = s(x - i), v = s(y - j);
-  const layer = (q: number) => mix(mix(hash(i, j, q), hash(i + 1, j, q), u), mix(hash(i, j + 1, q), hash(i + 1, j + 1, q), u), v);
-  return mix(layer(k), layer(k + 1), s(z - k));
-}
 
 interface Slab { x: number; z: number; w: number; d: number; h: number; room: number; own: number; hot: boolean }
 

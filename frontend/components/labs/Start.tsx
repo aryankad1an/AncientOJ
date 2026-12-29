@@ -6,7 +6,7 @@ import { SignInFirst } from "../SignInFirst";
 export function Start({ action, next = "/labs" }: { action?: ReactNode; next?: string }) {
   return (
     <main className="lab-start">
-      <Backdrop scene="beams" />
+      <Backdrop scene="monoliths" />
       <div className="lab-start__intro" data-clear>
         <span className="mono acc">Labs</span>
         <h1 className="pgtitle">Set a problem</h1>
