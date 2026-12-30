@@ -11,8 +11,8 @@ function tints(text: string, lang?: string) {
 }
 
 describe("the colours of a snippet", () => {
-  it("marks pseudocode that names no language, whatever its case", () => {
-    expect(tints("procedure find(arr, x):\n    WHILE low ≤ high do\n        return true // found\n    for i ← 1..n")).toEqual({
+  it.each([undefined, "text"])("marks pseudocode in no language, its fence saying %s, whatever its case", (lang) => {
+    expect(tints("procedure find(arr, x):\n    WHILE low ≤ high do\n        return true // found\n    for i ← 1..n", lang)).toEqual({
       k: ["procedure", "WHILE", "do", "return", "for"],
       f: ["find"],
       n: ["true", "1"],
@@ -39,7 +39,8 @@ describe("the colours of a snippet", () => {
   it.each([
     ["a drawing", "1 -- 2 -- 3\n     |\n     4"],
     ["words", "do this for each of them"],
-    ["what its writer calls text", "if (x) return;", "text"],
+    ["what its writer calls plain", "if (x) return;", "plain"],
+    ["a drawing called text", "1 -- 2\n|", "text"],
   ])("leaves %s plain", (_, text, lang?: string) => {
     expect(tinted(text, lang)).toEqual([{ t: text }]);
   });

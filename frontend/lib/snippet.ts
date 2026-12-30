@@ -15,7 +15,9 @@ const NAMED: Record<string, string> = {
   c: "cpp20", cc: "cpp20", cpp: "cpp20", "c++": "cpp20", py: "python3", python: "python3", java: "java17", rs: "rust",
 };
 /** Nothing in it is code, by its writer's word. */
-const PLAIN = new Set(["text", "txt", "plain", "plaintext", "output", "none"]);
+const PLAIN = new Set(["plain", "plaintext", "output", "none"]);
+/** Said of anything that is in no language, pseudocode as much as a drawing: it is looked at like one not named. */
+const UNSAID = new Set(["text", "txt", "pseudo", "pseudocode"]);
 
 /** What gives a language away, where its writer did not say. */
 const TELLS: [string, RegExp][] = [
@@ -48,11 +50,12 @@ const SLASHES = new RegExp(`(//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(${STRING})|${REST}`,
 const ANY = new RegExp(`(//[^\\n]*|/\\*[\\s\\S]*?\\*/|[▷►][^\\n]*|(?<=^|\\s)#\\s[^\\n]*)|(${STRING})|${REST}`, "gmu");
 
 /**
- * A snippet in pieces, those that mean something in it with a tint. `lang` is
+ * A snippet in pieces, those that mean something in it with a tint. `named` is
  * what its writer put after the fence. Without that it is worked out, and what
  * does not look like code, such as a drawing or a few numbers, is left plain.
  */
-export function tinted(text: string, lang = ""): Piece[] {
+export function tinted(text: string, named = ""): Piece[] {
+  const lang = UNSAID.has(named) ? "" : named;
   if (PLAIN.has(lang)) return [{ t: text }];
   const language = languageOf(NAMED[lang] ?? lang) ?? guess(text);
   const keywords = language ? new Set(language.keywords) : PSEUDO;

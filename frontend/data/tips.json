@@ -173,7 +173,7 @@
     {
       "id": "code-colour",
       "at": "tool-block",
-      "text": "Code between ``` marks is shown in colour. Name the language after the first one, like ```cpp, or write ```text to leave it plain."
+      "text": "Code between ``` marks is shown in colour. Name the language after the first one, like ```cpp, or write ```plain to leave it as it is."
     },
     {
       "id": "maths",
