@@ -1,15 +1,15 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ComponentProps } from "react";
+import { Suspense, useEffect, useState, type ComponentProps, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Wordmark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { Count } from "./ui/Count";
 import { Going } from "./ui/Going";
-import { IconButton } from "./ui/IconButton";
 import { Popover } from "./ui/Popover";
 import { spot } from "./ui/Spot";
+import { TabBar, TabButton, TabLink, type TabIcon } from "./ui/TabBar";
 import { NAV } from "@/lib/content";
 import { helpAbout } from "@/lib/help";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
@@ -17,6 +17,14 @@ import { useMe } from "@/lib/session";
 
 /** How often a signed-in page asks what is unread. */
 export const UNREAD_POLL = 60_000;
+
+/** The ways a phone has a tab for, in the bar's order. The rest are under its last one, More. */
+const TABS: { href: string; label: string; icon: TabIcon }[] = [
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/problemset", label: "Problems", icon: "problems" },
+  { href: "/blog", label: "Blog", icon: "blog" },
+  { href: "/labs", label: "Labs", icon: "labs" },
+];
 
 /** The way to Help opens it at what the page it is on is about. */
 function HelpLink(props: ComponentProps<typeof Link>) {
@@ -78,7 +86,7 @@ export function Masthead() {
   const label = (n: { href: string; label: string }) =>
     n.href === "/profile" && me ? <span className="you">{me.username}</span> : n.label;
 
-  // on a phone the ways are in a menu, which stays until the page it leads to is there
+  // what More opens stays until the page it leads to is there
   const [open, setOpen] = useState(false);
   const [was, setWas] = useState(path);
   if (was !== path) {
@@ -86,8 +94,11 @@ export function Masthead() {
     setOpen(false);
   }
 
-  const ways = (className?: string) =>
-    items.map((n) => (
+  /** the way to where you are already brings no other page, so nothing else would close what More opened */
+  const stay = (e: MouseEvent<HTMLAnchorElement>) => e.currentTarget.pathname === path && setOpen(false);
+
+  const ways = (some: typeof items, className?: string) =>
+    some.map((n) => (
       <Way
         key={n.href}
         href={n.href}
@@ -97,8 +108,7 @@ export function Masthead() {
         {...at(n.href)}
         aria-current={on(n.href) ? "page" : undefined}
         aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
-        // the way to where you are already brings no other page, so nothing else would close the menu
-        onClick={(e) => e.currentTarget.pathname === path && setOpen(false)}
+        onClick={stay}
       >
         {label(n)}
         {count(n.href)}
@@ -106,38 +116,45 @@ export function Masthead() {
       </Way>
     ));
 
+  const rest = items.filter((n) => !TABS.some((t) => t.href === n.href));
+  const under = rest.some((n) => on(n.href));
+
   return (
-    <header className="mast">
-      <div className="mast__in pad">
-        <Link href="/" aria-label="AncientOJ — home" {...spot("home")}>
-          <Wordmark size={20} />
-        </Link>
+    <>
+      <header className="mast">
+        <div className="mast__in pad">
+          <Link href="/" aria-label="AncientOJ — home" {...spot("home")}>
+            <Wordmark size={20} />
+          </Link>
 
-        <nav className="nav">
-          {ways("nav__item mono")}
-          <span className="nav__tgl" {...spot("theme")}>
+          <nav className="nav">
+            {ways(items, "nav__item mono")}
+            <span className="nav__tgl" {...spot("theme")}>
+              <ThemeToggle />
+            </span>
+          </nav>
+
+          <span className="mast__phone" {...spot("theme")}>
             <ThemeToggle />
           </span>
-        </nav>
-
-        <div className="mast__phone">
-          <span {...spot("theme")}>
-            <ThemeToggle />
-          </span>
-          <Popover
-            align="end"
-            open={open}
-            onOpen={setOpen}
-            trigger={({ open, toggle }) => (
-              <span {...spot("nav-menu")}>
-                <IconButton icon="menu" label={total ? `Menu, ${total} unread` : "Menu"} count={total} expanded={open} onClick={toggle} />
-              </span>
-            )}
-          >
-            {() => <nav className="mobnav mono">{ways()}</nav>}
-          </Popover>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <TabBar at={under ? TABS.length : TABS.findIndex((t) => on(t.href))} open={open}>
+        {TABS.map((t) => (
+          <TabLink key={t.href} {...t} on={on(t.href)} onClick={stay} />
+        ))}
+        <Popover
+          align="end"
+          open={open}
+          onOpen={setOpen}
+          trigger={({ open, toggle }) => (
+            <TabButton icon="more" label="More" on={under} expanded={open} count={total} onClick={toggle} {...spot("nav-more")} />
+          )}
+        >
+          {() => <div className="mobnav mono">{ways(rest)}</div>}
+        </Popover>
+      </TabBar>
+    </>
   );
 }

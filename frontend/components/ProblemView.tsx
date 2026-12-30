@@ -105,7 +105,7 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
 
   return (
     <main className="pv" style={{ "--results-height": open
-      ? `calc((100dvh - var(--mast) - var(--pbar)) * ${height / 100})`
+      ? `calc((100dvh - var(--mast) - var(--pbar) - var(--dock)) * ${height / 100})`
       : "44px" } as CSSProperties}>
       <PageBar
         back={{ href: "/problemset", label: "problemset" }}

@@ -400,9 +400,9 @@
       "text": "A number here means that something new is waiting for you."
     },
     {
-      "id": "nav-menu",
-      "at": "nav-menu",
-      "text": "Every part of the site is in this menu. A number beside it means that something new is waiting in your inbox."
+      "id": "nav-more",
+      "at": "nav-more",
+      "text": "Help, your inbox and your profile are under More. A number on it means that something new is waiting for you."
     },
     {
       "id": "nav-help",

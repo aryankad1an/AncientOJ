@@ -234,7 +234,7 @@ button {
 @media (pointer: coarse) { :root { --stbar: 44px; } }
 .stbar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--dock);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -418,14 +418,6 @@ button {
 .icnbtn[data-quiet] .count { background: var(--ink-50); }
 .icnbtn:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) { .icnbtn { width: 44px; height: 44px; } }
-/* the menu's outer rules cross, and the middle one is taken in, while it is open */
-.icn__menu path { transition: transform var(--t-2) var(--ease-snap); }
-.icn__menu path:nth-child(1) { transform-origin: 8px 4px; }
-.icn__menu path:nth-child(2) { transform-origin: 8px 8px; }
-.icn__menu path:nth-child(3) { transform-origin: 8px 12px; }
-[aria-expanded="true"] .icn__menu path:nth-child(1) { transform: translateY(4px) rotate(45deg); }
-[aria-expanded="true"] .icn__menu path:nth-child(2) { transform: scaleX(0); }
-[aria-expanded="true"] .icn__menu path:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
 
 /* ---------- BUSY ---------- */
 
@@ -764,22 +756,57 @@ button {
 }
 
 /*
- * A phone has no width for a row of ways: they are in a menu, a sheet as wide as
- * the page that unrolls from under the masthead, each way a full row to a finger.
+ * A phone has no width for a row of ways: they are a bar of tabs along the foot
+ * of the window, where a thumb is. `--dock` is how much of the window's foot the
+ * bar takes, and whatever else keeps to the foot stands on it. The bar gives
+ * that back while the code editor or the keyboard is up.
  */
-.mast__phone { display: none; margin-left: auto; }
+:root { --dock: 0px; }
+.mast__phone, .tabbar { display: none; }
 @media (max-width: 539px) {
-  .mast__phone { display: flex; align-items: center; gap: 6px; }
-  /* a blur here would hold the veil inside the masthead, and nothing passes under it to blur */
-  .mast { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .mast__in { background: var(--paper); }
-  .mast .pop { position: static; }
-  /* the veil is under the masthead, whose own row stays in use */
-  .mast .pop__scrim { z-index: -1; background: color-mix(in srgb, var(--shadow) 50%, transparent); }
-  .mast .pop > .pop__panel {
-    inset: 100% 0 auto;
+  :root { --dock: calc(57px + env(safe-area-inset-bottom)); }
+  :root:has(.tabbar[data-away], .pv .sp[data-open="true"]) { --dock: 0px; }
+  /* the end of a page, and what is brought into view, is clear of the bar */
+  html { scroll-padding-bottom: var(--dock); }
+  .wrap { padding-bottom: var(--dock); }
+
+  .mast__phone { display: block; margin-left: auto; }
+
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    /* under a section's bar, whose menus may reach down here */
+    z-index: 28;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line-2);
+    transition: transform var(--t-slide) var(--ease-draw), visibility 0s;
+  }
+  .tabbar[data-open] { z-index: 45; }
+  :root:has(.tabbar[data-away], .pv .sp[data-open="true"]) .tabbar {
+    visibility: hidden;
+    transform: translateY(100%);
+    transition-delay: 0s, var(--t-slide);
+  }
+  /* the paper is a layer of its own: a blur on the bar itself would hold the veil inside it */
+  .tabbar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  /* what More opens is a sheet as wide as the page, that unrolls up from the bar */
+  .tabbar .pop { position: static; display: grid; }
+  /* the veil is under the bar, whose tabs stay in use */
+  .tabbar .pop__scrim { z-index: -1; background: color-mix(in srgb, var(--shadow) 50%, transparent); }
+  .tabbar .pop > .pop__panel {
+    inset: auto 0 100%;
     width: auto;
-    max-height: calc(100dvh - 60px);
+    max-height: calc(100dvh - var(--dock) - 60px);
     padding: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -788,11 +815,53 @@ button {
     background: var(--paper);
     translate: none;
   }
-  /* the mark ends on the gutter, as the wordmark begins on it; its target runs past */
-  .mast .icnbtn { width: 44px; height: 44px; margin-right: -12px; color: var(--ink); }
-  .mast .icnbtn:has(.count) { width: auto; padding-inline: 12px; }
-  .mast .icnbtn > svg { width: 20px; height: 20px; }
 }
+
+.tabbar__tab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 56px;
+  color: var(--ink-50);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: inherit;
+  transition: color var(--t-1) var(--ease);
+}
+.tabbar__tab > svg { display: block; transition: transform var(--t-tap) var(--ease); }
+.tabbar__tab:active > svg { transform: scale(0.88); }
+.tabbar__tab:focus-visible { outline-offset: -3px; }
+.tabbar__tab[data-on="true"], .tabbar__tab[aria-expanded="true"] { color: var(--ink); }
+.tabbar__tab[data-on="true"] > svg { color: var(--accent); }
+.tabbar__tab .count { position: absolute; top: 5px; left: calc(50% + 5px); margin: 0; }
+.tabbar__tab .going { inset: -1px 0 auto; height: 2px; }
+
+/* where you are: one rule, which slides along the bar's edge to the tab you go to */
+.tabbar__mark {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  z-index: 1;
+  width: 20%;
+  height: 2px;
+  background: var(--accent);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform var(--t-slide) var(--ease-draw), opacity var(--t-1) var(--ease);
+  pointer-events: none;
+}
+.tabbar__mark[data-none] { opacity: 0; }
+
+.tabbar__more path { transition: transform var(--t-2) var(--ease-snap); }
+.tabbar__more path:nth-child(1) { transform-origin: 8px 4px; }
+.tabbar__more path:nth-child(2) { transform-origin: 8px 8px; }
+.tabbar__more path:nth-child(3) { transform-origin: 8px 12px; }
+[aria-expanded="true"] .tabbar__more path:nth-child(1) { transform: translateY(4px) rotate(45deg); }
+[aria-expanded="true"] .tabbar__more path:nth-child(2) { transform: scaleX(0); }
+[aria-expanded="true"] .tabbar__more path:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
 
 .mobnav a {
   position: relative;
@@ -825,7 +894,7 @@ button {
 /*
  * A phone has no height to spare for a masthead and a section's bar under it.
  * There the masthead scrolls away with the page, and the bar pins at the top
- * edge instead; the menu is one flick up. Tablets keep it pinned.
+ * edge instead; the ways are in the bar at the foot. Tablets keep it pinned.
  */
 @media (max-width: 539px), (max-height: 480px) {
   .mast { position: relative; }
@@ -3383,7 +3452,7 @@ button:hover > .result-chevron { color: var(--ink); }
 .pv { padding-bottom: var(--results-height); }
 .results-dock {
   position: fixed;
-  inset: calc(var(--mast) + var(--pbar)) 0 0;
+  inset: calc(var(--mast) + var(--pbar)) 0 var(--dock);
   z-index: 21;
   margin-inline: auto;
   max-width: 1560px;
@@ -5543,7 +5612,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * does not scroll: see the frame at the end of this part.
  */
 .tst {
-  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--stbar)));
+  --tall: max(320px, calc(100dvh - var(--mast) - var(--pbar) - var(--strip, 0px) - var(--stbar) - var(--dock)));
   display: grid;
   min-height: var(--tall);
   grid-template-columns: 108px minmax(0, 1fr);
@@ -6786,7 +6855,7 @@ html[data-shift]::after {
   .toasts {
     left: 12px;
     right: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(12px + max(var(--dock), env(safe-area-inset-bottom)));
     width: auto;
   }
 }

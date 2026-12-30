@@ -466,44 +466,77 @@ describe("Masthead", () => {
     expect(links.at(-1)).toHaveTextContent(/^ann$/);
   });
 
-  describe("its menu, on a phone", () => {
-    const menu = () => document.querySelector<HTMLElement>("nav.mobnav");
-    const open = () => userEvent.click(button("Menu"));
+  describe("its bar of tabs, on a phone", () => {
+    const bar = () => screen.getByRole("navigation", { name: "Sections" });
+    const more = () => within(bar()).getByRole("button", { name: "More" });
+    const sheet = () => document.querySelector<HTMLElement>(".mobnav");
+    const names = (el: HTMLElement) => within(el).getAllByRole("link").map((a) => a.getAttribute("href"));
+    /** pressed, with the page it leads to still on its way */
+    const press = async (link: HTMLElement) => {
+      link.addEventListener("click", (e) => e.preventDefault());
+      await userEvent.click(link);
+    };
 
-    it("holds every way the row does, and marks where you are", async () => {
-      visit("/blog/new");
+    it("has every way the row does, between its tabs and what is under More", async () => {
       reader(profile());
-      const row = show().map((a) => a.textContent);
-      expect(menu()).toBeNull();
-      await open();
-      const ways = within(menu()!).getAllByRole("link");
-      expect(ways.map((a) => a.textContent)).toEqual(row);
-      expect(within(menu()!).getByRole("link", { current: "page" })).toHaveTextContent("Blog");
+      const row = show().map((a) => a.getAttribute("href"));
+      const tabs = names(bar());
+      expect(sheet()).toBeNull();
+      await userEvent.click(more());
+      expect([...tabs, ...names(sheet()!)].sort()).toEqual(row.sort());
     });
 
-    it("stays until the page it leads to is there, and does not come back with the page it was opened on", async () => {
+    it("marks the tab you are in, which is More for what is under it, and none on a page that has no way", () => {
+      const marked = () => [...bar().querySelectorAll('[data-on="true"]')].map((el) => el.textContent);
+      visit("/problemset/AOJ-P003");
+      show();
+      expect(marked()).toEqual(["Problems"]);
+      act(() => visit("/help/scripts"));
+      expect(marked()).toEqual(["More"]);
+      act(() => visit("/status"));
+      expect(marked()).toEqual([]);
+      expect(bar().querySelector(".tabbar__mark")).toHaveAttribute("data-none");
+    });
+
+    it("keeps the sheet until the page it leads to is there, and does not bring it back with the page it was opened on", async () => {
       visit("/blog");
       show();
-      await open();
-      // the way to somewhere else says it is under way, so a press alone does not close it
-      const labs = within(menu()!).getByRole("link", { name: "Labs" });
-      labs.addEventListener("click", (e) => e.preventDefault());
-      await userEvent.click(labs);
-      expect(menu()).not.toBeNull();
-      act(() => visit("/labs"));
-      expect(menu()).toBeNull();
+      await userEvent.click(more());
+      await press(within(sheet()!).getByRole("link", { name: "Edu" }));
+      expect(sheet()).not.toBeNull();
+      act(() => visit("/edu"));
+      expect(sheet()).toBeNull();
       act(() => visit("/blog"));
-      expect(menu()).toBeNull();
+      expect(sheet()).toBeNull();
     });
 
-    it("closes on the way to where you are already, which brings no other page", async () => {
+    it("puts the sheet away on the way to where you are already, which brings no other page", async () => {
       visit("/blog");
       show();
-      await open();
-      const blog = within(menu()!).getByRole("link", { name: "Blog" });
-      blog.addEventListener("click", (e) => e.preventDefault());
-      await userEvent.click(blog);
-      expect(menu()).toBeNull();
+      await userEvent.click(more());
+      await press(within(bar()).getByRole("link", { name: "Blog" }));
+      expect(sheet()).toBeNull();
+    });
+
+    it("goes while the keyboard is up, and not for the browser's own bars", () => {
+      const seen = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+      vi.stubGlobal("visualViewport", seen);
+      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
+      try {
+        show();
+        const at = (height: number, scale = 1) => {
+          act(() => void Object.assign(seen, { height, scale }).dispatchEvent(new Event("resize")));
+          return bar().hasAttribute("data-away");
+        };
+        expect(at(700)).toBe(false);
+        expect(at(480)).toBe(true);
+        expect(at(800)).toBe(false);
+        // zoomed in, less of the page is seen, with no keyboard over it
+        expect(at(400, 2)).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      }
     });
   });
 });
