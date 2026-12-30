@@ -6,4 +6,4 @@
 - [x] **IN-4 Mention suggestions.** API and editor menu. *Done when* M1 passes tests.
 - [x] **IN-5 Inbox pages.** Alerts, conversations, thread; the segmented switch. *Done when* N2, N3, D2, D3, U2 pass tests.
 - [x] **IN-6 Badge and message button.** *Done when* U1 and D1 pass tests.
-- [ ] **IN-7 Verification.** The PRD's "done when", in a browser, with two accounts.
+- [x] **IN-7 Verification.** The PRD's "done when", in a browser, with two accounts. `e2e/test_site.py` keeps the same exchange working through the whole site.
