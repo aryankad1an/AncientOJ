@@ -1,79 +1,94 @@
-/** A low maze, and a block in the accent that finds its way through it. Where it arrives, some of the walls change places. */
+/** A low maze with no end to it, and a block in the accent that is always on its way through, leaving a line of dots. Now and then some of the walls change places. */
 import { camera, type Grid } from "./blocks";
 import { concrete } from "./concrete";
 import { hash } from "./noise";
 import { paths, type Cell } from "./paths";
-import { prints } from "./prints";
 import type { MakeScene } from "./stage";
 import { sunlit } from "./sunlit";
 
 const look = camera(24, 56);
 /** How high the walls are and half how thick, and the size of what goes through. */
 const HIGH = 0.46, HALF = 0.11, BLOCK = 0.42;
-/** Cells in a second, seconds to look around on arriving, and until a print has faded. */
-const PACE = 5.5, REST = 1.1, FADES = 5;
-/** Walls that change places at a time, and how fast they go up and down. */
-const CHANGES = 5, MOVES = 1.6;
-/** Cells to go at the least, where there are any that far. */
-const FAR = 14;
+/** Cells in a second, and seconds until a dot has faded; there are two of them to a cell. */
+const PACE = 4.5, FADES = 5;
+/** Walls that change places at a time, seconds from one time to the next, and how fast they go up and down. */
+const CHANGES = 4, EVERY = 3.2, MOVES = 1.6;
+/** Seconds it has been under way when somebody comes. */
+const BEFORE = 6;
 
 /** A place for a wall, along x or z from a corner of the cells; the cells on its two sides, and how much of it is up. */
-interface Wall { x: number; z: number; flat: boolean; a?: number; b?: number; up: number }
+interface Wall { x: number; z: number; flat: boolean; a: number; b: number; up: number }
 
 export const maze: MakeScene = (gl) => {
-  const world = sunlit(gl, look, concrete, { top: BLOCK, sun: [-0.45, 0.7, 0.4] });
+  const world = sunlit(gl, look, concrete, { top: BLOCK, sun: [-0.45, 0.7, 0.4], dotted: true });
   let grid: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, unit = 1, drawn = 0;
-  let cells: Cell[] = [], ways = paths([], () => 0), walls: Wall[] = [], marks = prints(grid, FADES), seen = new Set<number>(), targets: number[] = [];
-  /** The walls on their way up or down, and whether any was told to go since they were looked for. */
-  let moving: Wall[] = [], changed = false;
+  let cells: Cell[] = [], ways = paths([], () => 0), walls: Wall[] = [], seen = new Set<number>();
+  /** The cell it comes from, the one it goes to, and how much of the way is behind it; the one it was pointed to last, until it gets there. */
+  let from = 0, to = 0, gone = 0, pointed: number | undefined, wanted: number | undefined;
+  /** By its own clock: when it was in each cell last, and when the walls change next. */
+  let now = 0, been = new Float64Array(0), turn = 0;
+  /** The dots there are, the oldest first: x, z and when each was made; and what is told of them. */
+  let dots: number[] = [];
+  const spots = new Float32Array(3 * Math.ceil(FADES * PACE * 2 + 4));
+  /** The walls on their way up or down. */
+  let moving: Wall[] = [];
   /** What is told of the walls that are up, first of all, and how many that takes; none, once they are others. */
   let told = new Float32Array(0), standing: number | undefined;
-  let route: number[] = [], gone = 0, rest = 0;
   const chance = () => hash(++drawn, 4, 7);
-  const stands = ({ a, b }: Wall) => a === undefined || b === undefined || !ways.joined(a, b);
+  const stands = ({ a, b }: Wall) => !ways.joined(a, b);
   const put = (i: number, x: number, z: number, w: number, d: number, h: number, hot = 0) => {
     const o = i * world.fields;
     told[o] = x; told[o + 1] = z; told[o + 2] = w; told[o + 3] = d; told[o + 4] = h; told[o + 8] = hot; told[o + 9] = 0.5;
     return i + 1;
   };
 
-  /** Somewhere else in sight, a good way off. */
-  const onward = (from: number) => {
-    const { steps, home } = ways.flood(from);
-    let best = from;
-    for (let i = 0; i < 24 && steps(best) < FAR && targets.length; i++) {
-      const to = targets[Math.floor(chance() * targets.length)];
-      if (steps(to) > steps(best)) best = to;
+  /** Where it goes from a cell: to where it was pointed, or else on to where it has not been for longest, and never through a wall that is on its way. */
+  const onward = (at: number) => {
+    if (at === wanted) wanted = undefined;
+    // out of sight, it comes back
+    if (wanted === undefined && !seen.has(at)) wanted = [...seen][Math.floor(chance() * seen.size)];
+    const free = [...ways.from(at)].filter((n) => !moving.some((w) => (w.a === at && w.b === n) || (w.a === n && w.b === at)));
+    const there = wanted === undefined ? undefined : ways.way(at, wanted)[1];
+    if (there !== undefined && free.includes(there)) return there;
+    let best = from, least = Infinity;
+    for (const n of free) {
+      if (n === from) continue;
+      const when = been[n] + 4 * chance() + (seen.has(n) ? 0 : 1e9);
+      if (when < least) [best, least] = [n, when];
     }
-    return home(best).reverse();
+    return best;
+  };
+  const spot = (t: number) => {
+    const [ax, az] = cells[from], [bx, bz] = cells[to];
+    return [ax + (bx - ax) * t + 0.5, az + (bz - az) * t + 0.5] as const;
   };
 
-  const step = (dt: number, wanted: number | undefined) => {
-    marks.fade(dt);
-    if (changed) { moving = walls.filter((w) => w.up !== (stands(w) ? 1 : 0)); changed = false; }
+  const step = (dt: number) => {
+    now += dt;
     if (moving.length) {
       for (const w of moving) {
-        const was = w.up, up = stands(w);
-        w.up = Math.min(1, Math.max(0, was + (up ? dt : -dt) * MOVES));
+        const was = w.up;
+        w.up = Math.min(1, Math.max(0, was + (stands(w) ? dt : -dt) * MOVES));
         if ((was === 1) !== (w.up === 1)) standing = undefined;
       }
       moving = moving.filter((w) => w.up !== (stands(w) ? 1 : 0));
     }
-    if (!route.length) return;
-    // it goes where it is pointed, from the cell it is coming to
-    if (wanted !== undefined && wanted !== route.at(-1)) {
-      const on = Math.min(route.length - 1, Math.ceil(gone));
-      route = [...route.slice(Math.max(0, on - 1), on), ...ways.way(route[on], wanted)];
-      gone = on ? gone - on + 1 : 0;
-      rest = 0;
+    if (!seen.size) return;
+    if (now > turn) {
+      for (let i = 0; i < CHANGES; i++) ways.change([from, to]);
+      moving = walls.filter((w) => w.up !== (stands(w) ? 1 : 0));
+      turn = now + EVERY;
     }
-    const last = route.length - 1;
-    if (gone < last) {
-      gone = Math.min(last, gone + dt * PACE);
-      if (gone === last && wanted === undefined) { for (let i = 0; i < CHANGES; i++) ways.change(); changed = true; }
-    } else if (wanted === undefined && (rest += dt) > REST) [route, gone, rest] = [onward(route[last]), 0, 0];
-    const [x, z] = cells[route[Math.floor(gone)]];
-    marks.put((z - grid.z0) * grid.nx + x - grid.x0, true);
+    const was = gone;
+    gone += dt * PACE;
+    if (was < 0.5 && gone >= 0.5) dots.push(...spot(0.5), now);
+    if (gone >= 1) {
+      dots.push(...spot(1), now);
+      been[to] = now;
+      const next = onward(to);
+      [from, to, gone] = [to, next, gone - 1];
+    }
+    while (dots.length && now - dots[2] > FADES) dots.splice(0, 3);
   };
 
   /** Casts the walls that are up: those in a line in one piece, and those across it stop at its side. */
@@ -116,45 +131,53 @@ export const maze: MakeScene = (gl) => {
         if (sx < -unit || sx > v.w + unit || sy < -unit || sy > v.h + unit) continue;
         if (room(x, z) > HIGH) cells.push([x, z]);
       }
-      ways = paths(cells, chance);
-      targets = ways.inside.filter((n) => {
+      seen = new Set([...cells.keys()].filter((n) => {
         const [sx, sy] = look.seen(v, unit, cells[n][0] + 0.5, cells[n][1] + 0.5);
         return sx > unit && sx < v.w - unit && sy > unit && sy < v.h - unit;
-      });
-      seen = new Set(targets);
-      walls = [];
+      }));
+      // nor is it to go where there is only the way back
+      const at = new Map(cells.map(([x, z], n) => [`${x} ${z}`, n]));
+      const ends = (n: number) => { const [x, z] = cells[n]; return [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].filter(([p, q]) => seen.has(at.get(`${p} ${q}`) ?? -1)).length < 2; };
+      for (let was = -1; was !== seen.size;) { was = seen.size; for (const n of seen) if (ends(n)) seen.delete(n); }
+      ways = paths(cells, chance, seen);
       const own = new Set(ways.inside);
-      for (const n of ways.inside) {
-        const [x, z] = cells[n], beside = (dx: number, dz: number) => { const m = ways.find(x + dx, z + dz); return m !== undefined && own.has(m) ? m : undefined; };
-        walls.push({ x, z, flat: true, a: n, b: beside(0, -1), up: 0 }, { x, z, flat: false, a: n, b: beside(-1, 0), up: 0 });
-        if (beside(0, 1) === undefined) walls.push({ x, z: z + 1, flat: true, a: n, up: 0 });
-        if (beside(1, 0) === undefined) walls.push({ x: x + 1, z, flat: false, a: n, up: 0 });
+      for (const n of seen) if (!own.has(n)) seen.delete(n);
+      walls = [];
+      // it has none round the outside: it goes on past what is seen of it
+      for (const n of ways.inside) for (const flat of [true, false]) {
+        const [x, z] = cells[n], b = flat ? ways.find(x, z - 1) : ways.find(x - 1, z);
+        if (b !== undefined && own.has(b)) walls.push({ x, z, flat, a: n, b, up: ways.joined(n, b) ? 0 : 1 });
       }
-      for (const w of walls) w.up = stands(w) ? 1 : 0;
-      [moving, changed, standing] = [[], false, undefined];
       // no wall is cast in more pieces than one, and the last is what goes through them
       told = new Float32Array((walls.length + 1) * world.fields);
-      marks = prints(grid, FADES);
-      [route, gone, rest] = [targets.length ? onward(targets[targets.length >> 1]) : [], 0, 0];
-      // it is on its way already
-      const under = Math.max(0, (route.length - 1) / PACE) * 0.6;
-      for (let t = 0; t < under; t += 0.05) step(0.05, undefined);
+      [moving, standing, dots, pointed, wanted] = [[], undefined, [], undefined, undefined];
+      [now, turn, gone, been] = [0, EVERY, 0, new Float64Array(cells.length)];
+      const all = [...seen];
+      if (all.length) {
+        from = all[all.length >> 1];
+        [to] = ways.from(from);
+        for (let t = 0; t < BEFORE; t += 0.05) step(0.05);
+      }
       world.resize(v, unit, grid);
     },
     frame(v, dt) {
       const [px, pz] = look.floor(v, unit, ...v.pointer), under = v.near > 0.5 ? ways.find(Math.floor(px), Math.floor(pz)) : undefined;
-      step(dt, under !== undefined && seen.has(under) ? under : undefined);
+      // it comes once to where it is pointed, and then goes on
+      if (under !== pointed) { pointed = under; wanted = under !== undefined && seen.has(under) ? under : undefined; }
+      step(dt);
 
       let count = (standing ??= cast());
       for (const { x, z, flat, up } of moving) if (up > 0) {
         const h = HIGH * up * up * (3 - 2 * up), long = 1 - 2 * HALF;
         count = put(count, flat ? x + HALF : x - HALF, flat ? z - HALF : z + HALF, flat ? long : 2 * HALF, flat ? 2 * HALF : long, h);
       }
-      if (route.length) {
-        const i = Math.floor(gone), t = gone - i, a = cells[route[i]], b = cells[route[Math.min(i + 1, route.length - 1)]], mid = (1 - BLOCK) / 2;
-        count = put(count, a[0] + (b[0] - a[0]) * t + mid, a[1] + (b[1] - a[1]) * t + mid, BLOCK, BLOCK, BLOCK, 1);
+      if (!seen.size) { world.draw(v, { told, count }); return; }
+      const [x, z] = spot(gone);
+      count = put(count, x - BLOCK / 2, z - BLOCK / 2, BLOCK, BLOCK, BLOCK, 1);
+      for (let i = 0; i < dots.length; i += 3) {
+        spots[i] = dots[i]; spots[i + 1] = dots[i + 1]; spots[i + 2] = 1 - (now - dots[i + 2]) / FADES;
       }
-      world.draw(v, { told, count, prints: marks.take() });
+      world.draw(v, { told, count, dots: { told: spots, count: dots.length / 3 } });
     },
   };
 };

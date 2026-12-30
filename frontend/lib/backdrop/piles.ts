@@ -4,9 +4,9 @@
  */
 import { hash } from "./noise";
 
-const PULL = 24, SINK = 0.5, STEP = 1 / 120;
+const PULL = 15, SINK = 0.3, STEP = 1 / 120;
 /** How much of its speed a slab keeps when it bounces, and the speed below which it stays down. */
-const BOUNCE = 0.4, STILL = 0.7;
+const BOUNCE = 0.22, STILL = 0.7;
 /** Footprints, by width and depth in cells. */
 const SIZES = [[1, 1], [2, 1], [1, 2], [2, 2], [2, 2], [3, 2], [2, 3], [3, 1], [1, 3]] as const;
 
@@ -42,7 +42,7 @@ export function piles(cells: readonly Cell[], { cover, every }: { cover: number;
   for (const c of cells) { const i = (c.z - z0) * wide + c.x - x0; high[i] = c.high; sky[i] = c.sky; }
   const stacks: Stack[] = [];
   /** How many go up at the same time. */
-  const many = Math.ceil(cells.length / 45);
+  const many = Math.ceil(cells.length / 80);
   let drawn = 0, wait = 0, spare = 0, now = 0;
   const chance = () => hash(++drawn, 7, 3);
   const under = ({ x, z, w, d }: Pick<Stack, "x" | "z" | "w" | "d">) => Array.from({ length: w * d }, (_, i) => (z - z0 + Math.floor(i / w)) * wide + x - x0 + (i % w));

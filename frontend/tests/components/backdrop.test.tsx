@@ -81,3 +81,21 @@ it("asks for no frames while it is out of sight", () => {
   act(() => seen(true));
   expect(frames).toHaveLength(1);
 });
+
+it("is made to fit once a changing size has settled, unseen until then", () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  motion(false);
+  surface();
+  size = { width: 900, height: 600 };
+  const { container } = render(<main><Backdrop scene="monoliths" /></main>);
+  const canvas = container.querySelector("canvas")!, looks = () => [canvas.style.height, "away" in canvas.dataset, frames.length];
+  for (const height of [500, 420]) {
+    size = { width: 900, height };
+    act(() => grown());
+    act(() => vi.advanceTimersByTime(100));
+    expect(looks()).toEqual(["600px", true, 0]);
+  }
+  act(() => vi.advanceTimersByTime(200));
+  expect(looks()).toEqual(["420px", false, 1]);
+  vi.useRealTimers();
+});

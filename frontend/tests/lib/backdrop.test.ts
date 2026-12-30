@@ -79,14 +79,19 @@ it("keeps one way, and only one, between any two cells of the maze, however ofte
   const chance = () => hash(++n, 2, 3);
   // a hole in the middle, and a piece on its own that is left out
   const cells = Array.from({ length: 63 }, (_, i) => [i % 9, Math.floor(i / 9)] as const).filter(([x, z]) => !(x > 3 && x < 6 && z === 3));
-  const maze = paths([[20, 20], ...cells, [21, 20]], chance);
+  const seen = new Set([10, 11, 12, 13, 19, 20, 21, 22, 28, 29, 30, 31]);
+  const maze = paths([[20, 20], ...cells, [21, 20]], chance, seen);
   const joins = () => maze.inside.flatMap((a) => maze.inside.filter((b) => a < b && maze.joined(a, b)).map((b) => `${a} ${b}`));
   expect(maze.inside).toHaveLength(cells.length);
   const began = joins();
   for (let i = 0; i < 200; i++) {
-    maze.change();
-    // as many ways through as a tree has, and all of it can be reached: then no two ways go to one place
-    expect(joins()).toHaveLength(cells.length - 1);
+    const kept = [maze.inside[i % 40], [...maze.from(maze.inside[i % 40])][0]] as const;
+    maze.change(kept);
+    // it never comes to an end, all of it can be reached, and the way somebody is on stays
+    expect(Math.min(...maze.inside.map((n) => maze.from(n).size))).toBeGreaterThan(1);
+    expect(maze.joined(...kept)).toBe(true);
+    // and nobody has to go out of sight to go on
+    expect(Math.min(...[...seen].map((n) => [...maze.from(n)].filter((m) => seen.has(m)).length))).toBeGreaterThan(1);
     for (const to of maze.inside) expect(maze.way(maze.inside[0], to).at(-1)).toBe(to);
   }
   expect(joins()).not.toEqual(began);
@@ -124,7 +129,7 @@ it("drops slabs that bounce lower each time, on stacks that never meet nor leave
     most = Math.max(most, taken.size);
   }
   expect([through, shared, higher]).toEqual([0, 0, 0]);
-  expect(bounced).toBeGreaterThan(50);
+  expect(bounced).toBeGreaterThan(20);
   expect(most).toBeLessThan(110);
 });
 

@@ -39,7 +39,9 @@ float sun(vec3 p, vec3 n) {
   vec3 s = fromLight(p + n * .04) * .5 + .5; vec2 one = .75 / vec2(textureSize(light, 0)); float all = 0.;
   for (int i = 0; i < 4; i++) all += texture(light, vec3(s.xy + one * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1), s.z - 2e-5));
   return all / 4.;
-}`;
+}
+/* a colour of the floor, with so much of the light on it */
+vec3 laid(vec3 c, float s) { return mix(mix(mix(c, ink, .34), c * .58, dark), c, s); }`;
 
 const shadowVertex = (shape: string) => `${COMMON}${shape}
 void main() { vec3 n, face; vec2 uv, span, info; gl_Position = vec4(fromLight(placed(n, face, uv, span, info)), 1); }`;
@@ -78,9 +80,26 @@ void main() {
   vec2 far = smoothstep(vec2(.05), vec2(.05) + fw * 1.2, in_); left *= left * far.x * far.y;
   vec3 col = mix(paper, ink, left.r * mix(.26, .2, dark));
   col = mix(col, accent, left.g * mix(.85, .75, dark));
-  col = mix(mix(mix(col, ink, .34), col * .58, dark), col, sun(vec3(at.x, 0, at.y), vec3(0, 1, 0)));
+  col = laid(col, sun(vec3(at.x, 0, at.y), vec3(0, 1, 0)));
   vec2 line = in_ / fw;
   o = vec4(mix(col, ink, (1. - smoothstep(.4, 1.3, min(line.x, line.y))) * mix(.055, .045, dark)), 1);
+}`;
+
+/** Dots of the accent on the floor, each told by x, z and how fresh it is. */
+const DOT = 3;
+const DOT_VERTEX = `${COMMON}
+layout(location=0) in vec3 spot;
+out vec2 off, at; flat out float fresh;
+void main() {
+  off = (Q[gl_VertexID] * 2. - 1.) * .16; at = spot.xy + off; fresh = spot.z;
+  vec3 p = vec3(at.x, 0, at.y);
+  gl_Position = vec4(dot(p, R) * unit * 2. / size.x, dot(p, U) * unit * 2. / size.y, -dot(p, V) / 1000., 1);
+}`;
+const DOT_FRAGMENT = `${LIGHT}
+in vec2 off, at; flat in float fresh;
+void main() {
+  float d = length(off), fw = fwidth(d), r = .1;
+  o = vec4(laid(accent, sun(vec3(at.x, 0, at.y), vec3(0, 1, 0))), (1. - smoothstep(r - fw, r + fw, d)) * fresh);
 }`;
 
 const UNIFORMS = ["R", "U", "V", "L", "LX", "LY", "fit", "size", "unit", "light", "paper", "ink", "accent", "dark", "prints", "origin"];
@@ -92,22 +111,32 @@ export interface Shot {
   count: number;
   /** for each cell of the grid, how fresh the print on it is, and how fresh one of the accent; left out, they are as they were */
   prints?: Float32Array;
+  /** x, z and how fresh, 0 to 1, for each dot on the floor, and how many of them there are */
+  dots?: { told: Float32Array; count: number };
 }
 
-/** Nothing that stands is higher than `top`; the light comes from `sun`. */
+/** Nothing that stands is higher than `top`; the light comes from `sun`. Only a `dotted` floor can have dots on it. */
 export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
-  { top, sun }: { top: number; sun: Vec }) {
+  { top, sun, dotted = false }: { top: number; sun: Vec; dotted?: boolean }) {
   // towards the light, and the two sides of a picture taken from there
   const L = unit(sun), LX = unit(look.R.map((n, i) => n - L[i] * dot(look.R, L))), LY = cross(L, LX);
-  const [shadow, solids, floor] = build(gl,
+  const [shadow, solids, floor, spots] = build(gl,
     [shadowVertex(solid.shape), SHADOW_FRAGMENT],
     [solidVertex(solid.shape), solidFragment(solid.surface)],
     [FLOOR_VERTEX, FLOOR_FRAGMENT],
+    ...(dotted ? [[DOT_VERTEX, DOT_FRAGMENT] as const] : []),
   );
-  const passes = [shadow, solids, floor].map((program) => ({ program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) }));
+  const passes = [shadow, solids, floor, ...(dotted ? [spots] : [])].map((program) => ({ program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) }));
 
-  gl.bindVertexArray(gl.createVertexArray());
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const [forSolids, forDots] = [gl.createVertexArray(), gl.createVertexArray()], [solidsTold, dotsTold] = [gl.createBuffer(), gl.createBuffer()];
+  gl.bindVertexArray(forDots);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dotsTold);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, DOT, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(0, 1);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.bindVertexArray(forSolids);
+  gl.bindBuffer(gl.ARRAY_BUFFER, solidsTold);
   const fields = solid.inputs.reduce((a, b) => a + b, 0);
   let from = 0;
   solid.inputs.forEach((n, i) => {
@@ -181,7 +210,7 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, light, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     },
-    draw(v: View, { told, count, prints }: Shot) {
+    draw(v: View, { told, count, prints, dots }: Shot) {
       if (painted !== v.paper) settle(v);
       gl.bufferData(gl.ARRAY_BUFFER, told, gl.STREAM_DRAW, 0, count * fields);
       if (prints) {
@@ -205,6 +234,19 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
       gl.drawArraysInstanced(gl.TRIANGLES, 0, solid.points, count);
       gl.useProgram(floor);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!dots?.count) return;
+      gl.useProgram(spots);
+      gl.bindVertexArray(forDots);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dotsTold);
+      gl.bufferData(gl.ARRAY_BUFFER, dots.told, gl.STREAM_DRAW, 0, dots.count * DOT);
+      // one over another shows as well
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, dots.count);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(forSolids);
+      gl.bindBuffer(gl.ARRAY_BUFFER, solidsTold);
     },
   };
 }

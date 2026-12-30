@@ -28,6 +28,8 @@ export interface Scene {
 }
 export type MakeScene = (gl: WebGL2RenderingContext) => Scene;
 
+/** Milliseconds without a change after which a size is taken to have settled; it has faded by then. */
+const SETTLES = 180;
 /** No screen needs more points than this. */
 const MOST_POINTS = 6e6;
 /** Words this near the edge have nothing drawn in the margin, where it would be a sliver. */
@@ -75,6 +77,8 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   const aim = { x: -FAR, y: -FAR, on: false };
   /** Where the pointer went in the window, until a frame has made use of it. */
   let went: readonly [number, number] | undefined, inSight = true;
+  /** The timer that runs while the size is still changing. */
+  let settling = 0;
   let scene: Scene | null = make(gl);
   let fitted = "", asked = 0, last: number | undefined;
 
@@ -96,11 +100,14 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     scene?.frame(v, dt);
   };
 
-  const fit = () => {
+  const measure = () => {
     const at = over.getBoundingClientRect(), w = Math.round(at.width), h = Math.round(at.height);
-    if (!w || !h) return;
     const words = [...over.querySelectorAll("[data-clear]")].map((el) => wordsOf(el, at, w)).filter((b) => b !== null);
-    const now = JSON.stringify([w, h, words.map((b) => b.map(Math.round)), v.still]);
+    return { w, h, words, now: w && h ? JSON.stringify([w, h, words.map((b) => b.map(Math.round)), v.still]) : fitted };
+  };
+
+  const fit = () => {
+    const { w, h, words, now } = measure();
     if (now === fitted) return;
     fitted = now;
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MOST_POINTS / (w * h)));
@@ -124,11 +131,25 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   const run = () => {
     cancelAnimationFrame(asked);
     last = undefined;
-    if (!v.still && inSight) asked = requestAnimationFrame(tick);
+    if (!v.still && inSight && !settling) asked = requestAnimationFrame(tick);
+  };
+  /** Made to fit again out of sight: it fades, waits until the size has settled, and comes back. */
+  const refit = () => {
+    if (v.still || !fitted) { fit(); return; }
+    if (!settling && measure().now === fitted) return;
+    canvas.dataset.away = "";
+    clearTimeout(settling);
+    settling = window.setTimeout(() => {
+      settling = 0;
+      fit();
+      delete canvas.dataset.away;
+      run();
+    }, SETTLES);
+    run();
   };
 
   const gone = new AbortController(), { signal } = gone;
-  const sized = new ResizeObserver(fit);
+  const sized = new ResizeObserver(refit);
   sized.observe(over);
   // scrolled past, it waits
   const watched = new IntersectionObserver((all) => {
@@ -141,7 +162,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   const themed = new MutationObserver(() => { colours(); draw(0); });
   themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
   // the words are where they will be once their own type is here
-  document.fonts?.ready.then(() => { if (!signal.aborted) fit(); });
+  document.fonts?.ready.then(() => { if (!signal.aborted) refit(); });
   quiet.addEventListener("change", () => { v.still = quiet.matches; fit(); run(); }, { signal });
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); scene = null; }, { signal });
   canvas.addEventListener("webglcontextrestored", () => { scene = make(gl); fitted = ""; fit(); }, { signal });
@@ -157,6 +178,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   return () => {
     gone.abort();
     cancelAnimationFrame(asked);
+    clearTimeout(settling);
     sized.disconnect();
     watched.disconnect();
     themed.disconnect();

@@ -9,7 +9,7 @@ const look = camera(36, 42);
 /** What no stack is higher than, and the joint left around a slab. */
 const TOP = 3.5, JOINT = 0.04;
 /** Clear floor beside the words, in px, and seconds it has been going on when somebody comes. */
-const MARGIN = 14, BEFORE = 40;
+const MARGIN = 14, BEFORE = 130;
 
 export const stacks: MakeScene = (gl) => {
   const world = sunlit(gl, look, concrete, { top: TOP, sun: [-0.66, 1.2, 0.36] });
@@ -25,7 +25,7 @@ export const stacks: MakeScene = (gl) => {
         const far = corners.map(([, sy]) => sy / up), high = Math.min(...far) - 0.6;
         if (clear && high > 0.5) cells.push({ x, z, high, sky: Math.max(...far) + 0.2 });
       }
-      heap = piles(cells, { cover: 0.27, every: Math.max(0.3, 26 / cells.length) });
+      heap = piles(cells, { cover: 0.27, every: Math.max(0.95, 90 / cells.length) });
       heap.step(BEFORE);
       // those on their way down are seen above their own cells
       world.resize(v, unit, g, cells.flatMap(({ x, z, sky }) => [[x, sky, z], [x + 1, sky, z], [x, sky, z + 1], [x + 1, sky, z + 1]]));

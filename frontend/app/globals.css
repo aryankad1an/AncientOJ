@@ -4629,7 +4629,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* a drawing under a part of the page, which gives it a floor of its own to lie on; `lib/backdrop` draws it */
 :has(> .backdrop) { position: relative; isolation: isolate; }
 .backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.backdrop canvas { display: block; }
+.backdrop canvas { display: block; transition: opacity 420ms var(--ease); }
+.backdrop canvas[data-away] { opacity: 0; transition-duration: 140ms; }
 
 /* ---------- PAGE HEAD ---------- */
 
