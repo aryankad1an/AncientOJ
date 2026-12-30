@@ -20,6 +20,7 @@ export { ProfileCard } from "./ProfileCard";
 export { Votes, useVote } from "./Votes";
 export { Composer } from "./Composer";
 export { Busy } from "./Busy";
+export { usePress } from "./usePress";
 export { EditableText } from "./EditableText";
 export { PictureSize } from "./PictureSize";
 export { MarkdownEditor } from "./MarkdownEditor";

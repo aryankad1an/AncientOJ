@@ -39,7 +39,7 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
 
   async function save() {
     const label = name.trim();
-    if (!label || !source.trim()) return;
+    if (!label || !source.trim() || kept.saving) return;
     if ([starter, ...mine].some((t) => t.name.toLowerCase() === label.toLowerCase())) {
       return kept.setError("That name is already in use.");
     }
@@ -68,7 +68,7 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
             ? `“${pending.item.name}” goes from your account.`
             : `“${pending.item.name}” takes the place of what is written here.`}
           confirm={pending.action === "delete" ? "delete" : "replace"}
-          onConfirm={() => void confirm()}
+          onConfirm={confirm}
         />
       ) : (
         <>
@@ -84,7 +84,7 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
               </li>
             ))}
           </ul>
-          <Keeping me={me} kept={kept.all} full={full} name={name} source={source} onName={(v) => {
+          <Keeping me={me} kept={kept.all} saving={kept.saving} full={full} name={name} source={source} onName={(v) => {
             setName(v);
             kept.setError("");
           }} onSave={save} />
@@ -96,9 +96,10 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
 }
 
 /** How a member saves the code they have, or why they cannot yet. */
-function Keeping({ me, kept, full, name, source, onName, onSave }: {
+function Keeping({ me, kept, saving, full, name, source, onName, onSave }: {
   me: ReturnType<typeof useMe>;
   kept: unknown[] | null;
+  saving: boolean;
   full: boolean;
   name: string;
   source: string;
@@ -120,7 +121,7 @@ function Keeping({ me, kept, full, name, source, onName, onSave }: {
         <FormRow label="Template name">
           <TextField value={name} maxLength={LIMITS.template.name} placeholder="e.g. Graph traversal" onChange={onName} />
         </FormRow>
-        <BarButton submit on disabled={full ? "delete a template to save another"
+        <BarButton submit on busy={saving} disabled={saving ? "it is being saved" : full ? "delete a template to save another"
           : !name.trim() ? "name the template first"
             : !source.trim() && "there is no code to save yet"}>save</BarButton>
       </form>

@@ -239,17 +239,15 @@ function PlaceActions({
   const refresh = useRefresh();
   const { busy, error, send } = useSend();
   const { ref, hold, release } = useHold<HTMLSpanElement>(listed);
-  // off from the press until the page is gone
-  const [leaving, setLeaving] = useState(false);
-  const off = (busy || leaving) && "wait for the last change to be saved";
+  const off = busy && "wait for the last change to be saved";
   const go = (home: boolean, pinned: boolean, said: string) =>
     send(async () => {
       if (reloads) {
         await api.placePost(code, { home, pinned });
-        setLeaving(true);
         toastAfterReload(said);
         wholePage.reloadFromTop();
-        return;
+        // under way until the page has gone
+        return new Promise<void>(() => {});
       }
       try {
         const placed = await api.placePost(code, { home, pinned });

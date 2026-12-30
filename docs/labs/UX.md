@@ -77,6 +77,7 @@ it says `waiting for approval`, `public`, or `public · new version waiting`. A 
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
 | Save | `BarButton`, lit while there is something to save. Ctrl+S and ⌘S do the same |
 | Save state | the existing `mono dim plain` span beside the name: "Saved", "Unsaved", "Saving…", or in accent "Not saved" and "Save soon". While there are edits, a `ConfirmButton` discards them |
+| A press that takes time | the button itself says so, as every button on the site does: its fill lets go and a signal runs round its frame until the work is done. Its handler hands back a promise, or it is told `busy` |
 | Both changed the same part | `Clashes`: a strip under the bar with a `Field` for each part and a `Segmented` of "mine" and "@bob’s". Picking one shows it on the page |
 | Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the errors if something is left to fix |
 | Errors and warnings | `Findings`, twice: an `IconButton` in the bar with a `Count`, there only while its list has something in it, opening a `Popover` with a line for each, from every section, that opens its place. Errors have to be put right before publishing, and are lit. Warnings are about what is optional: a mark of their own, and nothing lit |

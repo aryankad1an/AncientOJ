@@ -77,6 +77,7 @@ export function useKept(shelf: Shelf, enabled: boolean) {
 export function useTemplates(shelf: Shelf, signedIn: boolean) {
   const all = useShelf(shelf, signedIn);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -88,6 +89,7 @@ export function useTemplates(shelf: Shelf, signedIn: boolean) {
   }, [shelf, signedIn]);
 
   const add = useCallback(async (t: Omit<Template, "id">) => {
+    setSaving(true);
     try {
       const made = await templatesApi.add(t);
       put(shelf, [...(kept[shelf] ?? NONE), made]);
@@ -96,6 +98,8 @@ export function useTemplates(shelf: Shelf, signedIn: boolean) {
     } catch (e) {
       setError(reason(e));
       return false;
+    } finally {
+      setSaving(false);
     }
   }, [shelf]);
 
@@ -109,5 +113,5 @@ export function useTemplates(shelf: Shelf, signedIn: boolean) {
     }
   }, [shelf]);
 
-  return { all, error, setError, add, remove };
+  return { all, error, setError, saving, add, remove };
 }

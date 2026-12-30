@@ -78,10 +78,10 @@ export function TestPanel(props: Props) {
   const idle = readOnly || (locked ? "wait for the run under way to finish"
     : empty && (scripted ? "write the script first" : "type the input first"));
 
-  /* it reads the same while it runs: the ring says so, and a wider word would move the rest */
+  /* it reads the same while it runs: the signal round it says so, and a wider word would move the rest */
   const run = (
     <span className="tst__run" {...spot("test-run")}>
-      <BarButton on onClick={onRun} disabled={idle} title={`runs this test alone · ${mod} enter`}>run</BarButton>
+      <BarButton on onClick={onRun} busy={building} disabled={idle} title={`runs this test alone · ${mod} enter`}>run</BarButton>
     </span>
   );
   /* the script's editor answers the same keys itself */

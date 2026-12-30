@@ -208,7 +208,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
           says={running && !only ? buildStep(build) : `${passed} of ${tests.length} passed`}
           end={
             <StatusAction onClick={() => void startBuild(project.id)} disabled={cannotRun(project, running)} busy={running && !only}>
-              {running && !only ? "running…" : "run all"}
+              run all
             </StatusAction>
           }
         >

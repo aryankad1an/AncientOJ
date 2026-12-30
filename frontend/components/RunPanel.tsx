@@ -42,6 +42,7 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
               icon={PLAY}
               keys={["mod", "Enter"]}
               onClick={() => onSend("custom")}
+              busy={judge.busy === "custom"}
               disabled={judge.refusal("custom")}
               offerKeys={!judge.unjudged}
             />
@@ -77,7 +78,7 @@ export function SignInToJudge({ problem }: { problem: FullProblem }) {
 export const PLAY = <path d="M2 1v10l9-5z" fill="currentColor" />;
 
 /** Run or submit, with the keys that do the same shown when the pointer rests on it. */
-export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKeys, primary = false, expanded }: {
+export function JudgeAction({ at, label, icon, keys, onClick, disabled, busy, offerKeys, primary = false, expanded }: {
   /** the place a tip knows it by */
   at?: string;
   label: string;
@@ -85,6 +86,8 @@ export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKey
   keys: string[];
   onClick: () => void;
   disabled: Why;
+  /** it is what the judge is doing now */
+  busy: boolean;
   offerKeys: boolean;
   primary?: boolean;
   /** whether the question it opens is open */
@@ -92,7 +95,7 @@ export function JudgeAction({ at, label, icon, keys, onClick, disabled, offerKey
 }) {
   return (
     <div className="wb__action" data-primary={primary || undefined} {...spot(at)}>
-      <BarButton on={primary} expanded={expanded} onClick={onClick} disabled={disabled}>
+      <BarButton on={primary} busy={busy} expanded={expanded} onClick={onClick} disabled={disabled}>
         <svg aria-hidden width="12" height="12" viewBox={primary ? "0 0 14 14" : "0 0 12 12"}>{icon}</svg>
         {label}
       </BarButton>

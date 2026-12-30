@@ -50,7 +50,7 @@ function Rating({ problem, close }: { problem: FullProblem; close: () => void })
           variant="mono" maxLength={most * (length + 2)} />
       </FormRow>
       <FormFoot>
-        <BarButton on disabled={busy && "it is being saved"} onClick={() => void save()}>save</BarButton>
+        <BarButton on disabled={busy && "it is being saved"} onClick={save}>save</BarButton>
       </FormFoot>
     </FormGrid>
   );

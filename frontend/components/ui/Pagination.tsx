@@ -3,6 +3,7 @@
 import { startTransition, useOptimistic } from "react";
 import { useHold } from "@/lib/hold";
 import { BarButton, Segmented } from "./BarButton";
+import { Sweep } from "./Sweep";
 
 /** Page picker built from the bar controls. Pins its own screen position across a page change. */
 export function Pagination({
@@ -39,6 +40,7 @@ export function Pagination({
         onChange={(v) => change(Number(v))}
       />
       <BarButton onClick={() => change(Math.min(pages, at + 1))}>next →</BarButton>
+      <Sweep on={at !== page} />
     </nav>
   );
 }

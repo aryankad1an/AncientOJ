@@ -113,8 +113,8 @@ export function ChangePassword({ profile: p, onDone }: { profile: Profile; onDon
       <ErrorBox problems={problems} />
       <FormFoot note="other browsers will be signed out">
         <BarButton onClick={onDone}>cancel</BarButton>
-        <BarButton on submit disabled={busy ? "your password is being changed" : blocked}>
-          {busy ? "changing…" : "change password"}
+        <BarButton on submit busy={busy} disabled={busy ? "your password is being changed" : blocked}>
+          change password
         </BarButton>
       </FormFoot>
     </form>

@@ -48,7 +48,7 @@ function OpenProject({ id }: { id: string }) {
     <FeedEmpty
       action={
         <>
-          <BarButton on onClick={() => void reload()}>
+          <BarButton on onClick={reload}>
             try again
           </BarButton>
           {back}

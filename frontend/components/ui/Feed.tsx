@@ -125,15 +125,15 @@ export function FeedMore({
   more: boolean;
   busy: boolean;
   error: string | null;
-  onMore: () => void;
+  onMore: () => unknown;
   children?: string;
 }) {
   if (!more && !error) return null;
   return (
     <div className="feed__more">
       {more && (
-        <BarButton onClick={onMore} disabled={busy && "more is on its way"}>
-          {busy ? "fetching…" : children}
+        <BarButton onClick={onMore} busy={busy} disabled={busy && "more is on its way"}>
+          {children}
         </BarButton>
       )}
       {error && <span className="mono dim plain">{error}</span>}

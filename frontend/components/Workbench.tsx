@@ -43,7 +43,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
 }) {
   const notice = useId();
   const { language, source } = solution;
-  const { refusal, noSamples, unjudged, send } = judge;
+  const { refusal, noSamples, unjudged, send, busy } = judge;
 
   const file = useFileSource({
     global: true,
@@ -98,6 +98,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
               icon={PLAY}
               keys={["mod", "Enter"]}
               onClick={() => act("samples")}
+              busy={busy === "samples"}
               disabled={refusal("samples")}
               // a key that cannot work is not offered; a busy one still is
               offerKeys={!unjudged && !noSamples && runs === "samples"}
@@ -124,6 +125,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
                   keys={["mod", "Shift", "Enter"]}
                   expanded={open}
                   onClick={open ? toggle : ask}
+                  busy={busy === "submit"}
                   disabled={refusal("submit")}
                   offerKeys={!unjudged && !open}
                 />

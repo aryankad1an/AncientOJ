@@ -142,7 +142,7 @@ export function MemberPicker({
           onBlur={() => setOpen(false)}
           onFocus={() => setOpen(true)}
         />
-        <BarButton onClick={() => void take()} disabled={!looking && "type a handle first"}>
+        <BarButton onClick={take} disabled={!looking && "type a handle first"}>
           add
         </BarButton>
 

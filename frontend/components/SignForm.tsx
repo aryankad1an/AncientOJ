@@ -36,10 +36,10 @@ export function SignInForm({ next }: { next: string }) {
       foot={
         <>
           <BarLink href={signUpHref(next)}>create an account</BarLink>
-          <BarButton on submit disabled={busy ? "signing you in"
+          <BarButton on submit busy={busy} disabled={busy ? "signing you in"
             : handle.trim() === "" ? "enter your handle"
               : password === "" && "enter your password"}>
-            {busy ? "signing in…" : "sign in"}
+            sign in
           </BarButton>
         </>
       }
@@ -112,8 +112,8 @@ export function SignUpForm({ next }: { next: string }) {
       foot={
         <>
           <BarLink href={signInHref(next)}>sign in instead</BarLink>
-          <BarButton on submit disabled={busy ? "your account is being made" : blocked}>
-            {busy ? "creating…" : "create account"}
+          <BarButton on submit busy={busy} disabled={busy ? "your account is being made" : blocked}>
+            create account
           </BarButton>
         </>
       }
@@ -143,7 +143,7 @@ export function SignUpForm({ next }: { next: string }) {
 /** Getting in, by either form. */
 function useEntry(next: string) {
   const router = useRouter();
-  const { busy, error, send } = useSend(true);
+  const { busy, error, send, leave } = useSend(true);
 
   /** `made` is for a new account, which is said aloud; signing in is not */
   const enter = (call: () => ReturnType<typeof api.signIn>, made = false) =>
@@ -151,9 +151,11 @@ function useEntry(next: string) {
       const who = await call();
       setMe(who);
       if (made) toast(`Account created. Welcome, ${who.username}`);
-      router.replace(next);
-      // pages already visited were fetched as nobody
-      router.refresh();
+      leave(() => {
+        router.replace(next);
+        // pages already visited were fetched as nobody
+        router.refresh();
+      });
     });
 
   return { busy, error, enter };

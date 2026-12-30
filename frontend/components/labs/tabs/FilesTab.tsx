@@ -73,8 +73,8 @@ export function FilesTab({ project }: { project: Project }) {
         label="Files"
         meta={`${taken ? kb(taken) : "0 kB"} of ${kb(of)}`}
         actions={project.files.length > 0 &&
-          <BarButton on onClick={picker.open} disabled={locked || (uploading && "wait for the upload to finish")}>
-            {uploading ? "uploading…" : "add a picture"}
+          <BarButton on onClick={picker.open} busy={uploading} disabled={locked || (uploading && "wait for the upload to finish")}>
+            add a picture
           </BarButton>
         }
       />
@@ -106,8 +106,8 @@ export function FilesTab({ project }: { project: Project }) {
         {project.files.length === 0 ? (
           <div className="fls__empty">
             <p>{locked ? "This project has no pictures." : "Drop pictures here, then place them in the statement by name."}</p>
-            <BarButton onClick={picker.open} disabled={locked || (uploading && "wait for the upload to finish")}>
-              {uploading ? "uploading…" : "choose files"}
+            <BarButton onClick={picker.open} busy={uploading} disabled={locked || (uploading && "wait for the upload to finish")}>
+              choose files
             </BarButton>
             <p className="mono dim plain">
               {FILES.accept.join(", ")} · photos and screenshots are compressed; a GIF or SVG may be {kb(FILES.maxBytes)}
@@ -143,7 +143,7 @@ export function FilesTab({ project }: { project: Project }) {
                       {copied === f.name ? "copied" : "copy"}
                     </BarButton>
                     <ConfirmButton
-                      onConfirm={() => void remove(f)}
+                      onConfirm={() => remove(f)}
                       question="Remove this picture?"
                       detail={
                         used

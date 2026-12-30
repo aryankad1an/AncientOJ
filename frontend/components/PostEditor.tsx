@@ -93,7 +93,7 @@ function Editor({ handle, entry }: EditorProps) {
   const [filed, setFiled] = useState<Post | null>(null);
   // saved, and on the way to the entry: not to be sent again while the page changes
   const [saved, setSaved] = useState(false);
-  const { busy, error, send } = useSend();
+  const { busy, error, send, leave } = useSend();
   // saving or discarding the draft, apart from publishing: each button says only what it does
   const kept = useSend();
 
@@ -120,8 +120,10 @@ function Editor({ handle, entry }: EditorProps) {
         const done = await api.savePost(entry.code, { title, body });
         setSaved(true);
         toast("Entry saved");
-        router.push(entryHref(done.code));
-        router.refresh();
+        leave(() => {
+          router.push(entryHref(done.code));
+          router.refresh();
+        });
         return;
       }
       // a save still on its way must land before the entry, which clears the draft
@@ -191,7 +193,7 @@ function Editor({ handle, entry }: EditorProps) {
       <>
         {bar}
         {stored.error ? (
-          <FeedEmpty action={<BarButton onClick={() => void stored.retry()}>try again</BarButton>}>
+          <FeedEmpty action={<BarButton onClick={() => stored.retry()}>try again</BarButton>}>
             The draft could not be fetched.
           </FeedEmpty>
         ) : (
@@ -281,13 +283,13 @@ function Editor({ handle, entry }: EditorProps) {
                 discard
               </ConfirmButton>
               <BarButton onClick={keep} disabled={idle}>
-                {kept.busy ? "saving…" : "save draft"}
+                save draft
               </BarButton>
             </>
           )}
           <Spot name={!entry && "publish-entry"}>
-            <BarButton on onClick={publish} disabled={saved ? "it is saved" : busy ? "it is being sent" : unready}>
-              {saved ? "saved" : busy ? "sending…" : entry ? "save entry" : "publish entry"}
+            <BarButton on onClick={publish} busy={busy} disabled={saved ? "it is saved" : busy ? "it is being sent" : unready}>
+              {entry ? "save entry" : "publish entry"}
             </BarButton>
           </Spot>
         </FormFoot>

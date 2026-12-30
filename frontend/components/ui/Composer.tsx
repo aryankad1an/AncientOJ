@@ -128,8 +128,8 @@ export function Composer({
             </ConfirmButton>
           )}
           {onClose && <BarButton onClick={onClose}>close</BarButton>}
-          <BarButton on onClick={send} disabled={busy ? "it is being sent" : missing ? `write your ${noun} first` : room.over && `your ${noun} is too long`} title="⌘↵">
-            {busy ? "sending…" : submitLabel}
+          <BarButton on onClick={send} busy={busy} disabled={busy ? "it is being sent" : missing ? `write your ${noun} first` : room.over && `your ${noun} is too long`} title="⌘↵">
+            {submitLabel}
           </BarButton>
         </span>
       </div>

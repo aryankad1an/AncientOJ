@@ -1,6 +1,6 @@
 "use client";
 
-import { BarButton, BarLink, Popover, SlideToConfirm, Spot, toast, type Why } from "../ui";
+import { BarButton, BarLink, Popover, SlideToConfirm, Spot, toast, usePress, type Why } from "../ui";
 import { reason } from "@/lib/api";
 import { unpublish, type Stored } from "@/lib/projects";
 import { useMe } from "@/lib/session";
@@ -28,6 +28,11 @@ export function PublishState({ project, behind }: {
   const { code, approved, withdrawn } = published;
   const operator = !!useMe()?.operator;
   const own = project.role === "owner";
+  const takeOut = usePress(() =>
+    unpublish(project.id, published).then(
+      () => toast(`${code} is out of the problemset`),
+      (e) => toast(reason(e)),
+    ));
   return (
     <Spot name={(own || operator) && !withdrawn && "status"}>
       <Popover
@@ -35,7 +40,7 @@ export function PublishState({ project, behind }: {
         align="end"
         width={340}
         trigger={({ open, toggle }) => (
-          <BarButton expanded={open} onClick={toggle}>
+          <BarButton expanded={open} busy={takeOut.working} onClick={toggle}>
             <span className="pubst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
               {code.replace("AOJ-", "")}{" "}
               <span className="pubst__word">· {standing(published)}</span>
@@ -51,10 +56,7 @@ export function PublishState({ project, behind }: {
             back={own ? "Publishing again brings it back." : `Only ${project.owner} can publish it again.`}
             onUnpublish={() => {
               close();
-              void unpublish(project.id, published).then(
-                () => toast(`${code} is out of the problemset`),
-                (e) => toast(reason(e)),
-              );
+              takeOut.press();
             }} />
         )}
       </Popover>

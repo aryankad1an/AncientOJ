@@ -4,11 +4,14 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { spot } from "./Spot";
 import { tip, type Why } from "./Tip";
+import { Lap, LinkLap } from "./Lap";
+import { usePress } from "./usePress";
 import { useSlide } from "./useSlide";
 
 /** Every bar control is one of these, so they share a height. Use it rather than rolling another button. */
 export function BarButton({
   on = false,
+  busy = false,
   onClick,
   children,
   disabled,
@@ -21,7 +24,9 @@ export function BarButton({
   focusable = false,
 }: {
   on?: boolean;
-  onClick?: () => void;
+  /** what it does is under way; one whose `onClick` hands back a promise knows that by itself */
+  busy?: boolean;
+  onClick?: () => unknown;
   children: ReactNode;
   disabled?: Why;
   /** what it does, or its shortcut: said when it is pointed at, unless `disabled` says why it cannot be used */
@@ -39,21 +44,26 @@ export function BarButton({
   /** a disabled button takes no focus; this lets the box around it, so a keyboard can ask why too */
   focusable?: boolean;
 }) {
+  const { press, working, shown } = usePress(onClick, busy);
   const says = hush ? { "aria-description": disabled || undefined } : tip(disabled || title);
   return (
     <div className="seg" {...(focusable && disabled ? { tabIndex: 0, ...says } : null)}>
       <button
         type={submit ? "submit" : "button"}
-        data-on={on}
+        // under way it lets its fill go, so the signal stands out on any of them
+        data-on={on && !shown}
+        data-busy={shown || undefined}
+        aria-busy={working || undefined}
         data-open={expanded}
         aria-label={label}
         aria-expanded={expanded}
         aria-pressed={pressed}
-        onClick={onClick}
+        onClick={press}
         disabled={Boolean(disabled)}
         {...says}
       >
         {children}
+        {shown && <Lap />}
       </button>
     </div>
   );
@@ -73,6 +83,7 @@ export function BarLink({
     <div className="seg">
       <Link href={href} data-on={on}>
         {children}
+        <LinkLap />
       </Link>
     </div>
   );
@@ -128,6 +139,7 @@ export function Segmented<T extends string>({
             }}
           >
             {label(o)}
+            <LinkLap />
           </Link>
         ) : (
           <button key={o} type="button" data-on={value === o} aria-pressed={value === o} onClick={() => onChange?.(o)}

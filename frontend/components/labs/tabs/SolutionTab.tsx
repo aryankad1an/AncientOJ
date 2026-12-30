@@ -30,10 +30,11 @@ export function SolutionTab({ project }: { project: Project }) {
             <BarButton
               on
               onClick={() => void startBuild(project.id)}
+              busy={running}
               disabled={locked ? cannotRun(project, running) : !written ? "write the solution first" : cannotRun(project, running)}
               title="runs the solution on every test"
             >
-              {running ? "running…" : "run all tests"}
+              run all tests
             </BarButton>
           </Spot>
         }

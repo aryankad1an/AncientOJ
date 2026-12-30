@@ -138,7 +138,7 @@ describe("a new entry", () => {
     await userEvent.type(title(), "T");
     await userEvent.type(body(), "B{Meta>}{Enter}{Enter}{/Meta}");
     await waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-    expect(button("sending…")).toBeDisabled();
+    expect(button("publish entry")).toBeDisabled();
     await userEvent.type(body(), "{Meta>}{Enter}{/Meta}");
     expect(publish).toHaveBeenCalledTimes(1);
   });
@@ -254,8 +254,8 @@ describe("an entry being changed", () => {
     await userEvent.click(button("save entry"));
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
     // the next page is still on its way from a slow server
-    expect(button("saved")).toBeDisabled();
-    await userEvent.click(button("saved"));
+    expect(button("save entry")).toBeDisabled();
+    await userEvent.click(button("save entry"));
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     expect(save).toHaveBeenCalledTimes(1);
   });

@@ -262,14 +262,13 @@ button {
   text-transform: inherit;
   transition: background 160ms var(--ease), color 160ms var(--ease);
 }
-.stbar__act svg { width: 7px; height: 9px; fill: var(--accent); transition: translate 160ms var(--ease); }
+.stbar__act > svg:not(.lap) { width: 7px; height: 9px; fill: var(--accent); transition: translate 160ms var(--ease); }
 .stbar__act:focus-visible { outline-offset: -2px; }
 .stbar__act:disabled { color: var(--ink-50); cursor: default; }
-.stbar__act:disabled:not([data-busy]) svg { fill: currentColor; }
-.stbar__act[data-busy] svg { animation: pulse 1.1s ease-in-out infinite; }
+.stbar__act:disabled:not([data-busy]) > svg { fill: currentColor; }
 @media (hover: hover) {
   .stbar__act:hover:not(:disabled) { background: var(--paper-2); }
-  .stbar__act:hover:not(:disabled) svg { translate: 2px 0; }
+  .stbar__act:hover:not(:disabled) > svg:not(.lap) { translate: 2px 0; }
 }
 
 /* ---------- HELP ---------- */
@@ -451,6 +450,40 @@ button {
 .busy > .sweep[data-on] { transition-delay: 120ms; }
 .busy :is(.cpane__body, .sbox) { transition: opacity var(--t-2) var(--ease); }
 .busy[data-on] :is(.cpane__body, .sbox[data-tone]:not([data-foot])) { opacity: 0.45; transition-delay: 120ms; }
+
+/*
+ * The same said of a control that was pressed: the signal of a loading page,
+ * running round its frame, inside it, since a bar's button cuts off what leaves
+ * it. What is under way cannot be pressed, but it is not greyed as what cannot
+ * be used is: it is the one thing on the page that is doing something.
+ */
+.lap {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  overflow: visible;
+  pointer-events: none;
+  animation: lap-in var(--t-1) var(--ease) backwards;
+}
+.lap[data-late] { animation-delay: 150ms; }
+.lap rect {
+  fill: none;
+  stroke: var(--lap, var(--accent));
+  stroke-width: 2;
+  stroke-dasharray: 26 74;
+  animation: load-trail 1100ms linear -100ms infinite;
+}
+@keyframes lap-in { from { opacity: 0; } }
+
+:is(.seg > button, .txtbtn, .icnbtn, .stbar__act)[data-busy] { position: relative; }
+:is(.seg > button, .txtbtn, .icnbtn, .stbar__act)[data-busy]:disabled { opacity: 1; color: var(--ink-70); cursor: progress; }
+/* the word stays underlined, faintly, between one signal and the next */
+.txtbtn > .sweep { position: absolute; inset: auto 0 -3px; background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.slc { --lap: var(--accent-ink); }
+
+/* still: the whole frame, marked */
+@media (prefers-reduced-motion: reduce) { .lap rect { stroke-dasharray: none; animation: none; } }
 
 /* ---------- LOADING ---------- */
 
@@ -1939,6 +1972,9 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* under the filters, and pinned with them */
 .ptab__head { height: 32px; border-bottom: 1px solid var(--line-2); }
+/* the page asked for is on its way */
+.pager { position: relative; }
+.pager > .sweep { position: absolute; inset: auto calc(50% - 60px) 8px; }
 
 .ptab__row {
   position: relative;
@@ -3370,7 +3406,7 @@ button:hover > .result-chevron { color: var(--ink); }
 .wb__action[data-primary] .seg button[data-on="true"]:hover:not(:disabled)::before { background: var(--ink); }
 .wb__action[data-primary] .seg button[data-on="true"]:hover:not(:disabled) { color: var(--paper); border-color: var(--ink); }
 @container bench (max-width: 450px) {
-  .wb__action .seg svg { display: none; }
+  .wb__action .seg svg:not(.lap) { display: none; }
   .wb > .bar .bar__end { display: contents; }
   .wb > .bar { gap: 6px; }
 }

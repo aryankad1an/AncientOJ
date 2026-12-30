@@ -8,6 +8,7 @@ import { Popover } from "./Popover";
 import { SlideToConfirm } from "./SlideToConfirm";
 import { useReadOnly } from "./ReadOnly";
 import type { Why } from "./Tip";
+import { usePress } from "./usePress";
 
 /**
  * An action that wants a second thought, asked where it was pressed.
@@ -27,11 +28,13 @@ export function ConfirmButton({
   confirm = "remove",
   on,
   disabled: unready,
+  busy = false,
   quiet = false,
   icon,
   align = "end",
 }: {
-  onConfirm: () => void;
+  /** what a yes does; handed back as a promise, the button shows it is under way until that settles */
+  onConfirm: () => unknown;
   /** what the button says */
   children?: string;
   title?: string;
@@ -46,6 +49,8 @@ export function ConfirmButton({
   /** the filled button of its bar */
   on?: boolean;
   disabled?: Why;
+  /** what it does is under way, where that is known elsewhere */
+  busy?: boolean;
   /** a word in a line of text rather than a boxed button */
   quiet?: boolean;
   /** a mark in a row rather than a boxed button; `title` is then its name */
@@ -57,6 +62,8 @@ export function ConfirmButton({
   const disabled = readOnly || unready;
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
+  // the question is gone by then, so it is the button that says it
+  const { press, working } = usePress(onConfirm, busy);
   return (
     <Popover
       open={open}
@@ -66,13 +73,13 @@ export function ConfirmButton({
       width={300}
       trigger={({ open, toggle }) =>
         icon ? (
-          <IconButton icon={icon} label={title ?? children} disabled={disabled} expanded={open} onClick={toggle} />
+          <IconButton icon={icon} label={title ?? children} disabled={disabled} busy={working} expanded={open} onClick={toggle} />
         ) : quiet ? (
-          <TextButton disabled={disabled} expanded={open} onClick={toggle}>
+          <TextButton disabled={disabled} busy={working} expanded={open} onClick={toggle}>
             {children}
           </TextButton>
         ) : (
-          <BarButton on={on} disabled={disabled} title={title} hush={hush && !readOnly} expanded={open} onClick={toggle}>
+          <BarButton on={on} disabled={disabled} busy={working} title={title} hush={hush && !readOnly} expanded={open} onClick={toggle}>
             {children}
           </BarButton>
         )
@@ -86,7 +93,7 @@ export function ConfirmButton({
           onConfirm={() => {
             if (disabled) return;
             close();
-            onConfirm();
+            press();
           }}
         />
       )}
@@ -105,7 +112,7 @@ export function Confirm({
   detail?: ReactNode;
   /** what sliding does, after "slide to" */
   confirm: string;
-  onConfirm: () => void;
+  onConfirm: () => unknown;
 }) {
   return (
     <div className="cfm">

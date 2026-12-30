@@ -85,8 +85,8 @@ function NewProjectForm({ onCreated }: { onCreated: (project: Stored) => void })
           {error}
         </span>
       )}
-      <BarButton on submit disabled={busy ? "it is being created" : !ready && "name the project first"}>
-        {busy ? "creating…" : "create project"}
+      <BarButton on submit busy={busy} disabled={busy ? "it is being created" : !ready && "name the project first"}>
+        create project
       </BarButton>
     </form>
   );

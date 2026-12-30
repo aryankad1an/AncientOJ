@@ -18,9 +18,10 @@ export function PublishButton({ published, publishing, behind, second = false, o
   onPublish: () => void;
 }) {
   const live = !!published && !published.withdrawn;
-  const word = publishing.busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish";
+  const word = live ? "publish edits" : published ? "publish again" : "publish";
   const same = {
     on: !second && (!live || behind),
+    busy: publishing.busy,
     disabled: publishing.busy ? "it is being published" : live && !behind && UNCHANGED,
   };
   if (publishing.blocking) return <BarButton {...same} onClick={onPublish}>{word}</BarButton>;

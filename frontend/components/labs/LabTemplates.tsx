@@ -85,7 +85,7 @@ function Panel({ kind, lang, code, draft, onPick, close }: Props & { close: () =
         question="Delete this template?"
         detail={`“${asked.name}” goes from your account. The code in your editors stays.`}
         confirm="delete"
-        onConfirm={() => void kept.remove(asked.drop).then(() => setAsked(null))}
+        onConfirm={() => kept.remove(asked.drop).then(() => setAsked(null))}
       />
     );
   }
@@ -152,7 +152,7 @@ function Keep({ kind, kept, lang, code }: Program & { kind: ReadyKind; kept: Ret
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (why) return;
+          if (why || kept.saving) return;
           void kept.add({ kind, name: label, about: about.trim(), language: lang, source: code }).then((ok) => {
             if (!ok) return;
             setName("");
@@ -166,7 +166,7 @@ function Keep({ kind, kept, lang, code }: Program & { kind: ReadyKind; kept: Ret
         <FormRow label="What it is for (optional)">
           <TextField value={about} maxLength={LIMITS.template.about} placeholder="e.g. the worst case for a slow merge" onChange={setAbout} />
         </FormRow>
-        <BarButton submit on disabled={why}>save</BarButton>
+        <BarButton submit on busy={kept.saving} disabled={kept.saving ? "it is being saved" : why}>save</BarButton>
       </form>
       <p className="res__meta" role="status">
         {taken && !full

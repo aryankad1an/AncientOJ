@@ -222,7 +222,7 @@ function Approval({ problem }: { problem: FullProblem }) {
             ? "It takes the place of the version in the problemset at once."
             : "The problemset shows it to everyone, to open and solve."}
         confirm={approved ? "unapprove" : "approve"}
-        onConfirm={() => void turn(!approved)}
+        onConfirm={() => turn(!approved)}
       >
         {approved ? "approved" : "approve"}
       </ConfirmButton>

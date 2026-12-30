@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { Lap } from "./Lap";
 import { tip, type Why } from "./Tip";
+import { usePress } from "./usePress";
 
 /**
  * One narrow line along the bottom of a section: how all of it stands, and what
@@ -22,19 +24,22 @@ export function StatusBar({ label, says, children, end }: {
   );
 }
 
-/** What is done to all of it, set as the line's own words are: a cell at its end, with a mark that says it runs. */
+/** What is done to all of it, set as the line's own words are: a cell at its end, with a mark that says it runs something. */
 export function StatusAction({ children, onClick, disabled, busy = false }: {
   children: ReactNode;
-  onClick: () => void;
+  onClick: () => unknown;
   /** or why it cannot be done now */
   disabled?: Why;
   /** it is under way */
   busy?: boolean;
 }) {
+  const { press, working, shown } = usePress(onClick, busy);
   return (
-    <button type="button" className="stbar__act" onClick={onClick} disabled={Boolean(disabled)} data-busy={busy || undefined} {...tip(disabled)}>
+    <button type="button" className="stbar__act" onClick={press} disabled={Boolean(disabled)}
+      data-busy={shown || undefined} aria-busy={working || undefined} {...tip(disabled)}>
       <svg viewBox="0 0 8 10" aria-hidden><path d="M0 0L8 5L0 10Z" /></svg>
       {children}
+      {shown && <Lap />}
     </button>
   );
 }

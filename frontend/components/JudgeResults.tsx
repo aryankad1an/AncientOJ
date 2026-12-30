@@ -177,7 +177,7 @@ function Source({ id }: { id: string }) {
   const source = useSubmission(id, "source");
   if (source.isPending) return <Loading label="Loading code…" />;
   if (source.isError) return (
-    <FeedEmpty action={<BarButton onClick={() => void source.refetch()}>Try again</BarButton>}>
+    <FeedEmpty action={<BarButton onClick={() => source.refetch()}>Try again</BarButton>}>
       Couldn’t load submitted code.
     </FeedEmpty>
   );
@@ -217,7 +217,7 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
           )}
         </>
       ) : data.isError ? (
-        <FeedEmpty action={<BarButton onClick={() => void data.refetch()}>Try again</BarButton>}>
+        <FeedEmpty action={<BarButton onClick={() => data.refetch()}>Try again</BarButton>}>
           Couldn’t load {name.toLowerCase()}.
         </FeedEmpty>
       ) : <Loading label={`Loading ${name.toLowerCase()}…`} />}
@@ -309,7 +309,7 @@ function Judged({ row, profile }: { row: SubmissionSummary; profile: boolean }) 
   const detail = useSubmission(row.id, "report");
   if (detail.data) return <SubmissionCases row={row} s={detail.data} profile={profile} />;
   if (detail.isPending) return <Loading label="Loading submission…" />;
-  return <FeedEmpty action={<BarButton onClick={() => void detail.refetch()}>Try again</BarButton>}>
+  return <FeedEmpty action={<BarButton onClick={() => detail.refetch()}>Try again</BarButton>}>
     Couldn’t load this submission.
   </FeedEmpty>;
 }
@@ -320,7 +320,7 @@ export type HistoryList = {
   pending: boolean;
   /** the list itself couldn't be read */
   failed: boolean;
-  retry: () => void;
+  retry: () => unknown;
 };
 
 /**
@@ -357,7 +357,7 @@ export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible:
           </div>
         )}
         {!sending && (query.isPending ? <Loading label="Loading submissions…" /> : failed ? (
-          <FeedEmpty action={<BarButton onClick={() => void query.refetch()}>Try again</BarButton>}>
+          <FeedEmpty action={<BarButton onClick={() => query.refetch()}>Try again</BarButton>}>
             Couldn’t load submissions.
           </FeedEmpty>
         ) : !current && <FeedEmpty>You haven’t submitted a solution yet.</FeedEmpty>)}
@@ -376,7 +376,7 @@ export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible:
             footer={
               <FeedMore more={query.hasNextPage} busy={query.isFetchingNextPage}
                 error={query.isFetchNextPageError ? "Couldn’t load older submissions." : null}
-                onMore={() => void query.fetchNextPage()}>
+                onMore={() => query.fetchNextPage()}>
                 {query.isFetchNextPageError ? "Try again" : "Older submissions"}
               </FeedMore>
             } />

@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError, api, reason } from "./api";
 import type { Profile } from "./content";
@@ -106,11 +106,13 @@ export function useGate() {
 
 /**
  * One call at a time, with what went wrong. A 401 goes to the sign-in page;
- * `atDoor` is for the form that is already there.
+ * `atDoor` is for the form that is already there. A call that ends by going to
+ * another page does that inside `leave`, and is busy until that page is there.
  */
 export function useSend(atDoor = false) {
   const { signIn } = useGate();
   const [busy, setBusy] = useState(false);
+  const [leaving, leave] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   /** a ref as well: state lands a render late, so a fast second press would still see `busy` false */
@@ -132,5 +134,5 @@ export function useSend(atDoor = false) {
     }
   };
 
-  return { busy, error, send };
+  return { busy: busy || leaving, error, send, leave };
 }

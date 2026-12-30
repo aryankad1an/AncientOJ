@@ -80,7 +80,7 @@ export function ProjectList() {
     return (
       <FeedEmpty
         action={
-          <BarButton on onClick={() => void reload()}>
+          <BarButton on onClick={reload}>
             try again
           </BarButton>
         }
@@ -136,7 +136,7 @@ export function ProjectList() {
             {matches.length} projects found
           </span>
           {state === "failed" && (
-            <FeedEmpty action={<BarButton onClick={() => void reload()}>try again</BarButton>}>
+            <FeedEmpty action={<BarButton onClick={reload}>try again</BarButton>}>
               {`Showing the last project list. ${reason}`}
             </FeedEmpty>
           )}
@@ -149,10 +149,10 @@ export function ProjectList() {
                 href={href(p.id)}
                 busy={busy}
                 onDuplicate={() =>
-                  void attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
+                  attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
                 }
                 onRemove={() =>
-                  void attempt(async () => {
+                  attempt(async () => {
                     await removeProject(p.id);
                     toast(`Removed ${p.name}`);
                   })
@@ -183,8 +183,8 @@ export function ProjectRow({
   n: number;
   href: string;
   busy?: boolean;
-  onDuplicate: () => void;
-  onRemove: () => void;
+  onDuplicate: () => unknown;
+  onRemove: () => unknown;
 }) {
   const { done, of, published, name, title, role } = project;
   const live = published && !published.withdrawn;

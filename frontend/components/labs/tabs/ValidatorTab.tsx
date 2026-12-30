@@ -56,10 +56,11 @@ export function ValidatorTab({ project, onPick }: {
             <BarButton
               on
               onClick={() => void startBuild(project.id)}
+              busy={running}
               disabled={cannotRun(project, running) || (!on && "turn the validator on first")}
               title="checks every test with this validator, then runs the solution on it"
             >
-              {running ? "running…" : "run all tests"}
+              run all tests
             </BarButton>
           </>
         }

@@ -55,10 +55,11 @@ export function CheckerTab({ project }: { project: Project }) {
           <BarButton
             on
             onClick={() => void startBuild(project.id)}
+            busy={running}
             disabled={cannotRun(project, running)}
             title="runs the reference solution on every test and judges it with this checker"
           >
-            {running ? "running…" : "run all tests"}
+            run all tests
           </BarButton>
         }
       />

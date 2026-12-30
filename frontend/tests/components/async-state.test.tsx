@@ -3,6 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
+import { BarButton } from "@/components/ui/BarButton";
 import { Composer } from "@/components/ui/Composer";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { useFileSource } from "@/components/ui/FileDrop";
@@ -27,6 +28,40 @@ it("does not execute a confirmation disabled during its delay", async () => {
   await act(() => vi.advanceTimersByTimeAsync(400));
   expect(action).not.toHaveBeenCalled();
   expect(screen.queryByRole("slider")).toBeNull();
+});
+
+it("shows a pressed button is at work until it is done, and is not pressed twice", async () => {
+  vi.useFakeTimers();
+  const work = later<void>();
+  const action = vi.fn(() => work.promise);
+  render(<BarButton on onClick={action}>save</BarButton>);
+  const button = screen.getByRole("button", { name: "save" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(button).toHaveAttribute("data-busy");
+  // an answer that comes at once is still seen to have been worked for
+  await act(async () => { work.answer(); });
+  expect(button).not.toHaveAttribute("aria-busy");
+  expect(button).toHaveAttribute("data-busy");
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(button).not.toHaveAttribute("data-busy");
+  fireEvent.click(button);
+  expect(action).toHaveBeenCalledTimes(2);
+});
+
+it("shows on the button that asked what a confirmed action is still doing", async () => {
+  const work = later<void>();
+  render(<ConfirmButton onConfirm={() => work.promise}>remove</ConfirmButton>);
+  const button = screen.getByRole("button", { name: "remove" });
+  fireEvent.click(button);
+  expect(button).not.toHaveAttribute("aria-busy");
+  fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+  await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+  expect(screen.queryByRole("slider")).toBeNull();
+  await act(async () => { work.answer(); });
+  expect(button).not.toHaveAttribute("aria-busy");
 });
 
 it.each([false, true])("ignores an older file result, rejected = %s", async (reject) => {

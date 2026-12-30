@@ -151,8 +151,8 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
       <ErrorBox problems={problems} />
       <FormFoot note="changes save when you are done">
         <BarButton onClick={onDone}>cancel</BarButton>
-        <BarButton on onClick={save} disabled={busy ? "your profile is being saved" : blocked}>
-          {busy ? "saving…" : "save"}
+        <BarButton on onClick={save} busy={busy} disabled={busy ? "your profile is being saved" : blocked}>
+          save
         </BarButton>
       </FormFoot>
     </div>

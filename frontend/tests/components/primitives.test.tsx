@@ -39,7 +39,7 @@ describe("FeedMore", () => {
     await userEvent.click(screen.getByRole("button", { name: "older" }));
     expect(more).toHaveBeenCalledTimes(1);
     rerender(<FeedMore more busy error={null} onMore={more} />);
-    expect(screen.getByRole("button", { name: "fetching…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "older" })).toBeDisabled();
   });
 
   it("says why, and is gone when there is nothing more", () => {

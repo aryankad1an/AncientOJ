@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { Lap } from "./Lap";
 import { tip, type Why } from "./Tip";
+import { usePress } from "./usePress";
 
 /** How far along a slide let go of counts as the whole way. */
 const ENOUGH = 0.92;
@@ -18,7 +20,8 @@ const TICK_MS = 260;
 export function SlideToConfirm({ children, onConfirm, disabled, focus = false }: {
   /** what sliding does, after "slide to" */
   children: string;
-  onConfirm: () => void;
+  /** one that hands back a promise is shown to be under way until that settles */
+  onConfirm: () => unknown;
   disabled?: Why;
   /** takes the focus as it appears, where it is what the panel is for */
   focus?: boolean;
@@ -32,9 +35,10 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
   }
   const grab = useRef<{ x: number; room: number } | null>(null);
   const handle = useRef<HTMLSpanElement>(null);
-  const confirm = useRef(onConfirm);
+  const { press, working, shown } = usePress(onConfirm);
+  const confirm = useRef(press);
   useEffect(() => {
-    confirm.current = onConfirm;
+    confirm.current = press;
   });
 
   useEffect(() => {
@@ -83,6 +87,7 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
       data-held={held || undefined}
       data-done={done || undefined}
       data-off={disabled ? "" : undefined}
+      aria-busy={working || undefined}
       style={{ "--at": at } as CSSProperties}
       {...tip(disabled)}
       /* Safari selects the page's text under a drag that leaves the track, even
@@ -116,6 +121,7 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
           </svg>
         </span>
       </span>
+      {shown && <Lap />}
     </div>
   );
 }

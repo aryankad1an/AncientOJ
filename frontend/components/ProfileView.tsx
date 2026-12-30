@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { History } from "./JudgeResults";
 import { useProfileHistory } from "@/lib/submissions";
@@ -40,14 +40,16 @@ export function ProfileView({ profile, writing, page }: Props) {
   const [editing, setEditing] = useState<"profile" | "password" | null>(null);
   const done = () => setEditing(null);
   const router = useRouter();
-  const { busy, error, send } = useSend();
+  const { busy, error, send, leave } = useSend();
 
   const signOut = () =>
     send(async () => {
       await api.signOut();
       setMe(null);
-      router.push("/");
-      router.refresh();
+      leave(() => {
+        router.push("/");
+        router.refresh();
+      });
     });
 
   return (
@@ -65,7 +67,7 @@ export function ProfileView({ profile, writing, page }: Props) {
                 {error && <span className="mono dim plain">{error}</span>}
                 <Spot name="edit-profile"><BarButton onClick={() => setEditing("profile")}>edit profile</BarButton></Spot>
                 <Spot name="password"><BarButton onClick={() => setEditing("password")}>change password</BarButton></Spot>
-                <BarButton onClick={signOut} disabled={busy && "signing you out"}>
+                <BarButton onClick={signOut} busy={busy} disabled={busy && "signing you out"}>
                   sign out
                 </BarButton>
               </>
@@ -104,6 +106,7 @@ function ProfileSections({ profile: p, writing, page = 1, own = false }: Props &
   const handle = p.username;
   const path = own ? "/profile" : profileHref(handle);
   const router = useRouter();
+  const [asking, ask] = useTransition();
   return (
     <>
       <FilterBar
@@ -126,7 +129,7 @@ function ProfileSections({ profile: p, writing, page = 1, own = false }: Props &
       <div className="profile-section">
         {writing === undefined ? <ProfileHistory handle={handle} own={own} page={page} path={path} /> :
           writing ? <Writing handle={handle} own={own} writing={writing} /> :
-            <FeedEmpty action={<BarButton onClick={() => router.refresh()}>Try again</BarButton>}>
+            <FeedEmpty action={<BarButton onClick={() => ask(router.refresh)} busy={asking}>Try again</BarButton>}>
               Couldn’t load blog entries.
             </FeedEmpty>}
       </div>
@@ -142,7 +145,7 @@ function ProfileHistory({ handle, own, page, path }: { handle: string; own: bool
   return (
     <History profile={own ? "own" : "other"}
       list={{ items: data?.items ?? [], pending: query.isPending, failed: query.isError,
-        retry: () => void query.refetch() }}
+        retry: () => query.refetch() }}
       footer={data && (
         <Pagination page={data.page} pages={data.pages}
           onPage={p => router.push(p === 1 ? path : `${path}?page=${p}`, { scroll: false })} />
