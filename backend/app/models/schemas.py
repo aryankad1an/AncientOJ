@@ -256,6 +256,8 @@ class AlertPage(Wire):
 class Unread(Wire):
     alerts: int
     messages: int
+    # problems waiting for an operator; none for anybody else
+    approvals: int
 
 
 class ReadUpTo(Wire):
@@ -305,6 +307,19 @@ class ProblemOut(Wire):
     waiting: bool = False
     # unpublished: reachable by its link, out of the list, not judged
     withdrawn: bool = False
+
+
+class ApprovalOut(Wire):
+    """What an operator has still to look over: a problem, or a newer version of one."""
+
+    code: str
+    title: str
+    author: str
+    # what an approval names, so it is of what was read and nothing later
+    edition: int
+    newer: bool
+    # the day it was first published, or this version of it was
+    date: date
 
 
 class ApprovalIn(Wire):

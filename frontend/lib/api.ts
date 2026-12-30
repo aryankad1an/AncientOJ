@@ -44,7 +44,10 @@ export type Alert = {
   read: boolean;
 };
 export type AlertPage = { items: Alert[]; more: boolean };
-export type Unread = { alerts: number; messages: number };
+/** `approvals`: problems waiting for an operator; none for anybody else. */
+export type Unread = { alerts: number; messages: number; approvals: number };
+/** A problem, or with `newer` a version of one, that an operator has still to look over. */
+export type Waiting = { code: string; title: string; author: string; edition: number; newer: boolean; date: string };
 export type Message = { id: string; mine: boolean; body: string; date: string };
 export type Chat = { peer: Who; last: Message; unread: number };
 export type ChatPage = { peer: Who; items: Message[]; more: boolean };

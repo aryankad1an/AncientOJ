@@ -6,12 +6,12 @@
 import { useSyncExternalStore } from "react";
 import { api, type Unread } from "./api";
 
-const NONE: Unread = { alerts: 0, messages: 0 };
+const NONE: Unread = { alerts: 0, messages: 0, approvals: 0 };
 let now: Unread = NONE;
 const listeners = new Set<() => void>();
 
 function set(next: Unread) {
-  if (next.alerts === now.alerts && next.messages === now.messages) return;
+  if (next.alerts === now.alerts && next.messages === now.messages && next.approvals === now.approvals) return;
   now = next;
   listeners.forEach((l) => l());
 }

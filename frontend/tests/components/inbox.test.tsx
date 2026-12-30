@@ -2,15 +2,18 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApprovalsView } from "@/components/Approvals";
 import { AlertsView, ChatsView, InboxBar, THREAD_POLL, ThreadView } from "@/components/Inbox";
 import { Masthead, UNREAD_POLL } from "@/components/Masthead";
 import { PersonView } from "@/components/ProfileView";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { useMentions } from "@/components/ui/MentionMenu";
-import { ApiError, api, type Alert, type Chat, type Message, type Who } from "@/lib/api";
+import { ApiError, api, type Alert, type Chat, type Message, type Waiting, type Who } from "@/lib/api";
 import { refreshUnread } from "@/lib/inbox";
-import { visit } from "../navigation";
-import { comment, later, pageOf, post, profile, reader } from "../things";
+import type { FullProblem } from "@/lib/content";
+import { graphFetch } from "../graph";
+import { router, visit } from "../navigation";
+import { cached, comment, later, pageOf, post, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -46,7 +49,7 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   reader(profile({ username: "ann" }));
-  vi.spyOn(api, "unread").mockResolvedValue({ alerts: 0, messages: 0 });
+  vi.spyOn(api, "unread").mockResolvedValue({ alerts: 0, messages: 0, approvals: 0 });
 });
 
 /* ----------------------------------------------------------------- mentions */
@@ -344,16 +347,73 @@ describe("the inbox's bar", () => {
   });
 
   it("says what is unread in each half", async () => {
-    vi.mocked(api.unread).mockResolvedValue({ alerts: 3, messages: 120 });
+    vi.mocked(api.unread).mockResolvedValue({ alerts: 3, messages: 120, approvals: 2 });
     render(<InboxBar />);
     await refreshUnread();
     await waitFor(() => expect(choices().map((a) => a.textContent)).toEqual(["alerts · 3", "messages · 99+"]));
+
+    // what waits for approval is there for who can approve it
+    reader(profile({ username: "ann", operator: true }));
+    expect(state()[2]).toEqual(["approvals · 2", "/inbox/approvals", "false"]);
   });
 
   it("is not there for nobody", () => {
     reader(null);
     render(<InboxBar />);
     expect(choices()).toEqual([]);
+  });
+});
+
+/* ---------------------------------------------------------------- approvals */
+
+describe("the problems waiting for approval", () => {
+  const sum: Waiting = { code: "AOJ-P004", title: "Ternary Search", author: "bob", edition: 3, newer: false, date: "2026-12-01" };
+  const sums: Waiting = { code: "AOJ-P001", title: "Sums", author: "cat", edition: 8, newer: true, date: "2026-12-02" };
+  const row = (title: string) => screen.queryByText(title)?.closest<HTMLElement>(".row") ?? null;
+
+  beforeEach(() => reader(profile({ username: "ann", operator: true })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are approved from the list, which each then leaves", async () => {
+    const approve = vi.spyOn(api, "approveProblem").mockRejectedValueOnce(new ApiError(409, "the problem changed"));
+    approve.mockResolvedValue({ approved: true } as FullProblem);
+    render(<ApprovalsView waiting={[sum, sums]} />, { wrapper: cached() });
+    const answer = async () => {
+      await userEvent.click(within(row("Sums")!).getByRole("button", { name: "approve" }));
+      // the question is the button's, and does not open the row under it
+      await userEvent.click(screen.getByText("Approve this version?"));
+      expect(row("Sums")).toHaveAttribute("aria-expanded", "false");
+      await slide("approve");
+    };
+    // its setter published it again meanwhile: it stays, and the list is asked for afresh
+    await answer();
+    expect(row("Sums")).not.toBeNull();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+
+    await answer();
+    expect(approve).toHaveBeenLastCalledWith("AOJ-P001", true, 8);
+    await waitFor(() => expect(row("Sums")).toBeNull());
+    expect(row("Ternary Search")).not.toBeNull();
+    expect(api.unread).toHaveBeenCalledTimes(2);
+  });
+
+  it("open in place onto the version that waits", async () => {
+    const asked: unknown[] = [];
+    vi.stubGlobal("fetch", graphFetch(async ({ operationName, variables }) => {
+      if (operationName !== "problem") return Response.json(null);
+      asked.push(variables);
+      return Response.json({
+        ...sums, difficulty: "unrated", tags: [], org: null, added: "2026-12-01", solved: 0, acceptance: 0, approved: false,
+        waiting: true, origin: [], limits: { timeMs: 1000, memoryMb: 64 }, checker: { kind: "tokens" },
+        statement: [{ k: "p", s: [{ t: "Add them up." }] }], input: [], output: [], samples: [],
+      });
+    }));
+    render(<ApprovalsView waiting={[sums]} />, { wrapper: cached() });
+    expect(asked).toEqual([]);
+    await userEvent.click(screen.getByText("Sums"));
+    expect(await screen.findByText("Add them up.")).toBeInTheDocument();
+    expect(asked).toEqual([{ code: "AOJ-P001", waiting: true }]);
+    expect(await screen.findByRole("link", { name: "open the problem" })).toHaveAttribute("href", "/problemset/p001?version=waiting");
   });
 });
 
@@ -525,11 +585,11 @@ describe("the inbox in the masthead", () => {
     );
   const inbox = () => document.querySelector<HTMLAnchorElement>('header nav.nav a[href="/inbox"]');
 
-  it("says how much is unread, alerts and messages together", async () => {
-    vi.mocked(api.unread).mockResolvedValue({ alerts: 2, messages: 1 });
+  it("says how much is unread, and waits for approval, together", async () => {
+    vi.mocked(api.unread).mockResolvedValue({ alerts: 2, messages: 1, approvals: 4 });
     show();
-    await waitFor(() => expect(inbox()).toHaveTextContent("Inbox3"));
-    expect(inbox()!.querySelector(".count")).toHaveAttribute("aria-label", "3 unread");
+    await waitFor(() => expect(inbox()).toHaveTextContent("Inbox7"));
+    expect(inbox()!.querySelector(".count")).toHaveAttribute("aria-label", "7 unread");
   });
 
   it("asks again each minute, and stops for nobody", async () => {

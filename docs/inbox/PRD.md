@@ -7,6 +7,7 @@ there is no way to write to one person.
 
 ## Who
 - **Member**: signed in. Mentions people, gets alerts, sends and reads messages.
+- **Operator**: also gets the problems that wait for approval.
 - **Visitor**: sees `@handle` as a link to that profile, and nothing else here.
 
 ## Requirements
@@ -39,10 +40,18 @@ there is no way to write to one person.
 - D4. Messages are private to the two people in them. Sending more than 30 in a
   minute is refused, with a reason.
 
+### Approvals
+- A1. An operator's inbox lists the problems, and the newer versions of them,
+  that wait for approval, the longest waiting first. Nobody else has the list.
+- A2. Each opens in place onto its page, and is approved from its row. It then
+  leaves the list. One published again since is refused, and the list is
+  fetched afresh.
+
 ### Around the site
 - U1. When you are signed in, an Inbox link sits before Profile, with the
-  number of unread alerts and messages. Past 99 it reads "99+".
-- U2. The inbox switches between alerts and messages the way the blog switches
+  number of unread alerts and messages, and for an operator of what waits for
+  approval. Past 99 it reads "99+".
+- U2. The inbox switches between alerts, messages and approvals the way the blog switches
   sort order: one segmented choice.
 
 ## Done when

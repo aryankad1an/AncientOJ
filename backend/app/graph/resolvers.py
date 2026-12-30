@@ -151,6 +151,7 @@ QUERIES = {
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
     "problems": lambda c: problems.listing(c.db, c.reader),
     "problem": lambda c, code, waiting=False: problems.read(code, c.db, c.reader, "waiting" if waiting else None),
+    "approvals": lambda c: problems.approvals(c.db, c.member, c.response),
     "myProblems": lambda c: problems.states(c.db, c.member, c.response),
     "problemPosts": lambda c, code: problems.discussed(code, c.db, c.reader),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),

@@ -16,6 +16,8 @@ type Query {
   problems: [ProblemSummary!]!
   """`waiting`: the version of it that waits for approval, for those who may see that one."""
   problem(code: String!, waiting: Boolean): Problem!
+  """The problems, and the newer versions of them, that wait for an operator to approve them, the longest waiting first."""
+  approvals: [Approval!]!
   """The problems the reader has had judged, and whether any of it was accepted."""
   myProblems: [ProblemState!]!
   """Entries that link to a problem, the most liked first."""
@@ -123,12 +125,14 @@ type Alert {
   excerpt: String!, date: String!, read: Boolean!
 }
 type AlertPage { items: [Alert!]!, more: Boolean! }
-type Unread { alerts: Int!, messages: Int! }
+type Unread { alerts: Int!, messages: Int!, approvals: Int! }
 type Message { id: ID!, mine: Boolean!, body: String!, date: String! }
 type Chat { peer: Person!, last: Message!, unread: Int! }
 type ChatPage { peer: Person!, items: [Message!]!, more: Boolean! }
 
 enum Level { unrated trivial easy medium hard expert insane }
+"""`newer`: a version of a problem that is approved as it was before."""
+type Approval { code: String!, title: String!, author: String!, edition: Int!, newer: Boolean!, date: String! }
 type ProblemState { code: String!, solved: Boolean! }
 type PostLink { code: String!, title: String!, author: String!, date: String! }
 type Status { judge: Boolean!, labs: Boolean! }

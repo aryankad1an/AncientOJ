@@ -148,7 +148,7 @@ def test_two_members_meet_in_the_inbox():
     # it comments on their entry and names them too, which is one alert, for the closer reason
     said = dee.ask("addComment", code=about, body="Thank you, @eli.")
     dee.ask("sendMessage", handle="eli", body="Hello.")
-    assert eli.ask("unread") == {"alerts": 2, "messages": 1}
+    assert eli.ask("unread") == {"alerts": 2, "messages": 1, "approvals": 0}
     alerts = eli.ask("alerts")["items"]
     assert [(a["kind"], a["title"]) for a in alerts] == [("comment", "Prefix sums"), ("mention", "A question")]
     assert "Prefix sums" in eli.page("/inbox")
@@ -156,11 +156,11 @@ def test_two_members_meet_in_the_inbox():
     eli.ask("readAlerts", upTo=alerts[0]["id"])
     assert [(c["peer"]["handle"], c["unread"]) for c in eli.ask("chats")] == [("dee", 1)]
     assert [m["body"] for m in eli.ask("openChat", handle="dee")["items"]] == ["Hello."]
-    assert eli.ask("unread") == {"alerts": 0, "messages": 0}
+    assert eli.ask("unread") == {"alerts": 0, "messages": 0, "approvals": 0}
 
     eli.ask("sendMessage", handle="dee", body="Hello to you.")
     eli.ask("addComment", code=about, body="Any time.", parent=said["id"])
-    assert dee.ask("unread") == {"alerts": 1, "messages": 1}
+    assert dee.ask("unread") == {"alerts": 1, "messages": 1, "approvals": 0}
     assert [a["kind"] for a in dee.ask("alerts")["items"]] == ["reply"]
 
 

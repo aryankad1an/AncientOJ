@@ -36,6 +36,7 @@ export type Variables = {
   chats: { before?: string };
   problems: Record<string, never>;
   problem: { code: string; waiting?: boolean };
+  approvals: Record<string, never>;
   myProblems: Record<string, never>;
   problemPosts: { code: string };
   problemProject: { code: string };
@@ -104,10 +105,11 @@ export const documents = {
   draft: "query draft { draft { title body saved } }",
   comments: "query comments($code: String!) { comments(code: $code) { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } }",
   alerts: "query alerts($before: ID) { alerts(before: $before) { items { id kind actor { handle firstName lastName avatar } post title comment excerpt date read } more } }",
-  unread: "query unread { unread { alerts messages } }",
+  unread: "query unread { unread { alerts messages approvals } }",
   chats: "query chats($before: ID) { chats(before: $before) { peer { handle firstName lastName avatar } last { id mine body date } unread } }",
   problems: "query problems { problems { code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn } }",
   problem: "query problem($code: String!, $waiting: Boolean) { problem(code: $code, waiting: $waiting) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
+  approvals: "query approvals { approvals { code title author edition newer date } }",
   myProblems: "query myProblems { myProblems { code solved } }",
   problemPosts: "query problemPosts($code: String!) { problemPosts(code: $code) { code title author date } }",
   problemProject: "query problemProject($code: String!) { problemProject(code: $code) }",

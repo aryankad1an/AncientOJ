@@ -5,7 +5,7 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import Db, Member, Reader
 from app.models.schemas import (
-    ApprovalIn, CaseData, FullProblemOut, PostLink, ProblemOut, ProblemState, RatingIn, RunIn, RunOut,
+    ApprovalIn, ApprovalOut, CaseData, FullProblemOut, PostLink, ProblemOut, ProblemState, RatingIn, RunIn, RunOut,
     SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
@@ -29,6 +29,13 @@ def listing(db: Db, reader: Reader) -> list[ProblemOut]:
 def states(db: Db, me: Member, response: Response) -> list[ProblemState]:
     response.headers["Cache-Control"] = "private, no-store"
     return problems.states(db, me)
+
+
+@router.get("/problems/approvals")
+def approvals(db: Db, me: Member, response: Response) -> list[ApprovalOut]:
+    """The problems, and the newer versions of them, that wait for an operator."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return problems.approvals(db, me)
 
 
 @router.get("/problems/{code}")

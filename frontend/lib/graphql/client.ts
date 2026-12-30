@@ -1,7 +1,7 @@
 /** A single transport for server rendering and the browser. Only the server supplies a cookie. */
 import { longerThan } from "../bytes";
 import { documents, type Variables } from "./documents";
-import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Who } from "../api";
+import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Waiting, Who } from "../api";
 import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemState, Profile, Tally } from "../content";
 import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
 import type { Build, Readiness, Standing, Stored, Summary } from "../projects/api";
@@ -35,6 +35,7 @@ export type Result = {
   chats: Chat[];
   problems: Problem[];
   problem: FullProblem;
+  approvals: Waiting[];
   myProblems: ProblemState[];
   problemPosts: PostLink[];
   status: { judge: boolean; labs: boolean };

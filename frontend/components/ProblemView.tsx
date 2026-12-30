@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Approval } from "./Approvals";
 import { ProblemStatement } from "./ProblemStatement";
 import { RateProblem } from "./RateProblem";
 import { Workbench } from "./Workbench";
@@ -8,12 +9,10 @@ import { judgeStatus } from "./JudgeResults";
 import { ResultsSheet } from "./ResultsSheet";
 import { useJudgeRunner, type Action, type RunKind } from "@/lib/runner";
 import { useSolutionDraft } from "@/lib/solution";
-import { useMe, refreshSession, useSend } from "@/lib/session";
+import { useMe, refreshSession } from "@/lib/session";
 import { useQuery } from "@tanstack/react-query";
-import { api, ApiError } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
-import { useRefresh } from "@/lib/refresh";
-import { BarButton, ConfirmButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
+import { BarButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark } from "./ui";
 import { problemHref, waitingHref, type FullProblem, type PostLink } from "@/lib/content";
 
 /** The versions of a problem that its setters and operators have beside one another. */
@@ -180,52 +179,6 @@ function ProjectLink({ code }: { code: string }) {
       <StaffLink href={`/labs?project=${data}`} title="only you, as an admin, can open the project behind this problem">
         project
       </StaffLink>
-    </Spot>
-  );
-}
-
-/** An operator's word on a problem, or on the version of it that is shown: whether it is in the problemset. */
-function Approval({ problem }: { problem: FullProblem }) {
-  const me = useMe();
-  const refresh = useRefresh();
-  const { busy, send } = useSend();
-  // where the operator put it, until the page catches up; put back if that did not go through
-  const [approved, setApproved] = useState(problem.approved !== false);
-  /** it is there already, as it was before */
-  const newer = problem.waiting && problem.approved === false;
-  if (!me?.operator) return null;
-  const turn = (on: boolean) =>
-    send(async () => {
-      setApproved(on);
-      try {
-        const got = await api.approveProblem(problem.code, on, problem.edition);
-        setApproved(got.approved !== false);
-        toast(on ? "Approved: it is in the problemset" : "Out of the problemset until it is approved again");
-        refresh();
-      } catch (e) {
-        setApproved(!on);
-        if (e instanceof ApiError && e.status === 409) refresh();
-        toast(e instanceof Error ? e.message : "That did not go through");
-        throw e;
-      }
-    });
-  return (
-    <Spot name="staff-approve">
-      <ConfirmButton
-        on={approved}
-        title={approved ? "take the approval back" : "approve it for the problemset"}
-        disabled={busy && "it is being saved"}
-        question={approved ? "Take the approval back?" : newer ? "Approve this version?" : "Approve this problem?"}
-        detail={approved
-          ? "It leaves the problemset. Only its setters and admins see it until it is approved again."
-          : newer
-            ? "It takes the place of the version in the problemset at once."
-            : "The problemset shows it to everyone, to open and solve."}
-        confirm={approved ? "unapprove" : "approve"}
-        onConfirm={() => turn(!approved)}
-      >
-        {approved ? "approved" : "approve"}
-      </ConfirmButton>
     </Spot>
   );
 }

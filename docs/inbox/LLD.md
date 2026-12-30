@@ -14,7 +14,8 @@
 | --- | --- |
 | `GET /users?q=` | Up to 8 `Who` whose handle starts with `q`, not you |
 | `GET /inbox?before=` | `AlertPage`, 30 at a time |
-| `GET /inbox/unread` | `{alerts, messages}`, each capped at 100 |
+| `GET /inbox/unread` | `{alerts, messages, approvals}`, each capped at 100 |
+| `GET /problems/approvals` | What waits for an operator, as `Approval[]`; 403 for anybody else |
 | `POST /inbox/read {upTo}` | Marks alerts up to that id read (204) |
 | `GET /messages?before=` | Your conversations, as `Chat[]` |
 | `GET /messages/{handle}?before=` | `ChatPage`, 50 lines; the first page reads it |
@@ -37,7 +38,8 @@
 - `lib/inbox.ts`: an external store of unread counts, with `refreshUnread`,
   `clearUnread` and `badge`.
 - `components/Inbox.tsx`: `AlertsView`, `ChatsView`, `ThreadView`.
-- Routes: `/inbox`, `/inbox/messages`, `/inbox/messages/[handle]`; `app/inbox/layout.tsx`
+- `components/Approvals.tsx`: `ApprovalsView`, and `Approval`, the button the problem page has too.
+- Routes: `/inbox`, `/inbox/approvals`, `/inbox/messages`, `/inbox/messages/[handle]`; `app/inbox/layout.tsx`
   holds `InboxBar`, which takes its half from the pathname.
 - `Segmented` gains `href` (link mode: the fill moves on click, before the page
   comes) and `label`.

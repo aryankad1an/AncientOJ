@@ -4,8 +4,9 @@
 | Element | Renders with |
 | --- | --- |
 | Mention suggestions | `useMentions` / mention menu, in `components/ui`, styled and moving as the editor's completion list (`ed__ac`, rise) |
-| Inbox switch, alerts or messages | `FilterBar` › `Field "Show"` › `Segmented` in its link mode, as on the blog. It lives in the inbox layout, so it stays mounted and its fill wipes across (ink) |
+| Inbox switch, alerts, messages, or for an operator approvals | `FilterBar` › `Field "Show"` › `Segmented` in its link mode, as on the blog. It lives in the inbox layout, so it stays mounted and its fill wipes across (ink) |
 | Alert and conversation rows | `Feed` › `FeedRow`; unread ones are `marked`, with an accent edge drawn down the side (draw) |
+| A problem that waits | `FeedRowExpandable` with its code, `ReviewMark` and `Approval` (a `ConfirmButton`), opening onto its `ProblemStatement` |
 | Empty lists | `FeedEmpty` |
 | Older pages | `FeedMore` |
 | Conversation heading | `SectionBar` with the name and `UserLink` |

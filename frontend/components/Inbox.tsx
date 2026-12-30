@@ -42,28 +42,30 @@ export const THREAD_POLL = 20_000;
 
 export const chatHref = (handle: string) => `/inbox/messages/${encodeURIComponent(handle)}`;
 
-const HALVES = ["alerts", "messages"] as const;
-const HALF_HREF = { alerts: "/inbox", messages: "/inbox/messages" } as const;
+/** What the inbox holds; what waits for approval is an operator's alone. */
+const PARTS = ["alerts", "messages", "approvals"] as const;
+const PART_HREF = { alerts: "/inbox", messages: "/inbox/messages", approvals: "/inbox/approvals" } as const;
 
 /**
- * The inbox's bar, the blog's in shape: its two halves as one choice, each with
+ * The inbox's bar, the blog's in shape: its parts as one choice, each with
  * what is unread in it. It lives in the inbox's layout, so it stays put between
- * the halves and its fill slides across, as the blog's sort does.
+ * them and its fill slides across, as the blog's sort does.
  */
 export function InboxBar() {
   const me = useMe();
   const unread = useUnread();
-  const on = usePathname().startsWith("/inbox/messages") ? "messages" : "alerts";
+  const path = usePathname();
+  const on = PARTS.findLast((p) => path.startsWith(PART_HREF[p]))!;
   if (me === null) return null;
   return (
     <FilterBar>
       <Field label="Show">
         <Segmented
-          options={HALVES}
-          spots={{ messages: "inbox-messages" }}
+          options={me?.operator ? PARTS : PARTS.slice(0, 2)}
+          spots={{ messages: "inbox-messages", approvals: "inbox-approvals" }}
           value={on}
-          href={(h) => HALF_HREF[h]}
-          label={(h) => (unread[h] > 0 ? `${h} · ${countText(unread[h])}` : h)}
+          href={(p) => PART_HREF[p]}
+          label={(p) => (unread[p] > 0 ? `${p} · ${countText(unread[p])}` : p)}
         />
       </Field>
     </FilterBar>

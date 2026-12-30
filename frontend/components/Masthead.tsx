@@ -49,7 +49,7 @@ export function Masthead() {
           : [n],
   );
   const unread = useUnread();
-  const total = unread.alerts + unread.messages;
+  const total = unread.alerts + unread.messages + unread.approvals;
   const signedIn = Boolean(me);
 
   // what is unread: asked on arrival, on every page, when the tab comes back, and each minute

@@ -228,6 +228,40 @@ def test_a_published_project_is_its_setters_alone_until_an_operator_approves_it(
     assert cat.get(f"/submissions/{sid}/source").json() == "print(3)"
 
 
+def test_what_waits_for_an_operator_is_listed_to_them_as_an_approval_names_it(ann, join, fake, db, gql):
+    opal = join("opal")
+    operator(db, "opal")
+    service = fake(FakeProject(*ids(db, "ann")))
+
+    def waiting():
+        got = gql(opal, "approvals")
+        assert opal.get("/inbox/unread").json()["approvals"] == len(got)
+        return [(a["code"], a["title"], a["author"], a["newer"]) for a in got]
+
+    def approve_it():
+        [a] = gql(opal, "approvals")
+        gql(opal, "approveProblem", code=a["code"], edition=a["edition"], approved=True)
+
+    assert waiting() == []
+    ann.post(PUBLISH, json={"revision": 1, "doc": page()})
+    assert waiting() == [("AOJ-P001", "Sum", "ann", False)]
+    gql(ann, "approvals", error=403)
+    assert ann.get("/inbox/unread").json()["approvals"] == 0
+    approve_it()
+    assert waiting() == []
+
+    # a new version is listed under the name it will have, and leaves with the problem
+    new = {**service.package(), "title": "Sum of two"}
+    service.package = lambda: new
+    ann.post(PUBLISH, json={"revision": 1, "doc": page()})
+    assert waiting() == [("AOJ-P001", "Sum of two", "ann", True)]
+    approve_it()
+    assert waiting() == [] and ann.get("/problems").json()[0]["title"] == "Sum of two"
+    db.execute(update(Problem).values(approved=False, withdrawn=True))
+    db.commit()
+    assert waiting() == []
+
+
 def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, fake, db):
     service = fake(FakeProject(*ids(db, "ann")))
     r = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page("map.png")})

@@ -174,6 +174,7 @@ the same code.
 | `/profile`         | Your account: identity, entries and submissions                        |
 | `/profile/[handle]`| Anyone's profile, the same sections, read-only                         |
 | `/inbox`           | Alerts: mentions, comments on your entries, replies to you             |
+| `/inbox/approvals` | For operators: the problems that wait for approval, to read and approve  |
 | `/inbox/messages`  | Your conversations; `/inbox/messages/[handle]` is one of them          |
 | `/help`            | Guides for using the site, then for setting problems                   |
 | `/status`          | Whether the site, the judge and Labs are up                            |

@@ -1514,6 +1514,14 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* a line break typed inside a paragraph or a quote is printed as one */
 .rt p,
+/* a problem read in its row: the row's own edges are its margins, and its head is the row's */
+.row--approval { align-items: start; row-gap: 4px; }
+.row--approval .row__go { justify-self: end; text-align: left; }
+.row--approval .pst { --gut: 0px; }
+.row--approval .pst > .block { padding-block: 0 20px; }
+.row--approval :is(.phead__title, .phead__meta) { display: none; }
+.row--approval .reviewmark { margin-left: 10px; font-size: inherit; vertical-align: bottom; }
+
 .rt__quote { white-space: pre-line; }
 .rt p:last-child { margin-bottom: 0; }
 

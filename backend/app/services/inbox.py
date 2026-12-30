@@ -18,7 +18,7 @@ from app.models.schemas import (
     Who,
 )
 from app.models.tables import Alert, Chat, Comment, Message, Post, User
-from app.services import pace, profiles
+from app.services import pace, problems, profiles
 from app.services.accounts import now
 
 ALERTS_PER = 30
@@ -168,6 +168,7 @@ def unread(db: Session, viewer: User) -> Unread:
     return Unread(
         alerts=db.scalar(select(func.count()).select_from(capped)) or 0,
         messages=min(messages or 0, COUNT_CAP),
+        approvals=min(problems.to_approve(db, viewer), COUNT_CAP),
     )
 
 

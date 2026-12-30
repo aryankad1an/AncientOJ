@@ -189,7 +189,7 @@ def test_reading_up_to_what_was_shown(ann, bob):
     shown = ann.get("/inbox").json()["items"]
     say(bob, code, "three, after the reader looked")
     assert ann.post("/inbox/read", json={"upTo": shown[0]["id"]}).status_code == 204
-    assert count(ann) == {"alerts": 1, "messages": 0}
+    assert count(ann) == {"alerts": 1, "messages": 0, "approvals": 0}
     assert [a["read"] for a in ann.get("/inbox").json()["items"]] == [False, True, True]
 
 
@@ -295,8 +295,8 @@ def test_the_list_of_conversations(ann, bob, join):
 def test_unread_messages_count_until_opened(ann, bob):
     for body in ("a", "b", "c"):
         ann.post("/messages/bob", json={"body": body})
-    assert count(bob) == {"alerts": 0, "messages": 3}
-    assert count(ann) == {"alerts": 0, "messages": 0}
+    assert count(bob) == {"alerts": 0, "messages": 3, "approvals": 0}
+    assert count(ann) == {"alerts": 0, "messages": 0, "approvals": 0}
     bob.get("/messages/ann")
     assert count(bob)["messages"] == 0
     # answering does not make the other side's unread

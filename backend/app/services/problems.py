@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
-from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, ProblemState, SampleOut
+from app.models.schemas import ApprovalOut, FullProblemOut, LimitsOut, ProblemOut, ProblemState, SampleOut
 from app.models.tables import (
     Problem, ProblemCoauthor, ProblemFile, ProblemTest, ProblemVersion, Submission, User, VersionFile, VersionTest,
 )
@@ -147,6 +147,40 @@ def listing(db: Session, reader: User | None) -> list[ProblemOut]:
     rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
     query = _with_author(rows).where(Problem.withdrawn.is_(False), seen_by(reader))
     return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))), reader)
+
+
+def _waits():
+    """Whether there is anything of a problem for an operator to look over, `ProblemVersion` joined where it has one."""
+    return Problem.withdrawn.is_(False) & (Problem.approved.is_(False) | ProblemVersion.problem_id.is_not(None))
+
+
+def approvals(db: Session, me: User) -> list[ApprovalOut]:
+    """What waits for an operator, the longest waiting first."""
+    if not me.operator:
+        raise Forbidden("only an operator can approve problems")
+    since = func.coalesce(func.date(ProblemVersion.made_at), Problem.added)
+    rows = db.execute(
+        select(
+            Problem.code,
+            func.coalesce(ProblemVersion.title, Problem.title).label("title"),
+            User.handle.label("author"),
+            func.coalesce(ProblemVersion.edition, Problem.edition).label("edition"),
+            ProblemVersion.problem_id.is_not(None).label("newer"),
+            since.label("date"),
+        )
+        .join(User, User.id == Problem.author_id)
+        .outerjoin(ProblemVersion, ProblemVersion.problem_id == Problem.id)
+        .where(_waits())
+        .order_by(since, Problem.id)
+    )
+    return [ApprovalOut(**r._mapping) for r in rows]
+
+
+def to_approve(db: Session, me: User) -> int:
+    """How many `approvals` there are for this member."""
+    if not me.operator:
+        return 0
+    return db.scalar(select(func.count(Problem.id)).outerjoin(ProblemVersion).where(_waits())) or 0
 
 
 def next_edition(db: Session, p: Problem) -> int:

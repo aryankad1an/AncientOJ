@@ -209,6 +209,11 @@
       "text": "What people write to you is here. Replies, comments and mentions are under alerts."
     },
     {
+      "id": "inbox-approvals",
+      "at": "inbox-approvals",
+      "text": "Problems waiting for approval are listed here. Click one to read it, and approve it without leaving your inbox. Only admins see this."
+    },
+    {
       "id": "alert-open",
       "at": "alert",
       "text": "Click an alert to read the whole of it here, without leaving your inbox."

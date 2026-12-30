@@ -37,7 +37,7 @@ function RowInner({ lead, title, sub, body, right }: Cells) {
 }
 
 /** A link or a control inside the row answers for itself; the row only toggles on its own surface. */
-const INNER = "a, button, input, textarea, select, label, .row__panel";
+const INNER = "a, button, input, textarea, select, label, .row__panel, .pop";
 
 /** A row that opens in place. Same cells, plus a panel spanning the full width. */
 export function FeedRowExpandable({
