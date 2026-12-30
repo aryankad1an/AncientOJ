@@ -34,8 +34,6 @@ export type MenuProps = {
   searchable?: boolean;
   searchLabel?: string;
   width?: number;
-  /** stored values, not words: the mono label style would uppercase `a[i]` into something the project does not hold */
-  verbatim?: boolean;
   /** why the choice cannot be changed */
   disabled?: Why;
 };
@@ -49,7 +47,6 @@ export function Menu({
   searchable,
   searchLabel,
   width = 240,
-  verbatim = false,
   disabled,
 }: MenuProps) {
   const all: MenuOption[] = useMemo(
@@ -65,7 +62,7 @@ export function Menu({
         <BarButton on={value !== ""} expanded={open} disabled={disabled} onClick={toggle}>
           {/* the mark is its own element so a menu used as a form field can
               hold it at the right edge rather than trailing the label */}
-          <span className="menu__now" data-verbatim={verbatim || undefined}>
+          <span className="menu__now">
             {current?.label ?? noneLabel}
           </span>
           <span className="menu__caret" data-open={open || undefined} aria-hidden>
@@ -80,7 +77,6 @@ export function Menu({
           options={all}
           searchable={searchable ?? options.length > 7}
           searchLabel={searchLabel}
-          verbatim={verbatim}
           onChoose={(v) => {
             onChange(v);
             close();
@@ -98,14 +94,12 @@ export function MenuPanel({
   onChoose,
   searchable: withSearch = false,
   searchLabel = "search",
-  verbatim = false,
 }: {
   value: string;
   options: readonly MenuOption[];
   onChoose: (v: string) => void;
   searchable?: boolean;
   searchLabel?: string;
-  verbatim?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(() => Math.max(all.findIndex((o) => o.value === value), 0));
@@ -216,7 +210,7 @@ export function MenuPanel({
             onMouseMove={(e) => pointAt(e, i)}
             onClick={() => onChoose(o.value)}
           >
-            <span className="menu__label" data-verbatim={verbatim || undefined}>
+            <span className="menu__label">
               {o.label}
               {o.desc && <span className="menu__desc plain">{o.desc}</span>}
             </span>

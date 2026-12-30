@@ -1,11 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChipGrid } from "./ChipGrid";
-import { useUrlState } from "@/lib/urlstate";
-import { BarButton, Segmented } from "./BarButton";
+import { BarButton } from "./BarButton";
 import { Menu, toOptions, type MenuOption, type MenuProps } from "./Menu";
-import { Popover } from "./Popover";
 import type { Why } from "./Tip";
 
 /** One-line filter strip. Everything lives on a single row and wraps if it must. */
@@ -152,73 +149,4 @@ export function SearchField({
       />
     </span>
   );
-}
-
-/** Tags behind a popover, so the bar stays one line. The any/every switch sits with them. */
-export function TagPicker({
-  options,
-  selected,
-  onToggle,
-  onClear,
-  mode,
-  onMode,
-}: {
-  options: readonly string[];
-  selected: string[];
-  onToggle: (t: string) => void;
-  onClear: () => void;
-  mode: "any" | "every";
-  onMode: (m: "any" | "every") => void;
-}) {
-  return (
-    <Popover
-      width={440}
-      trigger={({ open, toggle }) => (
-        <BarButton on={selected.length > 0} expanded={open} onClick={toggle}>
-          tags{selected.length > 0 ? ` · ${selected.length}` : ""} ▾
-        </BarButton>
-      )}
-    >
-      {() => (
-        <>
-          <ChipGrid options={options} selected={selected} onToggle={onToggle} />
-          <div className="pop__foot">
-            <span className="mono dim">match</span>
-            <Segmented options={["any", "every"] as const} value={mode} onChange={onMode} />
-            <BarButton onClick={onClear}>clear</BarButton>
-          </div>
-        </>
-      )}
-    </Popover>
-  );
-}
-
-/** `every` requires all selected tags, `any` requires at least one. */
-type Mode = "any" | "every";
-
-function matchTags(itemTags: string[], selected: string[], mode: Mode) {
-  if (selected.length === 0) return true;
-  return mode === "every"
-    ? selected.every((t) => itemTags.includes(t))
-    : selected.some((t) => itemTags.includes(t));
-}
-
-/**
- * Tag selection for a list, held in the address under `key` (and
- * `key-match` for the mode), so a filtered list can be reloaded and sent.
- */
-export function useTagFilter(key: string) {
-  const { get, all, set, setAll } = useUrlState();
-  const tags = all(key);
-  const mode: Mode = get(`${key}-match`) === "every" ? "every" : "any";
-  const write = (next: string[]) => setAll(key, next);
-
-  return {
-    tags,
-    mode,
-    setMode: (m: Mode) => set({ [`${key}-match`]: m === "every" ? m : null }),
-    toggle: (t: string) => write(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]),
-    clear: () => write([]),
-    match: (itemTags: string[]) => matchTags(itemTags, tags, mode),
-  };
 }

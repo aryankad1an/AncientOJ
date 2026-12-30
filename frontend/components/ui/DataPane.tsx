@@ -13,7 +13,7 @@ export const SHOWN = 256;
  * wrapped so that nothing has to be scrolled to, with a line under it that says
  * how much there is, and the whole of it is a download.
  */
-export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty, inPage, at }: {
+export function DataPane({ label, text, bytes, href, limit = SHOWN, empty, inPage, at }: {
   label: string;
   /** the file, or its start where the server cut it */
   text: string;
@@ -21,8 +21,6 @@ export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty,
   bytes?: number;
   /** where the whole file is served; without it the download is made of `text` */
   href?: string;
-  /** what the download is saved as, where there is no `href` to name it */
-  name?: string;
   /** the most bytes shown */
   limit?: number;
   empty?: string;
@@ -38,7 +36,7 @@ export function DataPane({ label, text, bytes, href, name, limit = SHOWN, empty,
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = name ?? `${label.replace(/\s+/g, "-")}.txt`;
+    a.download = `${label.replace(/\s+/g, "-")}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url));
   };

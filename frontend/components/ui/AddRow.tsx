@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useReadOnly } from "./ReadOnly";
-import { tip, type Why } from "./Tip";
+import { tip } from "./Tip";
 
 /**
  * The way a list grows: the next row, standing where a row stands, its `+` in
@@ -10,13 +10,11 @@ import { tip, type Why } from "./Tip";
 export function AddRow({
   onClick,
   children,
-  disabled,
 }: {
   onClick: () => void;
   children: ReactNode;
-  disabled?: Why;
 }) {
-  const why = useReadOnly() || disabled;
+  const why = useReadOnly();
   return (
     <button type="button" className="addrow mono" onClick={onClick} disabled={Boolean(why)} {...tip(why)}>
       {children}

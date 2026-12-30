@@ -179,19 +179,14 @@ function Thread({ comment, entry, acts }: { comment: Comment; entry: string; act
 export function Comments({
   entry,
   count: told,
-  shown = true,
-  defaultOpen = false,
 }: {
   /** the entry's code */
   entry: string;
   /** how many there are, before the thread has been fetched to count */
   count: number;
-  /** whether the entry is on screen; the thread is fetched once it is, and open */
-  shown?: boolean;
-  /** folded until a reader opens it, and fetched only then, each thread by itself */
-  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  // folded until a reader opens it, and fetched only then, each thread by itself
+  const [open, setOpen] = useState(false);
   const [list, setList] = useState<Comment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const box = useCommentBox(`comment:${entry}`);
@@ -202,10 +197,10 @@ export function Comments({
   const count = list ? countComments(list) : told;
   const pending = !box.open && draft.text.trim() !== "";
 
-  // asked for once it is open and on screen; folding it again does not call the
+  // asked for once it is open; folding it again does not call the
   // request off, so reopening does not start the wait over
   const [asked, setAsked] = useState(false);
-  if (shown && open && told > 0 && !asked) setAsked(true);
+  if (open && told > 0 && !asked) setAsked(true);
   const wanted = asked && list === null && !failed;
   useEffect(() => {
     if (!wanted) return;

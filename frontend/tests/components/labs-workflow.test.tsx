@@ -5,14 +5,13 @@ import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
 import { TestsTab } from "@/components/labs/tabs/TestsTab";
 import { labs, patchProject, resetBuilds, resetProjects, useProject, type Readiness, type Stored, type TestBuild } from "@/lib/projects";
-import { blankProject } from "@/lib/projects/model";
 import { starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
-import { profile, reader, slide } from "../things";
+import { blankProject, profile, reader, slide } from "../things";
 
 function draft(): Stored {
   return {

@@ -1,16 +1,6 @@
-/** What a Labs project is, and how a new one starts out. */
+/** What a Labs project is. */
 import type { ProjectFile } from "../files";
-import { today } from "../content";
-import {
-  LABS,
-  field,
-  newId,
-  starterOf,
-  test,
-  type Field,
-  type Reads,
-  type Test,
-} from "../labs";
+import type { Field, Reads, Test } from "../labs";
 
 export type ProjectKind = "problem";
 
@@ -20,9 +10,6 @@ export const ORIGINAL = "AncientOJ";
 /** The four pieces of prose a problem is written in. */
 export const DOC_FIELDS = ["statement", "input", "output", "notes"] as const;
 export type DocField = (typeof DOC_FIELDS)[number];
-
-/** A sample as it was stored before samples became tests; read on the way in. */
-export type SampleCase = { id: string; input: string; output: string; note: string };
 
 export type Project = {
   id: string;
@@ -69,36 +56,3 @@ export type Project = {
     reads: Reads;
   };
 };
-
-
-/** A new project: enough shape to start typing into, nothing pretended. */
-export function blankProject(name: string, kind: ProjectKind = "problem"): Project {
-  return {
-    id: newId(),
-    name: name.trim() || "Untitled project",
-    kind,
-    created: today(),
-    updated: today(),
-    meta: {
-      title: "",
-      origin: ORIGINAL,
-      coauthors: [],
-      timeMs: LABS.timeMs,
-      memoryMb: LABS.memoryMb,
-    },
-    doc: { statement: "", input: "", output: "", notes: "" },
-    files: [],
-    format: [field({ kind: "ints", names: "n" })],
-    validator: { lang: "cpp20", code: starterOf("validator", "cpp20"), reads: "stdin", on: false },
-    solution: { lang: "cpp20", code: starterOf("solution", "cpp20") },
-    tests: [test({ sample: true })],
-    checker: {
-      mode: "builtin",
-      builtin: "wcmp",
-      eps: "1e-6",
-      lang: "cpp20",
-      code: starterOf("checker", "cpp20"),
-      reads: "answer",
-    },
-  };
-}

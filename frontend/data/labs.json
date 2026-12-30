@@ -301,80 +301,6 @@
       }
     ]
   },
-  "guides": {
-    "checker": [
-      {
-        "what": "what you get",
-        "how": "the submission's output on stdin, and the test's input and expected output as streams"
-      },
-      {
-        "what": "what you return",
-        "how": "true to accept the submission, false to reject"
-      },
-      {
-        "what": "when to write one",
-        "how": "when several outputs are correct — any shortest path, any valid ordering"
-      },
-      {
-        "what": "what you do not write",
-        "how": "no main and no opening files — the judge calls your function"
-      }
-    ],
-    "validator": [
-      {
-        "what": "what you get",
-        "how": "one whole test on stdin, just as a solution reads it"
-      },
-      {
-        "what": "what you return",
-        "how": "true when it is a valid test, false when it is not"
-      },
-      {
-        "what": "what belongs here",
-        "how": "everything the input format promises: how many, how large, all different, a tree"
-      },
-      {
-        "what": "what you do not write",
-        "how": "no main and no opening files, as the judge calls your function"
-      }
-    ],
-    "generator": [
-      {
-        "what": "what you get",
-        "how": "rnd, a seeded random source — the same seed always writes the same file"
-      },
-      {
-        "what": "what you print",
-        "how": "one whole test file on stdout, in the format this problem declares"
-      },
-      {
-        "what": "keep it repeatable",
-        "how": "draw everything from rnd; a clock or an unseeded source cannot be replayed"
-      },
-      {
-        "what": "what you do not write",
-        "how": "no main — the judge calls your function with the seed"
-      }
-    ],
-    "solution": [
-      {
-        "what": "what it reads",
-        "how": "the test file on stdin, in the format the input section declares"
-      },
-      {
-        "what": "what it prints",
-        "how": "the answer; the judge keeps it as the expected answer of every test that asks for it"
-      },
-      {
-        "what": "how to write it",
-        "how": "as you would submit it — a whole program, main and all, pasted straight in"
-      },
-      {
-        "what": "one per problem",
-        "how": "alternative solutions belong in the editorial, not here"
-      }
-    ]
-  },
   "frames": {
     "checker": {
       "cpp20": {
@@ -790,11 +716,5 @@
       "java17": [],
       "rust": []
     }
-  },
-  "sample": {
-    "name": "histogram.png",
-    "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22130%22%20viewBox%3D%220%200%20240%20130%22%3E%3Cg%20fill%3D%22%239a9aa4%22%3E%3Crect%20x%3D%2212%22%20y%3D%2278%22%20width%3D%2234%22%20height%3D%2240%22%2F%3E%3Crect%20x%3D%2252%22%20y%3D%2246%22%20width%3D%2234%22%20height%3D%2272%22%2F%3E%3Crect%20x%3D%2292%22%20y%3D%2224%22%20width%3D%2234%22%20height%3D%2294%22%2F%3E%3Crect%20x%3D%22132%22%20y%3D%2258%22%20width%3D%2234%22%20height%3D%2260%22%2F%3E%3Crect%20x%3D%22172%22%20y%3D%2292%22%20width%3D%2234%22%20height%3D%2226%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%2252%22%20y%3D%2258%22%20width%3D%22114%22%20height%3D%2260%22%20fill%3D%22none%22%20stroke%3D%22%234f4f59%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%225%204%22%2F%3E%3Cpath%20d%3D%22M6%20118H234%22%20stroke%3D%22%239a9aa4%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E",
-    "w": 240,
-    "h": 130
   }
 }

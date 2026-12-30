@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm, TextField } from "@/components/ui";
+import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -152,17 +152,5 @@ describe("SlideToConfirm", () => {
     fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
     expect(yes).not.toHaveBeenCalled();
-  });
-});
-
-describe("a field finished by Enter", () => {
-  it("is not finished by the Enter that picks a word while composing", () => {
-    const done = vi.fn();
-    render(<TextField value="グラ" onChange={() => {}} onEnter={done} />);
-    const box = screen.getByRole("textbox");
-    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
-    expect(done).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(done).toHaveBeenCalledOnce();
   });
 });

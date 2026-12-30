@@ -78,9 +78,6 @@ export function useMe(): Me {
   );
 }
 
-/** Who a local draft is credited to: whoever is signed in, or just "you". */
-export const useHandle = () => useMe()?.username ?? "you";
-
 /**
  * For anything only a member can do. `gate()` is false, and on its way to the
  * sign-in page, when nobody is signed in; `signIn` goes there regardless, for

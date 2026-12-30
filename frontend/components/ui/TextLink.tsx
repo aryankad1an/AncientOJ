@@ -8,19 +8,16 @@ import Link from "next/link";
 export function TextLink({
   href,
   children,
-  className,
 }: {
   href: string;
   children: ReactNode;
-  className?: string;
 }) {
-  const cls = className ? `link-u ${className}` : "link-u";
   return href.startsWith("/") ? (
-    <Link className={cls} href={href}>
+    <Link className="link-u" href={href}>
       {children}
     </Link>
   ) : (
-    <a className={cls} href={href} target="_blank" rel="noreferrer">
+    <a className="link-u" href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
   );

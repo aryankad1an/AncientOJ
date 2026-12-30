@@ -32,9 +32,3 @@ pub fn name_list(raw: &str) -> Vec<String> {
 pub fn repeat_at(format: &[Field]) -> Option<usize> {
     format.iter().position(|f| f.kind == "repeat")
 }
-
-/// `a[i]` and `a[i][j]` both name `a`.
-pub fn base_name(raw: &str) -> String {
-    static R: OnceLock<Regex> = OnceLock::new();
-    re(&R, r"\[[^\]]*\]").replace_all(raw, "").trim().to_string()
-}

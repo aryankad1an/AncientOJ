@@ -93,7 +93,6 @@ const EMPTY = { placeholder: "" };
 export function TextField({
   value,
   onChange,
-  onEnter,
   variant = "text",
   ...rest
 }: TextProps & {
@@ -104,9 +103,6 @@ export function TextField({
   autoComplete?: string;
   autoCapitalize?: string;
   required?: boolean;
-  minLength?: number;
-  /** what Enter does in a field that is finished by it, like a rename */
-  onEnter?: () => void;
 }) {
   const locked = useReadOnly();
   return (
@@ -118,9 +114,6 @@ export function TextField({
       autoCorrect="off"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (onEnter && e.key === "Enter" && !e.nativeEvent.isComposing) onEnter();
-      }}
       {...rest}
       {...(locked && EMPTY)}
     />

@@ -5,10 +5,9 @@ import { NewProject } from "@/components/labs/NewProject";
 import { FilesTab } from "@/components/labs/tabs/FilesTab";
 import { FormatTab } from "@/components/labs/tabs/FormatTab";
 import { labs, resetProjects, useProject, type Project, type Stored } from "@/lib/projects";
-import { blankProject } from "@/lib/projects/model";
 import { ApiError } from "@/lib/api";
 import { visit } from "../navigation";
-import { slide } from "../things";
+import { blankProject, slide } from "../things";
 
 const stored = (over: Partial<Stored> = {}): Stored => ({
   ...blankProject("Histogram"), id: "h", owner: "ann", role: "owner", title: "", done: 0, of: 7, published: null, revision: 1, ...over,

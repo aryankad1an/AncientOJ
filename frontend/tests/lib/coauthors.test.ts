@@ -2,10 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { graphFetch } from "../graph";
-import { profile, reader } from "../things";
+import { blankProject, profile, reader } from "../things";
 import { ApiError } from "@/lib/api";
 import { test as newTest } from "@/lib/labs";
-import { blankProject } from "@/lib/projects/model";
 import { labs, type Edits, type Stored } from "@/lib/projects/api";
 import { resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
 import { projectDraftKey, renameDrafts } from "@/lib/projects/drafts";

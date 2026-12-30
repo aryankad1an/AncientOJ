@@ -53,13 +53,6 @@ export type Strength =
   /** the estimator did not load; the API decides */
   | { state: "unknown" };
 
-/** Why a password would be refused, as a sentence; null when it would not be. */
-export function weakness(strength: Strength): string | null {
-  if (strength.state === "short") return `${SHORTEST} characters or more`;
-  if (strength.state === "weak") return strength.reason;
-  return null;
-}
-
 /** `about` is what is known of the person: their handle and names. */
 export function useStrength(password: string, about: string[]): Strength {
   const [checker, setChecker] = useState<Checker | null | "failed">(null);

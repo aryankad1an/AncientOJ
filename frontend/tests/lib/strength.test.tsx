@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { loadChecker, useStrength, weakness } from "@/lib/strength";
+import { loadChecker, useStrength } from "@/lib/strength";
 
 const slow = { timeout: 5000 };
 const strength = async (password: string, about: string[] = []) => {
@@ -13,7 +13,6 @@ describe("password strength", () => {
   it("is nothing to say about nothing, and short is short", async () => {
     expect(await strength("")).toEqual({ state: "empty" });
     expect(await strength("1234567")).toEqual({ state: "short" });
-    expect(weakness({ state: "short" })).toBe("8 characters or more");
   });
 
   it.each([
@@ -22,10 +21,8 @@ describe("password strength", () => {
     ["asdfghjkl;", /rows of keys/i],
   ])("finds %j easy to guess, and says why", async (password, why) => {
     const s = await strength(password);
-    expect(s.state).toBe("weak");
-    const said = weakness(s)!;
-    expect(said).toMatch(/^too easy to guess\. /);
-    expect(said).toMatch(why);
+    expect(s).toEqual({ state: "weak", reason: expect.stringMatching(/^too easy to guess\. /) });
+    expect(s).toEqual({ state: "weak", reason: expect.stringMatching(why) });
   });
 
   it.each(["plum violin quarry", "violin quarry plum ".repeat(6)])(

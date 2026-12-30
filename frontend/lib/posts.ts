@@ -72,7 +72,7 @@ export function useKeptDraft(signedIn: boolean) {
  * pauses; saves go one at a time, in order, so the last one sent is what is
  * kept. `value` is null until the account has answered with the draft there is.
  */
-export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
+export function usePostDraft(enabled = true) {
   const client = useQueryClient();
   const key = useDraftKey();
   const read = useQuery({
@@ -130,9 +130,9 @@ export function usePostDraft(enabled = true, wait = SAVE_AFTER) {
       pending.current = next;
       setStatus("saving");
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush().catch(() => {}), wait);
+      timer.current = setTimeout(() => void flush().catch(() => {}), SAVE_AFTER);
     },
-    [client, flush, key, wait],
+    [client, flush, key],
   );
 
   /** Sends the draft as it stands, even if nothing changed since the last save. */

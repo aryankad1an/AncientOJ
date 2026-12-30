@@ -12,7 +12,7 @@ import { tip } from "./Tip";
  * nor a selection takes them along. A test's file goes in a `DataPane`, which
  * cuts a long one short.
  */
-export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, error = false, at }: {
+export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, at }: {
   label: string;
   text: string;
   /** what the copy button takes, where that is not what is shown; `null` for no button */
@@ -25,8 +25,6 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   numbered?: boolean;
   /** the wheel goes past it until it is clicked into, where many of them stand in a page */
   inPage?: boolean;
-  /** what went wrong, standing where the text would have been */
-  error?: boolean;
   /** the place a tip knows its copy button by */
   at?: string;
 }) {
@@ -34,7 +32,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}`, ...spot(!!cut && "download") };
 
   return (
-    <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined} data-error={error || undefined}>
+    <div className="cpane" role="group" aria-label={label} data-cut={cut ? "" : undefined}>
       <div className="cpane__head mono dim">
         <span>{label}</span>
         {copy && (

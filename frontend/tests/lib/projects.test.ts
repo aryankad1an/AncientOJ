@@ -2,7 +2,6 @@ import buildEdits from "@/data/build-edits.json";
 import { graphFetch } from "../graph";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { test as newTest, starterOf, isWritten } from "@/lib/labs";
-import { blankProject } from "@/lib/projects/model";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
   attachFile,
@@ -26,7 +25,7 @@ import { useReadiness, foundIn } from "@/lib/projects/readiness";
 import { placedFiles, toChecker, toProblem } from "@/lib/projects/rules";
 import { spans } from "@/lib/markdown";
 import { POLL_EVERY, POLL_FIRST, readBuild, resetBuilds, startBuild, useBuild } from "@/lib/projects/build";
-import { later, profile, reader } from "../things";
+import { blankProject, later, profile, reader } from "../things";
 import { act, renderHook } from "@testing-library/react";
 
 const stored = (): Stored => ({

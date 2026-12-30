@@ -7,6 +7,8 @@ import { setMe } from "@/lib/session";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { makeQueryClient } from "@/lib/query";
+import { LABS, field, newId, starterOf, test } from "@/lib/labs";
+import { ORIGINAL, type Project } from "@/lib/projects/model";
 
 export const profile = (over: Partial<Profile> = {}): Profile => ({
   username: "ann",
@@ -120,4 +122,36 @@ export async function slide(to: string) {
   const handle = screen.getByRole("slider", { name: `slide to ${to}` });
   fireEvent.keyDown(handle, { key: "End" });
   await waitFor(() => expect(handle).not.toBeInTheDocument());
+}
+
+/** A project as Labs starts one. */
+export function blankProject(name: string): Project {
+  return {
+    id: newId(),
+    name: name.trim() || "Untitled project",
+    kind: "problem",
+    created: "2026-01-20",
+    updated: "2026-01-20",
+    meta: {
+      title: "",
+      origin: ORIGINAL,
+      coauthors: [],
+      timeMs: LABS.timeMs,
+      memoryMb: LABS.memoryMb,
+    },
+    doc: { statement: "", input: "", output: "", notes: "" },
+    files: [],
+    format: [field({ kind: "ints", names: "n" })],
+    validator: { lang: "cpp20", code: starterOf("validator", "cpp20"), reads: "stdin", on: false },
+    solution: { lang: "cpp20", code: starterOf("solution", "cpp20") },
+    tests: [test({ sample: true })],
+    checker: {
+      mode: "builtin",
+      builtin: "wcmp",
+      eps: "1e-6",
+      lang: "cpp20",
+      code: starterOf("checker", "cpp20"),
+      reads: "answer",
+    },
+  };
 }

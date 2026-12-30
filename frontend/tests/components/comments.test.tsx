@@ -29,23 +29,23 @@ const row = (text: string) => {
 };
 
 /** The thread, opened the way a reader opens it, unless told to leave it shut. */
-async function show(list: Comment[], props: Partial<Parameters<typeof Comments>[0]> = {}) {
+async function show(list: Comment[], { shut = false } = {}) {
   const thread = vi.spyOn(api, "thread").mockResolvedValue(list);
   render(
     <>
-      <Comments entry={entry} count={list.length} {...props} />
+      <Comments entry={entry} count={list.length} />
       <Toaster />
     </>,
   );
-  if (list.length && props.shown !== false && props.defaultOpen !== false) {
-    if (!props.defaultOpen) await press(/^\d+ comments?$/);
+  if (list.length && !shut) {
+    await press(/^\d+ comments?$/);
     await waitFor(() => expect(said().length).toBeGreaterThan(0));
   }
   return thread;
 }
 
 describe("the thread", () => {
-  it("starts folded, and is fetched only when it is opened", async () => {
+  it("starts folded, and is fetched only when it is opened, and once", async () => {
     const thread = vi.spyOn(api, "thread").mockResolvedValue([comment()]);
     render(<Comments entry={entry} count={1} />);
     expect(button("1 comment")).toHaveAttribute("aria-expanded", "false");
@@ -54,21 +54,9 @@ describe("the thread", () => {
     expect(thread).not.toHaveBeenCalled();
     await press("1 comment");
     await waitFor(() => expect(said()).toEqual(["A remark."]));
+    await press("1 comment");
+    await press("1 comment");
     expect(thread).toHaveBeenCalledExactlyOnceWith(entry);
-  });
-
-  it("is fetched once it is on screen and open, and once only", async () => {
-    const thread = vi.spyOn(api, "thread").mockResolvedValue([comment()]);
-    const props = { entry, count: 1 };
-    const { rerender } = render(<Comments {...props} shown={false} defaultOpen={false} />);
-    expect(thread).not.toHaveBeenCalled();
-    rerender(<Comments {...props} shown defaultOpen={false} />);
-    expect(thread).not.toHaveBeenCalled();
-    await press("1 comment");
-    await waitFor(() => expect(said()).toEqual(["A remark."]));
-    await press("1 comment");
-    await press("1 comment");
-    expect(thread).toHaveBeenCalledTimes(1);
   });
 
   it("keeps waiting on the same answer when it is shut and opened again before it comes", async () => {
@@ -171,7 +159,7 @@ describe("adding one", () => {
   });
 
   it("brings the rest with it when the thread was shut", async () => {
-    await show([comment()], { defaultOpen: false });
+    await show([comment()], { shut: true });
     vi.spyOn(api, "comment").mockResolvedValue(comment({ id: "9", body: "New." }));
     vi.spyOn(api, "thread").mockResolvedValue([comment({ id: "9", body: "New." }), comment()]);
     await press("add comment");
@@ -182,7 +170,7 @@ describe("adding one", () => {
   });
 
   it("does not invite sending it twice when it was made but the rest did not come", async () => {
-    await show([comment()], { defaultOpen: false });
+    await show([comment()], { shut: true });
     const send = vi.spyOn(api, "comment").mockResolvedValue(comment({ id: "9" }));
     vi.spyOn(api, "thread").mockRejectedValue(new ApiError(500, "no"));
     await press("add comment");

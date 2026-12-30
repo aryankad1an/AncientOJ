@@ -3,9 +3,6 @@
 /** A stored date, `2026-09-02`, or a moment, `2026-09-02T14:30:00Z`, as a Date. */
 const when = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
 
-/** Today, as the data stores a day: `2026-09-28`. */
-export const today = () => new Date().toISOString().slice(0, 10);
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**

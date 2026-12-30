@@ -8,7 +8,6 @@ export {
   ALPHABETS,
   BUILTINS,
   FIELDS,
-  GUIDES,
   LABS,
   LAB_LIMITS,
   PROJECT_TYPES,
@@ -21,7 +20,6 @@ export {
   fieldDesc,
   fieldHint,
   originLabel,
-  sampleResolve,
   type Frame,
   type Recipe,
 } from "./vocab";

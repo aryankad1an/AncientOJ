@@ -54,14 +54,6 @@ describe("useMe", () => {
   });
 });
 
-it("credits a draft to whoever is signed in", () => {
-  vi.spyOn(s.api, "me").mockReturnValue(new Promise(() => {}));
-  const { result } = renderHook(() => s.useHandle());
-  expect(result.current).toBe("you");
-  act(() => s.setMe(profile()));
-  expect(result.current).toBe("ann");
-});
-
 describe("useGate", () => {
   it("lets a member through", () => {
     s.setMe(profile());

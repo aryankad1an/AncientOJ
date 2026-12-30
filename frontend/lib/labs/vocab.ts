@@ -38,10 +38,6 @@ type LabsFile = {
   origins: Named[];
   /** what can be written in a statement, per language it is written in */
   syntax: Record<string, Recipe[]>;
-  /** the picture the guide's figure examples place */
-  sample: { name: string; src: string; w: number; h: number };
-  /** how to finish the checker, the validator and a test script */
-  guides: Record<string, Recipe[]>;
   /** the file around each function, per kind of program and per language */
   frames: Record<string, Record<string, Frame>>;
   /** the calls a kind of program is handed, per language */
@@ -65,12 +61,6 @@ export const ALPHABETS = file.alphabets;
 const ORIGINS = file.origins;
 export const SYNTAX = file.syntax;
 
-/** Resolves the guide's own example picture, so a figure example draws one. */
-export const sampleResolve = (name: string) =>
-  name.trim() === file.sample.name
-    ? { src: file.sample.src, w: file.sample.w, h: file.sample.h }
-    : null;
-export const GUIDES = file.guides;
 export const FRAMES = file.frames;
 export const TOOLKITS = file.toolkits;
 
