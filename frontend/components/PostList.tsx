@@ -90,7 +90,7 @@ export function PostList({
 
   return (
     <main className="shelf">
-      <PageHead scene="leaves" title="Blog">
+      <PageHead scene="swell" title="Blog">
         <Write />
       </PageHead>
       <SubBar>
