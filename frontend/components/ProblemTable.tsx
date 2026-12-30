@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
+import { problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
   BarButton,
@@ -26,7 +26,7 @@ import { useUrlState } from "@/lib/urlstate";
 const NO_ORG = "none";
 
 /** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
-const ORG_LABELS = { ...ORG_NAMES, [NO_ORG]: "no organisation" };
+const ORG_LABELS = { [NO_ORG]: "no organisation" };
 
 /** The problemset is what operators have approved. What waits for them is listed for its setters and for them. */
 const SHOWS = ["approved", "waiting"] as const;
@@ -89,7 +89,7 @@ export function ProblemList({ problems }: { problems: Problem[] }) {
         {COLUMNS.map((c) => <span key={c.id} className="mono dim ptab__col" data-align={c.align}>{c.head}</span>)}
       </div>
       <div className="ptab">
-        {problems.map((p) => <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} />)}
+        {problems.map((p) => <ProblemRow key={p.code} problem={p} solved={solved.get(p.code)} />)}
       </div>
     </>
   );
@@ -229,7 +229,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 
       <div className="ptab">
         {rows.map((p) => (
-          <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} toReview={review} />
+          <ProblemRow key={p.code} problem={p} solved={solved.get(p.code)} toReview={review} />
         ))}
 
         {rows.length === 0 && (

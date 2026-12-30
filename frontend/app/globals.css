@@ -1247,7 +1247,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   .nav__item,
   .mobnav a,
   .menu__opt,
-  .cat__t,
   .addrow,
   .mde__tool,
   .bsearch__in {
@@ -1374,12 +1373,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .disc:has(.pop__panel),
 .disc__in:has(.pop__panel) { overflow: visible; min-width: 0; }
 
-/* Spacing goes on the content, never the grid item: padding is a border-box
-   floor the 0fr track cannot crush, leaving the row 6px open when shut. */
-.disc--tags .disc__in > * {
-  display: block;
-  padding-top: 6px;
-}
 
 /* ---------- EXPANDABLE ROW ---------- */
 
@@ -2111,7 +2104,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
   .ptab__unit { display: inline; color: var(--ink-50); }
 }
-
 
 
 /* ==========================================================
@@ -3069,9 +3061,6 @@ button:hover > .result-chevron { color: var(--ink); }
 .case__io { display: grid; gap: 12px; }
 
 
-
-
-
 /* ==========================================================
    PROBLEM PAGE — RESPONSE
    ========================================================== */
@@ -3165,7 +3154,6 @@ button:hover > .result-chevron { color: var(--ink); }
 @media (hover: hover) {
   .ed__ac li:not([data-on="true"]):hover { background: var(--paper-2); }
 }
-
 
 
 /* ---------- SPLIT HANDLE ---------- */
@@ -4289,13 +4277,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .frm__join > .seg > button { min-height: var(--ctl); }
 
-/* a stated value — a derived code — is the same field, read-only, on the recessed ground */
-.frm__fixed > .frm__in {
-  background: var(--paper-2);
-  color: var(--ink);
-  letter-spacing: 0.14em;
-}
-
 /* a menu that is a row's control is a field, not a pill: it fills the cell and
    keeps its mark at the right edge, where a select's arrow is looked for */
 .frm__row > .pop { display: block; }
@@ -4517,136 +4498,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 
 /* ==========================================================
-   METER
-   ========================================================== */
-
-/* the meter went with the difficulty tiers the curriculum does not have */
-
-
-/* ==========================================================
    ROW EXTENSIONS
    ========================================================== */
 
-.row--wide { grid-template-columns: 54px minmax(0, 1fr) 176px; }
-
-/* the right cell as a small stack rather than one line of text */
-.row__end {
-  display: grid;
-  gap: 6px;
-  justify-items: end;
-  text-align: right;
-}
 
 /* a static row does not answer hover, so a link inside it answers for itself */
 .row__link { transition: color 180ms var(--ease); }
 .row__link:hover { color: var(--accent); }
-
-@media (max-width: 539px) {
-  .row--wide { grid-template-columns: 40px minmax(0, 1fr); }
-  .row__end { justify-items: start; text-align: left; }
-}
-
-
-/* ==========================================================
-   CATALOG
-   ========================================================== */
-
-.cat { display: grid; grid-template-columns: minmax(0, 1fr); }
-
-.cat__rail { border-bottom: 1px solid var(--line-2); }
-
-/* the entry carries the ground and the marked edge; the button inside it is
-   only the target, so the blurb it folds open shares the same band */
-.cat__item {
-  border-left: 2px solid transparent;
-  transition: background 180ms var(--ease), border-color 180ms var(--ease);
-}
-
-.cat__item + .cat__item { border-top: 1px solid var(--line); }
-
-.cat__t {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 40px;
-  align-items: baseline;
-  gap: 12px;
-  width: 100%;
-  padding: 11px var(--gut);
-  text-align: left;
-  color: var(--ink-70);
-  transition: color 180ms var(--ease);
-}
-
-.cat__n { color: var(--ink-30); font-variant-numeric: tabular-nums; }
-
-.cat__count {
-  text-align: right;
-  color: var(--ink-50);
-  font-variant-numeric: tabular-nums;
-}
-
-/* the spacing goes on the content, never on the grid item the track crushes */
-.cat__blurb {
-  padding: 0 var(--gut) 13px calc(var(--gut) + 40px);
-  color: var(--ink-70);
-  text-transform: none;
-  letter-spacing: 0.04em;
-  line-height: 1.55;
-}
-
-@media (hover: hover) {
-  .cat__item:hover { background: var(--paper-2); }
-  .cat__item:hover .cat__t { color: var(--ink); }
-}
-
-.cat__item[data-on="true"] {
-  background: var(--paper-2);
-}
-
-.cat__item[data-on="true"] .cat__t { color: var(--ink); }
-.cat__item[data-on="true"] .cat__n { color: var(--accent); }
-
-.cat__t:focus-visible { outline-offset: -2px; }
-
-@media (min-width: 1080px) {
-  .cat { grid-template-columns: 272px minmax(0, 1fr); align-items: start; }
-
-  .cat__rail {
-    position: sticky;
-    top: calc(var(--mast) + var(--pbar));
-    max-height: calc(100dvh - var(--mast) - var(--pbar));
-    overflow-y: auto;
-    /* the page gutter is too wide inside a 272px rail */
-    --gut: 18px;
-    border-bottom: none;
-  }
-
-  /* the rail is only as tall as its topics; the rule between the two columns
-     is drawn by the one that runs the whole page */
-  .cat__main { border-left: 1px solid var(--line-2); }
-}
-
-
-/* ==========================================================
-   ARTICLE
-   ========================================================== */
-
-.art-head { padding: clamp(26px, 5vw, 48px) var(--gut) 26px; }
-
-.art-head__kicker {
-  display: block;
-  margin-bottom: 16px;
-  color: var(--ink-50);
-  text-transform: none;
-  letter-spacing: 0.05em;
-}
-
-.art-head__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 18px 34px;
-  margin-top: clamp(22px, 3vw, 34px);
-}
 
 
 /* ---------- UNDO STRIP ---------- */
@@ -4761,12 +4619,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 
 /* ==========================================================
-   ORGANISATIONS
+   ADDING A ROW
    ========================================================== */
-
-/* standing reads as a word first; the accent only marks being in */
-.stand { color: var(--ink-50); }
-.stand[data-in] { color: var(--accent); }
 
 /*
  * The way a ledger grows: the next row, rather than a dashed box floating under
@@ -5968,7 +5822,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .sbox[data-foot] > .sbox__line { margin: 0 2px 2px; border-top: 1px dotted var(--line-2); }
 
 /* ==========================================================
-   EDU — the curriculum
+   SEARCH FIELD
    ========================================================== */
 
 .bsearch { display: flex; }
@@ -5997,67 +5851,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .bsearch__in { width: 100%; }
 }
 
-.ents { display: grid; }
-
-/* one entry: hanging numeral, title, whether it is written, who has read it */
-.ent {
-  display: grid;
-  grid-template-columns: 4ch minmax(0, 1fr) 6ch 8ch;
-  align-items: baseline;
-  gap: 14px;
-  padding: 9px var(--gut);
-  border-bottom: 1px solid var(--line);
-  position: relative;
-}
-
-@media (hover: hover) {
-  .ent:hover { background: var(--paper-2); }
-  .ent:hover .ent__title { color: var(--accent); }
-}
-
-.ent:focus-visible { outline-offset: -2px; }
-
-.ent__n { text-align: right; font-variant-numeric: tabular-nums; }
-
-.ent__main { min-width: 0; }
-
-.ent__title { transition: color 180ms var(--ease); }
-
-.ent__where { display: block; margin-top: 3px; }
-
-.ent__note { text-align: right; color: var(--ink-30); }
-.ent__note[data-on] { color: var(--accent); }
-
-.ent__learners { text-align: right; font-variant-numeric: tabular-nums; }
-
-/* a category heading, printed only when the list runs across all of them */
-.edu__cat {
-  padding: 26px var(--gut) 4px;
-  font-size: clamp(19px, 2.2vw, 26px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.edu__cat-n { font-size: inherit; letter-spacing: -0.02em; color: var(--ink); }
-
-.edu__note { padding: 10px var(--gut) 0; max-width: 74ch; line-height: 1.55; }
-
-.edu__todo { max-width: 62ch; line-height: 1.7; }
-
-.edu__nav {
-  display: flex;
-  gap: 18px;
-  justify-content: space-between;
-  padding: 26px var(--gut) 40px;
-  border-top: 1px solid var(--line-2);
-}
-
-/* a neighbour's title can be long; each side takes up to half and wraps inside it,
-   rather than the back-link's usual single line running off a phone */
-.edu__nav > * { flex: 0 1 50%; min-width: 0; }
-.edu__nav .backlink { white-space: normal; overflow-wrap: anywhere; }
-
-.edu__nav [data-dir="on"] { margin-left: auto; text-align: right; }
 
 /* ==========================================================
    LABS — the builder
@@ -6114,7 +5907,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .cols .frm--cols { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
 /* a field that is stated rather than typed: the same metrics, no box */
-.frm__static { display: block; padding: 9px 0; color: var(--ink-70); }
 
 @media (min-width: 700px) {
   .cols[data-cols="2"] {
@@ -6169,7 +5961,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .grp__h { font: inherit; margin: 0; }
-
 
 
 /* The file the format describes, drawn: names and ellipses, nothing at random. */
@@ -6513,14 +6304,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .chip:active,
 .seg > :is(button, a):not(:disabled):active,
 .menu__opt:active,
-.cat__t:active,
 .rail__t:active,
 .pick__opt:active,
 .wb__status:active,
 .addrow:not(:disabled):active { transform: translateY(1px); }
 
 .menu__opt,
-.cat__t,
 .rail__t,
 .pick__opt,
 .wb__status,
@@ -6530,8 +6319,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .rail__t,
 .pick__opt,
 .wb__status,
-.addrow,
-.cat__t { transition-duration: var(--t-1); transition-timing-function: var(--ease); }
+.addrow { transition-duration: var(--t-1); transition-timing-function: var(--ease); }
 
 /*
  * The way a ledger grows turns its mark rather than only lighting it. The mark
@@ -6581,19 +6369,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* the hanging numeral takes the accent, and the trailing cell leans after the link */
 .row > .mono:first-child,
-.ptab__row > .mono:first-child,
-.ent__n { transition: color var(--t-2) var(--ease); }
+.ptab__row > .mono:first-child { transition: color var(--t-2) var(--ease); }
 
-.row__go,
-.ent__learners { transition: color var(--t-2) var(--ease), transform var(--t-2) var(--ease); }
+.row__go { transition: color var(--t-2) var(--ease), transform var(--t-2) var(--ease); }
 
 @media (hover: hover) {
   .row:not(.row--static):hover > .mono:first-child,
-  .ptab__row:hover > .mono:first-child,
-  .ent:hover .ent__n { color: var(--accent); }
+  .ptab__row:hover > .mono:first-child { color: var(--accent); }
 
-  .row:not(.row--static):hover .row__go,
-  .ent:hover .ent__learners { transform: translateX(4px); }
+  .row:not(.row--static):hover .row__go { transform: translateX(4px); }
 }
 
 /* the panel a row opens arrives under its head rather than appearing whole. It
@@ -6607,10 +6391,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  * A left edge that means "this one" is drawn top-down instead of fading up
  * from transparent, which on a 2px rule was invisible as motion.
  */
-.cat__item,
 .rail__t { position: relative; }
 
-.cat__item::before,
 .rail__t::before {
   content: "";
   position: absolute;
@@ -6624,8 +6406,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   transition: transform var(--t-2) var(--ease-snap);
   pointer-events: none;
 }
-
-.cat__item[data-on="true"]::before { transform: scaleY(1); }
 
 /*
  * A row that wants attention (not yet read) has the same edge, drawn as it
@@ -6683,61 +6463,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .rail__t[data-on="true"]::before { transform: scaleY(1); }
 
   .rail__t[data-on="true"] { box-shadow: none; }
-}
-
-/* the accent edge is drawn, so the border underneath stays out of the way */
-.cat__item[data-on="true"] { border-left-color: transparent; }
-
-/*
- * Under 1080px the Edu rail sat above the list as twelve full-width rows —
- * a phone's whole first screen before a single topic. There it becomes the
- * strip the Labs rail already is: one line that scrolls sideways, the chosen
- * category underlined, its note said above the list instead of folded here.
- */
-.cat__note { display: none; }
-
-@media (max-width: 1079.98px) {
-  .cat__rail {
-    display: flex;
-    overflow-x: auto;
-    padding: 0 var(--gut);
-    scrollbar-width: none;
-  }
-
-  .cat__rail::-webkit-scrollbar { display: none; }
-
-  .cat__rail > .sbar,
-  .cat__item > .disc { display: none; }
-
-  .cat__item { flex: none; border-left: 0; }
-  .cat__item + .cat__item { border-top: 0; }
-  .cat__item[data-on="true"] { background: none; }
-
-  .cat__t {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 11px 15px;
-    white-space: nowrap;
-  }
-
-  /* the first category follows the hidden caption, so it is not a :first-child */
-  .cat__rail > .sbar + .cat__item .cat__t { padding-left: 0; }
-  .cat__count { color: var(--ink-30); }
-
-  /* the mark is an underline, drawn left to right as a strip's tab is */
-  .cat__item::before {
-    top: auto;
-    right: 0;
-    width: auto;
-    height: 2px;
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-
-  .cat__item[data-on="true"]::before { transform: scaleX(1); }
-
-  .cat__note { display: block; }
 }
 
 
@@ -6801,7 +6526,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 @media (hover: hover) {
   .backlink:hover { transform: translateX(-3px); }
-  .backlink[data-dir="on"]:hover { transform: translateX(3px); }
 }
 
 
@@ -6878,7 +6602,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   @media (prefers-reduced-motion: no-preference) {
     .feed > .row,
     .ptab > .ptab__row,
-    .ents > .ent,
     .fls__row,
     .syn__row,
     .cwk__main > .grp,
@@ -6909,9 +6632,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-start .done__acts { animation: set-type 520ms var(--ease) 90ms backwards; }
 
 /* a page's first band and its title arrive together */
-.h2,
-.edu__cat { animation: ink-rise var(--t-4) var(--ease) both; }
-
+.h2 { animation: ink-rise var(--t-4) var(--ease) both; }
 
 
 /* ---------- STAMP: a verdict lands ---------- */
@@ -7052,7 +6773,6 @@ html[data-shift]::after {
 
   .feed > .row,
   .ptab > .ptab__row,
-  .ents > .ent,
   .fls__row,
   .syn__row,
   .cwk__main > .grp,
@@ -7064,7 +6784,6 @@ html[data-shift]::after {
   .chip:active,
   .seg > :is(button, a):not(:disabled):active,
   .menu__opt:active,
-  .cat__t:active,
   .rail__t:active,
   .pick__opt:active,
   .wb__status:active,
@@ -7072,7 +6791,6 @@ html[data-shift]::after {
   .tglr:active,
   .votes__btn:active,
   .backlink:hover,
-  .backlink[data-dir="on"]:hover,
   .find__x:hover,
   .addrow:hover:not(:disabled)::before { transform: none; }
 
@@ -7207,32 +6925,18 @@ html[data-shift]::after {
   transition: border-color var(--t-1) var(--ease), box-shadow var(--t-1) var(--ease);
 }
 
-/* the folded content settles rather than simply becoming opaque */
-.disc--tags .disc__in > * {
-  transform: translateY(-4px);
-  transition: transform var(--fold) var(--ease);
-}
-
-.disc[data-open].disc--tags .disc__in > * { transform: none; }
 
 .sorth__dir { transition: opacity var(--t-1) var(--ease), transform var(--t-1) var(--ease); }
 
 @media (hover: hover) {
   .sorth:hover .sorth__dir { opacity: 1; transform: translateY(-1px); }
-  .cat__item:hover .cat__t { transform: translateX(2px); }
 }
 
-.cat__t { transition-property: background, color, border-color, box-shadow, transform; }
-
-/* the press has to outrank the hover nudge, or a pressed topic would not move */
-.cat__item .cat__t:active { transform: translate(2px, 1px); }
 
 .mention { transition: background var(--t-1) var(--ease); }
 
 @media (prefers-reduced-motion: reduce) {
-  .disc--tags .disc__in > *,
-  .sorth:hover .sorth__dir,
-  .cat__item:hover .cat__t { transform: none; }
+  .sorth:hover .sorth__dir { transform: none; }
 }
 
 
@@ -7255,5 +6959,3 @@ html[data-shift]::after {
   animation-duration: 260ms;
   animation-timing-function: var(--ease-draw);
 }
-
-/* a submission's case, opened: its whole test to save */

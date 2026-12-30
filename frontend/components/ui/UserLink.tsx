@@ -20,17 +20,3 @@ export function UserLink({
     </Link>
   );
 }
-
-/** Several handles in a line, each its own link, separated the way a byline is. */
-export function UserList({ handles }: { handles: readonly string[] }) {
-  return (
-    <span>
-      {handles.map((h, i) => (
-        <span key={h}>
-          {i > 0 && ", "}
-          <UserLink handle={h} />
-        </span>
-      ))}
-    </span>
-  );
-}

@@ -251,19 +251,6 @@ owner can publish the problem.
 Declaring the input format line by line is switched off for now, and we kept its
 code so it can come back.
 
-### Screens kept for later
-
-We built the screens for Edu and organisations before the site had a backend.
-We keep them for the phases that will finish those sections. No page uses them
-yet, and each such file opens with `TBD in other phases`:
-
-| Section    | Screens                                                        | Behind them                                    | Sample content, in `backend/seed/`    |
-| ---------- | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
-| Edu        | `components/Edu*`, `ArticleRow`                                | `lib/content/edu`                              | `edu.json`                            |
-| Orgs       | `components/Org*`, `NewOrg`, `JoinControl`                     | `lib/content/orgs`, `lib/orgs`                 | `orgs.json`                           |
-
-    grep -rl "TBD in other phases" frontend
-
 ## Design
 
 The style is quiet brutalism. The structure stays visible, with a hairline

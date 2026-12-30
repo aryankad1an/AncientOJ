@@ -5,7 +5,6 @@ import { BarButton } from "./BarButton";
 import { useReadOnly } from "./ReadOnly";
 import { tip } from "./Tip";
 import { cx } from "@/lib/cx";
-import { useCopy } from "@/lib/clipboard";
 
 /**
  * The fields every form is built from. A row wraps its control in the `label`,
@@ -181,32 +180,6 @@ export function TextArea({
       {...rest}
       {...(locked && EMPTY)}
     />
-  );
-}
-
-/**
- * A value the form states rather than asks for — a derived code, an address.
- * It is the same field as `TextField`, box and height, only read-only and on
- * the recessed ground, so it lines up with the fields beside it. Focusing it
- * selects it, and `copy` puts a copy button against its edge.
- */
-export function StaticField({ value, copy = false }: { value: string; copy?: boolean }) {
-  const clip = useCopy(value);
-
-  return (
-    <span className="frm__join frm__fixed">
-      <input
-        className="frm__in frm__in--mono"
-        readOnly
-        value={value}
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      {copy && (
-        <BarButton onClick={clip.copy} title="copy to the clipboard">
-          {clip.done ? "copied" : "copy"}
-        </BarButton>
-      )}
-    </span>
   );
 }
 

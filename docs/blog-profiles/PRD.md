@@ -56,7 +56,7 @@ under construction, and says so.
 - W1. Every page of Problemset, Labs, Edu and Orgs says it is under construction and shows nothing else.
 - W2. The navigation lists them like any other section, with no tag.
 - W3. Profiles show the person and their entries; organisations, problems and submissions are left out.
-- W4. TBD in other phases: building Problemset, Labs, Edu and Orgs. What was made for them is kept for then.
+- W4. TBD in other phases: building Problemset, Labs, Edu and Orgs.
 
 ### Starting content
 - S1. The 38 people, 30 entries and their 220 comments carry over, vote counts included.

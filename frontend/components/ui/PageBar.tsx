@@ -4,29 +4,17 @@ import Link from "next/link";
 type Target = { href: string } | { onClick: () => void };
 
 /**
- * A step through the site: back up a level (`←`, the default), or on to the
- * next thing (`→`). An address where there is one; a button where the level
- * is only state, as a Labs project is. It leans the way it goes on hover.
+ * Back up a level. An address where there is one; a button where the level is
+ * only state, as a Labs project is. It leans the way it goes on hover.
  */
-export function BackLink({
-  children,
-  dir = "back",
-  arrow = true,
-  ...to
-}: Target & {
-  children: ReactNode;
-  dir?: "back" | "on";
-  /** off for a breadcrumb that is a level, not a direction */
-  arrow?: boolean;
-}) {
-  const label = !arrow ? children : dir === "back" ? <>← <span className="backlink__to">{children}</span></> : <>{children} →</>;
-  const common = { className: "mono dim backlink", "data-dir": dir === "on" ? "on" : undefined };
+export function BackLink({ children, ...to }: Target & { children: ReactNode }) {
+  const label = <>← <span className="backlink__to">{children}</span></>;
   return "href" in to ? (
-    <Link {...common} href={to.href}>
+    <Link className="mono dim backlink" href={to.href}>
       {label}
     </Link>
   ) : (
-    <button type="button" {...common} onClick={to.onClick}>
+    <button type="button" className="mono dim backlink" onClick={to.onClick}>
       {label}
     </button>
   );

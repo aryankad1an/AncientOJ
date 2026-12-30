@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Tags, Disclosure, ReviewMark, SolveMark } from "./ui";
-import { fmt, orgName, problemHref, waitingHref, type Problem } from "@/lib/content";
+import { ReviewMark, SolveMark } from "./ui";
+import { fmt, problemHref, waitingHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
-export function ProblemRow({ problem, showTags, solved, toReview }: {
+export function ProblemRow({ problem, solved, toReview }: {
   problem: Problem;
-  showTags: boolean;
   /** whether the reader solved it; nothing for one they have not tried */
   solved?: boolean;
   /** it is listed for what waits for approval, so it opens on that */
@@ -21,14 +20,11 @@ export function ProblemRow({ problem, showTags, solved, toReview }: {
           {solved !== undefined && <SolveMark solved={solved} />}
           {problem.approved === false ? <ReviewMark kind="waiting" /> : problem.waiting && <ReviewMark kind="newer" />}
         </span>
-        <Disclosure open={showTags} className="disc--tags">
-          <Tags items={problem.tags} />
-        </Disclosure>
       </span>
 
       <span className="ptab__who mono">
         <span>{problem.author}</span>
-        <span className="dim">{problem.org ? orgName(problem.org) : "public"}</span>
+        <span className="dim">{problem.org ?? "public"}</span>
       </span>
 
       {/* three cells of the table; below it, where there are no column heads, one

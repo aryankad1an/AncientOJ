@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cx } from "@/lib/cx";
 
 /**
  * The one expand/collapse. A grid track goes 0fr -> 1fr, so the open height is
@@ -9,15 +8,13 @@ import { cx } from "@/lib/cx";
 export function Disclosure({
   open,
   children,
-  className,
 }: {
   open: boolean;
   children: ReactNode;
-  className?: string;
 }) {
   return (
     <div
-      className={cx("disc", className)}
+      className="disc"
       data-open={open || undefined}
       aria-hidden={!open}
       inert={!open}

@@ -83,8 +83,6 @@ Not signed in on a write: 401. Somebody else's writing: 403. Deleted: 404.
 - A page sends the browser a closed entry's head and excerpt only. Opening one fetches
   `GET /posts/{code}`; its thread is fetched with it. What `?read=` names arrives whole.
 - No `loading.tsx`: React holds a fallback for 300 ms, longer than a page takes to come.
-- Screens of the sections under construction are kept, unused, each file headed
-  `TBD in other phases`. `README.md` lists them.
 - Sample content is the API's, from `backend/seed`. The frontend has none.
 - `?read=` is written without a server round trip, so a row opens at once;
   author, sort and page are read by the server.
