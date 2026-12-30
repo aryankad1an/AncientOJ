@@ -77,12 +77,12 @@ if (!labs.files?.types?.length || !labs.files?.accept?.length)
   });
 });
 
-/** A default template is offered whatever language the editor is in; the starter's code is the frame's. */
+/** A default template is offered whatever language the editor is in. */
 ["generator", "validator", "checker"].forEach((kind) => {
   unique(`library/${kind}`, library[kind].map((r) => r.id));
   library[kind].forEach((r) => {
     judge.languages.forEach((l) => {
-      if (!r.starter && !r.code?.[l.id]?.trim()) fail(`library/${kind}`, `${r.id} is missing in ${l.id}`);
+      if (!r.code?.[l.id]?.trim()) fail(`library/${kind}`, `${r.id} is missing in ${l.id}`);
     });
   });
 });

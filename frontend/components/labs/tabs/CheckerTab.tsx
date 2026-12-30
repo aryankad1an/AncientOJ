@@ -142,7 +142,7 @@ export function CheckerTab({ project }: { project: Project }) {
               slot={`${project.id}:checker${c.reads && ":streams"}`}
               lang={c.lang}
               code={c.code}
-              frame={checkerFrame(c.reads, c.lang)}
+              start={(lang) => starterOf("checker", lang, checkerFrame(c.reads, lang))}
               autoFocus={asked}
               onRun={() => {
                 if (!cannotRun(project, running)) void startBuild(project.id);

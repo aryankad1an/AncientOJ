@@ -174,8 +174,7 @@ pub fn review(doc: &Doc, files: &[String], built: &HashMap<String, Built>) -> Ve
             }
             "checker" => {
                 if checker.mode == "custom" {
-                    // as it starts out it compares tokens, which is a checker already
-                    !checker.code.trim().is_empty()
+                    !vocab::is_blank("checker", &checker.code)
                 } else {
                     vocab::builtin(&checker.builtin).is_some()
                         && (checker.builtin != "rcmp" || checker.tolerance().is_some())
@@ -207,7 +206,7 @@ fn why(id: &str) -> &'static str {
         "overview" => "give it a title, 100–10000 ms and 16–1024 MB",
         "statement" => "write the statement, the input and the output",
         "solution" => "write the reference solution",
-        "checker" => "pick a shipped checker and give the reals a tolerance, or write your own",
+        "checker" => "pick a shipped checker and give the reals a tolerance, or write your own: as it starts out it accepts nothing",
         _ => "not done",
     }
 }
@@ -297,14 +296,21 @@ pub fn readiness(doc: &Doc, files: &[String], built: &HashMap<String, Built>) ->
             }));
         }
     }
-    if !doc.validator.runs() {
+    let unchecked = if !doc.validator.runs() {
+        Some("it is off, so nothing checks that the tests follow the input format")
+    } else if vocab::is_blank("validator", &doc.validator.code) {
+        Some("nothing is written in it yet, so it finds every test valid")
+    } else {
+        None
+    };
+    if let Some(text) = unchecked {
         out.push(Missing {
             level: Level::Warning,
             code: "optional",
             test_id: None,
             section: "validator".into(),
             at: "Validator".into(),
-            text: "it is off, so nothing checks that the tests follow the input format".into(),
+            text: text.into(),
         });
     }
     out
@@ -343,6 +349,7 @@ mod tests {
         d.solution = Program { lang: "python3".into(), code: "print(1)".into() };
         d.tests[0].input = "5".into();
         d.validator.on = Some(true);
+        d.validator.code = "bool valid() { int n; return bool(cin >> n); }".into();
         d
     }
 
@@ -368,12 +375,25 @@ mod tests {
     }
 
     #[test]
-    fn a_checker_of_the_setter_s_own_is_done_as_it_starts_out_and_not_once_emptied() {
+    fn a_checker_of_the_setter_s_own_is_done_once_it_is_written() {
         let mut d = ready_doc();
         d.checker.mode = "custom".into();
+        // in another language than the one it is in, as switching leaves nothing written either
+        for blank in ["\n".into(), vocab::starter("checker", "cpp20"), vocab::starter("checker", "rust")] {
+            d.checker.code = blank;
+            assert_eq!(readiness(&d, &[], &built_ok(&d)).len(), 1, "{}", d.checker.code);
+        }
+        // what checkers started as before compares words, which is a checker
+        d.checker.code = vocab::starter("checkerWords", "cpp20");
         assert_eq!(readiness(&d, &[], &built_ok(&d)), []);
-        d.checker.code = "\n".into();
-        assert_eq!(readiness(&d, &[], &built_ok(&d)).len(), 1);
+    }
+
+    #[test]
+    fn a_validator_that_is_on_with_nothing_written_is_worth_a_look() {
+        let mut d = ready_doc();
+        d.validator.code = vocab::starter("validator", "cpp20");
+        let got = readiness(&d, &[], &built_ok(&d));
+        assert_eq!(got.iter().map(|m| (m.level, m.section.as_str())).collect::<Vec<_>>(), [(Level::Warning, "validator")]);
     }
 
     #[test]

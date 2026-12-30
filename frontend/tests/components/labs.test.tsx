@@ -8,6 +8,7 @@ import { TestPanel } from "@/components/labs/TestPanel";
 import { MemberPicker, MenuPanel } from "@/components/ui";
 import { api } from "@/lib/api";
 import { FRAMES } from "@/lib/labs/vocab";
+import vocabulary from "@/data/labs.json";
 import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
 import { forgetMentions } from "@/lib/mentions";
 import type { Summary } from "@/lib/projects/api";
@@ -111,7 +112,7 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
   const script = screen.getByRole("button", { name: "script" });
   const solution = screen.getByRole("button", { name: "from solution" });
   await userEvent.click(script);
-  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveTextContent("min(left - t, 2 * left / (t + 1))");
+  expect(screen.getByRole("textbox", { name: "Test script" })).toHaveTextContent("rnd.perm(n)");
   expect(screen.getByRole("button", { name: "script" })).toBe(script);
   expect(script).toHaveAttribute("data-on", "true");
   expect(screen.getByRole("button", { name: "from solution" })).toBe(solution);
@@ -133,7 +134,7 @@ it("puts a default template in at once, keeps it across languages, and asks befo
   }
   render(<Field />);
   const user = userEvent.setup();
-  const code = (id: string, lang = "cpp20") => LIBRARY.generator.find((r) => r.id === id)!.code![lang];
+  const code = (id: string, lang = "cpp20") => LIBRARY.generator.find((r) => r.id === id)!.code[lang];
   const pick = async (word: string) => {
     await user.click(screen.getByRole("button", { name: "templates" }));
     // found by what it is for, not only by its name
@@ -161,6 +162,14 @@ it("puts a default template in at once, keeps it across languages, and asks befo
   await pick("maze");
   await slide("replace");
   expect(now().code).toBe(code("grid", "python3"));
+});
+
+it("leaves a checker that is what they once started as as it is, since it judges with it", () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const changed = vi.fn();
+  render(<CodeField label="Checker" kind="checker" slot="p1:old" lang="cpp20" onChange={changed}
+    code={starterOf("checker", "cpp20", vocabulary.frames.checkerWords.cpp20)} />);
+  expect(changed).not.toHaveBeenCalled();
 });
 
 it("highlights what the pointer moves to, and not what scrolls in under it", async () => {
@@ -242,6 +251,12 @@ it("offers what was saved in one project in the next, of the editor's own kind, 
   await user.type(await screen.findByRole("textbox", { name: "Save this code as" }), "Seven{Enter}");
   expect(await screen.findByText(`All ${MOST_TEMPLATES.labs} kept. Delete one to save another.`)).toBeVisible();
   first.unmount();
+
+  // nothing is written yet: the default ones come first
+  const blank = field("p3", starterOf("generator", "python3"));
+  await user.click(screen.getByRole("button", { name: "templates" }));
+  expect(screen.getByRole("textbox", { name: "find a script" })).toBeVisible();
+  blank.unmount();
 
   field("p2", "print(8)");
   await user.click(screen.getByRole("button", { name: "templates" }));

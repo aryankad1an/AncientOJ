@@ -15,7 +15,7 @@
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
 >   input, and the test's input and expected output are passed to `check`. It
->   starts out comparing tokens.
+>   starts out accepting nothing, and is an error until it is written.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - The bar's button publishes: it saves, runs the tests that have changed,
@@ -38,9 +38,10 @@
 >   publishing, or a warning, about something optional.
 > - The declared input format is off for now. Its tab and its check in the
 >   build are gone; the code is kept, marked as unused, to come back.
-> - The test script and checker editors offer templates. The default ones are in
->   `data/library.json`, which the help shows too, with their settings as
->   constants at the top. The setter's account keeps up to 30 of
+> - The test script and checker editors offer templates. The word is in the
+>   accent, since the editor itself starts with an empty function. The default
+>   ones are in `data/library.json`, which the help shows too, with their
+>   settings as constants at the top. The setter's account keeps up to 30 of
 >   their own beside them, for every project. A template replaces the starting
 >   code, or another template, at once; it asks before it replaces anything the
 >   setter wrote.

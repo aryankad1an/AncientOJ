@@ -9,6 +9,7 @@ export function TextButton({
   children,
   expanded,
   controls,
+  accent = false,
   disabled,
 }: {
   onClick: () => void;
@@ -17,6 +18,8 @@ export function TextButton({
   expanded?: boolean;
   /** the id of what it opens */
   controls?: string;
+  /** it stands out among the quiet verbs beside it */
+  accent?: boolean;
   disabled?: Why;
 }) {
   return (
@@ -26,6 +29,7 @@ export function TextButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-controls={controls}
+      data-accent={accent || undefined}
       disabled={Boolean(disabled)}
       {...tip(disabled)}
     >

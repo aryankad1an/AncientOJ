@@ -96,9 +96,9 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
                   {beside && <div className="guide__pic">{beside}</div>}
                 </div>
                 {s.example && (
-                  <Example kind={s.example.kind} ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
+                  <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
                 )}
-                {s.library && <Library kind={s.library} list={list} found={asked} lang={lang} />}
+                {s.library && <Library list={list} found={asked} lang={lang} />}
               </section>
             );
           })}

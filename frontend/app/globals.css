@@ -3797,7 +3797,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   transition: color 150ms var(--ease);
 }
 
-.txtbtn:hover { color: var(--accent); }
+.txtbtn:hover, .txtbtn[data-accent] { color: var(--accent); }
+.txtbtn[data-accent]:hover { color: var(--ink); }
 /* a word that opens a panel stands on the line of the ones beside it */
 :is(.cmt__acts, .fnc__acts) .pop { display: flex; }
 .txtbtn:disabled { opacity: 0.4; cursor: default; color: var(--ink-50); }

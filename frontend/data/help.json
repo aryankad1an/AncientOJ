@@ -110,7 +110,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin first add new generate how to",
-          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **+ script**.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`. The same settings and seed always print the same file.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
+          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **+ script**. It starts as an empty `generate`, with what `rnd` can do in its comments.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`. The same settings and seed always print the same file.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
           "example": {
             "kind": "generator",
             "id": "array"
@@ -160,7 +160,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin first add new how to",
-          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project and switch it **on**. It starts with a sample for `n` and then `n` numbers.\n2. For another shape of input, press **templates** and pick the closest one.\n3. Change the limits at the top to those in your statement. Your **input format** is shown beside the code.\n4. Press **run all tests**. Every test should pass.",
+          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project and switch it **on**. It starts as an empty `valid`, which finds every test valid.\n2. Press **templates** and pick the one closest to your input format.\n3. Change the limits at the top to those in your statement. Your **input format** is shown beside the code.\n4. Press **run all tests**. Every test should pass.",
           "example": {
             "kind": "validator",
             "id": "array"
@@ -211,7 +211,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin first add new how to",
-          "body": "A **checker** reads what a submission printed, and says if it is right.\n\n1. Open **Checker** in your project and choose **your own checker**.\n2. Press **templates** and pick the checker closest to your problem.\n3. Change the part that tests the answer.\n4. Press **run all tests**. Your own solution should pass them all.",
+          "body": "A **checker** reads what a submission printed, and says if it is right.\n\n1. Open **Checker** in your project and choose **your own checker**. It starts as an empty `check`, which accepts nothing.\n2. Press **templates** and pick the checker closest to your problem.\n3. Change the part that tests the answer.\n4. Press **run all tests**. Your own solution should pass them all.",
           "example": {
             "kind": "checker",
             "id": "order"

@@ -15,7 +15,7 @@
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
 >   input, and the test's input and expected output are passed to `check`. It
->   starts out comparing tokens.
+>   starts out accepting nothing, and is an error until it is written.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - The bar's button publishes: it saves, runs the tests that have changed,
@@ -181,11 +181,10 @@ edit marks its tests stale before it is saved; once it is, Labs' answer stands.
    group with every test's seed; written tests take their input as typed.
    Each run gets 10 s, of processor time and by the clock, 512 MB, and 30 MB of
    output. A compile error marks the group's tests "the test script does not
-   compile" with the message. The starter script runs like any other. A run that does not exit 0 marks its test with
-   how it ended.
-2. **validate**: where there is a validator (`reads` is `stdin` and it is no
-   starter), one `execute` of it over every test with a file, with 10 s and
-   512 MB each. Exit 1 marks the test "the validator returned false"; any other
+   compile" with the message. The starter script runs like any other, and
+   prints nothing. A run that does not exit 0 marks its test with how it ended.
+2. **validate**: where the validator is switched on, one `execute` of it over
+   every test with a file, with 10 s and 512 MB each. Exit 1 marks the test "the validator returned false"; any other
    ending says how it failed. Neither is answered or judged. One that does not
    compile stops the build.
 3. **answer**: one `execute` of the solution, under the project's limits

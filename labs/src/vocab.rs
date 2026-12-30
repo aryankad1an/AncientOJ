@@ -133,6 +133,13 @@ pub fn starter(kind: &str, lang: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Has nothing been written yet: no code, or only the signature and the comments
+/// every program of its kind starts as? The starters from before were working programs.
+pub fn is_blank(kind: &str, code: &str) -> bool {
+    let written = code.trim();
+    written.is_empty() || LANGUAGES.iter().any(|lang| written == starter(kind, lang).trim())
+}
+
 /// Only a complete shipped program is safe to treat as untouched.
 pub fn is_starter(kind: &str, code: &str) -> bool {
     let written = code.trim();

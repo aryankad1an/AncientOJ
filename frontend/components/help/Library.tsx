@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Disclosure, FeedRowExpandable, RichLine } from "../ui";
 import { Example } from "./Example";
-import type { Ready, ReadyKind } from "@/lib/labs";
+import type { Ready } from "@/lib/labs";
 import { spans } from "@/lib/markdown";
 
 /** So few found that they are what was asked for, and open by themselves. */
@@ -13,8 +13,7 @@ const FEW = 2;
  * The default templates of a kind, under their headings: a line each, which
  * opens on the code and what comes of it. The address can name one, to open it.
  */
-export function Library({ kind, list, found, lang }: {
-  kind: ReadyKind;
+export function Library({ list, found, lang }: {
   /** the ones to show */
   list: Ready[];
   /** they are the answer to a question */
@@ -57,7 +56,7 @@ export function Library({ kind, list, found, lang }: {
           onToggle={() => flip(r.id)}
         >
           <Disclosure open={isOpen(r.id)}>
-            <Example kind={kind} ready={r} lang={lang} />
+            <Example ready={r} lang={lang} />
           </Disclosure>
         </FeedRowExpandable>
       ))}

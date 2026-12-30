@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CodeEditor, ConfirmButton, SelectField, Spot, TextButton, useFileSource, useReadOnly } from "../ui";
 import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
-import { isStarter, isWritten, readyCode, readyOf, starterOf, type Frame, type ProgramKind } from "@/lib/labs";
+import { isStarter, isWritten, readyCode, readyOf, starterOf, type ProgramKind } from "@/lib/labs";
 import { useKept } from "@/lib/templates";
 import { LabTemplates } from "./LabTemplates";
 import { readStored, writeStored } from "@/lib/drafts";
@@ -28,7 +28,7 @@ export function CodeField({
   slot,
   lang,
   code,
-  frame,
+  start = (of) => starterOf(kind, of),
   templates = false,
   onRun,
   actions,
@@ -45,8 +45,8 @@ export function CodeField({
   slot: string;
   lang: string;
   code: string;
-  /** what it starts from, where that is not the kind's own frame */
-  frame?: Frame;
+  /** what it starts from in a language, where that is not the kind's own starter */
+  start?: (lang: string) => string;
   /** offers the templates of this kind, the default ones and those of the setter's account */
   templates?: boolean;
   /** Cmd/Ctrl+Enter, where running it means something */
@@ -60,8 +60,7 @@ export function CodeField({
   /** one patch, so the language and the code it belongs to never disagree */
   onChange: (patch: CodePatch) => void;
 }) {
-  const starter = starterOf(kind, lang, frame);
-  const untouched = isStarter(kind, code);
+  const starter = start(lang);
   const locked = useReadOnly();
   const ready = templates && kind !== "solution" ? kind : null;
   const own = useKept("labs", !!ready && !locked);
@@ -70,12 +69,6 @@ export function CodeField({
     if (next.code !== undefined) writeStored(cacheKey(slot, next.lang ?? lang), next.code);
     onChange(next);
   };
-
-  /* while the function is still a starter it follows the frame. Nothing written
-     is ever rewritten, and an emptied field stays empty. */
-  useEffect(() => {
-    if (!locked && frame && untouched && code.trim() !== "" && code !== starter) onChange({ code: starter });
-  }, [locked, frame, untouched, code, starter, onChange]);
 
   /* each language keeps its own draft, so switching is not a decision about
      what to keep — what was written in C++ is still there on the way back.
@@ -88,7 +81,7 @@ export function CodeField({
     const same = ready && readyOf(ready, lang, code);
     write({
       lang: next,
-      code: same && !isWritten(ready, next, kept ?? "", own ?? []) ? readyCode(ready, same, next) : (kept ?? starterOf(kind, next)),
+      code: same && !isWritten(ready, next, kept ?? "", own ?? []) ? readyCode(same, next) : (kept ?? start(next)),
     });
   };
 

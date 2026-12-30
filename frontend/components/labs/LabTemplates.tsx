@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BarButton, Confirm, FormRow, IconButton, MenuPanel, Popover, Segmented, TextButton, TextField, useReadOnly, type MenuOption } from "../ui";
 import { languageById } from "@/lib/content";
-import { LIBRARY, isWritten, readyCode, readyOf, type Ready, type ReadyKind } from "@/lib/labs";
+import { LIBRARY, isStarter, isWritten, readyCode, readyOf, type Ready, type ReadyKind } from "@/lib/labs";
 import { LIMITS } from "@/lib/limits";
 import { spans } from "@/lib/markdown";
 import { MOST_TEMPLATES, useTemplates } from "@/lib/templates";
@@ -37,7 +37,7 @@ export function LabTemplates(props: Props) {
 
 function Word({ open, toggle }: { open: boolean; toggle: () => void }) {
   const locked = useReadOnly();
-  return <TextButton disabled={locked} expanded={open} onClick={toggle}>templates</TextButton>;
+  return <TextButton accent disabled={locked} expanded={open} onClick={toggle}>templates</TextButton>;
 }
 
 /** The first sentence of what it does: a menu has no room for the rest, and the help has it. */
@@ -53,7 +53,8 @@ function Panel({ kind, lang, code, draft, onPick, close }: Props & { close: () =
   const kept = useTemplates("labs", true);
   const own = kept.all ?? [];
   const mine = own.filter((t) => t.kind === kind);
-  const [view, setView] = useState<(typeof VIEWS)[number]>(mine.length ? "own" : "default");
+  // whoever has written nothing yet is shown what there is to start from
+  const [view, setView] = useState<(typeof VIEWS)[number]>(mine.length && !isStarter(kind, code) ? "own" : "default");
   /** what waits for a yes: one put over the setter's code, or one to delete */
   const [asked, setAsked] = useState<Asked | null>(null);
 
@@ -106,7 +107,7 @@ function Panel({ kind, lang, code, draft, onPick, close }: Props & { close: () =
           searchLabel={FIND[kind]}
           onChoose={(id) => {
             const ready = LIBRARY[kind].find((r) => r.id === id)!;
-            pick(ready.title, { lang, code: readyCode(kind, ready, lang) });
+            pick(ready.title, { lang, code: readyCode(ready, lang) });
           }}
         />
       ) : (

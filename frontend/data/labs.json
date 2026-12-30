@@ -379,67 +379,67 @@
     "checker": {
       "cpp20": {
         "head": "bool check(istream& inp, istream& ans) {",
-        "body": "    // cin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // read the two side by side, for as long as the answer goes on\n    string out, want;\n    while (ans >> want)\n        if (!(cin >> out) || out != want) return false;\n    // nothing may be left over\n    return !(cin >> out);",
+        "body": "    // Return true if what the submission printed is right.\n    //   cin >> x                   reads from what it printed\n    //   if (!(cin >> x))           there was nothing more, or not a number\n    //   inp >> x                   reads from the test's input\n    //   ans >> x                   reads from the expected output\n    //   abs(x - y) <= 1e-6         are two decimals close enough?\n    //   if (cin >> word)           at the end: it printed too much\n    return false;",
         "tail": "}"
       },
       "python3": {
         "head": "def check(inp, ans):",
-        "body": "    # sys.stdin is the submission's output,\n    # inp is the test's input and ans is the expected output.\n    # Here the output is right when its tokens are the answer's, in the same order.\n    # split drops the spaces and the line breaks, and leaves the words\n    return sys.stdin.read().split() == ans.read().split()",
+        "body": "    # Return True if what the submission printed is right.\n    #   sys.stdin.read().split()   the words it printed\n    #   inp.read().split()         the words of the test's input\n    #   ans.read().split()         the words of the expected output\n    #   int(word), float(word)     the word as a number; ValueError if it is not one\n    #   abs(x - y) <= 1e-6         are two decimals close enough?\n    return False",
         "tail": ""
       },
       "java17": {
         "head": "boolean check(Scanner inp, Scanner ans) {",
-        "body": "    // System.in is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // read the two side by side, for as long as the answer goes on\n    Scanner out = new Scanner(System.in);\n    while (ans.hasNext())\n        if (!out.hasNext() || !out.next().equals(ans.next())) return false;\n    // nothing may be left over\n    return !out.hasNext();",
+        "body": "    // Return true if what the submission printed is right.\n    //   Scanner out = new Scanner(System.in);   what it printed\n    //   out.hasNextInt()                        is a number next? hasNextLong for a large one\n    //   out.nextInt(), out.next()               reads a number, or a word\n    //   inp.nextInt()                           reads from the test's input\n    //   ans.nextInt()                           reads from the expected output\n    //   Math.abs(x - y) <= 1e-6                 are two decimals close enough?\n    //   out.hasNext()                           at the end: did it print too much?\n    return false;",
         "tail": "}"
       },
       "rust": {
         "head": "fn check(inp: &str, ans: &str) -> bool {",
-        "body": "    // stdin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // what was printed; wrong if it is no text\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // split drops the spaces and the line breaks, and leaves the words\n    out.split_whitespace().eq(ans.split_whitespace())",
+        "body": "    // Return true if what the submission printed is right.\n    //   let out = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    //   out.split_whitespace()     the words it printed\n    //   inp.split_whitespace()     the words of the test's input\n    //   ans.split_whitespace()     the words of the expected output\n    //   word.parse::<i64>()        the word as a number; Err if it is not one\n    //   (x - y).abs() <= 1e-6      are two decimals close enough?\n    false",
         "tail": "}"
       }
     },
     "validator": {
       "cpp20": {
-        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
-        "body": "\n// limits from your statement\nconst int MAX_N = 100000;\nconst long long MIN_A = 1;\nconst long long MAX_A = 1000000000;\n\n// returns true if the test is valid\nbool valid() {\n    // read n and check its range\n    int n;\n    if (!(cin >> n)) return false;\n    if (n < 1 || n > MAX_N) return false;\n\n    // read the n numbers and check the range of each\n    for (int i = 0; i < n; i++) {\n        long long a;\n        if (!(cin >> a)) return false;\n        if (a < MIN_A || a > MAX_A) return false;\n    }\n\n    // nothing may be left over\n    string extra;\n    if (cin >> extra) return false;\n\n    return true;\n}",
-        "tail": ""
+        "head": "bool valid() {",
+        "body": "    // Read one test with cin. Return true if it follows the input format.\n    //   cin >> x                   reads a number or a word into x\n    //   if (!(cin >> x))           there was none, or it was not a number\n    //   if (x < 1 || x > MAX)      x is out of range\n    //   getline(cin, line)         reads the rest of a line\n    //   s.size()                   how long the string s is\n    //   if (cin >> word)           at the end: something is left over\n    return true;",
+        "tail": "}"
       },
       "python3": {
-        "head": "# A sample validator. The test is n, then n numbers.\n# Change the limits and the checks to match your input format.",
-        "body": "\n# limits from your statement\nMAX_N = 100000\nMIN_A = 1\nMAX_A = 1000000000\n\n\n# returns True if the test is valid\ndef valid():\n    # read all the numbers; a word that is not one makes the test invalid\n    try:\n        numbers = [int(word) for word in sys.stdin.read().split()]\n    except ValueError:\n        return False\n\n    # the first one is n; check its range\n    if len(numbers) == 0:\n        return False\n    n = numbers[0]\n    if n < 1 or n > MAX_N:\n        return False\n\n    # exactly n numbers come after it\n    a = numbers[1:]\n    if len(a) != n:\n        return False\n\n    # check the range of each\n    for x in a:\n        if x < MIN_A or x > MAX_A:\n            return False\n\n    return True",
+        "head": "def valid():",
+        "body": "    # Read one test from sys.stdin. Return True if it follows the input format.\n    #   words = sys.stdin.read().split()   every word of the test\n    #   line = sys.stdin.readline()        one line of it\n    #   int(word)                          the word as a number; ValueError if it is not one\n    #   len(words)                         how many there are\n    #   1 <= x <= MAX                      is x in range?\n    #   len(set(a)) == len(a)              are they all different?\n    return True",
         "tail": ""
       },
       "java17": {
-        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
-        "body": "\n// limits from your statement\nfinal int MAX_N = 100000;\nfinal long MIN_A = 1;\nfinal long MAX_A = 1000000000;\n\n// returns true if the test is valid\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n\n    // read n and check its range\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N) return false;\n\n    // read the n numbers and check the range of each\n    for (int i = 0; i < n; i++) {\n        if (!in.hasNextLong()) return false;\n        long a = in.nextLong();\n        if (a < MIN_A || a > MAX_A) return false;\n    }\n\n    // nothing may be left over\n    if (in.hasNext()) return false;\n\n    return true;\n}",
-        "tail": ""
+        "head": "boolean valid() {",
+        "body": "    // Read one test from System.in. Return true if it follows the input format.\n    //   Scanner in = new Scanner(System.in);\n    //   in.hasNextInt()       is a number next? hasNextLong for a large one\n    //   in.nextInt()          reads it\n    //   in.next()             reads a word\n    //   in.nextLine()         reads the rest of a line\n    //   s.length()            how long the string s is\n    //   in.hasNext()          at the end: is something left over?\n    return true;",
+        "tail": "}"
       },
       "rust": {
-        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
-        "body": "\n// limits from your statement\nconst MAX_N: i64 = 100000;\nconst MIN_A: i64 = 1;\nconst MAX_A: i64 = 1000000000;\n\n// returns true if the test is valid\nfn valid() -> bool {\n    // read all the numbers; a word that is not one makes the test invalid\n    let text = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let mut numbers: Vec<i64> = Vec::new();\n    for word in text.split_whitespace() {\n        match word.parse() {\n            Ok(x) => numbers.push(x),\n            Err(_) => return false,\n        }\n    }\n\n    // the first one is n; check its range\n    if numbers.is_empty() {\n        return false;\n    }\n    let n = numbers[0];\n    if n < 1 || n > MAX_N {\n        return false;\n    }\n\n    // exactly n numbers come after it\n    let a = &numbers[1..];\n    if a.len() as i64 != n {\n        return false;\n    }\n\n    // check the range of each\n    for &x in a {\n        if x < MIN_A || x > MAX_A {\n            return false;\n        }\n    }\n\n    true\n}",
-        "tail": ""
+        "head": "fn valid() -> bool {",
+        "body": "    // Read one test from stdin. Return true if it follows the input format.\n    //   let text = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    //   let mut words = text.split_whitespace();\n    //   words.next()              the next word, or None at the end\n    //   word.parse::<i64>()       the word as a number; Err if it is not one\n    //   (1..=max).contains(&x)    is x in range?\n    //   text.lines()              the test line by line\n    //   s.len()                   how long the string s is\n    true",
+        "tail": "}"
       }
     },
     "generator": {
       "cpp20": {
-        "head": "// Up to MAX_T test cases, each n and then n numbers.",
-        "body": "// The same settings and seed always print the same file.\nconst int MAX_T = 10000;            // the most test cases there can be\nconst int SUM_N = 100000;           // the most their sizes add up to, at least MAX_T\nconst long long LOW = 1;            // the smallest a number can be\nconst long long HIGH = 1000000000;  // the largest it can be\n\nvoid generate(Rng& rnd) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    int t = rnd.next(1, MAX_T);\n    int left = SUM_N;\n    cout << t << \"\\n\";\n    while (t--) {\n        // up to twice an even share, keeping at least 1 for each of the t cases to come\n        int n = rnd.next(1, min(left - t, 2 * left / (t + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        cout << n << \"\\n\";\n        for (int i = 0; i < n; i++) {\n            if (i) cout << ' ';\n            cout << rnd.next(LOW, HIGH);\n        }\n        cout << \"\\n\";\n    }\n}",
-        "tail": ""
+        "head": "void generate(Rng& rnd) {",
+        "body": "    // Print one test with cout. Take every random value from rnd.\n    //   rnd.next(lo, hi)     a number from lo to hi\n    //   rnd.next(n)          a number from 0 to n - 1\n    //   rnd.pick(v)          an element of the vector v\n    //   rnd.shuffle(v)       puts v in a random order\n    //   rnd.perm(n)          the numbers from 1 to n in a random order\n    //   rnd.word(n, \"abc\")   a word of n of these letters",
+        "tail": "}"
       },
       "python3": {
-        "head": "# Up to MAX_T test cases, each n and then n numbers.",
-        "body": "# The same settings and seed always print the same file.\nMAX_T = 10000      # the most test cases there can be\nSUM_N = 100000     # the most their sizes add up to, at least MAX_T\nLOW = 1            # the smallest a number can be\nHIGH = 1000000000  # the largest it can be\n\n\ndef generate(rnd):\n    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n\n    # how many cases there are, and how much of the sum is left to give out\n    t = rnd.randint(1, MAX_T)\n    left = SUM_N\n    print(t)\n    for after in range(t - 1, -1, -1):\n        # up to twice an even share, keeping at least 1 for each of the cases after this one\n        n = rnd.randint(1, min(left - after, 2 * left // (after + 1)))\n        left -= n\n        # the case: its size, then its numbers\n        print(n)\n        print(*[rnd.randint(LOW, HIGH) for _ in range(n)])",
+        "head": "def generate(rnd):",
+        "body": "    # Print one test with print. Take every random value from rnd.\n    #   rnd.randint(lo, hi)   a number from lo to hi\n    #   rnd.choice(a)         an element of the list a\n    #   rnd.sample(a, k)      k different elements of a\n    #   rnd.shuffle(a)        puts a in a random order\n    #   rnd.perm(n)           the numbers from 1 to n in a random order\n    #   rnd.word(n, \"abc\")    a word of n of these letters\n    pass",
         "tail": ""
       },
       "java17": {
-        "head": "// Up to MAX_T test cases, each n and then n numbers.",
-        "body": "// The same settings and seed always print the same file.\nstatic final int MAX_T = 10000;       // the most test cases there can be\nstatic final int SUM_N = 100000;      // the most their sizes add up to, at least MAX_T\nstatic final long LOW = 1;            // the smallest a number can be\nstatic final long HIGH = 1000000000;  // the largest it can be\n\nvoid generate(Rng rnd) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    int t = rnd.next(1, MAX_T);\n    int left = SUM_N;\n    // the file is put together here and printed in one go, which is much faster\n    StringBuilder sb = new StringBuilder().append(t).append('\\n');\n    while (t-- > 0) {\n        // up to twice an even share, keeping at least 1 for each of the t cases to come\n        int n = rnd.next(1, Math.min(left - t, 2 * left / (t + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        sb.append(n).append('\\n');\n        for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(LOW, HIGH));\n        sb.append('\\n');\n    }\n    System.out.print(sb);\n}",
-        "tail": ""
+        "head": "void generate(Rng rnd) {",
+        "body": "    // Print one test with System.out. Take every random value from rnd.\n    //   rnd.next(lo, hi)     a number from lo to hi\n    //   rnd.next(n)          a number from 0 to n - 1\n    //   rnd.pick(list)       an element of the list\n    //   rnd.shuffle(list)    puts the list, or an int[], in a random order\n    //   rnd.perm(n)          the numbers from 1 to n in a random order, as an int[]\n    //   rnd.word(n, \"abc\")   a word of n of these letters",
+        "tail": "}"
       },
       "rust": {
-        "head": "// Up to MAX_T test cases, each n and then n numbers.",
-        "body": "// The same settings and seed always print the same file.\nconst MAX_T: i64 = 10000;      // the most test cases there can be\nconst SUM_N: i64 = 100000;     // the most their sizes add up to, at least MAX_T\nconst LOW: i64 = 1;            // the smallest a number can be\nconst HIGH: i64 = 1000000000;  // the largest it can be\n\nfn generate(rnd: &mut Rng) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    let t = rnd.next(1, MAX_T);\n    let mut left = SUM_N;\n    println!(\"{}\", t);\n    for after in (0..t).rev() {\n        // up to twice an even share, keeping at least 1 for each of the cases after this one\n        let n = rnd.next(1, (left - after).min(2 * left / (after + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        println!(\"{}\", n);\n        let a: Vec<String> = (0..n).map(|_| rnd.next(LOW, HIGH).to_string()).collect();\n        println!(\"{}\", a.join(\" \"));\n    }\n}",
-        "tail": ""
+        "head": "fn generate(rnd: &mut Rng) {",
+        "body": "    // Print one test with println!. Take every random value from rnd.\n    //   rnd.next(lo, hi)      a number from lo to hi\n    //   rnd.pick(&v)          an element of v\n    //   rnd.shuffle(&mut v)   puts v in a random order\n    //   rnd.perm(n)           the numbers from 1 to n in a random order\n    //   rnd.word(n, \"abc\")    a word of n of these letters",
+        "tail": "}"
       }
     },
     "solution": {
@@ -616,6 +616,72 @@
         "head": "// stdin is one whole test, as a solution would read it.",
         "body": "fn valid() -> bool {\n    let Ok(text) = std::io::read_to_string(std::io::stdin()) else { return false };\n    let mut words = text.split_whitespace();\n\n    // return false for anything the input format does not allow\n    let Some(Ok(n)) = words.next().map(|w| w.parse::<usize>()) else { return false };\n    if !(1..=100000).contains(&n) {\n        return false;\n    }\n\n    // read and check the rest of the test here\n\n    // nothing may be left over\n    words.next().is_none()\n}",
         "tail": ""
+      }
+    },
+    "generatorCases": {
+      "cpp20": {
+        "head": "// Up to MAX_T test cases, each n and then n numbers.",
+        "body": "// The same settings and seed always print the same file.\nconst int MAX_T = 10000;            // the most test cases there can be\nconst int SUM_N = 100000;           // the most their sizes add up to, at least MAX_T\nconst long long LOW = 1;            // the smallest a number can be\nconst long long HIGH = 1000000000;  // the largest it can be\n\nvoid generate(Rng& rnd) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(v)          one element of v\n    //   rnd.shuffle(v)       shuffles v in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    int t = rnd.next(1, MAX_T);\n    int left = SUM_N;\n    cout << t << \"\\n\";\n    while (t--) {\n        // up to twice an even share, keeping at least 1 for each of the t cases to come\n        int n = rnd.next(1, min(left - t, 2 * left / (t + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        cout << n << \"\\n\";\n        for (int i = 0; i < n; i++) {\n            if (i) cout << ' ';\n            cout << rnd.next(LOW, HIGH);\n        }\n        cout << \"\\n\";\n    }\n}",
+        "tail": ""
+      },
+      "python3": {
+        "head": "# Up to MAX_T test cases, each n and then n numbers.",
+        "body": "# The same settings and seed always print the same file.\nMAX_T = 10000      # the most test cases there can be\nSUM_N = 100000     # the most their sizes add up to, at least MAX_T\nLOW = 1            # the smallest a number can be\nHIGH = 1000000000  # the largest it can be\n\n\ndef generate(rnd):\n    # Print one whole test file. Take every random value from rnd,\n    # which gives this test the same values on every run.\n    #   rnd.randint(lo, hi)   integer from lo to hi\n    #   rnd.choice(seq)       one element of seq\n    #   rnd.sample(seq, k)    k different elements\n    #   rnd.shuffle(seq)      shuffles seq in place\n    #   rnd.perm(n)           permutation of 1 to n\n    #   rnd.word(n, \"abc\")    word of n letters\n\n    # how many cases there are, and how much of the sum is left to give out\n    t = rnd.randint(1, MAX_T)\n    left = SUM_N\n    print(t)\n    for after in range(t - 1, -1, -1):\n        # up to twice an even share, keeping at least 1 for each of the cases after this one\n        n = rnd.randint(1, min(left - after, 2 * left // (after + 1)))\n        left -= n\n        # the case: its size, then its numbers\n        print(n)\n        print(*[rnd.randint(LOW, HIGH) for _ in range(n)])",
+        "tail": ""
+      },
+      "java17": {
+        "head": "// Up to MAX_T test cases, each n and then n numbers.",
+        "body": "// The same settings and seed always print the same file.\nstatic final int MAX_T = 10000;       // the most test cases there can be\nstatic final int SUM_N = 100000;      // the most their sizes add up to, at least MAX_T\nstatic final long LOW = 1;            // the smallest a number can be\nstatic final long HIGH = 1000000000;  // the largest it can be\n\nvoid generate(Rng rnd) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)     integer from lo to hi\n    //   rnd.next(n)          integer from 0 to n - 1\n    //   rnd.pick(list)       one element of list\n    //   rnd.shuffle(list)    shuffles list in place\n    //   rnd.perm(n)          permutation of 1 to n\n    //   rnd.word(n, \"abc\")   word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    int t = rnd.next(1, MAX_T);\n    int left = SUM_N;\n    // the file is put together here and printed in one go, which is much faster\n    StringBuilder sb = new StringBuilder().append(t).append('\\n');\n    while (t-- > 0) {\n        // up to twice an even share, keeping at least 1 for each of the t cases to come\n        int n = rnd.next(1, Math.min(left - t, 2 * left / (t + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        sb.append(n).append('\\n');\n        for (int i = 0; i < n; i++) sb.append(i > 0 ? \" \" : \"\").append(rnd.next(LOW, HIGH));\n        sb.append('\\n');\n    }\n    System.out.print(sb);\n}",
+        "tail": ""
+      },
+      "rust": {
+        "head": "// Up to MAX_T test cases, each n and then n numbers.",
+        "body": "// The same settings and seed always print the same file.\nconst MAX_T: i64 = 10000;      // the most test cases there can be\nconst SUM_N: i64 = 100000;     // the most their sizes add up to, at least MAX_T\nconst LOW: i64 = 1;            // the smallest a number can be\nconst HIGH: i64 = 1000000000;  // the largest it can be\n\nfn generate(rnd: &mut Rng) {\n    // Print one whole test file. Take every random value from rnd,\n    // which gives this test the same values on every run.\n    //   rnd.next(lo, hi)      integer from lo to hi\n    //   rnd.pick(&v)          one element of v\n    //   rnd.shuffle(&mut v)   shuffles v in place\n    //   rnd.perm(n)           permutation of 1 to n\n    //   rnd.word(n, \"abc\")    word of n letters\n\n    // how many cases there are, and how much of the sum is left to give out\n    let t = rnd.next(1, MAX_T);\n    let mut left = SUM_N;\n    println!(\"{}\", t);\n    for after in (0..t).rev() {\n        // up to twice an even share, keeping at least 1 for each of the cases after this one\n        let n = rnd.next(1, (left - after).min(2 * left / (after + 1)));\n        left -= n;\n        // the case: its size, then its numbers\n        println!(\"{}\", n);\n        let a: Vec<String> = (0..n).map(|_| rnd.next(LOW, HIGH).to_string()).collect();\n        println!(\"{}\", a.join(\" \"));\n    }\n}",
+        "tail": ""
+      }
+    },
+    "validatorSample": {
+      "cpp20": {
+        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
+        "body": "\n// limits from your statement\nconst int MAX_N = 100000;\nconst long long MIN_A = 1;\nconst long long MAX_A = 1000000000;\n\n// returns true if the test is valid\nbool valid() {\n    // read n and check its range\n    int n;\n    if (!(cin >> n)) return false;\n    if (n < 1 || n > MAX_N) return false;\n\n    // read the n numbers and check the range of each\n    for (int i = 0; i < n; i++) {\n        long long a;\n        if (!(cin >> a)) return false;\n        if (a < MIN_A || a > MAX_A) return false;\n    }\n\n    // nothing may be left over\n    string extra;\n    if (cin >> extra) return false;\n\n    return true;\n}",
+        "tail": ""
+      },
+      "python3": {
+        "head": "# A sample validator. The test is n, then n numbers.\n# Change the limits and the checks to match your input format.",
+        "body": "\n# limits from your statement\nMAX_N = 100000\nMIN_A = 1\nMAX_A = 1000000000\n\n\n# returns True if the test is valid\ndef valid():\n    # read all the numbers; a word that is not one makes the test invalid\n    try:\n        numbers = [int(word) for word in sys.stdin.read().split()]\n    except ValueError:\n        return False\n\n    # the first one is n; check its range\n    if len(numbers) == 0:\n        return False\n    n = numbers[0]\n    if n < 1 or n > MAX_N:\n        return False\n\n    # exactly n numbers come after it\n    a = numbers[1:]\n    if len(a) != n:\n        return False\n\n    # check the range of each\n    for x in a:\n        if x < MIN_A or x > MAX_A:\n            return False\n\n    return True",
+        "tail": ""
+      },
+      "java17": {
+        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
+        "body": "\n// limits from your statement\nfinal int MAX_N = 100000;\nfinal long MIN_A = 1;\nfinal long MAX_A = 1000000000;\n\n// returns true if the test is valid\nboolean valid() {\n    Scanner in = new Scanner(System.in);\n\n    // read n and check its range\n    if (!in.hasNextInt()) return false;\n    int n = in.nextInt();\n    if (n < 1 || n > MAX_N) return false;\n\n    // read the n numbers and check the range of each\n    for (int i = 0; i < n; i++) {\n        if (!in.hasNextLong()) return false;\n        long a = in.nextLong();\n        if (a < MIN_A || a > MAX_A) return false;\n    }\n\n    // nothing may be left over\n    if (in.hasNext()) return false;\n\n    return true;\n}",
+        "tail": ""
+      },
+      "rust": {
+        "head": "// A sample validator. The test is n, then n numbers.\n// Change the limits and the checks to match your input format.",
+        "body": "\n// limits from your statement\nconst MAX_N: i64 = 100000;\nconst MIN_A: i64 = 1;\nconst MAX_A: i64 = 1000000000;\n\n// returns true if the test is valid\nfn valid() -> bool {\n    // read all the numbers; a word that is not one makes the test invalid\n    let text = std::io::read_to_string(std::io::stdin()).unwrap_or_default();\n    let mut numbers: Vec<i64> = Vec::new();\n    for word in text.split_whitespace() {\n        match word.parse() {\n            Ok(x) => numbers.push(x),\n            Err(_) => return false,\n        }\n    }\n\n    // the first one is n; check its range\n    if numbers.is_empty() {\n        return false;\n    }\n    let n = numbers[0];\n    if n < 1 || n > MAX_N {\n        return false;\n    }\n\n    // exactly n numbers come after it\n    let a = &numbers[1..];\n    if a.len() as i64 != n {\n        return false;\n    }\n\n    // check the range of each\n    for &x in a {\n        if x < MIN_A || x > MAX_A {\n            return false;\n        }\n    }\n\n    true\n}",
+        "tail": ""
+      }
+    },
+    "checkerWords": {
+      "cpp20": {
+        "head": "bool check(istream& inp, istream& ans) {",
+        "body": "    // cin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // read the two side by side, for as long as the answer goes on\n    string out, want;\n    while (ans >> want)\n        if (!(cin >> out) || out != want) return false;\n    // nothing may be left over\n    return !(cin >> out);",
+        "tail": "}"
+      },
+      "python3": {
+        "head": "def check(inp, ans):",
+        "body": "    # sys.stdin is the submission's output,\n    # inp is the test's input and ans is the expected output.\n    # Here the output is right when its tokens are the answer's, in the same order.\n    # split drops the spaces and the line breaks, and leaves the words\n    return sys.stdin.read().split() == ans.read().split()",
+        "tail": ""
+      },
+      "java17": {
+        "head": "boolean check(Scanner inp, Scanner ans) {",
+        "body": "    // System.in is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // read the two side by side, for as long as the answer goes on\n    Scanner out = new Scanner(System.in);\n    while (ans.hasNext())\n        if (!out.hasNext() || !out.next().equals(ans.next())) return false;\n    // nothing may be left over\n    return !out.hasNext();",
+        "tail": "}"
+      },
+      "rust": {
+        "head": "fn check(inp: &str, ans: &str) -> bool {",
+        "body": "    // stdin is the submission's output,\n    // inp is the test's input and ans is the expected output.\n    // Here the output is right when its tokens are the answer's, in the same order.\n    // what was printed; wrong if it is no text\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false };\n    // split drops the spaces and the line breaks, and leaves the words\n    out.split_whitespace().eq(ans.split_whitespace())",
+        "tail": "}"
       }
     }
   },

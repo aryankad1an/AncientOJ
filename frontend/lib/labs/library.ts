@@ -5,7 +5,7 @@
  */
 import libraryJson from "@/data/library.json";
 import type { Template } from "../templates";
-import { isStarter, starterOf } from "./programs";
+import { isStarter } from "./programs";
 
 /** The programs there are templates of. */
 export type ReadyKind = "generator" | "validator" | "checker";
@@ -19,27 +19,25 @@ export type Ready = {
   also: string;
   /** Markdown: what a script prints, what a validator allows, or the problem a checker is for */
   line: string;
-  /** the one an editor starts with, whose code is the kind's frame */
-  starter?: boolean;
   /** what a script printed, and the smaller numbers it was given to do so */
   prints?: { with: string; text: string };
   /** what a checker says of a few outputs, with `why` for each */
   tries?: { input: string; expected: string; right: Try[]; wrong: Try[] };
   /** a few tests a validator finds valid, and a few it does not, with `why` for each */
   reads?: { right: Try[]; wrong: Try[] };
-  code?: Record<string, string>;
+  /** by language */
+  code: Record<string, string>;
 };
 
 export type Try = { text: string; why: string };
 
 export const LIBRARY = libraryJson as Record<ReadyKind, Ready[]>;
 
-export const readyCode = (kind: ReadyKind, ready: Ready, lang: string) =>
-  ready.code?.[lang] ?? starterOf(kind, lang);
+export const readyCode = (ready: Ready, lang: string) => ready.code[lang] ?? "";
 
 /** The default template this code is, if nothing in it has been changed. */
 export const readyOf = (kind: ReadyKind, lang: string, code: string): Ready | null =>
-  LIBRARY[kind].find((r) => readyCode(kind, r, lang).trim() === code.trim()) ?? null;
+  LIBRARY[kind].find((r) => readyCode(r, lang).trim() === code.trim()) ?? null;
 
 /** Would putting another program here lose something the setter wrote? */
 export const isWritten = (kind: ReadyKind, lang: string, code: string, kept: readonly Template[] = []) =>

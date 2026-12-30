@@ -339,12 +339,12 @@
     {
       "id": "lab-templates",
       "at": "lab-templates",
-      "text": "Start from a template here, such as a random tree. Your account keeps up to 30 of your own, for every project."
+      "text": "The editor starts with an empty function. Pick a finished one here, such as a random tree. Your account keeps up to 30 of your own, for every project."
     },
     {
       "id": "validator",
       "at": "validator",
-      "text": "Turn this on to check every test with a function of yours. It starts with a sample, and your input format stays beside the code.",
+      "text": "Turn this on to check every test with a function of yours. It finds every test valid until you write in it, or pick a template. Your input format stays beside the code.",
       "more": {
         "href": "/help/validators",
         "label": "how to write one"

@@ -19,7 +19,7 @@ const frameOf = (kind: ProgramKind, lang: string): Frame =>
 
 const joinFrame = (f: Frame) => [f.head, f.body, f.tail].filter((s) => s !== "").join("\n");
 
-/** The whole function as it starts out: signature, a worked body, and the brace that closes it. */
+/** The whole function as it starts out: its signature, what it can call in comments, and the brace that closes it. */
 export const starterOf = (kind: ProgramKind, lang: string, frame?: Frame) =>
   joinFrame(frame ?? frameOf(kind, lang));
 
@@ -27,7 +27,7 @@ export const starterOf = (kind: ProgramKind, lang: string, frame?: Frame) =>
 export const checkerFrame = (reads: Reads, lang: string): Frame =>
   FRAMES[reads ? "checker" : "checkerLines"]?.[lang] ?? EMPTY_FRAME;
 
-/** Has this program been written yet, or is it still one of the starters? */
+/** Is this program still one of the starters, of today or from before? */
 export function isStarter(kind: ProgramKind, code: string): boolean {
   const written = code.trim();
   if (written === "") return true;

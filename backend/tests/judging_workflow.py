@@ -1,6 +1,7 @@
 """Run explicitly with backend/test-workflow.sh against disposable services."""
 
 import json
+import re
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -14,7 +15,7 @@ from app.services import problems, seeded, setters
 
 DATA = Path(__file__).parents[2] / "frontend/data"
 FRAMES = json.loads((DATA / "labs.json").read_text())["frames"]
-VALIDATORS = json.loads((DATA / "library.json").read_text())["validator"]
+LIBRARY = json.loads((DATA / "library.json").read_text())
 
 
 def submit(gql, client, code, source, language="python3"):
@@ -41,62 +42,134 @@ def starter(frame, lang):
     return "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
 
 
-# what a checker starts out as, by what it reads: its frame, and what each of
-# these outputs comes to against the answer beside it
-TOKENS = [("1  2\n\n3", "1 2 3", "AC"), ("é ü", "é ü", "AC"), ("1 2", "1 2 3", "WA"), ("1 2 3 4", "1 2 3", "WA"),
-          ("1 2 4", "1 2 3", "WA"), ("BYTES", "1", "WA")]
+def by_id(tests, *ids):
+    """A build has its tests in the order of their ids."""
+    at = {t["id"]: t for t in tests}
+    return [at[i] for i in ids]
+
+
+def patch(gql, client, pid, **parts):
+    gql(client, "patchProject", id=pid, revision=gql(client, "project", id=pid)["revision"], patch=parts)
+
+
+LANGS = pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
+# prints its input, or bytes that are no text
+ECHO = {"lang": "python3", "code": "import sys\nout = sys.stdin.read()\n"
+        "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())"}
+
+
+@LANGS
+def test_what_every_program_starts_as_runs_and_lets_nothing_pass_unwritten(ann, gql, lang):
+    project = gql(ann, "createProject", name="Blank")
+    pid, blank = project["id"], project["tests"][0]
+    patch(gql, ann, pid, solution=ECHO,
+          validator={"lang": lang, "code": starter("validator", lang), "reads": "stdin", "on": True},
+          checker={**project["checker"], "mode": "custom", "lang": lang, "code": starter("checker", lang), "reads": "answer"},
+          tests=[{**blank, "id": "typed", "input": "1\n"},
+                 {**blank, "id": "script", "origin": "script", "lang": lang, "code": starter("generator", lang)}])
+    script, typed = by_id(built(gql, ann, pid)["tests"], "script", "typed")
+    assert (typed["valid"], typed["verdict"], typed["message"]) == (True, "WA", None)
+    assert (script["valid"], script["fault"]) == (False, "the test script printed nothing")
+
+
+# what checkers have started as before, which still judge the projects they are in: the
+# words or the lines of each output against those of the answer beside it
+WORDS = [("1  2\n\n3", "1 2 3", "AC"), ("é ü", "é ü", "AC"), ("1 2", "1 2 3", "WA"), ("1 2 3 4", "1 2 3", "WA"),
+         ("1 2 4", "1 2 3", "WA"), ("BYTES", "1", "WA")]
 LINES = [("1 2 \n3", "1 2\n3", "AC"), ("1 2 3", "1 2\n3", "WA"), ("BYTES", "1", "WA")]
 
 
-@pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
-def test_a_checker_judges_as_it_starts_out_in_every_language(ann, gql, lang):
+@LANGS
+def test_a_checker_kept_from_before_judges_as_it_did(ann, gql, lang):
     project = gql(ann, "createProject", name="Checked")
-    # prints its input, or bytes that are no text
-    echo = ("import sys\nout = sys.stdin.read()\n"
-            "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out.strip() == 'BYTES' else out.encode())")
-    for reads, frame, cases in [("answer", "checker", TOKENS), ("", "checkerLines", LINES)]:
-        code = starter(frame, lang)
-        gql(ann, "patchProject", id=project["id"], revision=gql(ann, "project", id=project["id"])["revision"], patch={
-            "solution": {"lang": "python3", "code": echo},
-            "checker": {**project["checker"], "mode": "custom", "lang": lang, "code": code, "reads": reads},
-            "tests": [{**project["tests"][0], "id": str(i), "input": f"{out}\n", "answer": "custom", "expected": answer}
-                      for i, (out, answer, _) in enumerate(cases)],
-        })
+    for reads, frame, cases in [("answer", "checkerWords", WORDS), ("", "checkerLines", LINES)]:
+        patch(gql, ann, project["id"], solution=ECHO,
+              checker={**project["checker"], "mode": "custom", "lang": lang, "code": starter(frame, lang), "reads": reads},
+              tests=[{**project["tests"][0], "id": str(i), "input": f"{out}\n", "answer": "custom", "expected": answer}
+                     for i, (out, answer, _) in enumerate(cases)])
         got = built(gql, ann, project["id"])["tests"]
         assert [(t["verdict"], t["message"]) for t in got] == [(verdict, None) for *_, verdict in cases], reads
 
 
-@pytest.mark.parametrize("lang", ["cpp20", "python3", "java17", "rust"])
-def test_every_shipped_validator_says_of_its_tests_what_the_help_does(ann, gql, lang):
+@LANGS
+def test_every_checker_template_says_of_its_outputs_what_the_help_does(ann, gql, lang):
+    project = gql(ann, "createProject", name="Tried")
+    for c in LIBRARY["checker"]:
+        tries = c["tries"]
+        said = [(t["text"], verdict) for key, verdict in (("right", "AC"), ("wrong", "WA")) for t in tries[key]]
+        said += [(tries["expected"], "AC"), ("", "WA"), ("BYTES", "WA")]
+        # every test has the same input, and one more blank line after it than the last, which says what to print
+        tell = f"import sys\ntext = sys.stdin.read()\nout = {[text for text, _ in said]!r}[len(text) - len(text.rstrip()) - 1]\n"
+        patch(gql, ann, project["id"],
+              solution={"lang": "python3", "code": tell + "sys.stdout.buffer.write(b'\\xff\\xfe 1' if out == 'BYTES' else out.encode())"},
+              checker={**project["checker"], "mode": "custom", "lang": lang, "code": c["code"][lang], "reads": "answer"},
+              tests=[{**project["tests"][0], "id": str(i), "input": tries["input"] + "\n" * (i + 1),
+                      "answer": "custom", "expected": tries["expected"]} for i in range(len(said))])
+        got = built(gql, ann, project["id"])["tests"]
+        assert [(out, t["verdict"], t["message"]) for (out, _), t in zip(said, got)] == [
+            (out, verdict, None) for out, verdict in said], c["id"]
+
+
+@LANGS
+def test_every_script_template_prints_what_the_help_shows(ann, gql, lang):
+    project = gql(ann, "createProject", name="Printed")
+    tests = []
+    for g in LIBRARY["generator"]:
+        code = g["code"][lang]
+        for name, value in re.findall(r"(\w+) = (\d+)", g["prints"]["with"]):
+            code, found = re.subn(rf"(?m)^(.*\b{name}\b[^=\n]*= )\d+", rf"\g<1>{value}", code, count=1)
+            assert found, (g["id"], name)
+        tests.append({**project["tests"][0], "id": g["id"], "origin": "script", "lang": lang, "code": code, "seed": "5"})
+    patch(gql, ann, project["id"], solution=ECHO, tests=tests)
+    got = by_id(built(gql, ann, project["id"])["tests"], *(t["id"] for t in tests))
+    for g, t in zip(LIBRARY["generator"], got, strict=True):
+        assert (t["fault"], t["verdict"]) == (None, "AC"), g["id"]
+        shown, file = g["prints"]["text"], t["input"].rstrip("\n")
+        # Python has random numbers of its own, so only the shape of the file is the same
+        if lang != "python3":
+            assert file == shown, g["id"]
+        elif g["id"] != "cases":
+            assert [len(line.split()) for line in file.split("\n")] == [len(line.split()) for line in shown.split("\n")], g["id"]
+
+
+@LANGS
+def test_every_validator_template_says_of_its_tests_what_the_help_does(ann, gql, lang):
     project = gql(ann, "createProject", name="Validated")
     pid = project["id"]
-    # what the editor starts with is run as it stands once it is switched on
-    starting = {"id": "starter", "code": {lang: starter("validator", lang)},
-                "reads": {"right": [{"text": "3\n4 9 2"}],
-                          "wrong": [{"text": t} for t in ("0", "3\n4 9", "3\n4 9 2 7", "2\n5 0", "2\n5 x")]}}
-    for v in [starting, *VALIDATORS]:
+    for v in LIBRARY["validator"]:
         said = [(t["text"], ok) for ok, key in ((True, "right"), (False, "wrong")) for t in v["reads"][key]]
-        gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], patch={
-            "solution": {"lang": "python3", "code": "print(1)"},
-            "validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": True},
-            "tests": [{**project["tests"][0], "id": str(i), "input": f"{text}\n"} for i, (text, _) in enumerate(said)],
-        })
+        said += [("x", False), ("-1", False), ("99999999999999999999", False)]
+        patch(gql, ann, pid, solution={"lang": "python3", "code": "print(1)"},
+              validator={"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": True},
+              tests=[{**project["tests"][0], "id": str(i), "input": f"{text}\n"} for i, (text, _) in enumerate(said)])
         got = built(gql, ann, pid)["tests"]
-        assert [(t["valid"], t["fault"], t["verdict"]) for t in got] == [
-            (True, None, "AC") if ok else (False, "the validator returned false", None) for _, ok in said], v["id"]
+        assert [(text, t["valid"], t["fault"], t["verdict"]) for (text, _), t in zip(said, got)] == [
+            (text, True, None, "AC") if ok else (text, False, "the validator returned false", None) for text, ok in said], v["id"]
     # switched off, it is kept and asked nothing
-    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"],
-        patch={"validator": {"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": False}})
+    patch(gql, ann, pid, validator={"lang": lang, "code": v["code"][lang], "reads": "stdin", "on": False})
     assert {t["fault"] for t in built(gql, ann, pid)["tests"]} == {None}
     assert gql(ann, "project", id=pid)["validator"]["code"] == v["code"][lang]
-    # a crash is not taken for a no
-    crash = {"cpp20": "bool valid() { throw 1; }", "python3": "def valid():\n    return 1 // 0",
-             "java17": "boolean valid() { return new int[0][0] == null || new int[0].length / 0 == 1; }",
-             "rust": "fn valid() -> bool { panic!(\"no\") }"}[lang]
-    gql(ann, "patchProject", id=pid, revision=gql(ann, "project", id=pid)["revision"],
-        patch={"validator": {"lang": lang, "code": crash, "reads": "stdin"}})
-    faults = {t["fault"].split(":")[0].split(" with ")[0] for t in built(gql, ann, pid)["tests"]}
-    assert faults <= {"the validator exited", "the validator crashed"}, faults
+
+
+# throws in its function, and, where the language lets it, in what stands outside
+CRASHES = [("cpp20", "bool {f} {{ throw 1; }}"), ("rust", 'fn {f} -> bool {{ panic!("no") }}'),
+           ("python3", "def {f}:\n    return 1 // 0"), ("python3", "LIMIT = 1 // 0\ndef {f}:\n    return True"),
+           ("java17", "boolean {f} {{ return 1 / (int) 0L == 1; }}"), ("java17", "static int limit = 1 / (int) 0L;\nboolean {f} {{ return true; }}")]
+
+
+@pytest.mark.parametrize("lang, code", CRASHES)
+def test_a_crash_is_not_taken_for_a_no(ann, gql, lang, code):
+    project = gql(ann, "createProject", name="Crashes")
+    pid = project["id"]
+    takes = {"cpp20": "istream& inp, istream& ans", "python3": "inp, ans", "java17": "Scanner inp, Scanner ans",
+             "rust": "inp: &str, ans: &str"}[lang]
+    patch(gql, ann, pid, solution={"lang": "python3", "code": "print(1)"}, tests=[{**project["tests"][0], "input": "1\n"}],
+          checker={**project["checker"], "mode": "custom", "lang": lang, "code": code.format(f=f"check({takes})"), "reads": "answer"})
+    [test] = built(gql, ann, pid)["tests"]
+    assert test["verdict"] == "RE" and test["message"].startswith("the checker failed"), test
+    patch(gql, ann, pid, validator={"lang": lang, "code": code.format(f="valid()"), "reads": "stdin", "on": True})
+    [test] = built(gql, ann, pid)["tests"]
+    assert test["valid"] is False and re.match("the validator (exited|crashed)", test["fault"]), test
 
 
 def test_piles_on_all_generated_cases(db, ann, anon, gql):

@@ -15,7 +15,7 @@
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
 >   input, and the test's input and expected output are passed to `check`. It
->   starts out comparing tokens.
+>   starts out accepting nothing, and is an error until it is written.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each

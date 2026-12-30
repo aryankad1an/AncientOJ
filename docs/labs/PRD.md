@@ -15,7 +15,7 @@
 >   still knows `yesno`, for problems published with it.
 > - A custom checker reads streams. The submission's output is its standard
 >   input, and the test's input and expected output are passed to `check`. It
->   starts out comparing tokens.
+>   starts out accepting nothing, and is an error until it is written.
 >   One saved with `reads` empty still gets the three files as lines. What it
 >   accepts is said in the statement, by the setter: the checker has no note.
 > - Publishing has no dialog. The Checks page (`tab=checks`) lists what each
@@ -96,7 +96,8 @@ constraints: limits are written in the input format.) Each keeps what it does to
 - S7. **Checker.** A shipped checker or a custom program, as today. The custom
   checker can be tried on the tests: the reference solution's output must
   pass it on every test.
-- S8. The programs are written as the functions the starters show (a
+- S8. The programs are written as the functions the starters show, each one
+  with nothing in it but the common calls, in comments (a
   generator gets a seeded `rnd`, a validator gets the test on standard
   input, a checker gets the output on standard input and the test's input
   and answer as streams). The
