@@ -22,6 +22,8 @@ export const problemSlug = (code: string) =>
   code.replace(/^AOJ-/, "").toLowerCase();
 
 export const problemHref = (code: string) => `/problemset/${problemSlug(code)}`;
+/** The version of a problem that waits for approval, for those who may see it. */
+export const waitingHref = (code: string) => `${problemHref(code)}?version=waiting`;
 
 export const PROBLEMS_PER_ORG = countBy(
   PROBLEMS.filter((p) => p.org !== null),

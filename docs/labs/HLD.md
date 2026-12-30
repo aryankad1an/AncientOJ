@@ -107,8 +107,12 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - **Problems gain:** where they came from (`seed` or `labs`, and the
   project), whether they are approved, the checker program (never sent to a
   reader), and their pictures. Loading the seed only touches seed problems.
-- **Approval.** `PUT /problems/{code}/approval`, operators only, for the reviewed edition.
-- **Listing** carries `approved` on each problem. The filter lives on the page.
+- **Versions.** The `problems` row is always what the problemset has. A new version
+  of an approved problem waits in tables of its own, so nothing public can read it
+  by mistake, and is moved into the row when it is approved.
+- **Approval.** `PUT /problems/{code}/approval`, operators only, for the edition they looked at.
+- **Listing** has the approved problems, and what waits for those who may see it.
+  The filter lives on the page.
 - **Judging** sends the judge the full checker: `exact`, `tokens`, `ints`,
   `yesno`, `float` with its tolerance, or `custom` with the program. A problem
   whose checker the judge has is no longer refused.
@@ -131,7 +135,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   the project bar.
 - Build state, the publish control and the operator's approval are new
   pieces made from existing primitives (UX).
-- `/problemset` gets one more filter, approved or all, in the link.
+- `/problemset` gets one more filter, approved or waiting, in the link.
 
 ## Contracts (summary; LLD has them field by field)
 - labs: projects (list, create, read, patch, duplicate, remove), files (add,
@@ -160,8 +164,9 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   lock. On conflict the editor keeps pending edits and offers to merge changes
   to independent sections. An overlapping section requires manual review.
   Editors can download their copy before reloading.
-- **Publishing is immediate; approval only filters.** A solver can reach an
-  unreviewed problem by turning the filter off.
+- **Approval decides what is public.** A problem, or a new version of one, is its
+  setters' and the operators' until it is approved. The version approved before
+  stays public meanwhile, so an edit never takes a problem off the problemset.
 
 ## Non-functional
 - An autosave answers in under 50 ms.

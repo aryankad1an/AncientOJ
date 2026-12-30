@@ -27,7 +27,7 @@ UNSOLVED = "none is kept: this problem came with the site, not from Labs"
 def _find(db: Session, me: User, code: str) -> Problem:
     if not me.operator:
         raise Forbidden("only an operator can look over a problem")
-    return problems.find(db, code)
+    return problems.find(db, code, me)
 
 
 # ---------------------------------------------------------------- the statement
@@ -123,7 +123,7 @@ def standing(db: Session, me: User, code: str) -> dict:
 
 
 def _publication(p: Problem) -> dict:
-    return {"code": p.code, "approved": p.approved, "withdrawn": p.withdrawn, "edited": False}
+    return {"code": p.code, "approved": p.approved, "waiting": False, "withdrawn": p.withdrawn, "edited": False}
 
 
 def project(db: Session, me: User, code: str) -> dict:
@@ -200,7 +200,9 @@ def adopt(db: Session, code: str) -> str:
     """Makes a seeded problem its author's own project in Labs, and answers the project's id. It is
     built there, and only taken if that comes to the very tests the problem has. From then on it is
     the project's to change: the seed no longer writes over it."""
-    p = problems.find(db, code)
+    p = db.scalar(select(Problem).where(problems._visible(code)))
+    if p is None:
+        raise NotFound("there is no such problem")
     if p.source != "seed":
         raise Conflict(f"{p.code} is a project in Labs already")
     if not setters.solution(p.code):

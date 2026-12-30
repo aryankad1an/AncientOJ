@@ -41,9 +41,10 @@ export async function publish(id: string): Promise<string> {
   const problem = await labs.publish(id, project.revision, publishedDoc(project));
   markPublished(id, {
     code: problem.code,
-    approved: Boolean((problem as { approved?: boolean }).approved),
+    approved: Boolean(problem.approved),
+    waiting: Boolean(problem.waiting),
     withdrawn: false,
-    // what was typed while it was on its way is not public yet
+    // what was typed while it was on its way is not published yet
     edited: !sent || savedProject(id) !== sent,
   });
   return problem.code;
@@ -89,5 +90,5 @@ export type Publishing = ReturnType<typeof usePublish>;
 /** Takes the problem out of the problemset; the project and the code stay. */
 export async function unpublish(id: string, published: NonNullable<Published>) {
   await labs.unpublish(id);
-  markPublished(id, { ...published, withdrawn: true });
+  markPublished(id, { ...published, waiting: false, withdrawn: true });
 }

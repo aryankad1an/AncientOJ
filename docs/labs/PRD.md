@@ -116,41 +116,49 @@ constraints: limits are written in the input format.) Each keeps what it does to
   every test, and the custom checker (if any) accepts the solution's output.
   Otherwise the publish control lists what is missing, each item linking to
   its section.
-- P2. Publishing puts the problem in the problemset at once, under the next
-  free code (`AOJ-P006`, `AOJ-P007` …). The project's owner is the author and
-  its coauthors are credited.
+- P2. Publishing makes the project a problem, under the next free code
+  (`AOJ-P006`, `AOJ-P007` …), which waits for approval. The project's owner is
+  the author and its coauthors are credited.
 - P3. A published problem is judged with the project's own tests and checker,
   including a custom checker, real-number tolerance, integer and yes/no
   comparison.
-- P4. Publishing again replaces the problem's statement, tests and checker
-  with the project's current ones. The code stays the same. Republishing an
-  approved problem makes it unapproved again until an operator looks at it.
+- P4. Publishing again makes a new version, with the project's current
+  statement, tests and checker, under the same code. A problem in the problemset
+  stays there as it is, and is judged as it is, until an operator approves the
+  new version, which then takes its place. There is one version waiting at most:
+  publishing once more replaces it. A problem that is not approved yet is
+  replaced itself.
 - P5. An author can unpublish their problem, and an operator anybody's. It leaves the problemset list and
   can no longer be run or submitted to. Its page and its past submissions stay
-  reachable by link, marked as withdrawn. Publishing again brings it back
-  under the same code. The project stays.
+  reachable by link, marked as withdrawn, and a version of it that waits
+  is dropped. Publishing again brings it back under the same code, once it is
+  approved. The project stays.
 - P6. A published problem's pictures are copied with it, so editing or
   removing the project never breaks the published page.
 
 ### Approval
-- A1. A newly published problem is **unreviewed**. An operator can mark it
-  **approved**, or take approval away. Only operators see these controls. They
-  sit on the problem's own page.
-- A2. `/problemset` shows approved problems by default. A switch in its filter
-  bar shows all problems instead. The choice is part of the link, like the
-  other filters.
-- A3. An unreviewed problem is marked as such in the list and on its page,
-  but anyone can still open, run and submit it.
+- A1. A newly published problem, or a new version of one, **waits**. An
+  operator can **approve** it, or take the approval of a problem away. Only
+  operators see these controls. They sit on the problem's own page, beside the
+  version they are about.
+- A2. `/problemset` shows approved problems. A reader who may see something that
+  waits has a switch in the filter bar for it. The choice is part of the link,
+  like the other filters.
+- A3. What waits is seen by the problem's author, its coauthors and the
+  operators, and by nobody else: not its page, its pictures, or what was
+  submitted to it. They can try out a problem that waits. A new version of an
+  approved one is only read: the judge judges the approved one.
 - A4. The sample problems the site ships with count as approved.
 
 ## Not now
 Review comments between operator and author, version history of a project,
 interactive problems, a problem's own solution packages (multiple wrong
 solutions with expected verdicts), limits per test group, and importing
-Polygon packages.
+Polygon packages. Of a problem's versions, only the approved one and the one that
+waits are kept.
 
 ## Done when
 R1–A4 each have tests. In a browser, a member creates a project, writes a
 statement, a solution, a scripted test and a written sample,
 builds them on the judge, publishes, and solves the new problem from
-`/problemset`. An operator approves it, and it shows under the default filter.
+`/problemset`. An operator approves it, and it is there for everyone.

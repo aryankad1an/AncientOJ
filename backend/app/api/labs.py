@@ -16,7 +16,7 @@ router = APIRouter(tags=["labs"])
 # declared before the gateway, which would otherwise take them to labs
 @router.post("/labs/projects/{project_id}/publish")
 def publish(project_id: str, doc: Annotated[dict, Body(embed=True)], revision: Annotated[int, Body()], db: Db, me: Member) -> FullProblemOut:
-    """The project as a problem: in the problemset at once, unreviewed until an operator approves it."""
+    """The project as a problem: in the problemset once an operator approves it, as what it was until then."""
     return publishing.publish(db, me, project_id, doc, revision)
 
 

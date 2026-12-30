@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { Tags, Disclosure, LevelMark, ReviewMark, SolveMark } from "./ui";
-import { fmt, orgName, problemHref, type Problem } from "@/lib/content";
+import { fmt, orgName, problemHref, waitingHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
-export function ProblemRow({ problem, showTags, solved }: {
+export function ProblemRow({ problem, showTags, solved, toReview }: {
   problem: Problem;
   showTags: boolean;
   /** whether the reader solved it; nothing for one they have not tried */
   solved?: boolean;
+  /** it is listed for what waits for approval, so it opens on that */
+  toReview?: boolean;
 }) {
   return (
-    <Link className="ptab__row" href={problemHref(problem.code)}>
+    <Link className="ptab__row" href={toReview && problem.waiting ? waitingHref(problem.code) : problemHref(problem.code)}>
       <span className="mono dim">{problem.code.replace("AOJ-", "")}</span>
 
       <span className="ptab__title">
@@ -18,7 +20,7 @@ export function ProblemRow({ problem, showTags, solved }: {
         <span className="ptab__marks">
           {problem.difficulty !== "unrated" && <LevelMark level={problem.difficulty} />}
           {solved !== undefined && <SolveMark solved={solved} />}
-          {problem.approved === false && <ReviewMark kind="unreviewed" />}
+          {problem.approved === false ? <ReviewMark kind="waiting" /> : problem.waiting && <ReviewMark kind="newer" />}
         </span>
         <Disclosure open={showTags} className="disc--tags">
           <Tags items={problem.tags} />

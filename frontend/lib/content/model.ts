@@ -132,8 +132,10 @@ export type Problem = {
   added: string;
   solved: number;
   acceptance: number;
-  /** false while a problem published from Labs waits for an operator to look it over */
+  /** false while what is shown waits for an operator to look it over */
   approved?: boolean;
+  /** a newer version waits beside the approved one: said only to its setters and to operators */
+  waiting?: boolean;
   /** unpublished by its setter: its page stays, out of the list and not judged */
   withdrawn?: boolean;
 };

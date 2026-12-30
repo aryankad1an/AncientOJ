@@ -11,7 +11,7 @@ import type { Publishing, Stored } from "@/lib/projects";
 export function PublishButton({ published, publishing, behind, onPublish }: {
   published: Stored["published"];
   publishing: Publishing;
-  /** there are edits the public page does not have */
+  /** there are edits that are not published */
   behind: boolean;
   onPublish: () => void;
 }) {
@@ -27,10 +27,10 @@ export function PublishButton({ published, publishing, behind, onPublish }: {
       {...same}
       question={live ? "Publish these edits?" : published ? `Publish ${published.code} again?` : "Publish this problem?"}
       detail={!live
-        ? "Anyone can open and solve it at once. It is marked unreviewed until an operator approves it."
+        ? "It is in the problemset once an admin approves it. Until then only you, your co-authors and admins see it."
         : published.approved
-          ? "They replace the public version at once, and the problem goes back to unreviewed."
-          : "They replace the public version at once."}
+          ? "The problemset keeps the version it has until an admin approves this one."
+          : "They take the place of the version that waits for approval."}
       confirm={live ? "publish edits" : "publish"}
       onConfirm={onPublish}
     >

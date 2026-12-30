@@ -105,9 +105,14 @@
       "text": "Click here to see only the tests that failed."
     },
     {
-      "id": "unreviewed",
-      "at": "show-all",
-      "text": "New problems wait for approval. Click here to see those as well."
+      "id": "waiting",
+      "at": "show-waiting",
+      "text": "Problems and new versions that wait for approval are here. Only their setters and admins see them."
+    },
+    {
+      "id": "version",
+      "at": "version",
+      "text": "A new version of this problem waits for approval. Click here to see it. Everyone else still gets the approved one."
     },
     {
       "id": "problem-search",
@@ -231,7 +236,7 @@
     {
       "id": "unpublish",
       "at": "status",
-      "text": "Click here to see whether the problem is public. To take it out, slide the handle at the bottom."
+      "text": "Click here to see whether the problem is public, and whether a new version waits. To take it out, slide the handle at the bottom."
     },
     {
       "id": "project-row",
@@ -367,7 +372,7 @@
     {
       "id": "staff-approve",
       "at": "staff-approve",
-      "text": "The problemset shows approved problems first. Click here and slide to approve one, or to take it back."
+      "text": "The problemset has approved problems only. Click here and slide to approve what you see, or to take it back."
     },
     {
       "id": "staff-rate",

@@ -434,8 +434,8 @@ async fn a_published_project_is_unpublished_before_it_is_deleted() {
     assert_eq!(ann.go("PUT", &format!("{path}/published"), None).await.0, StatusCode::NOT_FOUND);
     published(&id, "AOJ-P901").await;
     let (_, p) = ann.go("GET", &path, None).await;
-    // test.sh files AOJ-P901 as approved and in the problemset
-    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "withdrawn": false, "edited": false}));
+    // test.sh files AOJ-P901 as approved and in the problemset, with a newer version that waits
+    assert_eq!(p["published"], json!({"code": "AOJ-P901", "approved": true, "waiting": true, "withdrawn": false, "edited": false}));
     // the validator is no part of what is published
     let validator = json!({"lang": "python3", "code": "x", "reads": "stdin", "on": true});
     assert_eq!(ann.go("PATCH", &path, Some(json!({"validator": validator}))).await.0, StatusCode::OK);
@@ -459,7 +459,7 @@ async fn a_withdrawn_project_keeps_its_code_and_may_be_deleted() {
     let ann = Ask::new(&app, ANN);
     published(&id, "AOJ-P902").await;
     let (_, p) = ann.go("GET", &path, None).await;
-    assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "withdrawn": true, "edited": false}));
+    assert_eq!(p["published"], json!({"code": "AOJ-P902", "approved": false, "waiting": false, "withdrawn": true, "edited": false}));
     let (_, shelf) = ann.go("GET", "/projects", None).await;
     let listed = shelf.as_array().unwrap().iter().find(|s| s["id"] == json!(id)).unwrap();
     assert_eq!(listed["published"]["withdrawn"], json!(true));

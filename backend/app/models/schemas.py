@@ -299,8 +299,10 @@ class ProblemOut(Wire):
     added: date
     solved: int
     acceptance: int
-    # published from Labs and not yet looked over by an operator
+    # false until an operator has looked over what is shown here
     approved: bool = True
+    # a newer version waits for an operator: said only to those who may see it
+    waiting: bool = False
     # unpublished: reachable by its link, out of the list, not judged
     withdrawn: bool = False
 
@@ -368,7 +370,7 @@ class FullProblemOut(ProblemOut):
     output: list
     samples: list[SampleOut]
     notes: list | None = None
-    # whether the judge can judge it: not withdrawn, and compared in a way the judge has
+    # whether the judge can judge it: not withdrawn, not a version that waits, and compared in a way the judge has
     judgeable: bool = True
 
 

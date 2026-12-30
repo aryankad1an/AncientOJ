@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.errors import NotFound, Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
-from app.models.tables import Problem, Submission
+from app.models.tables import Problem, Submission, User
 from app.services import problems, submissions
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
@@ -183,10 +183,10 @@ def checker_of(p) -> dict:
     return {"kind": kind}
 
 
-def _terms(db, problem_code: str, language: str):
+def _terms(db, member: User, problem_code: str, language: str):
     if language not in LANGUAGES:
         raise Unprocessable(f"the judge does not run {language} yet")
-    p = problems.find(db, problem_code, judging=True)
+    p = problems.find(db, problem_code, member, judging=True)
     if p.withdrawn:
         raise Unprocessable("this problem has been withdrawn")
     return p, {"language": language, "timeMs": p.time_ms, "memoryMb": p.memory_mb,
@@ -251,9 +251,9 @@ def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tu
         if (output := _storable(c.get("output"))) and submissions.start(output) != output}
 
 
-def run(db, form: RunIn) -> RunOut:
+def run(db, member: User, form: RunIn) -> RunOut:
     """Use the published samples or just the supplied custom input."""
-    problem, terms = _terms(db, form.problem, form.language)
+    problem, terms = _terms(db, member, form.problem, form.language)
     if not form.cases:
         raise Unprocessable("there is nothing to run it on")
     sent = {c.id: c for c in form.cases}
@@ -286,15 +286,16 @@ def run(db, form: RunIn) -> RunOut:
     return RunOut(id=got["id"], verdict=verdict, cases=cases, message=got.get("message"))
 
 
-def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
+def submit(db, member: User, form: SubmitIn) -> SubmissionOut:
     """The source on every test the problem has, the samples first. It is saved before it is judged,
     so nothing that stops the judging loses it: it is given back waiting, and `keep_up` finishes it."""
     at = datetime.now(timezone.utc)
-    p, terms = _terms(db, form.problem, form.language)
+    user_id = member.id
+    p, terms = _terms(db, member, form.problem, form.language)
     if len(form.source.encode()) > 65536:
         raise Unprocessable("source: at most 65536 bytes")
     if form.request_id is not None:
-        old = submissions.previous(db, user_id, form, p)
+        old = submissions.previous(db, member, form, p)
         if old is not None:
             return old
     tests = problems.tests_of(db, p)
@@ -312,7 +313,7 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
         db.rollback()
         raise Unavailable("Submission wasn’t saved.") from None
     if sid is None:
-        return submissions.previous(db, user_id, form, p)
+        return submissions.previous(db, member, form, p)
     try:
         _settle(db, db.get(Submission, sid), terms, tests)
     except JudgeRefused:
@@ -327,7 +328,7 @@ def submit(db, user_id: int, form: SubmitIn) -> SubmissionOut:
         pass
     finally:
         queue.release(sid)
-    return submissions.detail(db, Submission.id == sid)
+    return submissions.detail(db, member, Submission.id == sid)
 
 
 def _settle(db, s: Submission, terms: dict, tests: list) -> None:

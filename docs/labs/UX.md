@@ -66,8 +66,8 @@ element below is an existing primitive.
 | New project | `NewProject`: a `BarButton` with the form in a `Popover` under it |
 | Duplicate / remove | `BarButton` / `ConfirmButton`, unchanged. Remove is shown only to the owner |
 
-A row's state word is one of: `draft`, `published AOJ-P006`, or
-`approved AOJ-P006`. A coauthored project adds `with @owner` to its sub line.
+A row's state word is one of: `draft`, `published` or `withdrawn`. Beside the code
+it says `waiting for approval`, `public`, or `public · new version waiting`. A coauthored project adds `with @owner` to its sub line.
 
 ### Project (`/labs?project=…`)
 | Element | Rendered by |
@@ -135,14 +135,15 @@ A row's state word is one of: `draft`, `published AOJ-P006`, or
 | Element | Rendered by |
 | --- | --- |
 | Preview | `ProblemStatement`, unchanged. Pictures now load from the server |
-| Unreviewed mark | the mono `dim` word "unreviewed" beside the code in `ProblemHead` |
-| Operator's approval | a `ToggleChip` "approved" in `ProblemView`'s `PageBar`, for operators only |
+| Waiting mark | `ReviewMark` "waiting" under the title in `ProblemHead` |
+| Versions | `Segmented` with links `approved` and `waiting` in `ProblemView`'s `PageBar`, where a new version waits, for its setters and operators |
+| Operator's approval | a `ConfirmButton` "approve" or "approved" in the same bar, about the version shown, for operators only |
 
 ### Problemset
 | Element | Rendered by |
 | --- | --- |
-| Approved or all | `Segmented` with options `approved` and `all`, in a `Field` labelled "Show" in the existing `FilterBar`. `approved` is the default and is left out of the link |
-| An unreviewed row | `ProblemRow`'s code cell gains the mono dim "unreviewed" |
+| Approved or waiting | `Segmented` with options `approved` and `waiting`, in a `Field` labelled "Show" in the existing `FilterBar`, there only for a reader with something that waits. `approved` is the default and is left out of the link |
+| A row that waits | `ReviewMark` under the title: "waiting", or "new version" for an approved problem, whose row opens on that version from the `waiting` list |
 
 ## States and copy
 - Saving: "saving…". Saved: "saved as you type". Failed: "not saved: the labs

@@ -25,6 +25,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const inFlight = useRef(false);
   /** why the judge does not take this problem at all */
   const unjudged = problem.withdrawn ? "this problem has been withdrawn"
+    : problem.waiting && problem.approved === false ? "this version is judged once it is approved"
     : problem.judgeable === false && "this problem's checker is not on the judge yet";
   const noSamples = !problem.samples.length;
   /** why an action cannot be taken now, or nothing if it can */

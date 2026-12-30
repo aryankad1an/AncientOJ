@@ -220,7 +220,7 @@ export function ProjectRow({
             <>
               <TextLink href={`/problemset/${published.code}`}>{published.code}</TextLink>
               {` · ${published.withdrawn ? "out of the problemset" : standing(published)}`}
-              {live && published.edited && " · edits not public yet"}{" "}
+              {live && published.edited && " · edits not published yet"}{" "}
               ·{" "}
             </>
           )}

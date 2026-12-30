@@ -199,6 +199,23 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     case = anon.ask("submissionCase", id=right["id"], n=2)
     assert int(anon.get(case["downloads"]["answer"]).text) == 2 * int(case["input"])
 
+    # edited and published again, the problemset keeps it as it is until the new version is approved
+    revision = ann.ask("patchProject", id=pid, revision=revision, patch={
+        "meta": {**project["meta"], "title": "Two times"}, "doc": {**project["doc"], **text, "statement": "Add n to n."}})["revision"]
+    ann.ask("buildProject", id=pid)
+    wait_for(lambda: ann.ask("buildProgress", id=pid)["state"] == "done")
+    ann.ask("publishProject", id=pid, revision=revision,
+            doc={**doc, "statement": [{"k": "p", "s": [{"t": "Add n to n."}]}], "origin": [], "notes": []})
+    place = f"/problemset/{short.lower()}"
+    assert "Double n." in anon.page(place) and "Double n." in anon.page(f"{place}?version=waiting")
+    assert "Two times" not in anon.page("/problemset")
+    assert submit(bob, code, "print(2 * int(input()))")["verdict"] == "AC"
+    assert "Add n to n." in ann.page(f"{place}?version=waiting")
+    assert ann.ask("projectStanding", id=pid) == {
+        "code": code, "approved": True, "waiting": True, "withdrawn": False, "edited": False}
+    ann.ask("approveProblem", code=code, approved=True, edition=ann.ask("problem", code=code, waiting=True)["edition"])
+    assert "Add n to n." in anon.page(place) and "Two times" in anon.page("/problemset")
+
 
 def test_a_submission_outlives_the_judge_going_down(bob, anon):
     compose("stop", "--timeout", "2", "judge")

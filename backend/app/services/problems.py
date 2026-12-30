@@ -1,18 +1,21 @@
 """The problemset: problems, their tests, and loading them."""
 
+import copy
 import json
 import re
 from collections import defaultdict
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.orm import Session, defer
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
 from app.models.schemas import FullProblemOut, LimitsOut, ProblemOut, ProblemState, SampleOut
-from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, Submission, User
+from app.models.tables import (
+    Problem, ProblemCoauthor, ProblemFile, ProblemTest, ProblemVersion, Submission, User, VersionFile, VersionTest,
+)
 from app.services import accounts, testgen
 
 SEED = BACKEND / "seed"
@@ -42,8 +45,29 @@ def _visible(code: str):
     return (Problem.code == code_of(code)) & ~((Problem.source == "seed") & Problem.withdrawn)
 
 
-def find(db: Session, code: str, *, judging: bool = False) -> Problem:
-    query = select(Problem).where(_visible(code))
+def seen_by(reader: User | None):
+    """Which problems are this reader's to see: the approved ones, and their own that wait."""
+    if reader is None:
+        return Problem.approved
+    if reader.operator:
+        return true()
+    credited = select(ProblemCoauthor).where(
+        ProblemCoauthor.problem_id == Problem.id, ProblemCoauthor.user_id == reader.id
+    )
+    return or_(Problem.approved, Problem.author_id == reader.id, credited.exists())
+
+
+def _previewed_by(reader: User | None):
+    """Which versions that wait are this reader's to see, beside the problem each is of."""
+    if reader is None:
+        return false()
+    if reader.operator:
+        return true()
+    return or_(Problem.author_id == reader.id, literal(reader.id) == ProblemVersion.coauthors.any_())
+
+
+def find(db: Session, code: str, reader: User | None, *, judging: bool = False) -> Problem:
+    query = select(Problem).where(_visible(code), seen_by(reader))
     if judging:
         # Keep the checker, limits and tests on the same publication until commit.
         query = query.with_for_update(read=True)
@@ -75,8 +99,12 @@ def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:
     return named
 
 
-def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
+def _rows(db: Session, problems: list[tuple[Problem, str]], reader: User | None) -> list[ProblemOut]:
     """The list's lines. Setters go by their handle now: a rename follows them here."""
+    newer = set(db.scalars(
+        select(ProblemVersion.problem_id).join(Problem)
+        .where(ProblemVersion.problem_id.in_([p.id for p, _ in problems]), _previewed_by(reader))
+    )) if reader else set()
     co = _coauthors(db, [p.id for p, _ in problems])
     # Imported counts include archive activity. Labs has a complete local history.
     ids = [p.id for p, _ in problems if p.source == "labs"]
@@ -103,6 +131,7 @@ def _rows(db: Session, problems: list[tuple[Problem, str]]) -> list[ProblemOut]:
             solved=stats[p.id][0] if p.id in stats else p.solved,
             acceptance=stats[p.id][1] if p.id in stats else p.acceptance,
             approved=p.approved,
+            waiting=p.id in newer,
             withdrawn=p.withdrawn,
         )
         for p, author in problems
@@ -113,11 +142,17 @@ def _with_author(query):
     return query.add_columns(User.handle).join(User, User.id == Problem.author_id)
 
 
-def listing(db: Session) -> list[ProblemOut]:
-    """Every problem but a withdrawn one; whether to show unreviewed ones is the reader's."""
+def listing(db: Session, reader: User | None) -> list[ProblemOut]:
+    """The problemset, with the reader's own that wait for approval, and all of those for an operator."""
     rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
-    query = _with_author(rows).where(Problem.withdrawn.is_(False))
-    return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))))
+    query = _with_author(rows).where(Problem.withdrawn.is_(False), seen_by(reader))
+    return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))), reader)
+
+
+def next_edition(db: Session, p: Problem) -> int:
+    """A number neither the problem nor a version of it that waits has had, for a change to be known by."""
+    waiting = db.scalar(select(ProblemVersion.edition).where(ProblemVersion.problem_id == p.id))
+    return max(p.edition, waiting or 0) + 1
 
 
 def approve(db: Session, me: User, code: str, approved: bool, edition: int) -> FullProblemOut:
@@ -126,11 +161,36 @@ def approve(db: Session, me: User, code: str, approved: bool, edition: int) -> F
     p = db.scalar(select(Problem).where(_visible(code)).with_for_update().execution_options(populate_existing=True))
     if p is None:
         raise NotFound("there is no such problem")
-    if p.edition != edition:
-        raise Conflict("the problem changed. Reload the new edition before approving it")
-    p.approved = approved
+    waiting = db.get(ProblemVersion, p.id)
+    if waiting and approved and waiting.edition == edition:
+        _put_in_place(db, p, waiting)
+    elif p.edition == edition:
+        p.approved = approved
+    else:
+        raise Conflict("the problem changed. Reload the new version before approving it")
     db.commit()
-    return full(db, p.code)
+    return full(db, p.code, me)
+
+
+def _put_in_place(db: Session, p: Problem, v: ProblemVersion) -> None:
+    """The version that waited is the problem from now on; the one it replaces is not kept."""
+    p.edition = next_edition(db, p)
+    p.approved = True
+    for part in ("title", "time_ms", "memory_mb", "checker", "judged_by", "doc"):
+        setattr(p, part, getattr(v, part))
+    for table in (ProblemCoauthor, ProblemTest, ProblemFile):
+        db.execute(delete(table).where(table.problem_id == p.id))
+    # an account can be gone since it was named
+    there = set(db.scalars(select(User.id).where(User.id.in_(v.coauthors))))
+    db.add_all(ProblemCoauthor(problem_id=p.id, user_id=u, position=i)
+               for i, u in enumerate(v.coauthors) if u in there)
+    for kept, held in ((ProblemTest, VersionTest), (ProblemFile, VersionFile)):
+        columns = [c.name for c in held.__table__.columns]
+        db.execute(insert(kept).from_select(
+            columns, select(*(held.__table__.c[c] for c in columns)).where(held.problem_id == p.id)
+        ))
+    db.delete(v)
+    db.flush()
 
 
 def rate(db: Session, me: User, code: str, level: str, tags: list[str]) -> FullProblemOut:
@@ -144,7 +204,7 @@ def rate(db: Session, me: User, code: str, level: str, tags: list[str]) -> FullP
         raise Conflict("this problem came with the site: its level and tags are set in the seed")
     p.difficulty, p.tags = level, tags
     db.commit()
-    return full(db, p.code)
+    return full(db, p.code, me)
 
 
 def states(db: Session, me: User) -> list[ProblemState]:
@@ -163,24 +223,52 @@ def project_of(db: Session, me: User, code: str) -> str:
     with the site has none, and goes by its own code (`seeded`)."""
     if not me.operator:
         raise Forbidden("only an operator can look over a problem")
-    p = find(db, code)
+    p = find(db, code, me)
     return p.project_id or p.code
 
 
-def file(db: Session, code: str, name: str) -> ProblemFile:
-    """A picture of the problem's statement. A withdrawn problem keeps its page, so its pictures too."""
-    f = db.scalar(
-        select(ProblemFile)
-        .join(Problem, Problem.id == ProblemFile.problem_id)
-        .where(Problem.code == code_of(code), ProblemFile.name == name)
-    )
+def file(db: Session, code: str, name: str, reader: User | None, waiting: bool = False) -> ProblemFile | VersionFile:
+    """A picture of the problem's statement, or of the version of it that waits. A withdrawn
+    problem keeps its page, so its pictures too."""
+    if waiting:
+        query = (select(VersionFile).join(ProblemVersion).join(Problem, Problem.id == ProblemVersion.problem_id)
+                 .where(VersionFile.name == name, _previewed_by(reader)))
+    else:
+        query = select(ProblemFile).join(Problem).where(ProblemFile.name == name, seen_by(reader))
+    f = db.scalar(query.where(Problem.code == code_of(code)))
     if f is None:
         raise NotFound("there is no such file")
     return f
 
 
-def full(db: Session, code: str) -> FullProblemOut:
-    query = _with_author(select(Problem)).where(_visible(code)).with_for_update(read=True, of=Problem)
+# where a page finds the pictures of a version that waits
+OF_WAITING = "?version=waiting"
+
+
+def _waiting_page(db: Session, page: FullProblemOut, v: ProblemVersion) -> FullProblemOut:
+    """The problem's page as it will be once `v` is approved."""
+    doc = copy.deepcopy(v.doc)
+    for blocks in doc.values():
+        for b in blocks or []:
+            if b.get("k") == "img":
+                b["src"] += OF_WAITING
+    handles = {u.id: u.handle for u in db.execute(select(User.id, User.handle).where(User.id.in_(v.coauthors)))}
+    samples = db.scalars(select(VersionTest).where(VersionTest.problem_id == v.problem_id, VersionTest.sample)
+                         .order_by(VersionTest.position))
+    return page.model_copy(update={
+        **{key: doc.get(key, []) for key in ("origin", "statement", "input", "output")},
+        "notes": doc.get("notes"),
+        "edition": v.edition, "title": v.title, "checker": v.checker,
+        "limits": LimitsOut(time_ms=v.time_ms, memory_mb=v.memory_mb),
+        "coauthors": [handles[u] for u in v.coauthors if u in handles],
+        "samples": [SampleOut(id=t.name, input=t.input, output=t.answer, note=t.note) for t in samples],
+        "approved": False, "judgeable": False,
+    })
+
+
+def full(db: Session, code: str, reader: User | None, waiting: bool = False) -> FullProblemOut:
+    """The problem's page; `waiting`, that of the version of it that waits, where there is one the reader may see."""
+    query = _with_author(select(Problem)).where(_visible(code), seen_by(reader)).with_for_update(read=True, of=Problem)
     got = db.execute(query).first()
     if got is None:
         raise NotFound("there is no such problem")
@@ -189,8 +277,8 @@ def full(db: Session, code: str) -> FullProblemOut:
         SampleOut(id=t.name, input=t.input, output=t.answer, note=t.note)
         for t in tests_of(db, p, samples=True)
     ]
-    return FullProblemOut(
-        **_rows(db, [tuple(got)])[0].model_dump(),
+    page = FullProblemOut(
+        **_rows(db, [tuple(got)], reader)[0].model_dump(),
         edition=p.edition,
         origin=p.doc.get("origin", []),
         limits=LimitsOut(time_ms=p.time_ms, memory_mb=p.memory_mb),
@@ -202,6 +290,7 @@ def full(db: Session, code: str) -> FullProblemOut:
         notes=p.doc.get("notes"),
         judgeable=not p.withdrawn and bool(p.judged_by or p.checker.get("kind") in CHECKERS),
     )
+    return _waiting_page(db, page, db.get_one(ProblemVersion, p.id)) if waiting and page.waiting else page
 
 
 DOC = ("origin", "statement", "input", "output", "notes")
@@ -351,7 +440,7 @@ def add_tests(db: Session, code: str, folder: Path) -> int:
         size += len(inp.encode()) + len(answer.encode())
         check_tests(count + len(inputs), size)
         pairs.append((f.stem, inp, answer))
-    p.edition += 1
+    p.edition = next_edition(db, p)
     for i, (name, inp, ans) in enumerate(pairs, last + 1):
         db.add(ProblemTest(problem_id=p.id, position=i, name=name, input=inp, answer=ans))
     db.commit()

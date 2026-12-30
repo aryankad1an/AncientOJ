@@ -143,9 +143,13 @@ problem.
 
 Labs (`labs/`, `docs/labs/`) keeps projects in a `labs` schema of the same
 database, and runs setters' programs on the judge. Publishing a project makes it
-a problem at once, under the next free code. The problem stays unreviewed until
-an operator approves it. The problemset shows approved problems unless the
-reader asks for all.
+a problem, under the next free code. It is in the problemset once an operator
+approves it. Until then only its setters and the operators see it.
+
+Publishing an approved problem again makes a new version of it, which waits for
+an operator too. The problemset keeps the approved version until then, and the
+judge goes on judging it. Its setters and the operators can open either version
+on the problem's page.
 
 The list marks the problems you solved and the ones you tried, and finds one by
 its title or code. A problem's page lists the entries that link to it. Its tags
@@ -164,7 +168,7 @@ the same code.
 | `/blog/new`        | Write an entry: live Markdown with maths, a toolbar, a saved draft     |
 | `/blog/[code]/edit` | Change an entry of yours                                              |
 | `/signin`, `/signup` | Into an account, and back to where you were                          |
-| `/problemset`      | Every approved problem, or every one; `/problemset/[code]` is one, with an editor the judge answers |
+| `/problemset`      | Every approved problem; `/problemset/[code]` is one, with an editor the judge answers, and `?version=waiting` is the version of it that waits for approval |
 | `/labs`            | Your problems in the making; `/labs?project=ID` opens one, in seven tabs |
 | `/edu`, `/orgs`    | Under construction, and so is everything below them; Orgs is out of the nav for now |
 | `/profile`         | Your account: identity, entries and submissions                        |

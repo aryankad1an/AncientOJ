@@ -17,7 +17,7 @@ export function ProblemHead({ problem, edit }: {
       <h1 className="h2 phead__title">{problem.title}</h1>
       <div className="phead__meta mono dim">
         <Spot name="person"><UserLink handle={problem.author} /></Spot>
-        {problem.withdrawn ? <ReviewMark kind="withdrawn" /> : problem.approved === false && <ReviewMark kind="unreviewed" />}
+        {problem.withdrawn ? <ReviewMark kind="withdrawn" /> : problem.approved === false && <ReviewMark kind="waiting" />}
         {problem.tags.length > 0 && (
           <span className="phead__tags">
             <Spot name="problem-tags">

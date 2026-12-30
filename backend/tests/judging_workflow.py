@@ -215,7 +215,7 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     code = "AOJ-P002"
     before = gql(ann, "problem", code=code)
     # its author, who signs in as ann here
-    problem = problems.find(db, code)
+    problem = problems.find(db, code, None)
     problem.author_id = db.scalar(select(User.id).where(User.handle == "ann"))
     db.commit()
     pid = seeded.adopt(db, code)
@@ -231,6 +231,13 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=page)
     db.expire_all()
     problems.load_seed(db)
+    # the problemset has it as it was, and its new version waits
+    assert gql(ann, "problem", code=code)["title"] == before["title"]
+    standing = gql(ann, "projectStanding", id=pid)
+    assert (standing["approved"], standing["waiting"], standing["edited"]) == (True, True, False)
+    new = gql(ann, "problem", code=code, waiting=True)
+    problems.approve(db, User(operator=True), code, True, new["edition"])
+    assert not gql(ann, "projectStanding", id=pid)["waiting"]
     after = gql(ann, "problem", code=code)
     assert (after["title"], after["tags"], after["org"]) == ("Three Heaps", before["tags"], before["org"])
     assert submit(gql, ann, code, setters.solution(code), "cpp20")["verdict"] == "AC"
@@ -239,7 +246,7 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
 def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(db, ann, gql):
     problems.load_seed(db)
     code = "AOJ-P002"
-    problem = problems.find(db, code)
+    problem = problems.find(db, code, None)
     problem.author_id = db.scalar(select(User.id).where(User.handle == "ann"))
     problems.tests_of(db, problem)[0].answer = "not what the solution prints"
     db.commit()
@@ -247,7 +254,7 @@ def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(db, ann, g
     with pytest.raises(Conflict, match="other tests"):
         seeded.adopt(db, code)
     db.expire_all()
-    left = problems.find(db, code)
+    left = problems.find(db, code, None)
     assert (left.source, left.project_id) == ("seed", None)
     # and the project made to find that out is gone
     assert gql(ann, "projects") == had

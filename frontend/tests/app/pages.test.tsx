@@ -309,7 +309,8 @@ describe.each([
 });
 
 describe("the problemset", () => {
-  const problem = (code: string) => page(ProblemPage({ params: given({ code }) }));
+  const problem = (code: string, version?: string) =>
+    page(ProblemPage({ params: given({ code }), searchParams: given({ version }) }));
   const sum = { code: "AOJ-P001", title: "Sum" };
 
   it("lists every problem", async () => {
@@ -336,7 +337,7 @@ describe("the problemset", () => {
 
   it("names a problem for its title", async () => {
     api.said["problem:p001"] = sum;
-    expect(await problemMeta({ params: given({ code: "p001" }) })).toEqual({ title: "Sum — AncientOJ" });
+    expect(await problemMeta({ params: given({ code: "p001" }), searchParams: given({}) })).toEqual({ title: "Sum — AncientOJ" });
   });
 });
 

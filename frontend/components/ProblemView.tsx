@@ -13,8 +13,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
 import { graph } from "@/lib/graphql/client";
 import { useRefresh } from "@/lib/refresh";
-import { BarButton, ConfirmButton, PageBar, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
-import type { FullProblem, PostLink } from "@/lib/content";
+import { BarButton, ConfirmButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, toast } from "./ui";
+import { problemHref, waitingHref, type FullProblem, type PostLink } from "@/lib/content";
+
+/** The versions of a problem that its setters and operators have beside one another. */
+const VERSIONS = ["approved", "waiting"] as const;
 
 const wide = "(min-width: 1001px)";
 function watchWidth(update: () => void) {
@@ -123,6 +126,11 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
                 </BarButton>
               </div>
             )}
+            {problem.waiting && (
+              <Segmented options={VERSIONS} value={problem.approved === false ? "waiting" : "approved"}
+                spots={{ waiting: "version" }}
+                href={(v) => (v === "waiting" ? waitingHref : problemHref)(problem.code)} />
+            )}
             <ProjectLink code={problem.code} />
             <RateProblem problem={problem} />
             {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
@@ -176,13 +184,15 @@ function ProjectLink({ code }: { code: string }) {
   );
 }
 
-/** An operator's word on a problem: whether the problemset vouches for it. Nobody else sees it. */
+/** An operator's word on a problem, or on the version of it that is shown: whether it is in the problemset. */
 function Approval({ problem }: { problem: FullProblem }) {
   const me = useMe();
   const refresh = useRefresh();
   const { busy, send } = useSend();
   // where the operator put it, until the page catches up; put back if that did not go through
   const [approved, setApproved] = useState(problem.approved !== false);
+  /** it is there already, as it was before */
+  const newer = problem.waiting && problem.approved === false;
   if (!me?.operator) return null;
   const turn = (on: boolean) =>
     send(async () => {
@@ -190,7 +200,7 @@ function Approval({ problem }: { problem: FullProblem }) {
       try {
         const got = await api.approveProblem(problem.code, on, problem.edition);
         setApproved(got.approved !== false);
-        toast(on ? "Approved: it is in the problemset" : "Back to unreviewed");
+        toast(on ? "Approved: it is in the problemset" : "Out of the problemset until it is approved again");
         refresh();
       } catch (e) {
         setApproved(!on);
@@ -205,10 +215,12 @@ function Approval({ problem }: { problem: FullProblem }) {
         on={approved}
         title={approved ? "take the approval back" : "approve it for the problemset"}
         disabled={busy && "it is being saved"}
-        question={approved ? "Take the approval back?" : "Approve this problem?"}
+        question={approved ? "Take the approval back?" : newer ? "Approve this version?" : "Approve this problem?"}
         detail={approved
-          ? "It goes back to unreviewed. Anyone can still open and solve it."
-          : "The problemset shows it to everyone, no longer marked unreviewed."}
+          ? "It leaves the problemset. Only its setters and admins see it until it is approved again."
+          : newer
+            ? "It takes the place of the version in the problemset at once."
+            : "The problemset shows it to everyone, to open and solve."}
         confirm={approved ? "unapprove" : "approve"}
         onConfirm={() => void turn(!approved)}
       >

@@ -5,13 +5,14 @@ import { reason } from "@/lib/api";
 import { unpublish, type Stored } from "@/lib/projects";
 import { useMe } from "@/lib/session";
 import type { Published } from "@/lib/projects/api";
+import { waitingHref } from "@/lib/content";
 
 /** Why a project whose problem is up to date cannot be published. */
 export const UNCHANGED = "nothing has changed since it was published";
 
-/** How a published problem stands, as every list and bar says it: one that waits for an operator is public already. */
+/** How a published problem stands, as every list and bar says it. */
 export const standing = (p: NonNullable<Published>) =>
-  p.withdrawn ? "withdrawn" : p.approved ? "public · approved" : "public · unreviewed";
+  p.withdrawn ? "withdrawn" : !p.approved ? "waiting for approval" : p.waiting ? "public · new version waiting" : "public";
 
 /**
  * Where the project's problem stands, on the bar beside the button that
@@ -20,7 +21,7 @@ export const standing = (p: NonNullable<Published>) =>
  */
 export function PublishState({ project, behind }: {
   project: Stored & { published: NonNullable<Published> };
-  /** there are edits the public page does not have */
+  /** there are edits that are not published */
   behind: boolean;
 }) {
   const { published } = project;
@@ -71,23 +72,26 @@ function Panel({ published, behind, may, unable, back, onUnpublish }: {
   back: string;
   onUnpublish: () => void;
 }) {
-  const { code, approved, withdrawn } = published;
+  const { code, approved, waiting, withdrawn } = published;
   return (
     <div className="pubst__panel">
       <p className="mono">{code} · {standing(published)}</p>
       <p>
         {withdrawn
           ? `It is out of the problemset. ${back}`
-          : approved
-            ? "It is in the problemset."
-            : "Anyone can open and solve it already. It is marked unreviewed until an operator approves it on its page."}
+          : !approved
+            ? "Only its setters and admins see it. It is in the problemset once an admin approves it."
+            : waiting
+              ? "The problemset has the version approved before. The new one takes its place once an admin approves it."
+              : "It is in the problemset."}
       </p>
       {!withdrawn && (
         <p className={behind ? "acc" : undefined}>
-          {behind ? "The latest edits are not public yet." : "The public page is up to date."}
+          {behind ? "The latest edits are not published yet." : "Every edit is published."}
         </p>
       )}
       <BarLink href={`/problemset/${code}`}>view problem page</BarLink>
+      {waiting && !withdrawn && <BarLink href={waitingHref(code)}>view new version</BarLink>}
       {may && !withdrawn && (
         <div className="pubst__out">
           <p>Taken out, it leaves the problemset. Its page and submissions stay. {back}</p>

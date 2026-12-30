@@ -27,8 +27,9 @@ const NO_ORG = "none";
 /** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
 const ORG_LABELS = { ...ORG_NAMES, [NO_ORG]: "no organisation" };
 
-/** By default the problemset is what operators have approved; the rest is a click away. */
-const SHOWS = ["approved", "all"] as const;
+/** The problemset is what operators have approved. What waits for them is listed for its setters and for them. */
+const SHOWS = ["approved", "waiting"] as const;
+const waits = (p: Problem) => p.approved === false || !!p.waiting;
 
 type Col = "code" | "title" | "author" | "solved" | "ac" | "added";
 
@@ -91,7 +92,8 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   const org = facets.orgs.includes(get("org")) || (get("org") === NO_ORG && Number(facets.orgCounts[NO_ORG]))
     ? get("org") : "";
   const author = facets.authors.includes(get("author")) ? get("author") : "";
-  const every = get("show") === "all";
+  const some = useMemo(() => problems.some(waits), [problems]);
+  const review = some && get("show") === "waiting";
   const col = (Object.hasOwn(COLUMN, get("sort")) ? get("sort") : "code") as Col;
   const dir: Dir = (get("dir") || (COLUMN[col].words ? "asc" : "desc")) === "asc" ? "asc" : "desc";
 
@@ -110,13 +112,13 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
     const out = problems.filter(
       (p) =>
         holds(p, words) &&
-        (every || p.approved !== false) &&
+        (review ? waits(p) : p.approved !== false) &&
         (org === "" || (org === NO_ORG ? p.org === null : p.org === org)) &&
         (author === "" || p.author === author),
     );
     const by = COLUMN[col].by;
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
-  }, [problems, query, every, org, author, col, dir]);
+  }, [problems, query, review, org, author, col, dir]);
 
   return (
     <>
@@ -124,7 +126,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
         onReset={clear}
         end={<Spot name="new-problem"><BarLink href="/labs">new problem</BarLink></Spot>}
         fold
-        active={[query, org, author, every].filter(Boolean).length}
+        active={[query, org, author, review].filter(Boolean).length}
       >
         <Spot name="problem-search">
           <SearchField
@@ -134,14 +136,16 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             placeholder="title or code"
           />
         </Spot>
-        <Field label="Show">
-          <Segmented
-            options={SHOWS}
-            spots={{ all: "show-all" }}
-            value={every ? "all" : "approved"}
-            onChange={(v) => set({ show: v === "all" ? "all" : null })}
-          />
-        </Field>
+        {some && (
+          <Field label="Show">
+            <Segmented
+              options={SHOWS}
+              spots={{ waiting: "show-waiting" }}
+              value={review ? "waiting" : "approved"}
+              onChange={(v) => set({ show: v === "waiting" ? v : null })}
+            />
+          </Field>
+        )}
         <Field label="Org">
           <SelectField
             value={org}
@@ -204,7 +208,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
         </div>
 
         {rows.map((p) => (
-          <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} />
+          <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} toReview={review} />
         ))}
 
         {rows.length === 0 && (

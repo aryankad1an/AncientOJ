@@ -668,13 +668,18 @@ pub async fn finish_run(db: &Db, project: &str, failed: Option<&str>) -> Result<
 pub struct Publication {
     pub code: Option<String>,
     pub approved: bool,
+    pub waiting: bool,
     pub withdrawn: bool,
     pub edited: bool,
 }
 
+/// Does a newer version of the problem `q` wait beside the approved one?
+const WAITING: &str = "EXISTS (SELECT 1 FROM public.problem_versions v WHERE v.problem_id = q.id)";
+
 pub async fn publication(db: &Db, project: &str, user: i64) -> Result<Option<Publication>, sqlx::Error> {
     sqlx::query_as(&format!(
         "SELECT q.code, COALESCE(q.approved, false) AS approved, COALESCE(q.withdrawn, false) AS withdrawn,
+                {WAITING} AS waiting,
                 COALESCE(p.updated_at > p.published_at, false) AS edited
          FROM labs.projects p LEFT JOIN public.problems q ON q.code = p.published_code
          WHERE ({WRITES}) OR (p.id = $1 AND q.code IS NOT NULL AND EXISTS
@@ -690,6 +695,7 @@ pub async fn publication(db: &Db, project: &str, user: i64) -> Result<Option<Pub
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Standing {
     pub approved: bool,
+    pub waiting: bool,
     pub withdrawn: bool,
 }
 
@@ -699,15 +705,15 @@ pub async fn standings(db: &Db, codes: &[String]) -> HashMap<String, Standing> {
     if codes.is_empty() {
         return HashMap::new();
     }
-    sqlx::query_as::<_, (String, bool, bool)>(
-        "SELECT code, approved, withdrawn FROM public.problems WHERE code = ANY($1)",
-    )
+    sqlx::query_as::<_, (String, bool, bool, bool)>(&format!(
+        "SELECT q.code, q.approved, {WAITING}, q.withdrawn FROM public.problems q WHERE q.code = ANY($1)"
+    ))
         .bind(codes)
         .fetch_all(db)
         .await
         .map(|rows| {
             rows.into_iter()
-                .map(|(code, approved, withdrawn)| (code, Standing { approved, withdrawn }))
+                .map(|(code, approved, waiting, withdrawn)| (code, Standing { approved, waiting, withdrawn }))
                 .collect()
         })
         .unwrap_or_default()

@@ -183,7 +183,7 @@ async function refreshStanding(id: string) {
   const now = open.get(id);
   if (got === undefined || now?.standing !== standing || now.project !== project) return;
   const was = project.published;
-  if (got?.code !== was?.code || got?.approved !== was?.approved ||
+  if (got?.code !== was?.code || got?.approved !== was?.approved || got?.waiting !== was?.waiting ||
       got?.withdrawn !== was?.withdrawn || got?.edited !== was?.edited) markPublished(id, got);
 }
 

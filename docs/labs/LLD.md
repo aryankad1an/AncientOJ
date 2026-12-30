@@ -112,10 +112,10 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor, operator | the whole file, as a download. 404 when the last build left none |
 | `GET /projects/{id}/readiness` | owner, coauthor, operator | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
-| `GET /projects/{id}/standing` | owner, coauthor, operator | `{code, approved, withdrawn, edited}` or null |
+| `GET /projects/{id}/standing` | owner, coauthor, operator | `{code, approved, waiting, withdrawn, edited}` or null |
 
 `Summary { id, name, kind, created, updated, title, owner, role, done, of,
-published: {code, approved, withdrawn, edited} | null }`.
+published: {code, approved, waiting, withdrawn, edited} | null }`.
 `Project { …Summary, revision, …Doc, meta.coauthors: string[], files:
 ProjectFile[] }`.
 `ProjectFile { id, name, type, bytes, w, h, added, url }`, where `url` is
@@ -250,6 +250,11 @@ Transport failure is "the judge is not running; try again shortly".
   default false`, `judged_by jsonb null`.
 - `problem_files`: `problem_id` (fk, cascade), `name`, `type`, `data
   bytea`. Primary key `(problem_id, name)`.
+- `problem_versions` (0017): what an approved problem becomes once its new version
+  is approved. `problem_id` (pk, fk, cascade), `edition`, `title`, `time_ms`,
+  `memory_mb`, `checker`, `judged_by`, `doc`, `coauthors bigint[]`, `made_at`. Its
+  tests and pictures are in `version_tests` and `version_files`, in the shape of
+  `problem_tests` and `problem_files`. What is public never reads these tables.
 
 ### Settings
 `labs_url` (`LABS_URL`, `http://127.0.0.1:8091`), `labs_key` (`LABS_KEY`,
@@ -290,15 +295,19 @@ built in Labs, taken only if the tests come out the same, and marked
 3. In one transaction: the problem with `project_id` (new code
    `AOJ-P{max+1:03}` when there is none), its fields, `approved=false`,
    `source='labs'`; its coauthors; its tests, replaced; its files, replaced.
+   Where the problem is approved and not withdrawn, all of that goes to
+   `problem_versions` and its tables instead, in place of a version that waited,
+   and the problem is left alone.
 4. In the same transaction, update `labs.projects` for this owner and
    revision. Set `published_code` and copy the saved timestamp to
    `published_at`. A concurrent edit rolls back publication with 409.
-   Each republication advances the public problem's `edition`.
+   Each publication has an `edition` above every one before it (`next_edition`).
 
 `unpublish(db, member, project_id)` is the problem's author's to do, or an
-operator's, else 403. It sets the problem `withdrawn`. Nothing is deleted:
+operator's, else 403. It sets the problem `withdrawn` and drops a version that
+waits. Nothing else is deleted:
 submissions point at the problem. Publishing again, which stays its author's
-alone, clears `withdrawn`. A problem from the seed is a 409: loading the seed
+alone, clears `withdrawn` and `approved`. A problem from the seed is a 409: loading the seed
 would bring it back. A withdrawn problem is left out of `GET
 /problems`, still served by `GET /problems/{code}` with `withdrawn: true`,
 and refused by run and submit with 422 "this problem has been withdrawn".
@@ -307,10 +316,21 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 /labs/projects/{id}/publish`, both declared before the gateway.
 
 ### Problems
-- `ProblemOut` and `FullProblemOut` gain `approved: bool`.
-- `PUT /problems/{code}/approval {approved, edition}` rejects a stale edition with 409. Requires an operator, else 403
-  "only an operator can approve problems". Answers `ProblemOut`.
-- `GET /problems/{code}/files/{name}`: the bytes, cached for a day.
+- `ProblemOut` and `FullProblemOut` gain `approved: bool` and `waiting: bool`:
+  whether what is shown is approved, and whether a newer version waits, said only
+  to those who may see it.
+- `problems.seen_by(reader)`: approved problems; those the reader wrote or is
+  credited for; every one for an operator. Every read of a problem, its pictures,
+  its entries and the submissions to it goes through it, and answers 404 for the
+  rest. A member keeps seeing what they submitted themselves.
+- `GET /problems/{code}?version=waiting`, and the same on its files: the version
+  that waits, to its author, its coauthors and the operators. Anybody else, or
+  where none waits, gets the problem as it is.
+- `PUT /problems/{code}/approval {approved, edition}`: the `edition` says which is
+  meant, the problem or the version that waits, and an older one is a 409.
+  Approving the version that waits moves it into the problem, tests and pictures
+  too. Requires an operator, else 403 "only an operator can approve problems".
+- `GET /problems/{code}/files/{name}`: the bytes, asked for again each time.
 - `load_seed` deletes and upserts only `source='seed'` problems, and refuses
   a seed code a Labs problem holds (409).
 - `judging._terms` sends `judged_by` when set; otherwise `{kind}` from
@@ -343,9 +363,10 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
   shows the save state and the publish control; `Warnings` lists what is
   left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestStrip`, `TestPanel`, `SolutionTab`,
   `CheckerTab` read `useBuild`.
-- `ProblemTable`: `show` in the URL (`all`, or absent for approved);
-  `ProblemRow` and `ProblemHead` mark unreviewed; `ProblemView` gives
-  operators the approved `ToggleChip`.
+- `ProblemTable`: `show` in the URL (`waiting`, or absent for approved), offered
+  to a reader with something that waits; `ProblemRow` and `ProblemHead` mark it;
+  `ProblemView` has the two versions in a `Segmented` of links, and gives
+  operators the approval.
 - `app/labs/[[...rest]]/page.tsx` renders `Labs`. The "TBD in other phases"
   header comes off the files now in use. `/setter` and `/problemset/new`
   stay as redirects.

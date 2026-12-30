@@ -73,7 +73,7 @@ def stored(db, code):
     db.expire_all()
     return [
         (t.position, t.sample, t.name, t.input)
-        for t in problems.tests_of(db, problems.find(db, code))
+        for t in problems.tests_of(db, problems.find(db, code, None))
     ]
 
 
@@ -142,7 +142,7 @@ def test_the_list_is_every_problem_in_code_order(seed, anon):
     got = anon.get("/problems").json()
     assert [p["code"] for p in got] == ["AOJ-P001", "AOJ-P002", "AOJ-P003"]
     # what was in the problemset before Labs is approved by being there
-    assert got[0] == {**row("AOJ-P001"), "approved": True, "withdrawn": False}
+    assert got[0] == {**row("AOJ-P001"), "approved": True, "waiting": False, "withdrawn": False}
 
 
 def setter(db, handle):
@@ -190,7 +190,7 @@ def test_problems_are_not_loaded_without_their_setter(seed, db, join, handle, sa
     with pytest.raises(Refusal, match=said):
         seed([row("AOJ-P009", author=handle)], **{"AOJ-P009": doc("AOJ-P009")})
     db.rollback()
-    assert problems.listing(db)[-1].code == "AOJ-P003"
+    assert problems.listing(db, None)[-1].code == "AOJ-P003"
 
 
 def test_a_problem_is_its_statement_limits_checker_and_samples_by_either_code(seed, anon):
@@ -332,7 +332,7 @@ def test_a_report_lists_its_cases_and_each_is_read_when_opened(seed, ann, anon, 
 
 
 def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(seed, ann, anon, db, fake):
-    problem = problems.find(db, "p001")
+    problem = problems.find(db, "p001", None)
     db.add_all(ProblemTest(problem_id=problem.id, position=n, sample=sample, name=f"x{n}", input=text, answer="1", note=None)
                for n, sample, text in ((3, False, "hidden"), (4, True, "last")))
     db.commit()
@@ -346,7 +346,7 @@ def test_a_submission_lists_the_samples_first_wherever_their_setter_put_them(see
 
 def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(seed, ann, bob, anon, db, gql):
     big = "7 " * seeded.START
-    problem = problems.find(db, "p001")
+    problem = problems.find(db, "p001", None)
     db.add(ProblemTest(problem_id=problem.id, position=3, name="g1-01", input=big, answer="é", generated=True))
     db.add(ProblemTest(problem_id=problem.id, position=4, name="g1-02", input=big, answer="é"))
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
@@ -636,7 +636,7 @@ def test_a_submission_outlives_a_judge_that_is_down_and_is_judged_once_it_is_bac
 
 
 def test_one_still_waiting_does_not_count_against_acceptance(seed, ann, anon, db, fake):
-    problems.find(db, "p001").source = "labs"
+    problems.find(db, "p001", None).source = "labs"
     db.commit()
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     ann.post("/submissions", json=submission())

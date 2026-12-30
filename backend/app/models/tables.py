@@ -258,8 +258,8 @@ class Problem(Base):
     source: Mapped[str] = mapped_column(String(8), server_default="seed")
     project_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     edition: Mapped[int] = mapped_column(server_default="1")
-    # a Labs problem is in the problemset at once, and shown as unreviewed until
-    # an operator approves it
+    # only an approved problem is in the problemset. Until an operator approves it, a
+    # Labs problem is there for its setters and the operators alone
     approved: Mapped[bool] = mapped_column(server_default=text("true"))
     # unpublished: out of the problemset and not judged, its page and submissions kept
     withdrawn: Mapped[bool] = mapped_column(server_default=text("false"))
@@ -321,6 +321,55 @@ class ProblemFile(Base):
 
     problem_id: Mapped[int] = mapped_column(
         ForeignKey("problems.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    type: Mapped[str] = mapped_column(String(40))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class ProblemVersion(Base):
+    """What a problem in the problemset becomes once an operator approves it: its setter
+    published it again, and until then everybody else has the version approved before."""
+
+    __tablename__ = "problem_versions"
+
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"), primary_key=True)
+    # above the problem's own, and above that of the version it took the place of
+    edition: Mapped[int]
+    title: Mapped[str] = mapped_column(String(120))
+    time_ms: Mapped[int]
+    memory_mb: Mapped[int]
+    checker: Mapped[dict] = mapped_column(JSONB)
+    judged_by: Mapped[dict | None] = mapped_column(JSONB)
+    doc: Mapped[dict] = mapped_column(JSONB)
+    # accounts, in the order they are named
+    coauthors: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), server_default="{}")
+    made_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
+
+
+class VersionTest(Base):
+    """A test of a version that waits, as `ProblemTest` keeps it once it is approved."""
+
+    __tablename__ = "version_tests"
+
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problem_versions.problem_id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    sample: Mapped[bool] = mapped_column(server_default=text("false"))
+    name: Mapped[str] = mapped_column(String(64))
+    input: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class VersionFile(Base):
+    """A picture the statement of a version that waits places."""
+
+    __tablename__ = "version_files"
+
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problem_versions.problem_id", ondelete="CASCADE"), primary_key=True
     )
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     type: Mapped[str] = mapped_column(String(40))

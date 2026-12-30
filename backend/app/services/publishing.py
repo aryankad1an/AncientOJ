@@ -1,9 +1,9 @@
 """Publishing a Labs project as a problem (docs/labs). Labs supplies the tests,
 the pictures and the rules they are judged by; the browser supplies the
 statement as the problem page shows it, since only it parses what a setter
-writes. A problem goes up at once, unreviewed until an operator approves it,
-and taking it down withdraws it rather than deleting it: its submissions keep
-their problem."""
+writes. A problem is in the problemset once an operator approves it. One that is
+there stays as it is while a new version of it waits for the same, and taking it
+down withdraws it rather than deleting it: its submissions keep their problem."""
 
 import base64
 import json
@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, Forbidden, NotFound, TooLarge, Unprocessable
 from app.models.schemas import FullProblemOut
-from app.models.tables import Problem, ProblemCoauthor, ProblemFile, ProblemTest, User
+from app.models.tables import (
+    Problem, ProblemCoauthor, ProblemFile, ProblemTest, ProblemVersion, User, VersionFile, VersionTest,
+)
 from app.services import labs, pace, problems, seeded
 
 PROSE = ("statement", "input", "output", "notes")
@@ -140,43 +142,51 @@ def publish(db: Session, member: User, project_id: str, doc: dict, revision: int
             difficulty=pkg["difficulty"], tags=pkg["tags"], org=pkg["org"] or None,
         )
         db.add(problem)
-    else:
-        problem.edition += 1
 
     files = {f["name"]: f for f in pkg["files"]}
     page = _page(doc, problem.code, set(files))
-    problem.title = pkg["title"][:120]
     problem.author_id = pkg["owner"]
-    problem.time_ms = pkg["limits"]["timeMs"]
-    problem.memory_mb = pkg["limits"]["memoryMb"]
-    problem.checker = pkg["checker"]
-    problem.judged_by = pkg["judgedBy"]
-    problem.doc = page
-    problem.approved = False
-    problem.withdrawn = False
+    version = dict(
+        title=pkg["title"][:120], time_ms=pkg["limits"]["timeMs"], memory_mb=pkg["limits"]["memoryMb"],
+        checker=pkg["checker"], judged_by=pkg["judgedBy"], doc=page,
+    )
+    # what the problemset shows stays there until an operator approves what takes its place
+    waits = bool(problem.approved and not problem.withdrawn and problem.id)
+    edition = problems.next_edition(db, problem) if problem.id else 1
+    if problem.id:
+        db.execute(delete(ProblemVersion).where(ProblemVersion.problem_id == problem.id))
+    if waits:
+        db.add(ProblemVersion(problem_id=problem.id, edition=edition, coauthors=pkg["coauthors"], **version))
+        tests, pictures = VersionTest, VersionFile
+    else:
+        for part, value in version.items():
+            setattr(problem, part, value)
+        problem.edition, problem.approved, problem.withdrawn = edition, False, False
+        tests, pictures = ProblemTest, ProblemFile
     db.flush()
 
-    for table in (ProblemCoauthor, ProblemTest, ProblemFile):
-        db.execute(delete(table).where(table.problem_id == problem.id))
+    if not waits:
+        for table in (ProblemCoauthor, ProblemTest, ProblemFile):
+            db.execute(delete(table).where(table.problem_id == problem.id))
+        db.add_all(
+            ProblemCoauthor(problem_id=problem.id, user_id=u, position=i)
+            for i, u in enumerate(pkg["coauthors"])
+        )
     db.add_all(
-        ProblemCoauthor(problem_id=problem.id, user_id=u, position=i)
-        for i, u in enumerate(pkg["coauthors"])
-    )
-    db.add_all(
-        ProblemTest(
+        tests(
             problem_id=problem.id, position=i + 1, sample=t["sample"], name=t["name"][:64],
             input=t["input"], answer=t["answer"], note=t["note"].strip() or None,
         )
         for i, t in enumerate(pkg["tests"])
     )
     db.add_all(
-        ProblemFile(problem_id=problem.id, name=f["name"], type=f["type"], data=base64.b64decode(f["data"]))
+        pictures(problem_id=problem.id, name=f["name"], type=f["type"], data=base64.b64decode(f["data"]))
         for f in files.values()
     )
     db.flush()
     labs.record_publication(db, project_id, member.id, problem.code, revision)
     db.commit()
-    return problems.full(db, problem.code)
+    return problems.full(db, problem.code, member)
 
 
 def unpublish(db: Session, member: User, project_id: str) -> None:
@@ -191,4 +201,6 @@ def unpublish(db: Session, member: User, project_id: str) -> None:
     # labs keeps the code, which publishing again brings back, and reads the
     # withdrawal from the problem itself
     problem.withdrawn = True
+    # nothing of it waits any longer: published again, it is looked over anew
+    db.execute(delete(ProblemVersion).where(ProblemVersion.problem_id == problem.id))
     db.commit()

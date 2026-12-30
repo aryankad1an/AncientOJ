@@ -166,40 +166,83 @@ def ids(db, *handles):
     return [db.scalar(select(User.id).where(User.handle == h)) for h in handles]
 
 
-def test_a_published_project_is_a_problem_at_once_unreviewed_under_the_next_code(ann, bob, anon, fake, db):
-    ann_id, bob_id = ids(db, "ann", "bob")
-    service = fake(FakeProject(ann_id, [bob_id]))
-    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page("tree.png")}).json()
+PUBLISH = "/labs/projects/p1/publish"
 
-    assert (got["code"], got["approved"], got["withdrawn"]) == ("AOJ-P001", False, False)
+
+def approve(db):
+    db.execute(update(Problem).values(approved=True))
+    db.commit()
+
+
+def operator(db, handle):
+    db.execute(update(User).where(User.handle == handle).values(operator=True))
+    db.commit()
+
+
+def test_a_published_project_is_its_setters_alone_until_an_operator_approves_it(ann, bob, anon, join, fake, db, gql, monkeypatch):
+    ann_id, bob_id = ids(db, "ann", "bob")
+    cat, opal = join("cat"), join("opal")
+    operator(db, "opal")
+    service = fake(FakeProject(ann_id, [bob_id]))
+    got = ann.post(PUBLISH, json={"revision": 1, "doc": page("tree.png")}).json()
+
+    assert (got["code"], got["approved"], got["waiting"], got["withdrawn"]) == ("AOJ-P001", False, False, False)
     assert (got["author"], got["coauthors"]) == ("ann", ["bob"])
     assert got["statement"][1]["src"] == "/api/problems/AOJ-P001/files/tree.png"
     assert [s["id"] for s in got["samples"]] == ["s1"]
-    assert [p["code"] for p in anon.get("/problems").json()] == ["AOJ-P001"]
     assert service.calls == [("GET", "/projects/p1/package")]
     assert db.execute(text("SELECT published_code, published_at = updated_at FROM labs.projects")).one() == ("AOJ-P001", True)
 
+    # its author tries it out, which nobody else can come across
+    monkeypatch.setattr(judging, "judge", lambda body, **kw: {
+        "id": "J1", "verdict": "AC", "ms": 1, "memoryKb": 1,
+        "cases": [{"id": t["id"], "verdict": "AC", "ms": 1, "memoryKb": 1} for t in body["tests"]]})
+    code = {"problem": "p001", "language": "python3", "source": "print(3)"}
+    sent = {**code, "requestId": "7f9c24e8-3b12-4fef-91e0-5a1c4f0b6d11"}
+    sid = ann.post("/submissions", json=sent).json()["id"]
+    run = {**code, "cases": [{"id": "s1", "input": "", "expected": ""}]}
+    pages = ["/problems/p001", "/problems/p001/posts", "/problems/p001/files/tree.png", f"/submissions/{sid}",
+             *(f"/submissions/{sid}/{part}" for part in ("report", "source", "cases/1", "cases/1/answer"))]
+
+    def seen(reader):
+        return {reader.get(path).status_code for path in pages}, len(reader.get("/problems").json()), \
+            reader.get("/profiles/ann/submissions").json()["total"]
+
+    for reader in (ann, bob, opal):
+        assert seen(reader) == ({200}, 1, 1)
+        assert reader.post("/run", json=run).status_code == 200
+    for reader in (cat, anon):
+        assert seen(reader) == ({404}, 0, 0)
+    assert cat.post("/run", json=run).status_code == cat.post("/submissions", json=sent).status_code == 404
+
+    gql(opal, "approveProblem", code="p001", edition=got["edition"], approved=True)
+    assert seen(anon) == ({200}, 1, 1)
     pic = anon.get("/problems/p001/files/tree.png")
     assert (pic.content, pic.headers["content-type"]) == (PNG, "image/png")
     assert "sandbox" in pic.headers["content-security-policy"]
     assert anon.get("/problems/p001/files/other.png").status_code == 404
+    # whoever has sent to it keeps what they sent, should the approval be taken back
+    sid = cat.post("/submissions", json={**sent, "requestId": "7f9c24e8-3b12-4fef-91e0-5a1c4f0b6d12"}).json()["id"]
+    gql(opal, "approveProblem", code="p001", edition=got["edition"], approved=False)
+    assert cat.get("/problems/p001").status_code == anon.get(f"/submissions/{sid}").status_code == 404
+    assert cat.get(f"/submissions/{sid}/source").json() == "print(3)"
 
 
-def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, anon, fake, db):
+def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, fake, db):
     service = fake(FakeProject(*ids(db, "ann")))
     r = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page("map.png")})
     assert (r.status_code, r.json()["detail"]) == (422, "the statement places map.png, which is not in Files")
-    assert anon.get("/problems").json() == []
+    assert ann.get("/problems").json() == []
     assert ("PUT", "/projects/p1/published") not in service.calls
 
 
-def test_save_during_package_assembly_rolls_back_publication(ann, anon, fake, db):
+def test_save_during_package_assembly_rolls_back_publication(ann, fake, db):
     fake(FakeProject(*ids(db, "ann")))
     db.execute(text("UPDATE labs.projects SET revision = 2"))
     db.commit()
     r = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     assert r.status_code == 409
-    assert anon.get("/problems").json() == []
+    assert ann.get("/problems").json() == []
 
 
 def test_failed_commit_rolls_back_both_publication_records(ann, fake, db, monkeypatch):
@@ -214,34 +257,76 @@ def test_failed_commit_rolls_back_both_publication_records(ann, fake, db, monkey
     assert db.scalar(text("SELECT published_code FROM labs.projects")) is None
 
 
-def test_publishing_again_keeps_the_code_and_asks_for_review_again(ann, fake, db):
-    service = fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
-    db.execute(update(Problem).values(approved=True))
-    db.commit()
-    service.tests = service.tests[:1]
-    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
-    assert (got["code"], got["approved"]) == ("AOJ-P001", False)
-    assert db.scalar(select(func.count()).select_from(ProblemTest)) == 1
+def test_an_approved_problem_stays_as_it_is_until_its_new_version_is_approved(ann, bob, anon, join, fake, db, gql):
+    ann_id, bob_id, _ = *ids(db, "ann", "bob"), join("cat")
+    opal = join("opal")
+    operator(db, "opal")
+    service = fake(FakeProject(ann_id))
+    first = ann.post(PUBLISH, json={"revision": 1, "doc": page("tree.png")}).json()
+    gql(opal, "approveProblem", code="p001", edition=first["edition"], approved=True)
+    was = anon.get("/problems/p001").json()
+
+    def again(title, tests, picture, coauthors=()):
+        new = {**service.package(), "title": title, "tests": tests, "coauthors": list(coauthors), "judgedBy": {"kind": "exact"},
+               "limits": {"timeMs": 3000, "memoryMb": 64}, "files": [{"name": picture, "type": "image/png", "data": "bmV3"}]}
+        service.package = lambda: new
+        return ann.post(PUBLISH, json={"revision": 1, "doc": page(picture)}).json()
+
+    tests = [{"name": "s1", "sample": True, "input": "7\n", "answer": "8\n", "note": "new"}]
+    # the one that waits gives way to a later one, and it is the later one that is looked over
+    earlier = again("Sum of three", service.tests, "tree.png")
+    got = again("Sum of two", tests, "new.png", [bob_id])
+    assert (got["code"], got["title"], got["approved"], got["waiting"]) == ("AOJ-P001", "Sum", True, True)
+    assert anon.get("/problems/p001?version=waiting").json() == anon.get("/problems/p001").json() == was
+    assert anon.get("/problems/p001/files/new.png?version=waiting").status_code == 404
+    assert [(p["title"], p["waiting"]) for p in anon.get("/problems").json()] == [("Sum", False)]
+    assert [t.input for t in problems.tests_of(db, problems.find(db, "p001", None))] == ["1 2\n", "5 5\n"]
+
+    for reader in (ann, bob, opal):
+        assert [(p["title"], p["waiting"]) for p in reader.get("/problems").json()] == [("Sum", True)]
+        new = gql(reader, "problem", code="p001", waiting=True)
+        assert (new["title"], new["approved"], new["judgeable"], new["coauthors"]) == ("Sum of two", False, False, ["bob"])
+        assert (new["limits"], new["samples"][0]["note"]) == ({"timeMs": 3000, "memoryMb": 64}, "new")
+        assert reader.get(new["statement"][1]["src"].removeprefix("/api")).content == b"new"
+
+    gql(ann, "approveProblem", code="p001", edition=new["edition"], approved=True, error=403)
+    waiting = gql(ann, "problem", code="p001", waiting=True)["edition"]
+    assert waiting not in (earlier["edition"], was["edition"])
+    gql(opal, "approveProblem", code="p001", edition=waiting - 1, approved=True, error=409)
+    done = gql(opal, "approveProblem", code="p001", edition=waiting, approved=True)
+    assert (done["title"], done["approved"], done["waiting"]) == ("Sum of two", True, False)
+    shown = anon.get("/problems/p001").json()
+    assert (shown["title"], shown["coauthors"], shown["samples"][0]["input"], shown["judgeable"]) == ("Sum of two", ["bob"], "7\n", True)
+    assert anon.get(shown["statement"][1]["src"].removeprefix("/api")).content == b"new"
+    assert anon.get("/problems/p001/files/tree.png").status_code == 404
+    db.expire_all()
+    problem = problems.find(db, "p001", None)
+    assert ([t.input for t in problems.tests_of(db, problem)], problem.judged_by) == (["7\n"], {"kind": "exact"})
+    # what was approved before it is not to be approved by a page still open on it
+    gql(opal, "approveProblem", code="p001", edition=was["edition"], approved=False, error=409)
 
 
 def test_an_unpublished_problem_keeps_its_page_and_is_neither_listed_nor_judged(ann, anon, fake, db):
     fake(FakeProject(*ids(db, "ann")))
-    ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
-    assert ann.delete("/labs/projects/p1/publish").status_code == 204
+    ann.post(PUBLISH, json={"revision": 1, "doc": page()})
+    approve(db)
+    ann.post(PUBLISH, json={"revision": 1, "doc": page()})
+    assert ann.delete(PUBLISH).status_code == 204
 
-    assert anon.get("/problems").json() == []
+    assert ann.get("/problems").json() == []
     shown = anon.get("/problems/p001").json()
     assert (shown["withdrawn"], shown["judgeable"]) == (True, False)
+    # and the version of it that waited goes with it
+    assert not ann.get("/problems/p001").json()["waiting"]
     r = ann.post("/run", json={"problem": "p001", "language": "python3", "source": "print(3)",
                                "cases": [{"id": "s1", "input": "", "expected": ""}]})
     assert (r.status_code, r.json()["detail"]) == (422, "this problem has been withdrawn")
-    # published again, it is back under its own code
-    got = ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()}).json()
-    assert (got["code"], got["withdrawn"]) == ("AOJ-P001", False)
+    # published again, it is back under its own code, once it has been looked over
+    got = ann.post(PUBLISH, json={"revision": 1, "doc": page()}).json()
+    assert (got["code"], got["withdrawn"], got["approved"], got["waiting"]) == ("AOJ-P001", False, False, False)
 
 
-def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
+def test_only_the_owner_or_an_operator_unpublishes(ann, bob, fake, db):
     fake(FakeProject(*ids(db, "ann")))
     ann.post("/labs/projects/p1/publish", json={"revision": 1, "doc": page()})
     r = bob.delete("/labs/projects/p1/publish")
@@ -250,7 +335,7 @@ def test_only_the_owner_or_an_operator_unpublishes(ann, bob, anon, fake, db):
     db.execute(update(User).where(User.handle == "bob").values(operator=True))
     db.commit()
     assert bob.delete("/labs/projects/p1/publish").status_code == 204
-    assert anon.get("/problems").json() == []
+    assert ann.get("/problems").json() == []
     # one from the seed has no project, and the next load of it would bring it back
     assert bob.delete("/labs/projects/AOJ-P900/publish").status_code == 409
     # the owner may still put theirs back, to be looked over again

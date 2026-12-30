@@ -14,7 +14,8 @@ type Query {
   unread: Unread!
   chats(before: ID): [Chat!]!
   problems: [ProblemSummary!]!
-  problem(code: String!): Problem!
+  """`waiting`: the version of it that waits for approval, for those who may see that one."""
+  problem(code: String!, waiting: Boolean): Problem!
   """The problems the reader has had judged, and whether any of it was accepted."""
   myProblems: [ProblemState!]!
   """Entries that link to a problem, the most liked first."""
@@ -133,13 +134,13 @@ type Status { judge: Boolean!, labs: Boolean! }
 type ProblemSummary {
   code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
-  approved: Boolean!, withdrawn: Boolean!
+  approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!
 }
 type Problem {
   edition: Int!
   code: String!, title: String!, difficulty: String!, tags: [String!]!, author: String!
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
-  approved: Boolean!, withdrawn: Boolean!, judgeable: Boolean!, limits: Limits!
+  approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!, judgeable: Boolean!, limits: Limits!
   checker: JSON!, origin: [JSON!]!, statement: [JSON!]!, input: [JSON!]!, output: [JSON!]!
   samples: [Sample!]!, notes: [JSON!]
 }
@@ -174,7 +175,7 @@ type Submission {
   failedOn: Int, ms: Int!, memoryKb: Int!, cases: [Case!]!, message: String, source: String!
 }
 
-type Publication { code: String!, approved: Boolean!, withdrawn: Boolean!, edited: Boolean! }
+type Publication { code: String!, approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!, edited: Boolean! }
 type ProjectSummary {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication

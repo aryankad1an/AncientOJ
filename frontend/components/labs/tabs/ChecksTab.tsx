@@ -9,7 +9,7 @@ import { foundIn, toChecker, useBuild, type Checks, type Level, type Publishing,
 /**
  * Which sections are ready, what publishing will do, and the button that does
  * it. What is wrong with the others is said in one place, the errors and the
- * warnings on the project's bar. A problem is shown at once, marked unreviewed until an
+ * warnings on the project's bar. What is published is in the problemset once an
  * operator approves it.
  */
 export function ChecksTab({
@@ -23,7 +23,7 @@ export function ChecksTab({
   project: Stored;
   checks: Checks;
   publishing: Publishing;
-  /** there are edits the public page does not have */
+  /** there are edits that are not published */
   behind: boolean;
   onPublish: () => void;
   /** opens the list of the errors, or of the warnings */
@@ -82,14 +82,14 @@ export function ChecksTab({
               <div className="chk__out">
                 <p>
                   {current
-                    ? "The public page is up to date."
+                    ? "Every edit is published."
                     : project.role === "viewer"
-                      ? "Its writers have edits that are not public yet."
+                      ? "Its writers have edits that are not published yet."
                     : !live
-                      ? "The problem is public at once, marked unreviewed until an operator approves it."
+                      ? "The problem is in the problemset once an admin approves it."
                       : published.approved
-                        ? "Your edits replace the public version at once, and the problem goes back to unreviewed."
-                        : "Your edits replace the public version at once."}
+                        ? "The problemset keeps the version it has until an admin approves your edits."
+                        : "Your edits take the place of the version that waits for approval."}
                   {left && project.role !== "viewer" && " Tests that have changed are run first."}
                 </p>
                 <DefList

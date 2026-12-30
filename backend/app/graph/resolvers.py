@@ -67,14 +67,14 @@ def users(c, q=""):
 def history(c, handle, page=1):
     if not page or page < 1:
         raise Unprocessable("expected a positive page number")
-    return problems.history(handle, c.db, page)
+    return problems.history(handle, c.db, c.reader, page)
 
 
 def case(c, id, n):
     if n < 1:
         raise Unprocessable("expected a positive case number")
     sid = positive(id)
-    data = problems.case(sid, n, c.db)
+    data = problems.case(sid, n, c.db, c.reader)
     base = f"/api/submissions/{sid}/cases/{n}"
     return {**wire(data), "downloads": {part: f"{base}/{part}" for part in data.downloads}}
 
@@ -149,20 +149,20 @@ QUERIES = {
     "alerts": lambda c, before=None: inbox.alerts(c.db, c.member, cursor(before)),
     "unread": lambda c: inbox.unread(c.db, c.member),
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
-    "problems": lambda c: problems.listing(c.db),
-    "problem": lambda c, code: problems.read(code, c.db),
+    "problems": lambda c: problems.listing(c.db, c.reader),
+    "problem": lambda c, code, waiting=False: problems.read(code, c.db, c.reader, "waiting" if waiting else None),
     "myProblems": lambda c: problems.states(c.db, c.member, c.response),
-    "problemPosts": lambda c, code: problems.discussed(code, c.db),
+    "problemPosts": lambda c, code: problems.discussed(code, c.db, c.reader),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
     "templates": lambda c, labs=False: templates.listing(c.db, c.member, bool(labs)),
     "profileSubmissions": history,
     "mySubmissions": lambda c, code, before=None: problems.mine(code, c.db, c.member, c.response, cursor(before)),
-    "submission": lambda c, id: problems.detail(positive(id), c.db),
+    "submission": lambda c, id: problems.detail(positive(id), c.db, c.reader),
     "submissionByRequest": lambda c, requestId: problems.confirmation(
         TypeAdapter(UUID).validate_python(requestId), c.db, c.member, c.response
     ),
-    "submissionReport": lambda c, id: problems.report(positive(id), c.db),
-    "submissionSource": lambda c, id: problems.source(positive(id), c.db),
+    "submissionReport": lambda c, id: problems.report(positive(id), c.db, c.reader),
+    "submissionSource": lambda c, id: problems.source(positive(id), c.db, c.reader),
     "submissionCase": case,
     "projects": lambda c: project(c, "GET"),
     "project": lambda c, id: (

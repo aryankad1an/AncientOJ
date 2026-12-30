@@ -68,7 +68,7 @@ it("keeps the filtered shelf in project links and recovers from empty results", 
       id: "g",
       owner: "zoe",
       role: "coauthor",
-      published: { code: "AOJ-P123", approved: true, withdrawn: false, edited: false },
+      published: { code: "AOJ-P123", approved: true, waiting: false, withdrawn: false, edited: false },
     },
   ]);
   render(<ProjectList />);
@@ -166,36 +166,36 @@ it("takes a preview edit straight to the requested Markdown editor", async () =>
   expect(await screen.findByRole("textbox", { name: "Output format" })).toHaveFocus();
 });
 
-it("offers to publish only once a published project is edited, and warns that it is reviewed again", async () => {
+it("offers to publish only once a published project is edited, and says that the approved version stays", async () => {
   const user = userEvent.setup();
   vi.spyOn(labs, "read").mockResolvedValue({
     ...draft(),
-    published: { code: "AOJ-P003", approved: true, withdrawn: false, edited: false },
+    published: { code: "AOJ-P003", approved: true, waiting: false, withdrawn: false, edited: false },
   });
   vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
   vi.spyOn(labs, "readiness").mockResolvedValue({ ready: true, issues: [] });
   render(<LiveProject />);
   const publish = await screen.findByRole("button", { name: "publish edits" });
   expect(publish).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "P003 · public · approved" }));
-  expect(screen.getByText("The public page is up to date.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "P003 · public" }));
+  expect(screen.getByText("Every edit is published.")).toBeVisible();
   await user.keyboard("{Escape}");
 
   await user.type(screen.getByRole("textbox", { name: /Public title/ }), "s");
   await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(publish).toBeEnabled();
   await user.click(publish);
-  expect(screen.getByText(/goes back to unreviewed/)).toBeVisible();
+  expect(screen.getByText(/keeps the version it has/)).toBeVisible();
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: /review checks/ }));
   const checks = screen.getByRole("region", { name: "Checks" });
-  await waitFor(() => expect(within(checks).getByText(/goes back to unreviewed/)).toBeVisible());
+  await waitFor(() => expect(within(checks).getByText(/keeps the version it has/)).toBeVisible());
   expect(within(checks).getByRole("button", { name: "publish edits" })).toBeEnabled();
 });
 
 it("publishes edits from the bar: runs the test that changed, then sends the statement as it is saved", async () => {
   const user = userEvent.setup();
-  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
+  const published = { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: true };
   // another tab has saved a newer statement than the one this page opened with
   const saved = { ...draft(), published, doc: { ...draft().doc, statement: "Newer." } };
   vi.spyOn(labs, "read").mockResolvedValueOnce({ ...draft(), published }).mockResolvedValue(saved);
@@ -225,7 +225,7 @@ it("publishes edits from the bar: runs the test that changed, then sends the sta
 
 it("opens the errors when they stand in the way of publishing, known or found out by asking", async () => {
   const user = userEvent.setup();
-  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: true };
+  const published = { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: true };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "done", done: 2, of: 2, step: "", message: null, tests: [madeOf("a", "1"), madeOf("b", "1")],
@@ -255,10 +255,10 @@ it("opens the errors when they stand in the way of publishing, known or found ou
 it("asks before taking a problem out, and lets a co-author see where it stands but not do it", async () => {
   const user = userEvent.setup();
   const out = vi.spyOn(labs, "unpublish").mockResolvedValue(undefined as never);
-  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: false };
+  const published = { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: false };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
   const owner = render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "P003 · public · unreviewed" }));
+  await user.click(await screen.findByRole("button", { name: "P003 · waiting for approval" }));
   const slide = screen.getByRole("slider", { name: "slide to unpublish" });
   await user.click(slide);
   expect(out).not.toHaveBeenCalled();
@@ -268,21 +268,24 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   owner.unmount();
 
   render(<ProjectView project={{ ...draft(), role: "coauthor", published }} />);
-  await user.click(screen.getByRole("button", { name: "P003 · public · unreviewed" }));
+  await user.click(screen.getByRole("button", { name: "P003 · waiting for approval" }));
   expect(screen.getByRole("link", { name: "view problem page" })).toHaveAttribute("href", "/problemset/AOJ-P003");
   expect(screen.queryByRole("slider")).toBeNull();
 });
 
 it("learns that its problem was approved elsewhere, on coming back to the project or to the tab", async () => {
-  const published = { code: "AOJ-P003", approved: false, withdrawn: false, edited: false };
+  const published = { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: false };
   const read = vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
   const page = render(<LiveProject />);
-  expect(await screen.findByRole("button", { name: "P003 · public · unreviewed" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "P003 · waiting for approval" })).toBeVisible();
   page.unmount();
 
-  const status = vi.spyOn(labs, "standing").mockResolvedValue({ ...published, approved: true });
+  const status = vi.spyOn(labs, "standing").mockResolvedValue({ ...published, approved: true, waiting: true });
   render(<LiveProject />);
-  expect(await screen.findByRole("button", { name: "P003 · public · approved" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "P003 · public · new version waiting" })).toBeVisible();
+  status.mockResolvedValue({ ...published, approved: true });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  expect(await screen.findByRole("button", { name: "P003 · public" })).toBeVisible();
 
   expect(read).toHaveBeenCalledTimes(1);
   status.mockResolvedValue({ ...published, withdrawn: true });
@@ -293,11 +296,11 @@ it("learns that its problem was approved elsewhere, on coming back to the projec
 it("lets an operator take anybody's problem out, saying who can bring it back", async () => {
   const user = userEvent.setup();
   const out = vi.spyOn(labs, "unpublish").mockResolvedValue(undefined as never);
-  const published = { code: "AOJ-P003", approved: true, withdrawn: false, edited: false };
+  const published = { code: "AOJ-P003", approved: true, waiting: false, withdrawn: false, edited: false };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), role: "viewer", published });
   reader(profile({ username: "opal", operator: true }));
   render(<LiveProject />);
-  await user.click(await screen.findByRole("button", { name: "P003 · public · approved" }));
+  await user.click(await screen.findByRole("button", { name: "P003 · public" }));
   expect(screen.getByText(/Its page and submissions stay. Only ann can publish it again./)).toBeVisible();
   await user.click(screen.getByRole("slider", { name: "slide to unpublish" }));
   await user.keyboard("{End}");
@@ -316,7 +319,7 @@ it("opens somebody's project to an operator in the same view, where nothing type
     doc: { statement: "Print **it**.", input: "One number.", output: "It.", notes: "" },
     files: [{ id: "p", name: "a.png", type: "image/png", bytes: 1, w: 1, h: 1, added: "", url: "/a" }],
     checker: { ...draft().checker, mode: "custom", code: "def check(inp, ans): return True" },
-    published: { code: "AOJ-P003", approved: false, withdrawn: false, edited: true },
+    published: { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: true },
   };
   vi.spyOn(labs, "read").mockResolvedValue(project);
   vi.spyOn(labs, "readBuild").mockResolvedValue({

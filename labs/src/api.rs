@@ -226,7 +226,10 @@ async fn summaries(app: &App, who: &Caller, rows: &[ProjectRow], detail: bool) -
 }
 
 fn publication(code: &str, status: &store::Standing, edited: bool) -> Value {
-    json!({"code": code, "approved": status.approved, "withdrawn": status.withdrawn, "edited": edited})
+    json!({
+        "code": code, "approved": status.approved, "waiting": status.waiting, "withdrawn": status.withdrawn,
+        "edited": edited,
+    })
 }
 
 async fn standing(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
@@ -234,7 +237,7 @@ async fn standing(State(app): State<Shared>, who: Caller, Path(id): Path<String>
         return Err(refuse(StatusCode::NOT_FOUND, "no project with that id"));
     };
     Ok(Json(match row.code {
-        Some(code) => publication(&code, &store::Standing { approved: row.approved, withdrawn: row.withdrawn }, row.edited),
+        Some(code) => publication(&code, &store::Standing { approved: row.approved, waiting: row.waiting, withdrawn: row.withdrawn }, row.edited),
         None => Value::Null,
     }))
 }

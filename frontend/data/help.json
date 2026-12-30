@@ -83,8 +83,8 @@
         {
           "id": "publish",
           "title": "7. Publish",
-          "also": "error warning sign errors warnings optional ready public unreviewed operator edits unpublish code",
-          "body": "1. Look at the marks at the top. An **error** has to be put right first. A **warning** is about something optional, and you can publish with it. Click a mark to see its list, then click a line to go to the place.\n2. Press **preview** to see the problem as readers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and is public at once. It is marked *unreviewed* until an operator approves it.\n\nTo change it later, edit the project and press **publish edits**. Until you do, readers see the old version.\n\nTo take the problem out, press its code at the top and slide to unpublish. Its page and submissions stay."
+          "also": "error warning sign errors warnings optional ready public approval approve waiting version admin edits unpublish code",
+          "body": "1. Look at the marks at the top. An **error** has to be put right first. A **warning** is about something optional, and you can publish with it. Click a mark to see its list, then click a line to go to the place.\n2. Press **preview** to see the problem as readers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and waits for an admin to approve it. Until then only you, your co-authors and admins see it. Once it is approved, it is in the problemset for everyone.\n\nTo change it later, edit the project and press **publish edits**. That makes a new version, which waits for approval too. The problemset keeps the approved version until then, so your problem never leaves it. To see the new one, open the problem and press **waiting** at the top.\n\nTo take the problem out, press its code at the top and slide to unpublish. Its page and submissions stay."
         },
         {
           "id": "limits",

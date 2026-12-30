@@ -86,16 +86,38 @@ it("keeps the surviving problem reachable from stale filter links", () => {
   expect(screen.getByRole("link", { name: /Sum/ })).toHaveAttribute("href", "/problemset/p001");
 });
 
-it("shows approved problems unless the reader asks for all, marking the unreviewed ones", async () => {
+it("lists what waits for approval apart, each opening on what waits, and only to a reader who has some", async () => {
   visit("/problemset");
-  const list = [problem(), problem({ code: "AOJ-P002", title: "Fresh", approved: false })];
-  render(<ProblemTable problems={list} />, { wrapper: cached() });
+  const list = [
+    problem(), problem({ code: "AOJ-P002", title: "Fresh", approved: false }),
+    problem({ code: "AOJ-P003", title: "Edited", waiting: true }),
+  ];
+  const page = render(<ProblemTable problems={list} />, { wrapper: cached() });
   expect(screen.queryByRole("link", { name: /Fresh/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /Edited/ })).toHaveAttribute("href", "/problemset/p003");
 
-  await userEvent.click(screen.getByRole("button", { name: "all" }));
-  expect(window.location.search).toBe("?show=all");
-  expect(await screen.findByRole("link", { name: /Fresh/ })).toHaveTextContent("unreviewed");
-  expect(screen.getByRole("link", { name: /Sum/ })).not.toHaveTextContent("unreviewed");
+  await userEvent.click(screen.getByRole("button", { name: "waiting" }));
+  expect(window.location.search).toBe("?show=waiting");
+  expect(await screen.findByRole("link", { name: /Fresh/ })).toHaveAttribute("href", "/problemset/p002");
+  expect(screen.getByRole("link", { name: /Edited/ })).toHaveAttribute("href", "/problemset/p003?version=waiting");
+  expect(screen.queryByRole("link", { name: /Sum/ })).toBeNull();
+
+  // a link to it says nothing to somebody with nothing there
+  page.rerender(<ProblemTable problems={[problem()]} />);
+  expect(screen.getByRole("link", { name: /Sum/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "waiting" })).toBeNull();
+});
+
+it("puts the version that waits beside the approved one, and neither runs nor submits on it", async () => {
+  reader(profile());
+  vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));
+  const page = show(problem({ waiting: true }));
+  expect(screen.getByRole("link", { name: "waiting" })).toHaveAttribute("href", "/problemset/p001?version=waiting");
+  expect(button("submit")).toBeEnabled();
+  page.rerender(<ProblemView problem={problem({ waiting: true, approved: false, judgeable: false, edition: 8 })} />);
+  expect(screen.getByRole("link", { name: "approved" })).toHaveAttribute("href", "/problemset/p001");
+  expect(button("submit")).toBeDisabled();
+  expect(screen.getByText("this version is judged once it is approved")).toBeVisible();
 });
 
 it("finds a problem by any words of its title or its code, and keeps the search in the address", async () => {
