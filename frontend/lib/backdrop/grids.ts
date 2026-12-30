@@ -1,75 +1,74 @@
-/** A bare grid ruled on the floor, which answers to the pointer in a way of its own on each page, and is otherwise still. */
+/** A bare grid ruled on the floor, which is of another stuff on each page: the pointer sets it going, and otherwise it is still. */
 import { camera, type Grid } from "./blocks";
 import { build } from "./program";
 import type { MakeScene, View } from "./stage";
+import { FINE, sheet, strings, type Matter, type Point } from "./waves";
 
-const VERTEX = `#version 300 es
+const COMMON = `#version 300 es
 precision highp float;
 uniform vec3 R, U; uniform vec2 size; uniform float unit;
-out vec2 at;
-void main() {
-  vec2 c = vec2(gl_VertexID % 2, gl_VertexID / 2) * 4. - 1., p = c * size * .5 / unit;
-  /* U is R turned a quarter and laid down by the pitch */
-  vec2 up = vec2(U.x, U.z); at = R.xz * p.x + up / dot(up, up) * p.y;
-  gl_Position = vec4(c, 0, 1);
-}`;
+/* the point of the floor seen at a place on the page, in px from its middle; U is R turned a quarter and laid down by the pitch */
+vec2 floorAt(vec2 p) { vec2 up = vec2(U.x, U.z); return (R.xz * p.x + up / dot(up, up) * p.y) / unit; }`;
 
-const fragment = (hover: string) => `#version 300 es
-precision highp float;
-uniform highp sampler2D warm;
-uniform vec3 U, paper, ink, accent; uniform vec2 origin, pointer; uniform float dark, near;
-in vec2 at; out vec4 o;
-${hover}
-void main() {
-  vec2 g = moved(at), px = min(fract(g), 1. - fract(g)) / max(fwidth(g), vec2(1e-5)), line = 1. - smoothstep(.4, 1.3, px);
-  o = vec4(over(mix(paper, ink, max(line.x, line.y) * mix(.055, .045, dark)), g, px, line), 1);
-}`;
+const VERTEX = `${COMMON}
+out vec2 page;
+void main() { vec2 c = vec2(gl_VertexID % 2, gl_VertexID / 2) * 4. - 1.; page = c * size * .5; gl_Position = vec4(c, 0, 1); }`;
 
-const UNIFORMS = ["R", "U", "size", "unit", "warm", "paper", "ink", "accent", "origin", "pointer", "dark", "near"];
-
-/** What a grid keeps for each of its cells, 0 to 1. */
-interface Cells {
-  resize(grid: Grid): void;
-  /** Goes on by `dt` with the pointer over a point of the floor, or nowhere. True while there is something left to see change. */
-  step(dt: number, over: readonly [number, number] | undefined): boolean;
-  values(): Float32Array;
+const fragment = (answer: string) => `${COMMON}
+uniform highp sampler2D matter;
+uniform vec3 paper, ink, accent; uniform vec2 origin, cells, pointer; uniform float dark, near;
+in vec2 page; out vec4 o;
+/* what is kept at a place, with no corners between one and the next: four looks for sixteen */
+void ways(vec2 p, out vec2 a, out vec2 b, out vec2 w) {
+  vec2 i = floor(p), f = p - i, g = 1. - f, w0 = g * g * g / 6., w1 = 2. / 3. - f * f * (2. - f) / 2., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
+  w = w2 + w3; a = i - .5 + w1 / (w0 + w1); b = i + 1.5 + w3 / w;
 }
+vec4 kept(vec2 p) {
+  vec2 a, b, w, s = 1. / vec2(textureSize(matter, 0)); ways(p, a, b, w); a *= s; b *= s;
+  return mix(mix(texture(matter, a), texture(matter, vec2(b.x, a.y)), w.x), mix(texture(matter, vec2(a.x, b.y)), texture(matter, b), w.x), w.y);
+}
+/* the floor round the pointer, 1 to 0 */
+float pool(vec2 at, float r) { vec2 d = at - pointer; return near * exp(-dot(d, d) / (r * r)); }
+/* how much of a line there is so many px from the middle of it */
+float ruled(float px) { return 1. - smoothstep(.4, 1.3, px); }
+/* how plainly the lines are drawn */
+#define PLAIN mix(.055, .045, dark)
+${answer}
+void main() { o = vec4(seen(page), 1); }`;
+
+const UNIFORMS = ["R", "U", "size", "unit", "matter", "paper", "ink", "accent", "origin", "cells", "pointer", "dark", "near"];
 
 interface Hover {
   look: ReturnType<typeof camera>;
   /** px to a cell */
   unit: (v: View) => number;
-  /**
-   * GLSL: `vec2 moved(vec2 at)`, the point of the grid that is seen where `at` would be, and
-   * `vec3 over(vec3 col, vec2 g, vec2 px, vec2 line)`, the colour there: `px` is how far off the lines are, and `line` how much of one it is on.
-   */
+  /** GLSL: `vec3 seen(vec2 page)`, the colour at a place in px from the middle, the y of it upwards. */
   answer: string;
-  cells?: () => Cells;
+  /** What it is made of, and which place of that a place on the page is. */
+  made: (v: View, floor: Grid, on: (x: number, y: number) => Point) => { of: Matter; at: (x: number, y: number) => Point };
 }
 
-const grid = ({ look, unit, answer, cells }: Hover): MakeScene => Object.assign((gl: WebGL2RenderingContext) => {
-  const [program] = build(gl, [VERTEX, fragment(answer)]), kept = cells?.();
+const grid = ({ look, unit, answer, made }: Hover): MakeScene => Object.assign((gl: WebGL2RenderingContext) => {
+  const [program] = build(gl, [VERTEX, fragment(answer)]);
   const at = Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)]));
   gl.useProgram(program);
   gl.bindVertexArray(gl.createVertexArray());
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
   for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
 
-  let px = 1, floor: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 };
+  let px = 1, floor: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, stuff: ReturnType<Hover["made"]>;
   /** The colours it was drawn in last, none if it has to be drawn again; and whether anything was on it but the grid. */
   let painted: View["paper"] | undefined, touched = false;
   return {
     resize(v: View) {
       [px, painted] = [unit(v), undefined];
       floor = look.grid(v, px, 0);
-      if (!kept) return;
-      kept.resize(floor);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, floor.nx, floor.nz, 0, gl.RED, gl.FLOAT, kept.values());
+      stuff = made(v, floor, (x, y) => { const [fx, fz] = look.floor(v, px, x, y); return [fx - floor.x0, fz - floor.z0]; });
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ...stuff.of.size, 0, gl.RGBA, gl.FLOAT, stuff.of.values);
     },
     frame(v: View, dt: number) {
-      const over = look.floor(v, px, ...v.pointer), busy = kept?.step(dt, v.near > 0.05 ? over : undefined) ?? false;
-      const touches = busy || v.near > 0;
+      const busy = stuff.of.step(dt, v.hand && stuff.at(...v.hand)), touches = busy || v.near > 0;
       // the picture there is stays until there is another
       if (painted === v.paper && !touches && !touched) return true;
       touched = touches;
@@ -78,100 +77,89 @@ const grid = ({ look, unit, answer, cells }: Hover): MakeScene => Object.assign(
         for (const [n, value] of Object.entries({ R: look.R, U: look.U, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
         gl.uniform2f(at.size, v.w, v.h);
         gl.uniform2f(at.origin, floor.x0, floor.z0);
+        gl.uniform2f(at.cells, floor.nx, floor.nz);
         gl.uniform1f(at.unit, px);
         gl.uniform1f(at.dark, v.dark ? 1 : 0);
       }
-      gl.uniform2f(at.pointer, over[0], over[1]);
+      gl.uniform2f(at.pointer, ...look.floor(v, px, ...v.pointer));
       gl.uniform1f(at.near, v.near);
-      if (kept) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, floor.nx, floor.nz, gl.RED, gl.FLOAT, kept.values());
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ...stuff.of.size, gl.RGBA, gl.FLOAT, stuff.of.values);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return !busy;
     },
   };
 }, { flat: true });
 
-/** Seconds a square takes to warm up under the pointer, and to cool down behind it. */
-export const RISES = 0.12, FADES = 1.6;
-
-/** The squares the pointer has been over, warm where it is and cooling where it was. */
-export function trail(): Cells {
-  let grid: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, values = new Float32Array(0), last: readonly [number, number] | undefined;
-  const live = new Set<number>(), rising = new Set<number>();
-  return {
-    values: () => values,
-    resize(to) {
-      [grid, values, last] = [to, new Float32Array(to.nx * to.nz), undefined];
-      live.clear();
-      rising.clear();
-    },
-    step(dt, over) {
-      let under = -1;
-      if (over) {
-        // a quick pointer skips none of the squares on its way
-        const from = last ?? over, steps = Math.min(200, Math.ceil(Math.hypot(over[0] - from[0], over[1] - from[1]) * 4)) || 1;
-        for (let i = 1; i <= steps; i++) {
-          const x = Math.floor(from[0] + ((over[0] - from[0]) * i) / steps) - grid.x0, z = Math.floor(from[1] + ((over[1] - from[1]) * i) / steps) - grid.z0;
-          under = x >= 0 && x < grid.nx && z >= 0 && z < grid.nz ? z * grid.nx + x : -1;
-          if (under >= 0) { live.add(under); rising.add(under); }
-        }
-      }
-      last = over;
-      let busy = false;
-      for (const i of live) {
-        const was = values[i];
-        if (rising.has(i)) {
-          values[i] = Math.min(1, was + dt / RISES);
-          if (values[i] === 1 && i !== under) rising.delete(i);
-        } else if (!(values[i] = Math.max(0, was - dt / FADES))) live.delete(i);
-        if (i !== under || values[i] < 1 || was < 1) busy = true;
-      }
-      return busy;
-    },
-  };
-}
-
-/** The squares the pointer goes over warm up, and cool down behind it. */
+/** A tank of squares: a wave goes from cell to cell, and in each a square grows and shrinks as it goes by. */
 export const squares = grid({
   look: camera(24, 56),
   unit: (v) => (v.w < 720 ? 22 : 30),
-  cells: trail,
-  answer: `vec2 moved(vec2 at) { return at; }
-vec3 over(vec3 col, vec2 g, vec2 px, vec2 line) {
-  ivec2 c = ivec2(floor(g - origin)), s = textureSize(warm, 0);
-  float w = any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, s)) ? 0. : texelFetch(warm, c, 0).r;
-  vec2 inside = smoothstep(1., 2., px);
-  return mix(col, accent, w * w * inside.x * inside.y * mix(.3, .34, dark));
+  made: (_, { nx, nz }, on) => ({
+    of: sheet(nx, nz, { speed: 8.5, drag: 2, pull: 34, reach: 0.95, push: 300 }),
+    // a place is the middle of a cell
+    at: (x, y) => { const [fx, fz] = on(x, y); return [fx - 0.5, fz - 0.5]; },
+  }),
+  answer: `vec3 seen(vec2 page) {
+  vec2 g = floorAt(page), fw = max(fwidth(g), vec2(1e-5)), px = min(fract(g), 1. - fract(g)) / fw;
+  float w = texelFetch(matter, clamp(ivec2(floor(g - origin)), ivec2(0), textureSize(matter, 0) - 1), 0).r, much = min(1., abs(w) * 1.25);
+  vec3 col = mix(paper, ink, ruled(min(px.x, px.y)) * (PLAIN + pool(g, 4.) * .09));
+  vec2 off = abs(fract(g) - .5) - .43 * pow(much, .6), in_ = 1. - smoothstep(-.6, .6, off / fw);
+  return mix(col, w > 0. ? accent : ink, in_.x * in_.y * smoothstep(.015, .12, much) * (w > 0. ? mix(.12, .62, much) : mix(.08, .22, much)));
 }`,
 });
 
-/** The floor swells under the pointer, and its lines with it. */
+/** px of the page to a place on the blog's sheet, px it goes on past the edge, and px it is pushed up. */
+const WEAVE = 7, PAST = 8 * WEAVE, UP = 19;
+/** A sheet drawn tight, pushed up from below, with a wake behind it. */
 export const swell = grid({
   look: camera(36, 42),
   unit: (v) => (v.w < 720 ? 14 : 26),
-  answer: `float high(vec2 g) { vec2 d = g - pointer; return near * exp(-dot(d, d) / 9.); }
-vec2 moved(vec2 at) {
-  /* what is raised is seen further up the page: back to the point of it that is seen here */
-  vec2 up = vec2(U.x, U.z), by = up / dot(up, up) * U.y * 1.1, g = at;
-  for (int i = 0; i < 5; i++) g = at - by * high(g);
-  return g;
-}
-vec3 over(vec3 col, vec2 g, vec2 px, vec2 line) {
-  float h = high(g), side = dot(g - pointer, vec2(.8, -.6)) * h;
-  /* lit from one side, so that it is seen to be round */
-  col = mix(col, ink, clamp(side, 0., 1.) * mix(.045, 0., dark) + clamp(-side, 0., 1.) * mix(0., .05, dark));
-  return mix(col, ink, max(line.x, line.y) * h * .2);
+  made: ({ w, h }) => {
+    // as far apart on the floor one way as the other
+    const flat = WEAVE * Math.sin((42 * Math.PI) / 180);
+    return {
+      of: sheet(Math.ceil((w + 2 * PAST) / WEAVE), Math.ceil((h + 2 * PAST) / flat), { speed: 40, drag: 2, pull: 22, reach: 6.5, push: 600 }),
+      // its top is seen where the pointer is
+      at: (x, y) => [(x + PAST) / WEAVE, (y + PAST + UP * 0.8) / flat],
+    };
+  },
+  answer: `vec3 stuff(vec2 page) { return kept((vec2(page.x, -page.y) + size * .5 + ${PAST}.) / vec2(${WEAVE}., ${WEAVE}. * length(vec2(U.x, U.z)))).xyz; }
+vec3 seen(vec2 page) {
+  /* what is raised is seen further up the page: back to the place that is seen here */
+  vec2 p = page; vec3 s = stuff(p);
+  for (int i = 0; i < 5; i++) { p.y = page.y - s.x * ${UP}.; s = stuff(p); }
+  vec2 g = floorAt(p), px = min(fract(g), 1. - fract(g)) / max(fwidth(g), vec2(1e-5));
+  /* the light comes from the upper left */
+  float lit = dot(s.yz, vec2(.75, .65)) * 3.6, much = min(1., abs(s.x) * .9 + length(s.yz) * 2.6);
+  vec3 col = mix(paper, ink, dark > .5 ? clamp(lit, 0., 1.) * .16 : clamp(-lit, 0., 1.) * .13);
+  if (dark > .5) col *= 1. - clamp(-lit, 0., 1.) * .35;
+  return mix(col, ink, ruled(min(px.x, px.y)) * (PLAIN + much * .3));
 }`,
 });
 
-/** The lines nearest the pointer, one each way, are drawn out from it. */
+/** Every line a string: it catches on the pointer, is drawn aside, slips off and swings. */
 export const rules = grid({
   look: camera(30, 40),
   unit: (v) => (v.w < 720 ? 28 : v.h < 300 ? 32 : 42),
-  answer: `vec2 moved(vec2 at) { return at; }
-vec3 over(vec3 col, vec2 g, vec2 px, vec2 line) {
-  /* one line gives way to the next as the pointer goes from it */
-  vec2 mine = smoothstep(0., 1., 1. - abs(floor(g + .5) - pointer)), off = g - pointer, out_ = exp(-off.yx * off.yx / 26.);
-  vec2 drawn = line * mine * out_;
-  return mix(col, accent, max(drawn.x, drawn.y) * near * .8);
+  made: (_, { nx, nz }, on) => ({ of: strings(nx, nz), at: on }),
+  answer: `/* one string: how much of it is here, and how much it is moved */
+vec2 string(float n, float x, float along, float first, float most, vec2 dx, vec2 dz) {
+  if (n < 0. || n >= most) return vec2(0);
+  vec2 a, b, w, s = vec2(textureSize(matter, 0)); ways(vec2(along * ${FINE}., 0), a, b, w);
+  float y = (first + n + .5) / s.y;
+  vec3 k = mix(texture(matter, vec2(a.x / s.x, y)), texture(matter, vec2(b.x / s.x, y)), w.x).xyz;
+  vec2 one = abs(dx - k.y * dz);
+  return vec2(ruled(abs(x - n - k.x) / (one.x + one.y)), k.z);
+}
+vec3 seen(vec2 page) {
+  vec2 g = floorAt(page) - origin, dx = vec2(dFdx(g.x), dFdy(g.x)), dz = vec2(dFdx(g.y), dFdy(g.y)), n = floor(g), most = cells;
+  float still = PLAIN + pool(g + origin, 5.) * .1;
+  vec3 col = paper;
+  for (int i = 0; i < 2; i++) {
+    vec2 a = string(n.x + float(i), g.x, g.y, 0., most.x, dx, dz), b = string(n.y + float(i), g.y, g.x, most.x, most.y, dz, dx);
+    col = mix(col, mix(ink, accent, min(1., a.y * 2.5)), a.x * mix(still, .95, min(1., a.y * 1.6)));
+    col = mix(col, mix(ink, accent, min(1., b.y * 2.5)), b.x * mix(still, .95, min(1., b.y * 1.6)));
+  }
+  return col;
 }`,
 });

@@ -10,6 +10,8 @@ export interface View {
   /** what is written over it, and has to stay readable */
   words: readonly Box[];
   pointer: readonly [number, number];
+  /** where it is right now, while it is over the drawing; `pointer` comes after it at its ease */
+  hand?: readonly [number, number];
   /** 0 to 1, as the pointer comes and goes */
   near: number;
   /** seconds it has been looked at */
@@ -105,6 +107,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     if (Math.abs(to - v.near) < 0.004) v.near = to;
     if (Math.hypot(aim.x - v.pointer[0], aim.y - v.pointer[1]) < 0.2) v.pointer = [aim.x, aim.y];
     const there = v.near === to && (!to || (v.pointer[0] === aim.x && v.pointer[1] === aim.y));
+    v.hand = aim.on ? [aim.x, aim.y] : undefined;
     return !scene?.frame(v, dt) || !there;
   };
 

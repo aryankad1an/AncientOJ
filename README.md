@@ -291,13 +291,14 @@ them. Full-width section bands separate the blocks, and nothing on the home page
 appears twice.
 
 The drawings are procedural, in WebGL (`frontend/lib/backdrop/`). A page's head
-has a bare grid that is still until the pointer is on it: on the problemset the
-squares it goes over warm up and cool again, on the blog the floor swells under
-it, and in Labs the lines nearest to it are drawn out. A grid asks for no frames
-while nothing on it moves. A section not built yet has slabs that rise and sink,
-clear of the words, and wait while they are out of sight. All are one still
-picture for a reader who asked for less motion. When the size changes they fade,
-and are drawn anew once it has settled.
+has a bare grid that is still until the pointer is on it, and is of another
+stuff on each: on the problemset ripples go from square to square, on the blog it
+is a sheet pushed up from below, and in Labs every line is a string that can be
+plucked (`waves.ts` has the physics). It comes to rest by itself, and then asks
+for no frames. A section not built yet has slabs that rise and sink, clear of the
+words, and wait while they are out of sight. All are one still picture for a
+reader who asked for less motion. When the size changes they fade, and are drawn
+anew once it has settled.
 
 The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
 them. They include:
