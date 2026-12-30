@@ -4634,14 +4634,16 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* ---------- PAGE HEAD ---------- */
 
 /* low, so that the list starts near the top of the window */
-.pghead { padding: 22px var(--gut) 24px; border-bottom: 1px solid var(--line-2); }
+.pghead { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; min-height: 171px; padding: 12px var(--gut); border-bottom: 1px solid var(--line-2); }
 /* what opens from it hangs over the bar, which is pinned over the list */
 .pghead:has(.pop__panel) { z-index: 31; }
-.pghead .pgtitle { margin-block: 2px 14px; font-size: clamp(44px, 5.4vw, 72px); }
-.pghead__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.pghead .pgtitle { margin: 0; font-size: clamp(44px, 5.4vw, 72px); }
+.pghead__acts { display: flex; flex-direction: row-reverse; align-items: center; gap: 4px 20px; }
 .pghead .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
-/* one under the other, which leaves the scene its room beside them */
-@media (max-width: 699px) { .pghead__acts { flex-direction: column-reverse; align-items: flex-start; } }
+@media (max-width: 699px) {
+  .pghead { min-height: 120px; }
+  .pghead__acts { flex-direction: column; align-items: flex-end; }
+}
 
 /* the words of a page that is nothing else yet, in the middle of all the room there is */
 .done--site { flex: 1; align-items: center; min-height: 420px; padding-bottom: clamp(90px, 16vh, 180px); }

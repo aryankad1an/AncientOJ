@@ -5,9 +5,9 @@ import { maze } from "@/lib/backdrop/maze";
 import { monoliths } from "@/lib/backdrop/monoliths";
 import { slabs } from "@/lib/backdrop/slabs";
 import { stage } from "@/lib/backdrop/stage";
-import { swell } from "@/lib/backdrop/swell";
+import { topple } from "@/lib/backdrop/topple";
 
-const SCENES = { slabs, monoliths, maze, swell };
+const SCENES = { slabs, monoliths, maze, topple };
 export type SceneName = keyof typeof SCENES;
 
 /**

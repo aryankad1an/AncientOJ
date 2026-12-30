@@ -60,11 +60,11 @@ element below is an existing primitive.
 | --- | --- |
 | Signed out | `SignInFirst`, as the problem page's editor uses it |
 | Labs not running, or the API down | `FeedEmpty` with the refusal's own words and a `BarButton` "try again" |
-| Header of a shelf with projects | `PageHead` over the scene `monoliths`, with "new project" and a link to the help |
+| Header of a shelf with projects | `PageHead` over the scene `monoliths`, with "write problem" and a link to the help |
 | Loading the shelf | `Loading` |
 | Empty shelf, "Start a project" | unchanged (`done` block, `BarButton`) |
 | Project rows | `FeedRow`, unchanged, plus the state word in the existing `prj__kind` mono span |
-| New project | `NewProject`: a `BarButton` with the form in a `Popover` under it |
+| Write problem | `NewProject`: a `BarButton` with the form in a `Popover` under it |
 | Duplicate / remove | `BarButton` / `ConfirmButton`, unchanged. Remove is shown only to the owner |
 
 A row's state word is one of: `draft`, `published` or `withdrawn`. Beside the code

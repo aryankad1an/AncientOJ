@@ -93,7 +93,7 @@ export const maze: MakeScene = (gl) => {
       step(dt, under !== undefined && seen.includes(under) ? under : undefined);
 
       const told: number[] = [], full = new Map<string, Wall>(), corners = new Set<string>();
-      const put = (x: number, z: number, w: number, d: number, h: number, hot = 0) => told.push(x, z, w, d, h, 0, 0, 0, hot, 0.5);
+      const put = (x: number, z: number, w: number, d: number, h: number, hot = 0) => told.push(x, z, w, d, h, 0, 0, 0, hot, 0.5, 0);
       for (const w of walls) if (w.up === 1) full.set(`${w.x} ${w.z} ${w.flat}`, w);
       // walls in a line are cast in one piece, and those across it stop at its side
       for (const flat of [true, false]) for (const w of full.values()) {

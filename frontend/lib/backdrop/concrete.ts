@@ -1,14 +1,14 @@
 /** A block cast in concrete, which may be part of the way over one of its bottom edges. */
 import type { Solid } from "./sunlit";
 
-/** Told by x, z, width, depth; height, which way it is going in x and z, how far round; how much of the accent it wears, and its own shade. */
+/** Told by x, z, width, depth; height, which way it is going in x and z, how far round; how much of the accent it wears, its own shade, and how far off the floor it is. */
 export const concrete: Solid = {
-  inputs: [4, 4, 2],
+  inputs: [4, 4, 3],
   points: 36,
   shape: `
 layout(location=0) in vec4 stand;
 layout(location=1) in vec4 going;
-layout(location=2) in vec2 kind;
+layout(location=2) in vec3 kind;
 vec3 turned(vec3 p) {
   vec3 d = vec3(going.y, 0, going.z); float a = dot(p, d), c = cos(going.w), s = sin(going.w);
   return p - d * a + d * (a * c + p.y * s) + vec3(0, p.y * c - a * s - p.y, 0);
@@ -19,9 +19,9 @@ vec3 placed(out vec3 n, out vec3 face, out vec2 uv, out vec2 span, out vec2 info
   if (f < 2) { p = vec3(end, q.y, q.x); n = vec3(1, 0, 0); span = dim.zy; }
   else if (f < 4) { p = vec3(q.x, end, q.y); n = vec3(0, 1, 0); span = dim.xz; }
   else { p = vec3(q.x, q.y, end); n = vec3(0, 0, 1); span = dim.xy; }
-  uv = q * span; info = kind; n = face = turned(n * (end * 2. - 1.));
+  uv = q * span; info = kind.xy; n = face = turned(n * (end * 2. - 1.));
   vec3 edge = vec3(going.y > 0. ? dim.x : 0., 0, going.z > 0. ? dim.z : 0.);
-  return vec3(stand.x, 0, stand.y) + edge + turned(p * dim - edge);
+  return vec3(stand.x, kind.z, stand.y) + edge + turned(p * dim - edge);
 }`,
   surface: `
 vec3 shade(vec3 n, vec2 uv, vec2 span, vec2 info, float s) {

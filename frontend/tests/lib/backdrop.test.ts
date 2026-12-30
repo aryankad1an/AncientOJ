@@ -3,6 +3,7 @@ import { camera } from "@/lib/backdrop/blocks";
 import { FADES, after, crowd, reach, type Block } from "@/lib/backdrop/crowd";
 import { hash } from "@/lib/backdrop/noise";
 import { paths } from "@/lib/backdrop/paths";
+import { THIN, piles, type Slab } from "@/lib/backdrop/piles";
 
 it("lets nothing stand in front of the words, and more the further off it is", () => {
   const look = camera(40, 50), v = { w: 1200, h: 800, words: [[100, 300, 500, 420], [900, 300, 1000, 340]] as const };
@@ -91,4 +92,31 @@ it("keeps one way, and only one, between any two cells of the maze, however ofte
   expect(joins()).not.toEqual(began);
   const line = maze.way(maze.find(0, 0)!, maze.find(8, 6)!);
   expect(line.every((c, i) => !i || maze.joined(line[i - 1], c))).toBe(true);
+});
+
+it("piles slabs up and topples them without one ever going through another", () => {
+  const spots = Array.from({ length: 48 }, (_, i) => [i % 12, Math.floor(i / 12)] as const);
+  const { squares, step } = piles(spots, { most: 40, every: 0.5 });
+  let through = 0, most = 0, high = 0;
+  const went = new Set<Slab>();
+  for (let t = 0; t < 180; t += 1 / 60) {
+    step(1 / 60);
+    for (const { pile } of squares) {
+      high = Math.max(high, pile.filter((b) => b.rest).length);
+      pile.forEach((b, i) => {
+        if (b.over) went.add(b);
+        // one on its way over reaches down below the edge it turns on
+        const under = b.over ? b.y - THIN : b.y;
+        if (i && under < pile[i - 1].y + THIN - 1e-6) through++;
+        // for the first half of the way it is over the pile it comes from as well
+        const from = b.over && b.over.angle < Math.PI / 2 ? b.over.from.pile : undefined;
+        if (from?.length && b.y < from[from.length - 1].y + THIN - 0.02) through++;
+      });
+    }
+    most = Math.max(most, squares.reduce((n, s) => n + s.pile.length, 0));
+  }
+  expect(through).toBe(0);
+  expect(went.size).toBeGreaterThan(20);
+  expect(high).toBeGreaterThan(2);
+  expect(most).toBeLessThan(60);
 });

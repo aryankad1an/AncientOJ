@@ -102,7 +102,7 @@ it("starts a project under the name given, and keeps the name when it is refused
   const made = vi.fn();
   const create = vi.spyOn(labs, "create").mockRejectedValueOnce(new ApiError(429, "that is enough projects")).mockResolvedValue(stored());
   render(<NewProject onCreated={made} />);
-  await user.click(screen.getByRole("button", { name: "new project" }));
+  await user.click(screen.getByRole("button", { name: "write problem" }));
   const name = screen.getByRole("textbox", { name: /Project name/ });
   await user.type(name, "   {Enter}");
   expect(create).not.toHaveBeenCalled();

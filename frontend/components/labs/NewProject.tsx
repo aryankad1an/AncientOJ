@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { BarButton, FormRow, Popover, TextField } from "../ui";
 import { PROJECT_TYPES } from "@/lib/labs";
 import { createProject, type ProjectKind, type Stored } from "@/lib/projects";
@@ -9,11 +9,9 @@ import { reason } from "@/lib/api";
 /** The button that starts a project, and the panel under it that asks for its name. */
 export function NewProject({
   align = "end",
-  children = "new project",
   onCreated,
 }: {
   align?: "start" | "end";
-  children?: ReactNode;
   onCreated: (project: Stored) => void;
 }) {
   return (
@@ -23,7 +21,7 @@ export function NewProject({
       width={360}
       trigger={({ open, toggle }) => (
         <BarButton on expanded={open} onClick={toggle}>
-          {children}
+          <span aria-hidden>＋ </span>write problem
         </BarButton>
       )}
     >

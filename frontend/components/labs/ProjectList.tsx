@@ -96,9 +96,7 @@ export function ProjectList() {
       ) : (
         <main className="shelf">
           <PageHead scene="monoliths" section="Labs" title="Projects">
-            <NewProject align="start" onCreated={opened}>
-              <span aria-hidden>＋ </span>new project
-            </NewProject>
+            <NewProject onCreated={opened} />
             <TextLink href="/help/problems">how to create a problem</TextLink>
           </PageHead>
           <div className="subbar">

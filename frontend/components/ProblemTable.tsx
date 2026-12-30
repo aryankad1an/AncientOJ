@@ -6,7 +6,6 @@ import { ORG_NAMES, problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
   BarButton,
-  BarLink,
   FeedEmpty,
   Field,
   FilterBar,
@@ -126,11 +125,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 
   return (
     <main className="shelf">
-      <PageHead scene="maze" title="Problemset">
-        <Spot name="new-problem">
-          <BarLink on href="/labs"><span aria-hidden>＋ </span>new problem</BarLink>
-        </Spot>
-      </PageHead>
+      <PageHead scene="maze" title="Problemset" />
       <SubBar>
         <FilterBar
           onReset={query || narrowed || get("sort") || get("dir") ? clear : undefined}

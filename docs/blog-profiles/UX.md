@@ -25,7 +25,7 @@ Nothing new is drawn where a primitive exists.
 - **/signin, /signup** — one column of fields; each links to the other; success
   returns to where the reader came from. `PasswordField` joins a
   show / hide `BarButton` to the field, and hides again when the form is sent.
-- **/blog** — `PageHead` over the scene `swell`, with "write entry" (or "continue draft" and
+- **/blog** — `PageHead` over the scene `topple`, with "write entry" (or "continue draft" and
   "new entry"). Under it a pinned `SubBar`: the author on the
   left, the sort on the right, "reset" once either is changed. Then the entries, in pages.
   Opening an entry loads its thread, and a link to one brings it to just under the bar.

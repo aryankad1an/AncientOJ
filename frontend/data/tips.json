@@ -130,11 +130,6 @@
       "text": "Like the way somebody sets problems? Choose their name here."
     },
     {
-      "id": "new-problem",
-      "at": "new-problem",
-      "text": "Have a problem of your own? Anybody with an account can set one, and this is where it starts."
-    },
-    {
       "id": "entry-draft",
       "at": "write",
       "text": "A draft is saved to your account as you type, so you can finish it on another computer."
