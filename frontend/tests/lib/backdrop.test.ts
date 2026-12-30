@@ -63,7 +63,7 @@ it("clears the floor around the pointer", () => {
 });
 
 it("leaves a print where a block stood, which fades away", () => {
-  const { blocks, prints, step } = crowd(floor, () => Infinity);
+  const { blocks, marks, step } = crowd(floor, () => Infinity), prints = marks.cells;
   while (!blocks.some((b) => b.over)) step(STEP, NOBODY);
   const b = blocks.find((k) => k.over)!, at = ((b.z - floor.z0) * floor.nx + b.x - floor.x0) * 2 + (b.hot ? 1 : 0);
   expect(prints[at]).toBe(1);
@@ -126,4 +126,15 @@ it("drops slabs that bounce lower each time, on stacks that never meet nor leave
   expect([through, shared, higher]).toEqual([0, 0, 0]);
   expect(bounced).toBeGreaterThan(50);
   expect(most).toBeLessThan(110);
+});
+
+it("lets a slab fall evenly however often it is looked at", () => {
+  const { stacks, step, height } = piles([{ x: 0, z: 0, high: 4, sky: 9 }], { cover: 1, every: 9 });
+  const dt = 1 / 144, seen: number[] = [];
+  while (!stacks.length) step(dt);
+  while (stacks[0].slabs[0].speed <= 0 && stacks[0].slabs[0].since < 0) { seen.push(height(stacks[0], 0)); step(dt); }
+  // each time it has gone further than the time before, and always by as much
+  const gone = seen.slice(1).map((y, i) => seen[i] - y), more = gone.slice(1).map((d, i) => d - gone[i]).slice(1, -2);
+  expect(more.length).toBeGreaterThan(50);
+  expect(Math.max(...more) - Math.min(...more)).toBeLessThan(1e-9);
 });

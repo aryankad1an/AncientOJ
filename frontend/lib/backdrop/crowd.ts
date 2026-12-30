@@ -4,6 +4,7 @@
  */
 import type { Grid } from "./blocks";
 import { hash, noise } from "./noise";
+import { prints } from "./prints";
 
 /** Where a block stands, and its size along each side; all whole cells. */
 export interface Stand { x: number; z: number; w: number; h: number; d: number }
@@ -46,8 +47,7 @@ export interface Pointer { x: number; z: number; near: number }
 export function crowd({ x0, z0, nx, nz }: Grid, room: (x: number, z: number) => number) {
   const high = Float32Array.from({ length: nx * nz }, (_, i) => room(x0 + (i % nx), z0 + Math.floor(i / nx)));
   const taken = new Uint8Array(nx * nz);
-  /** for each cell, how fresh the print on it is, and how fresh one of the accent */
-  const prints = new Float32Array(nx * nz * 2);
+  const marks = prints({ nx, nz }, FADES);
   const blocks: Block[] = [];
   let turns = 0, t = 0;
   const chance = () => hash(++turns, nx, nz);
@@ -57,9 +57,8 @@ export function crowd({ x0, z0, nx, nz }: Grid, room: (x: number, z: number) => 
   };
   const free = (s: Stand, top: number) => {
     if (s.x < x0 || s.z < z0 || s.x + s.w > x0 + nx || s.z + s.d > z0 + nz) return false;
-    let ok = true;
-    cells(s, (i) => { ok &&= !taken[i] && high[i] >= top; });
-    return ok;
+    for (let z = s.z - z0; z < s.z - z0 + s.d; z++) for (let i = z * nx + s.x - x0, end = i + s.w; i < end; i++) if (taken[i] || high[i] < top) return false;
+    return true;
   };
 
   for (let z = z0; z < z0 + nz; z++) for (let x = x0; x < x0 + nx; x++) {
@@ -91,10 +90,10 @@ export function crowd({ x0, z0, nx, nz }: Grid, room: (x: number, z: number) => 
   };
 
   return {
-    blocks, prints,
+    blocks, marks,
     step(dt: number, p: Pointer) {
       t += dt;
-      for (let i = 0; i < prints.length; i++) prints[i] = Math.max(0, prints[i] - dt / FADES);
+      marks.fade(dt);
       for (const b of blocks) {
         if (b.over > 0) {
           // the taller it is, the longer it takes
@@ -104,7 +103,7 @@ export function crowd({ x0, z0, nx, nz }: Grid, room: (x: number, z: number) => 
           Object.assign(b, after(b, b.way), { over: 0, wait: 0.6 + chance() ** 2 * 9 });
           continue;
         }
-        const near = p.near * Math.max(0, 1 - Math.hypot(b.x + b.w / 2 - p.x, b.z + b.d / 2 - p.z) / SHY);
+        const near = p.near && p.near * Math.max(0, 1 - Math.hypot(b.x + b.w / 2 - p.x, b.z + b.d / 2 - p.z) / SHY);
         b.wait -= dt * (1 + near * 12);
         if (b.wait > 0) continue;
         const way = choose(b, p);
@@ -113,7 +112,7 @@ export function crowd({ x0, z0, nx, nz }: Grid, room: (x: number, z: number) => 
         b.over = 1e-6;
         cells(after(b, way), (i) => { taken[i] = 1; });
         // what it stood on shows as it lifts off
-        cells(b, (i) => { prints[i * 2 + (b.hot ? 1 : 0)] = 1; });
+        cells(b, (i) => marks.put(i, b.hot));
       }
     },
   };

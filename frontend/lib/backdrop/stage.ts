@@ -73,6 +73,8 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     dark: false, paper: [0, 0, 0], ink: [0, 0, 0], accent: [0, 0, 0],
   };
   const aim = { x: -FAR, y: -FAR, on: false };
+  /** Where the pointer went in the window, until a frame has made use of it. */
+  let went: readonly [number, number] | undefined, inSight = true;
   let scene: Scene | null = make(gl);
   let fitted = "", asked = 0, last: number | undefined;
 
@@ -83,6 +85,11 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   };
 
   const draw = (dt: number) => {
+    if (went) {
+      const at = canvas.getBoundingClientRect();
+      Object.assign(aim, { x: went[0] - at.left, y: went[1] - at.top, on: went[1] > at.top });
+      went = undefined;
+    }
     const k = 1 - Math.exp(-dt * 7);
     v.pointer = v.near < 0.01 ? [aim.x, aim.y] : [v.pointer[0] + (aim.x - v.pointer[0]) * k, v.pointer[1] + (aim.y - v.pointer[1]) * k];
     v.near += ((aim.on ? 1 : 0) - v.near) * (1 - Math.exp(-dt * 4));
@@ -110,19 +117,27 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   const tick = (now: number) => {
     const dt = last === undefined ? 0 : Math.min(now - last, 50) / 1000;
     last = now;
-    // scrolled past, it waits
-    if (canvas.getBoundingClientRect().bottom > 0) { v.t += dt; draw(dt); }
+    v.t += dt;
+    draw(dt);
     asked = requestAnimationFrame(tick);
   };
   const run = () => {
     cancelAnimationFrame(asked);
     last = undefined;
-    if (!v.still) asked = requestAnimationFrame(tick);
+    if (!v.still && inSight) asked = requestAnimationFrame(tick);
   };
 
   const gone = new AbortController(), { signal } = gone;
   const sized = new ResizeObserver(fit);
   sized.observe(over);
+  // scrolled past, it waits
+  const watched = new IntersectionObserver((all) => {
+    const now = all[all.length - 1].isIntersecting;
+    if (now === inSight) return;
+    inSight = now;
+    run();
+  });
+  watched.observe(over);
   const themed = new MutationObserver(() => { colours(); draw(0); });
   themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
   // the words are where they will be once their own type is here
@@ -132,10 +147,9 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   canvas.addEventListener("webglcontextrestored", () => { scene = make(gl); fitted = ""; fit(); }, { signal });
   window.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
-    const at = canvas.getBoundingClientRect();
-    Object.assign(aim, { x: e.clientX - at.left, y: e.clientY - at.top, on: e.clientY > at.top });
+    went = [e.clientX, e.clientY];
   }, { passive: true, signal });
-  document.documentElement.addEventListener("pointerleave", () => { aim.on = false; }, { signal });
+  document.documentElement.addEventListener("pointerleave", () => { went = undefined; aim.on = false; }, { signal });
 
   colours();
   fit();
@@ -144,6 +158,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     gone.abort();
     cancelAnimationFrame(asked);
     sized.disconnect();
+    watched.disconnect();
     themed.disconnect();
     canvas.remove();
     // a browser keeps only so many of these; it is not left to be collected

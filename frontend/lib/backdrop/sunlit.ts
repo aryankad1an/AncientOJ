@@ -65,7 +65,8 @@ void main() {
   vec2 c = vec2(gl_VertexID % 2, gl_VertexID / 2) * 4. - 1., p = c * size * .5 / unit;
   /* U is R turned a quarter and laid down by the pitch */
   vec2 up = vec2(U.x, U.z); at = R.xz * p.x + up / dot(up, up) * p.y;
-  gl_Position = vec4(c, 0, 1);
+  /* behind everything that stands on it, so none of it is worked out where it cannot be seen */
+  gl_Position = vec4(c, .9999, 1);
 }`;
 const FLOOR_FRAGMENT = `${LIGHT}
 uniform highp sampler2D prints; uniform vec2 origin;
@@ -86,26 +87,24 @@ const UNIFORMS = ["R", "U", "V", "L", "LX", "LY", "fit", "size", "unit", "light"
 
 /** What there is to see at one moment. */
 export interface Shot {
-  /** how many solids there are of those told */
+  /** the numbers that tell the solids, one after another */
+  told: Float32Array;
   count: number;
-  /** for each cell of the grid, how fresh the print on it is, and how fresh one of the accent */
+  /** for each cell of the grid, how fresh the print on it is, and how fresh one of the accent; left out, they are as they were */
   prints?: Float32Array;
 }
 
-/** Nothing stands higher than `top`; the light comes from `sun`. */
+/** Nothing that stands is higher than `top`; the light comes from `sun`. */
 export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
   { top, sun }: { top: number; sun: Vec }) {
   // towards the light, and the two sides of a picture taken from there
   const L = unit(sun), LX = unit(look.R.map((n, i) => n - L[i] * dot(look.R, L))), LY = cross(L, LX);
-  const made = (vertex: string, fragment: string) => {
-    const program = build(gl, vertex, fragment);
-    return { program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) };
-  };
-  const passes = {
-    shadow: made(shadowVertex(solid.shape), SHADOW_FRAGMENT),
-    floor: made(FLOOR_VERTEX, FLOOR_FRAGMENT),
-    solid: made(solidVertex(solid.shape), solidFragment(solid.surface)),
-  };
+  const [shadow, solids, floor] = build(gl,
+    [shadowVertex(solid.shape), SHADOW_FRAGMENT],
+    [solidVertex(solid.shape), solidFragment(solid.surface)],
+    [FLOOR_VERTEX, FLOOR_FRAGMENT],
+  );
+  const passes = [shadow, solids, floor].map((program) => ({ program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, n)])) }));
 
   gl.bindVertexArray(gl.createVertexArray());
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -128,68 +127,84 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
   surface(0, gl.NEAREST);
   const light = surface(1, gl.LINEAR), target = gl.createFramebuffer();
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  gl.enable(gl.DEPTH_TEST);
+  gl.polygonOffset(2, 0);
 
-  let px = 1, grid: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, map = [1, 1], fit: number[] = [], blank = new Float32Array(0);
+  let px = 1, grid: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, map = [0, 0], fit: number[] = [];
+  /** The colours the programs were told last; none, when they are to be told everything again. */
+  let painted: View["paper"] | undefined;
 
-  const begin = ({ program, at }: ReturnType<typeof made>, v: View) => {
-    gl.useProgram(program);
-    for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, L, LX, LY, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
-    gl.uniform4fv(at.fit, fit);
-    gl.uniform2f(at.size, v.w, v.h);
-    gl.uniform2f(at.origin, grid.x0, grid.z0);
-    gl.uniform1f(at.unit, px);
-    gl.uniform1f(at.dark, v.dark ? 1 : 0);
-    gl.uniform1i(at.prints, 0);
-    gl.uniform1i(at.light, 1);
+  /** A program keeps what it is told, and all of this stays as it is until the size or the theme changes. */
+  const settle = (v: View) => {
+    painted = v.paper;
+    for (const { program, at } of passes) {
+      gl.useProgram(program);
+      for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, L, LX, LY, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
+      gl.uniform4fv(at.fit, fit);
+      gl.uniform2f(at.size, v.w, v.h);
+      gl.uniform2f(at.origin, grid.x0, grid.z0);
+      gl.uniform1f(at.unit, px);
+      gl.uniform1f(at.dark, v.dark ? 1 : 0);
+      gl.uniform1i(at.prints, 0);
+      gl.uniform1i(at.light, 1);
+    }
   };
 
   return {
     /** How many numbers tell one solid. */
     fields,
-    /** Sets the light's picture to hold everything that is seen, at `unit` px to a cell. */
-    resize(v: View, unit: number, cells: Grid) {
-      [px, grid] = [unit, cells];
-      const seen = [0, v.w].flatMap((x) => [0, v.h].flatMap((y) => [0, top].map((up) => {
-        const [fx, fz] = look.floor(v, px, x, y + up * look.U[1] * px), p = [fx, up, fz];
-        return [dot(p, LX), dot(p, LY)];
-      })));
-      const [x, y] = [0, 1].map((k) => ({ lo: Math.min(...seen.map((p) => p[k])) - 0.2, hi: Math.max(...seen.map((p) => p[k])) + 0.2 }));
+    /** Sets the light's picture to hold everything that is seen, at `unit` px to a cell: all there is up to `top`, and the places in `also`. */
+    resize(v: View, unit: number, cells: Grid, also: readonly Vec[] = []) {
+      [px, grid, painted] = [unit, cells, undefined];
+      const x = { lo: Infinity, hi: -Infinity }, y = { lo: Infinity, hi: -Infinity };
+      const hold = (p: Vec) => [LX, LY].forEach((side, i) => {
+        const at = dot(p, side), to = i ? y : x;
+        to.lo = Math.min(to.lo, at - 0.2);
+        to.hi = Math.max(to.hi, at + 0.2);
+      });
+      for (const sx of [0, v.w]) for (const sy of [0, v.h]) for (const up of [0, top]) {
+        const [fx, fz] = look.floor(v, px, sx, sy + up * look.U[1] * px);
+        hold([fx, up, fz]);
+      }
+      also.forEach(hold);
       const wide = x.hi - x.lo, high = y.hi - y.lo, most = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
       const fine = Math.min((px * gl.drawingBufferWidth) / v.w, most / wide, most / high);
       fit = [2 / wide, 2 / high, -(x.hi + x.lo) / wide, -(y.hi + y.lo) / high];
-      map = [Math.ceil(wide * fine), Math.ceil(high * fine)].map((n) => Math.min(n, most));
-      blank = new Float32Array(grid.nx * grid.nz * 2);
+      const size = [Math.ceil(wide * fine), Math.ceil(high * fine)].map((n) => Math.min(n, most));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, grid.nx, grid.nz, 0, gl.RG, gl.FLOAT, new Float32Array(grid.nx * grid.nz * 2));
+      if (size[0] === map[0] && size[1] === map[1]) return;
+      map = size;
       gl.activeTexture(gl.TEXTURE1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, map[0], map[1], 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, light, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     },
-    /** Tells the solids, which stay as they are until they are told again. */
-    tell(told: Float32Array) {
-      gl.bufferData(gl.ARRAY_BUFFER, told, gl.DYNAMIC_DRAW);
-    },
-    draw(v: View, { count, prints = blank }: Shot) {
-      gl.activeTexture(gl.TEXTURE0);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, grid.nx, grid.nz, 0, gl.RG, gl.FLOAT, prints);
+    draw(v: View, { told, count, prints }: Shot) {
+      if (painted !== v.paper) settle(v);
+      gl.bufferData(gl.ARRAY_BUFFER, told, gl.STREAM_DRAW, 0, count * fields);
+      if (prints) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, grid.nx, grid.nz, gl.RG, gl.FLOAT, prints);
+      }
 
-      gl.enable(gl.DEPTH_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, map[0], map[1]);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      begin(passes.shadow, v);
+      gl.useProgram(shadow);
+      // set back the more, the more a side slants away from the light, or it is striped with its own shadow
+      gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, solid.points, count);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      // everything stands on the floor, so it is painted over it
-      gl.disable(gl.DEPTH_TEST);
-      begin(passes.floor, v);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.enable(gl.DEPTH_TEST);
-      begin(passes.solid, v);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(solids);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, solid.points, count);
+      gl.useProgram(floor);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
 }

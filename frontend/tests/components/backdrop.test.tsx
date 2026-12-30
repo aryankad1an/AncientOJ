@@ -19,12 +19,17 @@ const motion = (less: boolean) =>
   vi.stubGlobal("matchMedia", () => ({ matches: less, addEventListener() {}, removeEventListener() {} }));
 
 let grown: () => void;
+let seen: (now: boolean) => void;
 let size: { width: number; height: number };
 let frames: FrameRequestCallback[];
 beforeEach(() => {
   size = { width: 900, height: 600 };
   frames = [];
   vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { grown = f; } observe() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(f: (all: { isIntersecting: boolean }[]) => void) { seen = (now) => f([{ isIntersecting: now }]); }
+    observe() {} disconnect() {}
+  });
   vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
   vi.stubGlobal("cancelAnimationFrame", () => { frames = []; });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() =>
@@ -36,7 +41,8 @@ it.each(["slabs", "monoliths", "maze", "stacks"] as const)("%s moves, and is giv
   const said = surface();
   const { unmount, container } = render(<main><Backdrop scene={scene} /></main>);
   const before = said.drawn;
-  frames.shift()!(16);
+  // what does not move is not drawn again, so it is given a while
+  for (let t = 0; t < 8000; t += 40) frames.shift()!(t);
   expect(said.drawn).toBeGreaterThan(before);
   expect(frames).toHaveLength(1);
   unmount();
@@ -64,4 +70,14 @@ it("is drawn at the size of what it lies behind, and again when that changes", (
   act(() => grown());
   expect(canvas.style.height).toBe("420px");
   expect(said.drawn).toBeGreaterThan(first);
+});
+
+it("asks for no frames while it is out of sight", () => {
+  motion(false);
+  surface();
+  render(<main><Backdrop scene="monoliths" /></main>);
+  act(() => seen(false));
+  expect(frames).toEqual([]);
+  act(() => seen(true));
+  expect(frames).toHaveLength(1);
 });

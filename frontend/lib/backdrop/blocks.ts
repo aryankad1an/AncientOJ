@@ -2,6 +2,9 @@
 import { build } from "./program";
 import type { View } from "./stage";
 
+/** Towards the light. */
+export const SUN = [-0.62, 0.62, 0.34] as const;
+
 const VERTEX = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 rect;   // x, z, width, depth
@@ -28,7 +31,7 @@ uniform highp sampler2D heights;
 uniform vec2 origin; uniform vec3 paper, ink, accent; uniform float dark, top, grain;
 in vec3 world; in vec2 uv; flat in vec2 span; flat in int face; flat in vec2 info;
 out vec4 o;
-const vec3 L = normalize(vec3(-.62, .62, .34));
+const vec3 L = normalize(vec3(${SUN.join(", ")}));
 float high(ivec2 c) {
   ivec2 s = textureSize(heights, 0);
   return any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, s)) ? 0. : texelFetch(heights, c, 0).r;
@@ -105,8 +108,20 @@ export function camera(yaw: number, pitch: number) {
     const r = (sx - v.w / 2) / unit, f = (v.h / 2 - sy) / unit / Math.sin(e);
     return [R[0] * r - Math.sin(a) * f, R[2] * r - Math.cos(a) * f] as const;
   };
+  /** How high something may stand at a point of the floor and still be clear of every word. */
+  const room = (v: Seen & Pick<View, "words">, unit: number, x: number, z: number) => {
+    const [sx, sy] = seen(v, unit, x, z), m = MARGIN + unit * 0.8;
+    let least = Infinity;
+    for (const [l, t, r, b] of v.words) least = Math.min(least, Math.max(0, l - m - sx, sx - r - m, t - m - sy, sy - b - m) / (unit * Math.cos(e)));
+    return least;
+  };
   return {
-    R, U, V, seen, floor,
+    R, U, V, seen, floor, room,
+    /** The same for a whole cell, whose corner nearest the words settles it. */
+    rooms(v: Seen & Pick<View, "words">, unit: number, { x0, z0, nx, nz }: Grid) {
+      const wide = nx + 1, at = Float64Array.from({ length: wide * (nz + 1) }, (_, i) => room(v, unit, x0 + (i % wide), z0 + Math.floor(i / wide)));
+      return (x: number, z: number) => { const i = (z - z0) * wide + x - x0; return Math.min(at[i], at[i + 1], at[i + wide], at[i + wide + 1]); };
+    },
     /** The cells in view, with room below for what stands up into it. */
     grid(v: Seen, unit: number, top: number): Grid {
       const more = top * unit * Math.cos(e) + unit;
@@ -115,20 +130,13 @@ export function camera(yaw: number, pitch: number) {
       const [x1, z1] = [0, 1].map((k) => Math.ceil(Math.max(...corners.map((c) => c[k]))) + 2);
       return { x0, z0, nx: x1 - x0, nz: z1 - z0 };
     },
-    /** How high something may stand at a point of the floor and still be clear of every word. */
-    room(v: Seen & Pick<View, "words">, unit: number, x: number, z: number) {
-      const [sx, sy] = seen(v, unit, x, z), m = MARGIN + unit * 0.8;
-      return v.words.reduce((least, [l, t, r, b]) =>
-        Math.min(least, Math.max(0, l - m - sx, sx - r - m, t - m - sy, sy - b - m) / (unit * Math.cos(e))), Infinity);
-    },
   };
 }
 
-/** `grain` is how plainly the casting shows on the sides; nothing stands higher than `top`. */
-export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camera>, { top, grain }: { top: number; grain: number }) {
-  const program = build(gl, VERTEX, FRAGMENT);
-  const at = (name: string) => gl.getUniformLocation(program, name);
-  const places = Object.fromEntries(["R", "U", "V", "size", "unit", "origin", "paper", "ink", "accent", "dark", "top", "grain"].map((n) => [n, at(n)]));
+/** `grain` is how plainly the casting shows on the sides. */
+export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camera>, { grain }: { grain: number }) {
+  const [program] = build(gl, [VERTEX, FRAGMENT]);
+  const at = Object.fromEntries(["R", "U", "V", "size", "unit", "origin", "paper", "ink", "accent", "dark", "top", "grain"].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   gl.bindVertexArray(gl.createVertexArray());
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -143,22 +151,38 @@ export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camer
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(program);
 
-  let heights = new Float32Array(0);
-  return (v: View, unit: number, g: Grid, boxes: Float32Array) => {
-    if (heights.length !== g.nx * g.nz) heights = new Float32Array(g.nx * g.nz);
-    for (let o = 0; o < boxes.length; o += FIELDS) {
-      const first = (boxes[o + 1] - g.z0) * g.nx + boxes[o] - g.x0;
-      for (let dz = 0; dz < boxes[o + 3]; dz++) for (let dx = 0; dx < boxes[o + 2]; dx++) heights[first + dz * g.nx + dx] = boxes[o + 4];
-    }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, g.nx, g.nz, 0, gl.RED, gl.FLOAT, heights);
-    gl.clearColor(v.paper[0], v.paper[1], v.paper[2], 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, paper: v.paper, ink: v.ink, accent: v.accent }))
-      gl.uniform3fv(places[n], value);
-    gl.uniform2f(places.size, v.w, v.h);
-    gl.uniform2f(places.origin, g.x0, g.z0);
-    for (const [n, value] of Object.entries({ unit, top, grain, dark: v.dark ? 1 : 0 })) gl.uniform1f(places[n], value);
-    gl.bufferData(gl.ARRAY_BUFFER, boxes, gl.DYNAMIC_DRAW);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, boxes.length / FIELDS);
+  let g: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, px = 1, heights = new Float32Array(0), painted: View["paper"] | undefined;
+  return {
+    resize(unit: number, grid: Grid) {
+      [px, g, painted] = [unit, grid, undefined];
+      heights = new Float32Array(g.nx * g.nz);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, g.nx, g.nz, 0, gl.RED, gl.FLOAT, heights);
+    },
+    draw(v: View, boxes: Float32Array) {
+      let moved = false, top = 0;
+      for (let o = 0; o < boxes.length; o += FIELDS) {
+        const first = (boxes[o + 1] - g.z0) * g.nx + boxes[o] - g.x0, h = boxes[o + 4];
+        if (h > top) top = h;
+        if (heights[first] === h) continue;
+        moved = true;
+        for (let dz = 0; dz < boxes[o + 3]; dz++) heights.fill(h, first + dz * g.nx, first + dz * g.nx + boxes[o + 2]);
+      }
+      // the picture there is stays until there is another
+      if (!moved && painted === v.paper) return;
+      if (painted !== v.paper) {
+        painted = v.paper;
+        for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
+        gl.uniform2f(at.size, v.w, v.h);
+        gl.uniform2f(at.origin, g.x0, g.z0);
+        for (const [n, value] of Object.entries({ unit: px, grain, dark: v.dark ? 1 : 0 })) gl.uniform1f(at[n], value);
+        gl.clearColor(v.paper[0], v.paper[1], v.paper[2], 1);
+      }
+      // the way to the light is followed no higher than anything stands
+      gl.uniform1f(at.top, top);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.nx, g.nz, gl.RED, gl.FLOAT, heights);
+      gl.bufferData(gl.ARRAY_BUFFER, boxes, gl.STREAM_DRAW);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, boxes.length / FIELDS);
+    },
   };
 }

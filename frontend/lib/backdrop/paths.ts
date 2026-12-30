@@ -30,25 +30,38 @@ export function paths(cells: readonly Cell[], chance: () => number) {
     if (piece.length > inside.length) inside = piece;
   });
 
-  /** The way from one cell to another, both of them in it. */
-  const way = (from: number, to: number): number[] => {
-    const back = new Map([[to, to]]), next = [to];
-    for (const n of next) {
-      if (n === from) break;
-      for (const m of open[n]) if (!back.has(m)) { back.set(m, n); next.push(m); }
+  const back = new Int32Array(cells.length), steps = new Int32Array(cells.length), next = new Int32Array(cells.length);
+  /** Goes out from a cell over the whole maze, or until it comes to `until`. What it tells holds until the next time. */
+  const flood = (from: number, until = -1) => {
+    steps.fill(-1);
+    steps[from] = 0;
+    back[from] = next[0] = from;
+    for (let i = 0, end = 1; i < end && next[i] !== until; i++) for (const m of open[next[i]]) if (steps[m] < 0) {
+      steps[m] = steps[next[i]] + 1;
+      back[m] = next[i];
+      next[end++] = m;
     }
-    if (!back.has(from)) return [];
-    const line = [from];
-    while (line.at(-1) !== to) line.push(back.get(line.at(-1)!)!);
-    return line;
+    return {
+      /** how far it is to a cell, or -1 */
+      steps: (to: number) => steps[to],
+      /** the way back from a cell to where this began, both of them in it */
+      home(to: number) {
+        if (steps[to] < 0) return [];
+        const line = [to];
+        for (let n = to; n !== from;) line.push((n = back[n]));
+        return line;
+      },
+    };
   };
+  /** The way from one cell to another. */
+  const way = (from: number, to: number) => flood(to, from).home(from);
 
   return {
     /** the cells of the maze */
     inside,
     find: (x: number, z: number) => { const n = at.get(`${x} ${z}`); return n !== undefined && open[n].size ? n : undefined; },
     joined: (a: number, b: number) => open[a].has(b),
-    way,
+    way, flood,
     /** Takes a wall away, and puts one up somewhere on the way round that this makes. */
     change() {
       const from = any(inside), to = from === undefined ? undefined : any(beside[from].filter((n) => !open[from].has(n)));

@@ -21,8 +21,7 @@ export const monoliths: MakeScene = (gl) => {
     resize(v) {
       px = v.w < 720 ? 28 : v.h < 300 ? 32 : 42;
       const grid = look.grid(v, px, TOP);
-      // the corner of a cell that comes nearest the words settles how high something may stand in it
-      all = crowd(grid, (x, z) => Math.min(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => look.room(v, px, x + i, z + j))));
+      all = crowd(grid, look.rooms(v, px, grid));
       for (let t = 0; t < BEFORE; t += STEP) all.step(STEP, NOBODY);
       told = new Float32Array(all.blocks.length * world.fields);
       world.resize(v, px, grid);
@@ -30,12 +29,16 @@ export const monoliths: MakeScene = (gl) => {
     frame(v, dt) {
       const [x, z] = look.floor(v, px, v.pointer[0], v.pointer[1]);
       all.step(dt, { x, z, near: v.near });
-      all.blocks.forEach((b, i) => {
+      // they were put down from the far side on, and what is near is to be drawn first
+      let o = told.length;
+      for (const b of all.blocks) {
+        o -= world.fields;
         const [dx, dz] = WAYS[b.way];
-        told.set([b.x, b.z, b.w, b.d, b.h, dx, dz, (fall(b.over) * Math.PI) / 2, b.hot ? 1 : 0, b.tone], i * world.fields);
-      });
-      world.tell(told);
-      world.draw(v, { count: all.blocks.length, prints: all.prints });
+        told[o] = b.x; told[o + 1] = b.z; told[o + 2] = b.w; told[o + 3] = b.d;
+        told[o + 4] = b.h; told[o + 5] = dx; told[o + 6] = dz; told[o + 7] = (fall(b.over) * Math.PI) / 2;
+        told[o + 8] = b.hot ? 1 : 0; told[o + 9] = b.tone;
+      }
+      world.draw(v, { told, count: all.blocks.length, prints: all.marks.take() });
     },
   };
 };
