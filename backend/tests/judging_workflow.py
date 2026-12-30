@@ -260,7 +260,7 @@ def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(db, ann, g
     assert gql(ann, "projects") == had
 
 
-def test_labs_to_public_history(ann, anon, bob, gql):
+def test_labs_to_public_history(ann, anon, bob, gql, db):
     project = gql(ann, "createProject", name="Double")
     pid = project["id"]
     gql(bob, "project", id=pid, error=404)
@@ -291,6 +291,10 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     code = public["code"]
     sample = {"problem": code, "source": "print(2)", "language": "python3",
               "cases": [{"id": "1", "input": "", "expected": ""}]}
+    # until it is approved it is there for its setters alone
+    gql(bob, "run", input=sample, error=404)
+    problems.approve(db, User(operator=True), code, True, gql(ann, "problem", code=code)["edition"])
+    db.rollback()  # the page it answers with holds the problem's row until then
     assert gql(bob, "run", input=sample)["verdict"] == "AC"
     assert gql(anon, "profileSubmissions", handle="bob")["items"] == []
     failure = submit(gql, bob, code, "print(2)")
