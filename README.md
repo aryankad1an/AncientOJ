@@ -294,8 +294,8 @@ The scenes are procedural and drawn with WebGL (`frontend/lib/backdrop/`). They
 stay clear of the words, wait while they are out of sight, and are one still
 picture for a reader who asked for less motion. All but the blog's answer to the
 pointer. On the problemset, a block finds its way through a maze whose walls
-change places. On the blog, slabs drop onto the squares of the floor and pile up
-until they topple over. In Labs, blocks topple end over end.
+change places. On the blog, slabs drop onto the squares of the floor, bounce and
+make stacks of every size. In Labs, blocks topple end over end.
 
 The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
 them. They include:

@@ -3,7 +3,7 @@ import { camera } from "@/lib/backdrop/blocks";
 import { FADES, after, crowd, reach, type Block } from "@/lib/backdrop/crowd";
 import { hash } from "@/lib/backdrop/noise";
 import { paths } from "@/lib/backdrop/paths";
-import { THIN, piles, type Slab } from "@/lib/backdrop/piles";
+import { piles, type Slab } from "@/lib/backdrop/piles";
 
 it("lets nothing stand in front of the words, and more the further off it is", () => {
   const look = camera(40, 50), v = { w: 1200, h: 800, words: [[100, 300, 500, 420], [900, 300, 1000, 340]] as const };
@@ -94,29 +94,36 @@ it("keeps one way, and only one, between any two cells of the maze, however ofte
   expect(line.every((c, i) => !i || maze.joined(line[i - 1], c))).toBe(true);
 });
 
-it("piles slabs up and topples them without one ever going through another", () => {
-  const spots = Array.from({ length: 48 }, (_, i) => [i % 12, Math.floor(i / 12)] as const);
-  const { squares, step } = piles(spots, { most: 40, every: 0.5 });
-  let through = 0, most = 0, high = 0;
-  const went = new Set<Slab>();
-  for (let t = 0; t < 180; t += 1 / 60) {
+it("drops slabs that bounce lower each time, on stacks that never meet nor leave the floor", () => {
+  const cells = Array.from({ length: 160 }, (_, i) => ({ x: i % 20, z: Math.floor(i / 20), high: 4, sky: 9 }));
+  const { stacks, step } = piles(cells, { cover: 0.4, every: 0.3 });
+  let through = 0, shared = 0, most = 0, bounced = 0, higher = 0;
+  const tops = new Map<Slab, { was: number; peak: number }>();
+  for (let t = 0; t < 120; t += 1 / 60) {
     step(1 / 60);
-    for (const { pile } of squares) {
-      high = Math.max(high, pile.filter((b) => b.rest).length);
-      pile.forEach((b, i) => {
-        if (b.over) went.add(b);
-        // one on its way over reaches down below the edge it turns on
-        const under = b.over ? b.y - THIN : b.y;
-        if (i && under < pile[i - 1].y + THIN - 1e-6) through++;
-        // for the first half of the way it is over the pile it comes from as well
-        const from = b.over && b.over.angle < Math.PI / 2 ? b.over.from.pile : undefined;
-        if (from?.length && b.y < from[from.length - 1].y + THIN - 0.02) through++;
+    const taken = new Set<number>();
+    for (const s of stacks) {
+      for (let i = 0; i < s.w * s.d; i++) {
+        const x = s.x + (i % s.w), z = s.z + Math.floor(i / s.w);
+        if (taken.has(z * 20 + x) || x >= 20 || z >= 8) shared++;
+        taken.add(z * 20 + x);
+      }
+      s.slabs.forEach((b, i) => {
+        if (i && b.y < s.slabs[i - 1].y + s.slabs[i - 1].thick - 1e-6) through++;
+        // one that another comes down on may be sent back up higher
+        if (s.slabs.length > 1 || s.sinking) return;
+        const seen = tops.get(b) ?? { was: 0, peak: Infinity };
+        if (seen.was > 0 && b.speed <= 0) {
+          bounced++;
+          if (b.y > seen.peak) higher++;
+          seen.peak = b.y;
+        }
+        tops.set(b, { ...seen, was: b.speed });
       });
     }
-    most = Math.max(most, squares.reduce((n, s) => n + s.pile.length, 0));
+    most = Math.max(most, taken.size);
   }
-  expect(through).toBe(0);
-  expect(went.size).toBeGreaterThan(20);
-  expect(high).toBeGreaterThan(2);
-  expect(most).toBeLessThan(60);
+  expect([through, shared, higher]).toEqual([0, 0, 0]);
+  expect(bounced).toBeGreaterThan(50);
+  expect(most).toBeLessThan(110);
 });
