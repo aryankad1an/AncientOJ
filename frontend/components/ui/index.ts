@@ -33,6 +33,7 @@ export { When } from "./When";
 export { Popover } from "./Popover";
 export { Loading } from "./Loading";
 export { Backdrop } from "./Backdrop";
+export { PageHead } from "./PageHead";
 export { StaffLink } from "./StaffLink";
 export { Going } from "./Going";
 export { MemberPicker } from "./MemberPicker";

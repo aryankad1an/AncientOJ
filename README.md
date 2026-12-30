@@ -283,14 +283,23 @@ The mark is a binary tree inside a delta shape. It is an algorithm's structure,
 and it also reads as the "A" in AncientOJ. It sits beside a serif wordmark, in
 `components/Logo.tsx` and `app/icon.svg`.
 
-Pages have no headers. The nav says where you are, so each page opens straight
-on its content. Full-width section bands separate the blocks, and nothing on the
-home page appears twice.
+Most pages have no header. The nav says where you are, so each opens straight on
+its content. The three that list what members make (the problemset, the blog and
+Labs) have a low one, `PageHead`: the page's name, what can be started there, and
+a scene of its own drawn behind them. Full-width section bands separate the
+blocks, and nothing on the home page appears twice.
+
+The scenes are procedural and drawn with WebGL (`frontend/lib/backdrop/`). They
+stay clear of the words, answer to the pointer, wait while they are out of
+sight, and are one still picture for a reader who asked for less motion. On the
+problemset, ranks of columns put themselves in order by insertion sort. On the
+blog, lines of script rise out of the floor as a wall, and the oldest sinks. In
+Labs, blocks topple end over end.
 
 The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
 them. They include:
 
-- Layout: `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Popover`, `Busy`.
+- Layout: `PageHead`, `Backdrop`, `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Popover`, `Busy`.
 - Lists: `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`.
 - Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`, `TagPicker`, `useTagFilter`), `Menu`.
 - Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, `EditableText`, and `MemberPicker` for crediting members.

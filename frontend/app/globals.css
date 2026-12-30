@@ -1937,16 +1937,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* the sort menu stands in for column heads, so it shows only where they are hidden */
 .ptab__sort { display: none; }
 
-.ptab__head {
-  position: sticky;
-  top: var(--mast);
-  z-index: 20;
-  height: 32px;
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  border-bottom: 1px solid var(--line-2);
-}
+/* under the filters, and pinned with them */
+.ptab__head { height: 32px; border-bottom: 1px solid var(--line-2); }
 
 .ptab__row {
   position: relative;
@@ -4639,6 +4631,18 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .backdrop canvas { display: block; }
 
+/* ---------- PAGE HEAD ---------- */
+
+/* low, so that the list starts near the top of the window */
+.pghead { padding: 22px var(--gut) 24px; border-bottom: 1px solid var(--line-2); }
+/* what opens from it hangs over the bar, which is pinned over the list */
+.pghead:has(.pop__panel) { z-index: 31; }
+.pghead .pgtitle { margin-block: 2px 14px; font-size: clamp(44px, 5.4vw, 72px); }
+.pghead__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.pghead .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
+/* one under the other, which leaves the scene its room beside them */
+@media (max-width: 699px) { .pghead__acts { flex-direction: column-reverse; align-items: flex-start; } }
+
 /* the words of a page that is nothing else yet, in the middle of all the room there is */
 .done--site { flex: 1; align-items: center; min-height: 420px; padding-bottom: clamp(90px, 16vh, 180px); }
 @media (max-width: 720px) { .done--site { align-items: start; min-height: 560px; } }
@@ -4753,19 +4757,16 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-start .empty { padding: 6px 0 0; gap: 12px; }
 .lab-start .empty > .mono { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-size: 12px; }
 .shelf { flex: 1; padding-bottom: 60px; }
-/* low, so that the list starts near the top of the window */
-.shelf__head { padding: 22px var(--gut) 24px; border-bottom: 1px solid var(--line-2); }
-/* the form that starts a project hangs over the bar, which is pinned over the list */
-.shelf__head:has(.pop__panel) { z-index: 31; }
-.shelf__head .pgtitle { margin-block: 2px 14px; font-size: clamp(44px, 5.4vw, 72px); }
-.shelf__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-:is(.shelf__head, .lab-start) .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
-.shelf .bar { gap: 10px 16px; }
-.shelf .bar__end { gap: 8px; }
-.shelf .bsearch { flex: 1 1 215px; max-width: 380px; }
-@media (min-width: 700px) and (max-width: 899px) { .shelf .bsearch { flex-basis: 150px; } }
-.shelf .bsearch__in { width: 100%; background: var(--paper); font-size: 12px; }
-.shelf .bsearch__in::placeholder { color: var(--ink-50); }
+.lab-start .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
+/* the page's own bar, and not one inside what it lists */
+.shelf > .subbar > .bar { gap: 10px 16px; }
+.shelf > .subbar .bar__end { gap: 8px; }
+.shelf > .subbar .bsearch { flex: 1 1 215px; max-width: 380px; }
+@media (min-width: 700px) and (max-width: 899px) { .shelf > .subbar .bsearch { flex-basis: 150px; } }
+.shelf > .subbar .bsearch__in { width: 100%; background: var(--paper); font-size: 12px; }
+.shelf > .subbar .bsearch__in::placeholder { color: var(--ink-50); }
+/* an entry brought into view by the address clears the bar as well */
+.shelf .row--x { scroll-margin-top: calc(var(--mast) + var(--pbar)); }
 .row.prj { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; padding-block: 22px; }
 .prj .row__title { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
 .prj .row__sub, .prj .row__body { margin-top: 4px; color: var(--ink-70); overflow-wrap: anywhere; }
@@ -4792,27 +4793,28 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .prj__end { flex-wrap: wrap; gap: 14px; justify-content: space-between; }
   .prj__acts { min-width: 0; }
   .lab-start { align-items: start; min-height: 620px; }
-  .shelf .bsearch { max-width: none; }
+  .shelf > .subbar .bsearch { max-width: none; }
   /* three rows of filters are too much to keep over a short list */
-  .shelf .subbar { position: static; }
-  /* one under the other, which leaves the blocks their room beside them */
-  .shelf__acts { flex-direction: column-reverse; align-items: flex-start; }
+  .shelf > .subbar:has(> .bar > .seg) { position: static; }
 }
 /* a laptop's half: the search gives way, so the sort stays beside it */
 @media (min-width: 540px) and (max-width: 699px) {
-  .shelf .bsearch { flex-basis: 90px; }
-  .shelf .bar__end .bar__field > .mono:first-child { display: none; }
+  .shelf > .subbar .bsearch { flex-basis: 90px; }
+  .shelf > .subbar .bar__end .bar__field > .mono:first-child { display: none; }
 }
 @media (max-width: 539px) {
-  .shelf .bar__end { margin-left: 0; }
-  .shelf .bsearch { flex-basis: 100%; }
-  .shelf .bar__end { width: 100%; justify-content: space-between; }
+  .shelf > .subbar { position: static; }
+  .shelf .row--x { scroll-margin-top: var(--mast); }
+  .shelf > .subbar > .bar:not([data-fold]) > .bsearch { flex-basis: 100%; }
+  .shelf > .subbar > .bar:has(> .bsearch) > .bar__end { width: 100%; margin-left: 0; justify-content: space-between; }
+  /* with no search, a filter and the sort share one line */
+  .shelf > .subbar > .bar:not(:has(> .bsearch)) > .bar__end .bar__field > .mono:first-child { display: none; }
   .prj .row__lead { align-self: start; padding-top: 5px; }
   .prj__meter { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; }
   .prj__meter .stepmeter { flex: 1; }
-  .shelf .bar .seg > button { padding-inline: 7px; }
-  .shelf .bar > .seg:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .shelf .bar > .seg > button { justify-content: center; }
+  .shelf > .subbar .seg > button { padding-inline: 7px; }
+  .shelf > .subbar > .bar > .seg:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .shelf > .subbar > .bar > .seg > button { justify-content: center; }
 }
 
 /* ---------- CONFIRMATION ---------- */
@@ -5769,7 +5771,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .tst__code .fnc__edit { flex: 1; height: auto; min-height: 0; }
 
 @media (pointer: coarse) {
-  :is(.lab-project, .shelf, .lab-start) :is(.seg > button, .seg > a, .txtbtn, .backlink, .bsearch__in) { min-height: 44px; }
+  :is(.lab-project, .prj, .lab-start, .pghead, .shelf > .subbar) :is(.seg > button, .seg > a, .txtbtn, .backlink, .bsearch__in) { min-height: 44px; }
   .tsq { height: 44px; }
 }
 

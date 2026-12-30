@@ -126,10 +126,13 @@ it("finds a problem by any words of its title or its code, and keeps the search 
   render(<ProblemTable problems={list} />, { wrapper: cached() });
   const search = screen.getByRole("searchbox", { name: "Search by title or code" });
   const shown = () => screen.queryAllByRole("link", { name: /Piles|Even/ }).map((a) => a.getAttribute("href"));
+  // there is nothing to put back until something is asked for
+  expect(screen.queryByRole("button", { name: "reset" })).toBeNull();
   await userEvent.type(search, "piles THR");
   expect(shown()).toEqual(["/problemset/p001"]);
   expect(new URLSearchParams(window.location.search).get("q")).toBe("piles THR");
-  await userEvent.clear(search);
+  await userEvent.click(button("reset"));
+  expect([search, window.location.search]).toEqual([expect.objectContaining({ value: "" }), ""]);
   await userEvent.type(search, "p012");
   expect(shown()).toEqual(["/problemset/p012"]);
 });

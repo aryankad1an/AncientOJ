@@ -10,11 +10,14 @@ import {
   FeedEmpty,
   Field,
   FilterBar,
+  PageHead,
   SearchField,
   Segmented,
   SelectField,
   SortHeader,
   Spot,
+  SubBar,
+  TextLink,
   type Dir,
 } from "./ui";
 import { graph } from "@/lib/graphql/client";
@@ -120,76 +123,84 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
     return out.sort((a, b) => (dir === "asc" ? by(a, b) : by(b, a)));
   }, [problems, query, review, org, author, col, dir]);
 
-  return (
-    <>
-      <FilterBar
-        onReset={clear}
-        end={<Spot name="new-problem"><BarLink href="/labs">new problem</BarLink></Spot>}
-        fold
-        active={[query, org, author, review].filter(Boolean).length}
-      >
-        <Spot name="problem-search">
-          <SearchField
-            value={query}
-            onChange={(v) => setAll("q", v ? [v] : [], true)}
-            label="Search by title or code"
-            placeholder="title or code"
-          />
-        </Spot>
-        {some && (
-          <Field label="Show">
-            <Segmented
-              options={SHOWS}
-              spots={{ waiting: "show-waiting" }}
-              value={review ? "waiting" : "approved"}
-              onChange={(v) => set({ show: v === "waiting" ? v : null })}
-            />
-          </Field>
-        )}
-        <Field label="Org">
-          <SelectField
-            value={org}
-            options={Number(facets.orgCounts[NO_ORG]) ? [NO_ORG, ...facets.orgs] : facets.orgs}
-            onChange={(v) => set({ org: v || null })}
-            noneLabel="any"
-            labels={ORG_LABELS}
-            meta={facets.orgCounts}
-            searchLabel="find an org"
-          />
-        </Field>
-        <Field label="Author">
-          <Spot name="author-filter">
-            <SelectField
-              value={author}
-              options={facets.authors}
-              onChange={(v) => set({ author: v || null })}
-              meta={facets.perAuthor}
-              searchable
-              searchLabel="find an author"
-            />
-          </Spot>
-        </Field>
-        {/* the column heads sort the table; where they are hidden, this does */}
-        <div className="ptab__sort">
-          <Field label="Sort">
-            <SelectField
-              value={col}
-              options={COLUMNS.map((c) => c.id)}
-              labels={SORT_LABELS}
-              allowNone={false}
-              onChange={(v) => v !== col && sort(v as Col)}
-            />
-          </Field>
-          <BarButton
-            onClick={() => sort(col)}
-            title={dir === "asc" ? "ascending; press to reverse" : "descending; press to reverse"}
-          >
-            {dir === "asc" ? "↑ asc" : "↓ desc"}
-          </BarButton>
-        </div>
-      </FilterBar>
+  const narrowed = [org, author, review].filter(Boolean).length;
 
-      <div className="ptab">
+  return (
+    <main className="shelf">
+      <PageHead scene="ranks" section="Problemset" title="Problems">
+        <Spot name="new-problem">
+          <BarLink on href="/labs"><span aria-hidden>＋ </span>new problem</BarLink>
+        </Spot>
+        <TextLink href="/help/problems">how to create a problem</TextLink>
+      </PageHead>
+      <SubBar>
+        <FilterBar
+          onReset={query || narrowed || get("sort") || get("dir") ? clear : undefined}
+          fold
+          active={narrowed}
+          lead={
+            <Spot name="problem-search">
+              <SearchField
+                value={query}
+                onChange={(v) => setAll("q", v ? [v] : [], true)}
+                label="Search by title or code"
+                placeholder="Title or code"
+              />
+            </Spot>
+          }
+        >
+          {some && (
+            <Field label="Show">
+              <Segmented
+                options={SHOWS}
+                spots={{ waiting: "show-waiting" }}
+                value={review ? "waiting" : "approved"}
+                onChange={(v) => set({ show: v === "waiting" ? v : null })}
+              />
+            </Field>
+          )}
+          <Field label="Org">
+            <SelectField
+              value={org}
+              options={Number(facets.orgCounts[NO_ORG]) ? [NO_ORG, ...facets.orgs] : facets.orgs}
+              onChange={(v) => set({ org: v || null })}
+              noneLabel="any"
+              labels={ORG_LABELS}
+              meta={facets.orgCounts}
+              searchLabel="find an org"
+            />
+          </Field>
+          <Field label="Author">
+            <Spot name="author-filter">
+              <SelectField
+                value={author}
+                options={facets.authors}
+                onChange={(v) => set({ author: v || null })}
+                meta={facets.perAuthor}
+                searchable
+                searchLabel="find an author"
+              />
+            </Spot>
+          </Field>
+          {/* the column heads sort the table; where they are hidden, this does */}
+          <div className="ptab__sort">
+            <Field label="Sort">
+              <SelectField
+                value={col}
+                options={COLUMNS.map((c) => c.id)}
+                labels={SORT_LABELS}
+                allowNone={false}
+                onChange={(v) => v !== col && sort(v as Col)}
+              />
+            </Field>
+            <BarButton
+              onClick={() => sort(col)}
+              title={dir === "asc" ? "ascending; press to reverse" : "descending; press to reverse"}
+            >
+              {dir === "asc" ? "↑ asc" : "↓ desc"}
+            </BarButton>
+          </div>
+        </FilterBar>
         <div className="ptab__head">
           {COLUMNS.map((c) => (
             <SortHeader
@@ -206,7 +217,9 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
             </SortHeader>
           ))}
         </div>
+      </SubBar>
 
+      <div className="ptab">
         {rows.map((p) => (
           <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} toReview={review} />
         ))}
@@ -217,6 +230,6 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
           </FeedEmpty>
         )}
       </div>
-    </>
+    </main>
   );
 }

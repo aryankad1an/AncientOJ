@@ -1,12 +1,13 @@
 # UX: Problemset on the real judge
 
-Every screen already exists from before the backend. This feature wires them
-up and does not add any new components.
+Every screen already existed from before the backend. This feature wired them
+up and did not add any new components. The list got its header later.
 
 ## Reuse map
 | Element | Rendered by |
 | --- | --- |
-| List page, filters, sort, column toggles | `ProblemTable` (FilterBar, SelectField, TagPicker, SortHeader, ToggleChip) |
+| List page's header | `PageHead` over the scene `ranks`, with "new problem" and a link to the help on creating one |
+| List page, filters, sort | `ProblemTable` (FilterBar, SearchField, SelectField, SortHeader). The filters and the column heads are one `SubBar`, pinned together. On a phone the search stays in sight and the other filters fold. "reset" is there once something is narrowed or sorted |
 | A row | `ProblemRow` |
 | Problem page, editor pane | `ProblemView` (PageBar, SplitPane, ToggleChip) |
 | Statement and its head | `ProblemStatement`, `ProblemHead` |

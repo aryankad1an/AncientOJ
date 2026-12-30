@@ -1,0 +1,27 @@
+import type { ReactNode } from "react";
+import { Backdrop, type SceneName } from "./Backdrop";
+
+/**
+ * The head of a page that lists things: its section, its name set large, and
+ * what can be started from there, over a moving scene of the page's own. It is
+ * low, so the list starts near the top of the window.
+ */
+export function PageHead({ scene, section, title, children }: {
+  scene: SceneName;
+  /** as the nav says it */
+  section: string;
+  title: string;
+  /** what can be done here, the first of them first */
+  children: ReactNode;
+}) {
+  return (
+    <header className="pghead">
+      <Backdrop scene={scene} />
+      <div data-clear>
+        <span className="mono acc">{section}</span>
+        <h1 className="pgtitle">{title}</h1>
+        <div className="pghead__acts">{children}</div>
+      </div>
+    </header>
+  );
+}

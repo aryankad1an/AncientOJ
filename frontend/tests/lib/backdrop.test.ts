@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import { camera } from "@/lib/backdrop/blocks";
 import { FADES, after, crowd, reach, type Block } from "@/lib/backdrop/crowd";
+import { ABOVE, BELOW, written } from "@/lib/backdrop/hand";
+import { linesIn } from "@/lib/backdrop/script";
+import { places, rank } from "@/lib/backdrop/sorting";
 
 it("lets nothing stand in front of the words, and more the further off it is", () => {
   const look = camera(40, 50), v = { w: 1200, h: 800, words: [[100, 300, 500, 420], [900, 300, 1000, 340]] as const };
@@ -69,4 +72,58 @@ it("leaves a print where a block stood, which fades away", () => {
   expect(prints[at]).toBeCloseTo(0.5);
   step(FADES, NOBODY);
   expect(prints[at]).toBe(0);
+});
+
+it("puts a rank in order, with no column ever going through another, then mixes it up and does it again", () => {
+  const n = 11, { columns, done, step } = rank(n, 5);
+  const along = () => [...columns].sort((a, b) => a.x - b.x).map((c) => c.full);
+  const ordered = () => along().every((h, i, all) => !i || h >= all[i - 1]);
+  const began = along();
+  let through = 0, strayed = 0, rounds = 0, rested = false;
+  expect(ordered()).toBe(false);
+  for (let t = 0; t < 120; t += STEP) {
+    step(STEP);
+    columns.forEach((a, i) => {
+      if (a.x < 0 || a.x > n - 1 || a.out < 0 || a.out > 1) strayed++;
+      for (const b of columns.slice(i + 1)) if (1 - Math.abs(a.x - b.x) > 1e-6 && 1 - Math.abs(a.out - b.out) > 1e-6) through++;
+    });
+    if (done() && !rested) { rounds++; expect(ordered()).toBe(true); }
+    rested = done();
+  }
+  expect({ through, strayed }).toEqual({ through: 0, strayed: 0 });
+  expect(rounds).toBeGreaterThan(1);
+  // it is still the same set of heights
+  expect(along().sort()).toEqual(began.sort());
+});
+
+it("stands ranks only where a column and the aisle before it have room, and never one on another", () => {
+  const fits = (x: number, z: number) => x > z / 2 && (x + z) % 9 !== 0;
+  const all = places(floor, fits), taken = new Set<string>();
+  expect(all.length).toBeGreaterThan(2);
+  for (const { x, z, n } of all) for (let i = x; i < x + n; i++) for (const row of [z, z + 1]) {
+    expect(fits(i, row)).toBe(true);
+    expect(taken.has(`${i} ${row}`)).toBe(false);
+    taken.add(`${i} ${row}`);
+  }
+});
+
+it("writes lines that stay on the page and off the words, and fills them without running over", () => {
+  const look = camera(-15, 48), v = { w: 1200, h: 220, words: [[-1e4, 20, 420, 190]] as const }, unit = 24;
+  const lines = linesIn(v, unit, look.grid(v, unit, 2));
+  expect(lines.length).toBeGreaterThan(2);
+  for (const { z, from, to } of lines) for (const x of [from, to]) for (const up of [ABOVE, -BELOW]) {
+    const [sx, sy] = look.seen(v, unit, x, z - up);
+    expect(sx < 1200 && (sx > 420 || sy > 190 || sy < 20)).toBe(true);
+  }
+  for (let seed = 1; seed < 30; seed++) {
+    const { words, takes } = written(seed, 22), points = words.flatMap((w) => w.points);
+    expect(words.length).toBeGreaterThan(1);
+    expect(Math.min(...points.map((p) => p[0]))).toBeGreaterThan(-0.5);
+    expect(Math.max(...points.map((p) => p[0]))).toBeLessThan(22.5);
+    expect(Math.max(...points.map((p) => p[1]))).toBeLessThanOrEqual(ABOVE);
+    expect(Math.min(...points.map((p) => p[1]))).toBeGreaterThanOrEqual(-BELOW);
+    // the pen goes one way through time, word after word
+    expect(points.every((p, i) => !i || p[2] > points[i - 1][2])).toBe(true);
+    expect(takes).toBeGreaterThan(points.at(-1)![2]);
+  }
 });

@@ -31,7 +31,7 @@ beforeEach(() => {
     ({ left: 0, top: 0, right: size.width, bottom: size.height, ...size }) as DOMRect);
 });
 
-it.each(["slabs", "monoliths"] as const)("%s moves, and is given back when it goes", (scene) => {
+it.each(["slabs", "monoliths", "ranks", "script"] as const)("%s moves, and is given back when it goes", (scene) => {
   motion(false);
   const said = surface();
   const { unmount, container } = render(<main><Backdrop scene={scene} /></main>);
@@ -45,7 +45,7 @@ it.each(["slabs", "monoliths"] as const)("%s moves, and is given back when it go
   expect(container.querySelector("canvas")).toBeNull();
 });
 
-it.each(["slabs", "monoliths"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
+it.each(["slabs", "monoliths", "ranks", "script"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
   motion(true);
   const said = surface();
   render(<main><Backdrop scene={scene} /></main>);

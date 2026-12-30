@@ -12,10 +12,13 @@ import {
   FeedEmpty,
   Field,
   FilterBar,
+  PageHead,
   Pagination,
   SelectField,
   Segmented,
   Spot,
+  SubBar,
+  TextLink,
   toast,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
@@ -32,9 +35,10 @@ const SORTS = ["newest", "oldest", "top"] as const;
 function Write() {
   const { draft, drop } = useKeptDraft(Boolean(useMe()));
   const router = useRouter();
-  if (!draft) return <Spot name="write"><BarLink href="/blog/new">write entry</BarLink></Spot>;
+  if (!draft) return <Spot name="write"><BarLink on href="/blog/new"><span aria-hidden>＋ </span>write entry</BarLink></Spot>;
   return (
     <>
+      <Spot name="write"><BarLink on href="/blog/new">continue draft</BarLink></Spot>
       <ConfirmButton
         question="Start a new entry?"
         detail={`${draft.title.trim() ? `“${draft.title.trim()}”` : "Your draft"} will be discarded: one draft is kept at a time.`}
@@ -46,7 +50,6 @@ function Write() {
       >
         new entry
       </ConfirmButton>
-      <Spot name="write"><BarLink on href="/blog/new">continue draft</BarLink></Spot>
     </>
   );
 }
@@ -87,32 +90,37 @@ export function PostList({
   const show = (patch: Record<string, string | null>) => set({ page: null, read: null, ...patch });
 
   return (
-    <>
-      <FilterBar
-        end={<Write />}
-        onReset={clear}
-        fold
-        active={author ? 1 : 0}
-      >
-        <Field label="Author">
-          <SelectField
-            value={author}
-            options={posts.authors.map((a) => a.handle)}
-            onChange={(v) => show({ author: v || null })}
-            meta={Object.fromEntries(posts.authors.map((a) => [a.handle, String(a.count)]))}
-            searchable
-            searchLabel="find an author"
-          />
-        </Field>
-        <Field label="Sort">
-          <Segmented
-            options={SORTS}
-            spots={{ top: "blog-sort" }}
-            value={sort}
-            onChange={(v) => show({ sort: v === "newest" ? null : v })}
-          />
-        </Field>
-      </FilterBar>
+    <main className="shelf">
+      <PageHead scene="script" section="Blog" title="Entries">
+        <Write />
+        <TextLink href="/help/writing">how to write an entry</TextLink>
+      </PageHead>
+      <SubBar>
+        <FilterBar
+          end={
+            <Field label="Sort">
+              <Segmented
+                options={SORTS}
+                spots={{ top: "blog-sort" }}
+                value={sort}
+                onChange={(v) => show({ sort: v === "newest" ? null : v })}
+              />
+            </Field>
+          }
+          onReset={author || sort !== "newest" ? clear : undefined}
+        >
+          <Field label="Author">
+            <SelectField
+              value={author}
+              options={posts.authors.map((a) => a.handle)}
+              onChange={(v) => show({ author: v || null })}
+              meta={Object.fromEntries(posts.authors.map((a) => [a.handle, String(a.count)]))}
+              searchable
+              searchLabel="find an author"
+            />
+          </Field>
+        </FilterBar>
+      </SubBar>
 
       <Feed>
         {[...linked, ...posts.items].map((p) => {
@@ -137,6 +145,6 @@ export function PostList({
         pages={posts.pages}
         onPage={(p) => show({ page: p === 1 ? null : String(p) })}
       />
-    </>
+    </main>
   );
 }

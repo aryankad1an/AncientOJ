@@ -49,7 +49,7 @@ export function wordsOf(el: Element, from: DOMRect, width: number): Box | null {
     range.selectNodeContents(text.currentNode);
     rects.push(...range.getClientRects());
   }
-  for (const control of el.querySelectorAll("button, input")) if (!control.closest(".pop__panel")) rects.push(control.getBoundingClientRect());
+  for (const control of el.querySelectorAll("a, button, input")) if (!control.closest(".pop__panel")) rects.push(control.getBoundingClientRect());
   if (!rects.length) return null;
   const l = Math.min(...rects.map((r) => r.left)) - from.left, r = Math.max(...rects.map((r) => r.right)) - from.left;
   return [

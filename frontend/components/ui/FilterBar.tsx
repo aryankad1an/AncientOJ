@@ -10,12 +10,15 @@ import type { Why } from "./Tip";
 
 /** One-line filter strip. Everything lives on a single row and wraps if it must. */
 export function FilterBar({
+  lead,
   children,
   onReset,
   end,
   fold = false,
   active = 0,
 }: {
+  /** the first of them, which stays in sight where the others fold */
+  lead?: ReactNode;
   children: ReactNode;
   onReset?: () => void;
   /** pushed to the right, before the reset button if there is one */
@@ -32,6 +35,7 @@ export function FilterBar({
 
   return (
     <div className="bar" data-fold={fold || undefined}>
+      {lead}
       {fold ? (
         <>
           <span className="bar__more">

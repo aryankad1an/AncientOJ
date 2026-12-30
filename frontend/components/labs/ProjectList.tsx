@@ -7,7 +7,6 @@ import { NewProject } from "./NewProject";
 import { standing } from "./PublishState";
 import { Start } from "./Start";
 import {
-  Backdrop,
   BarButton,
   ConfirmButton,
   Feed,
@@ -16,6 +15,7 @@ import {
   Field,
   FilterBar,
   Loading,
+  PageHead,
   SearchField,
   Segmented,
   SelectField,
@@ -95,19 +95,12 @@ export function ProjectList() {
         <Start action={<NewProject align="start" onCreated={opened} />} />
       ) : (
         <main className="shelf">
-          <header className="shelf__head">
-            <Backdrop scene="monoliths" />
-            <div data-clear>
-              <span className="mono acc">Labs</span>
-              <h1 className="pgtitle">Projects</h1>
-              <div className="shelf__acts">
-                <NewProject align="start" onCreated={opened}>
-                  <span aria-hidden>＋ </span>new project
-                </NewProject>
-                <TextLink href="/help/problems">how to create a problem</TextLink>
-              </div>
-            </div>
-          </header>
+          <PageHead scene="monoliths" section="Labs" title="Projects">
+            <NewProject align="start" onCreated={opened}>
+              <span aria-hidden>＋ </span>new project
+            </NewProject>
+            <TextLink href="/help/problems">how to create a problem</TextLink>
+          </PageHead>
           <div className="subbar">
             <FilterBar
               end={
