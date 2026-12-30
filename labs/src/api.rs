@@ -526,7 +526,9 @@ async fn progress_json(app: &App, id: &str) -> Answer<Value> {
 async fn build_json(app: &App, row: &ProjectRow) -> Answer<Value> {
     let mut response = progress_json(app, &row.id).await?;
     let doc = Doc::from_value(&row.doc);
-    let rows = store::build_heads(&app.db, std::slice::from_ref(&row.id), vocab::sample_bytes()).await?;
+    let mut rows = store::build_heads(&app.db, std::slice::from_ref(&row.id), vocab::sample_bytes()).await?;
+    // the database has them in no order; one taken out since comes last
+    rows.sort_by_key(|r| doc.tests.iter().position(|t| t.id == r.test_id).unwrap_or(usize::MAX));
     let built = built_map(&doc, &rows);
     let tests: Vec<Value> = rows
         .iter()

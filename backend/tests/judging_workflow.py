@@ -42,12 +42,6 @@ def starter(frame, lang):
     return "\n".join(filter(None, (FRAMES[frame][lang][part] for part in ("head", "body", "tail"))))
 
 
-def by_id(tests, *ids):
-    """A build has its tests in the order of their ids."""
-    at = {t["id"]: t for t in tests}
-    return [at[i] for i in ids]
-
-
 def patch(gql, client, pid, **parts):
     gql(client, "patchProject", id=pid, revision=gql(client, "project", id=pid)["revision"], patch=parts)
 
@@ -67,7 +61,7 @@ def test_what_every_program_starts_as_runs_and_lets_nothing_pass_unwritten(ann, 
           checker={**project["checker"], "mode": "custom", "lang": lang, "code": starter("checker", lang), "reads": "answer"},
           tests=[{**blank, "id": "typed", "input": "1\n"},
                  {**blank, "id": "script", "origin": "script", "lang": lang, "code": starter("generator", lang)}])
-    script, typed = by_id(built(gql, ann, pid)["tests"], "script", "typed")
+    typed, script = built(gql, ann, pid)["tests"]
     assert (typed["valid"], typed["verdict"], typed["message"]) == (True, "WA", None)
     assert (script["valid"], script["fault"]) == (False, "the test script printed nothing")
 
@@ -121,7 +115,7 @@ def test_every_script_template_prints_what_the_help_shows(ann, gql, lang):
             assert found, (g["id"], name)
         tests.append({**project["tests"][0], "id": g["id"], "origin": "script", "lang": lang, "code": code, "seed": "5"})
     patch(gql, ann, project["id"], solution=ECHO, tests=tests)
-    got = by_id(built(gql, ann, project["id"])["tests"], *(t["id"] for t in tests))
+    got = built(gql, ann, project["id"])["tests"]
     for g, t in zip(LIBRARY["generator"], got, strict=True):
         assert (t["fault"], t["verdict"]) == (None, "AC"), g["id"]
         shown, file = g["prints"]["text"], t["input"].rstrip("\n")

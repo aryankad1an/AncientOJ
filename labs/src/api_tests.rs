@@ -566,6 +566,20 @@ async fn progress_omits_test_payloads_and_checks_project_access() {
 }
 
 #[tokio::test]
+async fn a_build_has_its_tests_in_the_order_the_project_has_them() {
+    let Some(app) = service().await else { return };
+    let id = created(&app, ANN, "in order").await;
+    let ann = Ask::new(&app, ANN);
+    ann.go("PATCH", &format!("/projects/{id}"), Some(json!({"tests": [{"id": "z"}, {"id": "a"}, {"id": "m"}]}))).await;
+    let db = store::connect(&std::env::var("LABS_TEST_DATABASE_URL").unwrap()).await.unwrap();
+    let built = |test: &str| store::BuildRow { project_id: id.clone(), test_id: test.into(), ..Default::default() };
+    store::save_builds(&db, &["m", "a", "z"].map(built)).await.unwrap();
+    let got = ann.go("GET", &format!("/projects/{id}/build"), None).await.1;
+    let ids: Vec<&str> = got["tests"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["z", "a", "m"]);
+}
+
+#[tokio::test]
 async fn a_long_file_is_answered_by_its_start_and_downloads_whole() {
     let Some(app) = service().await else { return };
     let id = created(&app, ANN, "long files").await;
