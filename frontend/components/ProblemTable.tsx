@@ -17,7 +17,6 @@ import {
   SortHeader,
   Spot,
   SubBar,
-  TextLink,
   type Dir,
 } from "./ui";
 import { graph } from "@/lib/graphql/client";
@@ -127,11 +126,10 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 
   return (
     <main className="shelf">
-      <PageHead scene="ranks" section="Problemset" title="Problems">
+      <PageHead scene="maze" title="Problemset">
         <Spot name="new-problem">
           <BarLink on href="/labs"><span aria-hidden>＋ </span>new problem</BarLink>
         </Spot>
-        <TextLink href="/help/problems">how to create a problem</TextLink>
       </PageHead>
       <SubBar>
         <FilterBar

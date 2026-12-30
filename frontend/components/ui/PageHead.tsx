@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { Backdrop, type SceneName } from "./Backdrop";
 
 /**
- * The head of a page that lists things: its section, its name set large, and
- * what can be started from there, over a moving scene of the page's own. It is
- * low, so the list starts near the top of the window.
+ * The head of a page that lists things: its name set large, and what can be
+ * started from there, over a moving scene of the page's own. It is low, so the
+ * list starts near the top of the window.
  */
 export function PageHead({ scene, section, title, children }: {
   scene: SceneName;
-  /** as the nav says it */
-  section: string;
+  /** as the nav says it, where the name is another */
+  section?: string;
   title: string;
   /** what can be done here, the first of them first */
   children: ReactNode;
@@ -18,7 +18,7 @@ export function PageHead({ scene, section, title, children }: {
     <header className="pghead">
       <Backdrop scene={scene} />
       <div data-clear>
-        <span className="mono acc">{section}</span>
+        {section && <span className="mono acc">{section}</span>}
         <h1 className="pgtitle">{title}</h1>
         <div className="pghead__acts">{children}</div>
       </div>

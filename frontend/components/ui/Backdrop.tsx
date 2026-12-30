@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { leaves } from "@/lib/backdrop/leaves";
+import { maze } from "@/lib/backdrop/maze";
 import { monoliths } from "@/lib/backdrop/monoliths";
-import { ranks } from "@/lib/backdrop/ranks";
-import { script } from "@/lib/backdrop/script";
 import { slabs } from "@/lib/backdrop/slabs";
 import { stage } from "@/lib/backdrop/stage";
 
-const SCENES = { slabs, monoliths, ranks, script };
+const SCENES = { slabs, monoliths, maze, leaves };
 export type SceneName = keyof typeof SCENES;
 
 /**

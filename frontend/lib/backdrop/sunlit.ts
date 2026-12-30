@@ -26,7 +26,7 @@ export interface Solid {
 
 const COMMON = `#version 300 es
 precision highp float;
-uniform vec3 R, U, V, L, LX, LY; uniform vec4 fit; uniform vec2 size; uniform float unit, now; uniform vec3 near;
+uniform vec3 R, U, V, L, LX, LY; uniform vec4 fit; uniform vec2 size; uniform float unit;
 vec3 fromLight(vec3 p) { return vec3(vec2(dot(p, LX), dot(p, LY)) * fit.xy + fit.zw, -dot(p, L) / 200.); }
 const vec2 Q[6] = vec2[6](vec2(0,0),vec2(1,0),vec2(1,1),vec2(0,0),vec2(1,1),vec2(0,1));`;
 
@@ -68,7 +68,7 @@ void main() {
   gl_Position = vec4(c, 0, 1);
 }`;
 const FLOOR_FRAGMENT = `${LIGHT}
-uniform highp sampler2D prints; uniform vec2 origin, ruled;
+uniform highp sampler2D prints; uniform vec2 origin;
 in vec2 at;
 void main() {
   vec2 g = at - origin, fw = max(fwidth(at), vec2(1e-5)), in_ = min(fract(g), 1. - fract(g));
@@ -78,25 +78,23 @@ void main() {
   vec3 col = mix(paper, ink, left.r * mix(.26, .2, dark));
   col = mix(col, accent, left.g * mix(.85, .75, dark));
   col = mix(mix(mix(col, ink, .34), col * .58, dark), col, sun(vec3(at.x, 0, at.y), vec3(0, 1, 0)));
-  vec2 every = max(ruled, vec2(1e-3)), line = mix(vec2(1e3), abs(fract(at / every + .5) - .5) * every / fw, step(1e-3, ruled));
+  vec2 line = in_ / fw;
   o = vec4(mix(col, ink, (1. - smoothstep(.4, 1.3, min(line.x, line.y))) * mix(.055, .045, dark)), 1);
 }`;
 
-const UNIFORMS = ["R", "U", "V", "L", "LX", "LY", "fit", "size", "unit", "now", "near", "light", "paper", "ink", "accent", "dark", "prints", "origin", "ruled"];
+const UNIFORMS = ["R", "U", "V", "L", "LX", "LY", "fit", "size", "unit", "light", "paper", "ink", "accent", "dark", "prints", "origin"];
 
 /** What there is to see at one moment. */
 export interface Shot {
   /** how many solids there are of those told */
   count: number;
-  /** the scene's own clock, in seconds */
-  now?: number;
   /** for each cell of the grid, how fresh the print on it is, and how fresh one of the accent */
   prints?: Float32Array;
 }
 
-/** Nothing stands higher than `top`; the light comes from `sun`; the floor has a line every so many units each way, and none for 0. */
+/** Nothing stands higher than `top`; the light comes from `sun`. */
 export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
-  { top, sun, ruled = [1, 1] }: { top: number; sun: Vec; ruled?: readonly [number, number] }) {
+  { top, sun }: { top: number; sun: Vec }) {
   // towards the light, and the two sides of a picture taken from there
   const L = unit(sun), LX = unit(look.R.map((n, i) => n - L[i] * dot(look.R, L))), LY = cross(L, LX);
   const made = (vertex: string, fragment: string) => {
@@ -133,16 +131,13 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
 
   let px = 1, grid: Grid = { x0: 0, z0: 0, nx: 0, nz: 0 }, map = [1, 1], fit: number[] = [], blank = new Float32Array(0);
 
-  const begin = ({ program, at }: ReturnType<typeof made>, v: View, now: number) => {
+  const begin = ({ program, at }: ReturnType<typeof made>, v: View) => {
     gl.useProgram(program);
     for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, L, LX, LY, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
     gl.uniform4fv(at.fit, fit);
-    gl.uniform3f(at.near, ...look.floor(v, px, v.pointer[0], v.pointer[1]), v.near);
     gl.uniform2f(at.size, v.w, v.h);
     gl.uniform2f(at.origin, grid.x0, grid.z0);
-    gl.uniform2f(at.ruled, ...ruled);
     gl.uniform1f(at.unit, px);
-    gl.uniform1f(at.now, now);
     gl.uniform1f(at.dark, v.dark ? 1 : 0);
     gl.uniform1i(at.prints, 0);
     gl.uniform1i(at.light, 1);
@@ -174,7 +169,7 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
     tell(told: Float32Array) {
       gl.bufferData(gl.ARRAY_BUFFER, told, gl.DYNAMIC_DRAW);
     },
-    draw(v: View, { count, now = 0, prints = blank }: Shot) {
+    draw(v: View, { count, prints = blank }: Shot) {
       gl.activeTexture(gl.TEXTURE0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, grid.nx, grid.nz, 0, gl.RG, gl.FLOAT, prints);
 
@@ -182,7 +177,7 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, map[0], map[1]);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      begin(passes.shadow, v, now);
+      begin(passes.shadow, v);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, solid.points, count);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -190,10 +185,10 @@ export function sunlit(gl: WebGL2RenderingContext, look: Look, solid: Solid,
       gl.clear(gl.DEPTH_BUFFER_BIT);
       // everything stands on the floor, so it is painted over it
       gl.disable(gl.DEPTH_TEST);
-      begin(passes.floor, v, now);
+      begin(passes.floor, v);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.DEPTH_TEST);
-      begin(passes.solid, v, now);
+      begin(passes.solid, v);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, solid.points, count);
     },
   };

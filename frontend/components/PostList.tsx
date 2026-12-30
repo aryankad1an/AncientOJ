@@ -18,7 +18,6 @@ import {
   Segmented,
   Spot,
   SubBar,
-  TextLink,
   toast,
 } from "./ui";
 import { useUrlState } from "@/lib/urlstate";
@@ -91,9 +90,8 @@ export function PostList({
 
   return (
     <main className="shelf">
-      <PageHead scene="script" section="Blog" title="Entries">
+      <PageHead scene="leaves" title="Blog">
         <Write />
-        <TextLink href="/help/writing">how to write an entry</TextLink>
       </PageHead>
       <SubBar>
         <FilterBar
