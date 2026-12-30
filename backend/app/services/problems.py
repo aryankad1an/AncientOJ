@@ -142,10 +142,19 @@ def _with_author(query):
     return query.add_columns(User.handle).join(User, User.id == Problem.author_id)
 
 
-def listing(db: Session, reader: User | None) -> list[ProblemOut]:
-    """The problemset, with the reader's own that wait for approval, and all of those for an operator."""
+def listing(db: Session, reader: User | None, author: str | None = None) -> list[ProblemOut]:
+    """The problemset, with the reader's own that wait for approval, and all of those for an operator.
+    With `author`, only what that member set, alone or as a coauthor."""
     rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
     query = _with_author(rows).where(Problem.withdrawn.is_(False), seen_by(reader))
+    if author is not None:
+        setter = accounts.by_handle(db, author)
+        if setter is None:
+            return []
+        shared = select(ProblemCoauthor).where(
+            ProblemCoauthor.problem_id == Problem.id, ProblemCoauthor.user_id == setter.id
+        )
+        query = query.where(or_(Problem.author_id == setter.id, shared.exists()))
     return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))), reader)
 
 

@@ -21,8 +21,10 @@ router = APIRouter(tags=["problems"])
 
 
 @router.get("/problems")
-def listing(db: Db, reader: Reader) -> list[ProblemOut]:
-    return problems.listing(db, reader)
+def listing(
+    db: Db, reader: Reader, author: Annotated[str | None, Query(max_length=24)] = None
+) -> list[ProblemOut]:
+    return problems.listing(db, reader, author)
 
 
 @router.get("/problems/mine")

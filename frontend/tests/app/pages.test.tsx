@@ -252,6 +252,21 @@ describe("somebody's profile", () => {
     }
   });
 
+  it("has the section its address asks for, and takes you to the same one of your own", async () => {
+    const sums = [{ code: "AOJ-P001", title: "Sum" }];
+    const at = (query: object) => page(Person({ params: given({ handle: "bob" }), searchParams: given({ ...query }) }));
+    api.said = { "profile:bob": bob, "posts": pageOf([]), "problems": sums };
+    expect((await at({ page: "2" })).props).toEqual({ profile: bob, page: 2 });
+    expect((await at({ tab: "problems" })).props).toEqual({ profile: bob, authored: sums });
+    expect(api.vars.problems).toEqual({ author: "bob" });
+    expect((await at({ tab: "blog" })).props).toMatchObject({ profile: bob, writing: { total: 0 } });
+    // nothing answered: the section says so, and the page stands
+    delete api.said["problems"];
+    expect((await at({ tab: "problems" })).props).toEqual({ profile: bob, authored: null });
+    api.said["profile:bob"] = { ...bob, isSelf: true };
+    await expect(at({ tab: "problems" })).rejects.toThrow("redirect /profile?tab=problems");
+  });
+
   it("is there even when who is asking is not known", async () => {
     api.said = { "profile:bob": bob, "posts": pageOf([]) };
     expect((await person("bob")).type).toBe(PersonView);

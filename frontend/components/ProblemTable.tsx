@@ -80,6 +80,21 @@ const holds = (p: Problem, words: string[]) => {
   return words.every((w) => said.includes(w));
 };
 
+/** Some problems and nothing to sort them by, under the same column heads: the ones somebody set. */
+export function ProblemList({ problems }: { problems: Problem[] }) {
+  const solved = useSolved();
+  return (
+    <>
+      <div className="ptab__head">
+        {COLUMNS.map((c) => <span key={c.id} className="mono dim ptab__col" data-align={c.align}>{c.head}</span>)}
+      </div>
+      <div className="ptab">
+        {problems.map((p) => <ProblemRow key={p.code} problem={p} showTags={false} solved={solved.get(p.code)} />)}
+      </div>
+    </>
+  );
+}
+
 /** Filters and sort live in the URL, so a view is a link. */
 export function ProblemTable({ problems }: { problems: Problem[] }) {
   const { get, set, setAll, clear } = useUrlState();

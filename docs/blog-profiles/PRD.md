@@ -47,7 +47,8 @@ under construction, and says so.
 
 ### Profiles
 - P1. Every account has a public page: identity, when they joined and were last
-  seen, and what they wrote.
+  seen, what they wrote, and the problems they set. A problem that waits for
+  approval is listed for its setters and operators alone, and says that it waits.
 - P2. Members change their handle, name, bio and picture (image, up to 512 kB).
   A new handle carries all their writing with it.
 

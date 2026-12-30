@@ -1,9 +1,9 @@
-import { queryPage, type Query } from "@/lib/nav";
+import type { Query } from "@/lib/nav";
 import { notFound, redirect } from "next/navigation";
 import { PersonView } from "@/components/ProfileView";
 import { Unreachable } from "@/components/Unreachable";
-import { briefPage } from "@/lib/brief";
-import { read, readWriting } from "@/lib/server";
+import { ownTab, profileTab } from "@/lib/profiletab";
+import { read } from "@/lib/server";
 
 type Params = { params: Promise<{ handle: string }> };
 
@@ -20,11 +20,6 @@ export default async function PersonPage(props: Params & { searchParams: Promise
   if (profile === null) notFound();
   if (!profile) return <Unreachable />;
   const query = await props.searchParams;
-  const blog = query.tab === "blog";
-  if (profile.isSelf) {
-    redirect(blog ? "/profile?tab=blog" : queryPage(query) > 1 ? `/profile?page=${queryPage(query)}` : "/profile");
-  }
-  if (!blog) return <PersonView profile={profile} page={queryPage(query)} />;
-  const writing = await readWriting(profile.username);
-  return <PersonView profile={profile} writing={writing ? briefPage(writing) : null} />;
+  if (profile.isSelf) redirect(ownTab(query));
+  return <PersonView profile={profile} {...await profileTab(query, profile.username)} />;
 }

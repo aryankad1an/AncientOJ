@@ -149,7 +149,7 @@ QUERIES = {
     "alerts": lambda c, before=None: inbox.alerts(c.db, c.member, cursor(before)),
     "unread": lambda c: inbox.unread(c.db, c.member),
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
-    "problems": lambda c: problems.listing(c.db, c.reader),
+    "problems": lambda c, author=None: problems.listing(c.db, c.reader, author),
     "problem": lambda c, code, waiting=False: problems.read(code, c.db, c.reader, "waiting" if waiting else None),
     "approvals": lambda c: problems.approvals(c.db, c.member, c.response),
     "myProblems": lambda c: problems.states(c.db, c.member, c.response),

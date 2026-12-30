@@ -171,7 +171,7 @@ the same code.
 | `/problemset`      | Every approved problem; `/problemset/[code]` is one, with an editor the judge answers, and `?version=waiting` is the version of it that waits for approval |
 | `/labs`            | Your problems in the making; `/labs?project=ID` opens one, in seven tabs |
 | `/edu`, `/orgs`    | Under construction, and so is everything below them; Orgs is out of the nav for now |
-| `/profile`         | Your account: identity, entries and submissions                        |
+| `/profile`         | Your account: identity, submissions, problems and entries                     |
 | `/profile/[handle]`| Anyone's profile, the same sections, read-only                         |
 | `/inbox`           | Alerts: mentions, comments on your entries, replies to you             |
 | `/inbox/approvals` | For operators: the problems that wait for approval, to read and approve  |

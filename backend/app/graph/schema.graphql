@@ -13,7 +13,8 @@ type Query {
   alerts(before: ID): AlertPage!
   unread: Unread!
   chats(before: ID): [Chat!]!
-  problems: [ProblemSummary!]!
+  """`author`: what one member set, alone or as a coauthor."""
+  problems(author: String): [ProblemSummary!]!
   """`waiting`: the version of it that waits for approval, for those who may see that one."""
   problem(code: String!, waiting: Boolean): Problem!
   """The problems, and the newer versions of them, that wait for an operator to approve them, the longest waiting first."""

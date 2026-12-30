@@ -9,6 +9,7 @@ import { ChangePassword } from "./ChangePassword";
 import { EditProfile } from "./EditProfile";
 import { chatHref } from "./Inbox";
 import { PostRow } from "./PostRow";
+import { ProblemList } from "./ProblemTable";
 import {
   BarButton,
   BarLink,
@@ -23,19 +24,21 @@ import {
   Spot,
 } from "./ui";
 import { api } from "@/lib/api";
-import type { Post, PostHead, PostPage, Profile } from "@/lib/content";
+import type { Post, PostHead, PostPage, Problem, Profile } from "@/lib/content";
 import { setMe, useMe, useSend } from "@/lib/session";
 
 type Props = {
   profile: Profile;
   /** their latest entries */
   writing?: PostPage<Post | PostHead> | null;
+  /** the problems they set, alone or with others: of those that wait, the ones the reader may see */
+  authored?: Problem[] | null;
   /** the page of their submissions the address asks for, from 1 */
   page?: number;
 };
 
 /** Your own account: the card with an edit button, then everything below it. */
-export function ProfileView({ profile, writing, page }: Props) {
+export function ProfileView({ profile, ...section }: Props) {
   /** what the card has given way to, if anything */
   const [editing, setEditing] = useState<"profile" | "password" | null>(null);
   const done = () => setEditing(null);
@@ -75,13 +78,13 @@ export function ProfileView({ profile, writing, page }: Props) {
           />
         )}
       </Block>
-      <ProfileSections profile={profile} writing={writing} page={page} own />
+      <ProfileSections profile={profile} {...section} own />
     </>
   );
 }
 
 /** Somebody else's page: the same sections, and nothing to edit. */
-export function PersonView({ profile, writing, page }: Props) {
+export function PersonView({ profile, ...section }: Props) {
   const me = useMe();
   return (
     <>
@@ -96,21 +99,30 @@ export function PersonView({ profile, writing, page }: Props) {
           }
         />
       </Block>
-      <ProfileSections profile={profile} writing={writing} page={page} />
+      <ProfileSections profile={profile} {...section} />
     </>
   );
 }
 
+const SECTIONS = ["submissions", "problems", "blog"] as const;
+
 /** What a profile shows below the card, for anyone. */
-function ProfileSections({ profile: p, writing, page = 1, own = false }: Props & { own?: boolean }) {
+function ProfileSections({ profile: p, writing, authored, page = 1, own = false }: Props & { own?: boolean }) {
   const handle = p.username;
   const path = own ? "/profile" : profileHref(handle);
   const router = useRouter();
   const [asking, ask] = useTransition();
+  const failed = (what: string) => (
+    <FeedEmpty action={<BarButton onClick={() => ask(router.refresh)} busy={asking}>Try again</BarButton>}>
+      Couldn’t load {what}.
+    </FeedEmpty>
+  );
   return (
     <>
       <FilterBar
-        end={writing && writing.total > 0 && (
+        end={authored?.length ? (
+          <span className="mono dim">{authored.length} {authored.length === 1 ? "problem" : "problems"}</span>
+        ) : writing && writing.total > 0 && (
           <>
             <span className="mono dim">{writing.total} {writing.total === 1 ? "entry" : "entries"}</span>
             {writing.total > writing.items.length && (
@@ -120,18 +132,21 @@ function ProfileSections({ profile: p, writing, page = 1, own = false }: Props &
         )}
       >
         <Field label="Show">
-          <Segmented options={["submissions", "blog"] as const}
-            value={writing === undefined ? "submissions" : "blog"}
-            label={v => v === "blog" ? "blog entries" : "submissions"}
-            href={v => v === "blog" ? path + "?tab=blog" : path} />
+          <Segmented options={SECTIONS}
+            spots={{ problems: "profile-problems" }}
+            value={authored !== undefined ? "problems" : writing !== undefined ? "blog" : "submissions"}
+            label={v => v === "blog" ? "blog entries" : v}
+            href={v => v === "submissions" ? path : `${path}?tab=${v}`} />
         </Field>
       </FilterBar>
       <div className="profile-section">
-        {writing === undefined ? <ProfileHistory handle={handle} own={own} page={page} path={path} /> :
-          writing ? <Writing handle={handle} own={own} writing={writing} /> :
-            <FeedEmpty action={<BarButton onClick={() => ask(router.refresh)} busy={asking}>Try again</BarButton>}>
-              Couldn’t load blog entries.
-            </FeedEmpty>}
+        {authored !== undefined ? (
+          authored ? <Authored handle={handle} own={own} problems={authored} /> : failed("problems")
+        ) : writing !== undefined ? (
+          writing ? <Writing handle={handle} own={own} writing={writing} /> : failed("blog entries")
+        ) : (
+          <ProfileHistory handle={handle} own={own} page={page} path={path} />
+        )}
       </div>
     </>
   );
@@ -150,6 +165,16 @@ function ProfileHistory({ handle, own, page, path }: { handle: string; own: bool
         <Pagination page={data.page} pages={data.pages}
           onPage={p => router.push(p === 1 ? path : `${path}?page=${p}`, { scroll: false })} />
       )} />
+  );
+}
+
+/** The problems they set, as the problemset lists them; one that waits for approval says so. */
+function Authored({ handle, own, problems }: { handle: string; own: boolean; problems: Problem[] }) {
+  if (problems.length > 0) return <ProblemList problems={problems} />;
+  return (
+    <FeedEmpty action={own && <BarLink href="/labs">write a problem</BarLink>}>
+      {own ? "No problems published yet." : `${handle} has not published any problems yet.`}
+    </FeedEmpty>
   );
 }
 

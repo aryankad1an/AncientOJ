@@ -2071,6 +2071,10 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* half a screen keeps the columns, closer together */
 @media (min-width: 540px) and (max-width: 1000px) {
   .ptab__head, .ptab__row { grid-template-columns: 58px minmax(0, 1fr) 122px 82px 92px 88px; }
+/* a head that only names its column */
+.ptab__col { align-self: center; }
+.ptab__col[data-align="right"] { text-align: right; }
+
   .ptab__head > *:not(:last-child),
   .ptab__row > *:not(:last-child),
   .ptab__stats > *:not(:last-child) { padding-right: 14px; }

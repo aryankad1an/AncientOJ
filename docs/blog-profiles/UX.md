@@ -32,7 +32,8 @@ Nothing new is drawn where a primitive exists.
 - **/blog/new, /blog/[code]/edit** — the same editor. Editing has no draft: leaving drops it.
 - **/profile** — yours, with `edit profile`, `change password` and `sign out`. Each
   form takes the card's place, and `cancel` brings it back. Signed out: a way in.
-- **/profile/[handle]** — anyone's.
+- **/profile/[handle]** — anyone's. Under the card, a `Segmented` of submissions, problems
+  and blog entries; `?tab=problems` lists what they set as the problemset does, with its marks.
 
 ## States and copy
 - Voting or writing while signed out: goes to sign-in, and comes back.

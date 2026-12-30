@@ -34,7 +34,7 @@ export type Variables = {
   alerts: { before?: string };
   unread: Record<string, never>;
   chats: { before?: string };
-  problems: Record<string, never>;
+  problems: { author?: string };
   problem: { code: string; waiting?: boolean };
   approvals: Record<string, never>;
   myProblems: Record<string, never>;
@@ -107,7 +107,7 @@ export const documents = {
   alerts: "query alerts($before: ID) { alerts(before: $before) { items { id kind actor { handle firstName lastName avatar } post title comment excerpt date read } more } }",
   unread: "query unread { unread { alerts messages approvals } }",
   chats: "query chats($before: ID) { chats(before: $before) { peer { handle firstName lastName avatar } last { id mine body date } unread } }",
-  problems: "query problems { problems { code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn } }",
+  problems: "query problems($author: String) { problems(author: $author) { code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn } }",
   problem: "query problem($code: String!, $waiting: Boolean) { problem(code: $code, waiting: $waiting) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   approvals: "query approvals { approvals { code title author edition newer date } }",
   myProblems: "query myProblems { myProblems { code solved } }",

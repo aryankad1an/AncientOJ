@@ -208,11 +208,17 @@ def test_a_published_project_is_its_setters_alone_until_an_operator_approves_it(
         return {reader.get(path).status_code for path in pages}, len(reader.get("/problems").json()), \
             reader.get("/profiles/ann/submissions").json()["total"]
 
+    def set_by(handle, reader):
+        return [p["code"] for p in gql(reader, "problems", author=handle)]
+
+    # on a setter's profile, for whoever may see it
     for reader in (ann, bob, opal):
+        assert set_by("Ann", reader) == set_by("bob", reader) == ["AOJ-P001"]
+        assert set_by("cat", reader) == set_by("nobody", reader) == []
         assert seen(reader) == ({200}, 1, 1)
         assert reader.post("/run", json=run).status_code == 200
     for reader in (cat, anon):
-        assert seen(reader) == ({404}, 0, 0)
+        assert seen(reader) == ({404}, 0, 0) and set_by("ann", reader) == []
     assert cat.post("/run", json=run).status_code == cat.post("/submissions", json=sent).status_code == 404
 
     gql(opal, "approveProblem", code="p001", edition=got["edition"], approved=True)

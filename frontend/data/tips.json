@@ -219,6 +219,11 @@
       "text": "Click an alert to read the whole of it here, without leaving your inbox."
     },
     {
+      "id": "profile-problems",
+      "at": "profile-problems",
+      "text": "The problems somebody has published are listed here. Your own show before they are approved too, which only you and admins see."
+    },
+    {
       "id": "edit-profile",
       "at": "edit-profile",
       "text": "Click here to add a picture and a few words about yourself."
