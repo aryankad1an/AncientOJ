@@ -1,7 +1,7 @@
-/** The site itself and the judge: navigation, difficulty tiers, languages, verdicts. */
+/** The site itself and the judge: navigation, languages, verdicts. */
 import judgeJson from "@/data/judge.json";
 import siteJson from "@/data/site.json";
-import type { Difficulty, Language, VerdictCode } from "./model";
+import type { Language, VerdictCode } from "./model";
 
 type Judge = {
   defaultLanguage: string;
@@ -18,14 +18,10 @@ type Site = {
   licence: string;
   repo: string;
   nav: { href: string; label: string }[];
-  levels: readonly Difficulty[];
   home: { perPage: number };
 };
 
 export const SITE = siteJson as Site;
-
-/** Difficulty tiers, easiest to hardest. The order here is the order everywhere. */
-export const LEVELS = SITE.levels;
 
 export const NAV = SITE.nav;
 

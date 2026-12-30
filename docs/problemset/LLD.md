@@ -68,8 +68,6 @@ Refusals:
 - `problemPosts` finds entries by the link in their text. The partial index
   `ix_posts_problems` holds only entries that link to some problem, and the query
   repeats its condition word for word, or Postgres would read every entry.
-- `rateProblem` is an operator's. The levels are the schema's `Level`, which
-  `LEVELS` in `data/site.json` must match: TypeScript checks it.
 - The `[[...rest]]` route under problemset goes.
 - `ProblemTable` takes `problems: Problem[]` and works out its orgs, authors,
   tags and counts from them, through a pure `problemFacets(problems)` in

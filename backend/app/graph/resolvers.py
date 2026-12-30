@@ -205,7 +205,6 @@ MUTATIONS = {
     "openChat": lambda c, handle, before=None: inbox.thread(handle, c.db, c.member, cursor(before)),
     "sendMessage": lambda c, handle, body: inbox.send(handle, s.MessageIn(body=body), c.db, c.member),
     "approveProblem": lambda c, code, approved, edition: problems.approve(code, s.ApprovalIn(approved=approved, edition=edition), c.db, c.member),
-    "rateProblem": lambda c, code, level, tags: problems.rate(code, s.RatingIn(level=level, tags=tags), c.db, c.member),
     "addTemplate": lambda c, input: templates.add(s.TemplateIn(**input), c.db, c.member),
     "removeTemplate": lambda c, id: templates.remove(positive(id), c.db, c.member),
     "run": lambda c, input: problems.run(s.RunIn(**input), c.db, c.member, c.response),

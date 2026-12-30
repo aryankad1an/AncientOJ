@@ -390,11 +390,6 @@
       "text": "The problemset has approved problems only. Click here and slide to approve what you see, or to take it back."
     },
     {
-      "id": "staff-rate",
-      "at": "staff-rate",
-      "text": "Say how hard a problem is and what it is about here. Its setter cannot change either."
-    },
-    {
       "id": "staff-pin",
       "at": "staff-pin",
       "text": "A pinned entry stays at the top of the home page, above the newer ones."

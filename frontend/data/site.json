@@ -33,14 +33,6 @@
       "label": "Profile"
     }
   ],
-  "levels": [
-    "trivial",
-    "easy",
-    "medium",
-    "hard",
-    "expert",
-    "insane"
-  ],
   "home": {
     "perPage": 5
   }

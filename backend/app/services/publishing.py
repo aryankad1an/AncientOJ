@@ -132,19 +132,13 @@ def publish(db: Session, member: User, project_id: str, doc: dict, revision: int
     if not pkg["tests"]:
         raise Unprocessable("a problem needs at least one test")
     problems.check_tests(len(pkg["tests"]), sum(len(t[k].encode()) for t in pkg["tests"] for k in ("input", "answer")))
-    if len(pkg["org"] or "") > 64 or len(pkg["difficulty"]) > 16:
-        raise Unprocessable("the organisation or difficulty is too long")
     # Serialize first publication before looking up the project. A concurrent
     # request for this same project must see the first request's code.
     db.execute(select(func.pg_advisory_xact_lock(7311)))
     problem = db.scalar(select(Problem).where(Problem.project_id == project_id).with_for_update())
     if problem is None:
         pace.allow(db, member, "problems", Problem.author_id, Problem.added)
-        problem = Problem(
-            code=_next_code(db), project_id=project_id, source="labs", added=date.today(),
-            # what the problemset says of it is not its setter's to change by publishing again
-            difficulty=pkg["difficulty"], tags=pkg["tags"], org=pkg["org"] or None,
-        )
+        problem = Problem(code=_next_code(db), project_id=project_id, source="labs", added=date.today())
         db.add(problem)
 
     files = {f["name"]: f for f in pkg["files"]}

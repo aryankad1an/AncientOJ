@@ -149,7 +149,6 @@ button {
 /* Mono that is a sentence rather than a label. One rule for every such line. */
 .plain,
 .wb__file,
-.sub__meta,
 .vd__full {
   text-transform: none;
   letter-spacing: 0.04em;
@@ -1082,6 +1081,18 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   color: var(--accent-ink);
 }
 
+/* marked without the fill, so it is not taken for the choice that stands beside it */
+.seg > button[data-accent] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.seg > button[data-accent]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
 /* Same trap as the hover rule above. A filled trigger already reads as marked. */
 .seg > :is(button, a)[data-open="true"]:not([data-on="true"]) {
   border-color: var(--ink);
@@ -1110,26 +1121,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 }
 
 .pop__scrim { position: fixed; inset: 0; z-index: 55; }
-
-.pop__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 190px;
-  overflow-y: auto;
-}
-
-.pop__foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-/* the same trailing-group rule the result heads and the editor foot use */
-.pop__foot > :last-child { margin-left: auto; }
 
 /* ---------- AVATAR ---------- */
 
@@ -1502,18 +1493,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* the byline sits one paragraph's gap above the text, the rhythm the text keeps */
 .post { padding: 14px 0 4px; }
 
-/* what its author can do, after the text and before what others said */
-.post__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
-
-
-/* ---------- RICH TEXT ---------- */
-
-.rt { max-width: 74ch; }
-
-.rt p { margin: 0 0 14px; line-height: 1.62; }
-
-/* a line break typed inside a paragraph or a quote is printed as one */
-.rt p,
 /* a problem read in its row: the row's own edges are its margins, and its head is the row's */
 .row--approval { align-items: start; row-gap: 4px; }
 .row--approval .row__go { justify-self: end; text-align: left; }
@@ -1522,12 +1501,12 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .row--approval :is(.phead__title, .phead__meta) { display: none; }
 .row--approval .reviewmark { margin-left: 10px; font-size: inherit; vertical-align: bottom; }
 
-.rt__quote { white-space: pre-line; }
-.rt p:last-child { margin-bottom: 0; }
+/* what its author can do, after the text and before what others said */
+.post__acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
 
-.rt__h {
-  margin: 24px 0 10px;
-  font-size: 17px;
+
+/* ---------- RICH TEXT ---------- */
+
 /*
  * How wide what is read or written in Markdown is set: most of what it is in,
  * which grows as a panel beside it closes, and all of it where that is narrow.
@@ -1536,8 +1515,20 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* beside an open editor it takes the whole of its side */
 .sp[data-open="true"] > .sp__main { --read: 100%; }
 
-  font-weight: 600;
+.rt { max-width: 74ch; }
 .post > .rt { max-width: var(--read); }
+
+.rt p { margin: 0 0 14px; line-height: 1.62; }
+
+/* a line break typed inside a paragraph or a quote is printed as one */
+.rt p,
+.rt__quote { white-space: pre-line; }
+.rt p:last-child { margin-bottom: 0; }
+
+.rt__h {
+  margin: 24px 0 10px;
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -1654,18 +1645,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   line-height: 1.7;
 }
 
-.code-in {
-  padding: 1px 5px;
-  border: 1px solid var(--line);
-  background: var(--paper-2);
-  font-family: var(--font-code);
-  font-size: 0.86em;
-}
-
-.hl {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: inherit;
-  padding: 0 3px;
 /* read, not written, so it is in colour: the accent for what steers it, and four
    more for the rest, each at 4.5:1 or more on the ground it stands on */
 .rt__code {
@@ -1690,6 +1669,18 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .rt__code [data-t="n"] { color: var(--c-count); }
 .rt__code [data-t="c"] { color: var(--ink-70); font-style: italic; }
 
+.code-in {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  font-family: var(--font-code);
+  font-size: 0.86em;
+}
+
+.hl {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+  padding: 0 3px;
 }
 
 .mention {
@@ -1968,6 +1959,9 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   padding: 26px var(--gut) 34px;
 }
 
+/* the page asked for is on its way */
+.pager { position: relative; }
+.pager > .sweep { position: absolute; inset: auto calc(50% - 60px) 8px; }
 .pager .seg { gap: 4px; }
 
 .pager .seg > :is(button, a) {
@@ -2013,9 +2007,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* under the filters, and pinned with them */
 .ptab__head { height: 32px; border-bottom: 1px solid var(--line-2); }
-/* the page asked for is on its way */
-.pager { position: relative; }
-.pager > .sweep { position: absolute; inset: auto calc(50% - 60px) 8px; }
 
 .ptab__row {
   position: relative;
@@ -2059,22 +2050,19 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 .sorth[data-align="right"] { justify-content: flex-end; }
 
+/* a head that only names its column */
+.ptab__col { align-self: center; }
+.ptab__col[data-align="right"] { text-align: right; }
+
 .sorth:hover { color: var(--ink); }
 .sorth[data-on] { color: var(--ink); }
 .sorth__dir { opacity: 0.45; font-size: 9px; }
 .sorth[data-on] .sorth__dir { opacity: 1; color: var(--accent); }
 
-/* difficulty */
-.lvl { color: var(--ink-50); }
-.lvl[data-hot] { color: var(--accent); }
 
 /* half a screen keeps the columns, closer together */
 @media (min-width: 540px) and (max-width: 1000px) {
   .ptab__head, .ptab__row { grid-template-columns: 58px minmax(0, 1fr) 122px 82px 92px 88px; }
-/* a head that only names its column */
-.ptab__col { align-self: center; }
-.ptab__col[data-align="right"] { text-align: right; }
-
   .ptab__head > *:not(:last-child),
   .ptab__row > *:not(:last-child),
   .ptab__stats > *:not(:last-child) { padding-right: 14px; }
@@ -2352,6 +2340,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 }
 
 .lsec__body { min-width: 0; }
+.pst .lsec__body { max-width: var(--read); }
+.pst .rt { max-width: none; }
 
 
 /* ---------- STATEMENT ---------- */
@@ -2364,8 +2354,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 .phead__meta {
   display: flex;
-.pst .lsec__body { max-width: var(--read); }
-.pst .rt { max-width: none; }
   flex-wrap: wrap;
   gap: 6px 16px;
   margin-bottom: 8px;
@@ -2388,8 +2376,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 }
 .phead__limits .deflist > * { padding: 0; border: none; animation: none; }
 .phead__limits .deflist > :nth-child(even) { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
-.phead__limits .lvl { font: inherit; letter-spacing: inherit; text-transform: inherit; }
-.phead__limits .lvl:not([data-hot]) { color: inherit; }
 
 .samples { display: grid; gap: 26px; }
 
@@ -2457,8 +2443,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   text-indent: calc(var(--digits, 1) * -1ch - 1.5ch);
 }
 .cpane[data-cut] .cpane__ln::before { text-indent: 0; }
-.cpane[data-error] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-.cpane[data-error] .cpane__body { color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cpane__cut { margin: 0; padding: 6px 12px; border-top: 1px dashed var(--line-2); font-size: 11px; }
 
 /* Line numbers in a sample: counted, not written, so they are never copied or
@@ -3098,34 +3082,29 @@ button:hover > .result-chevron { color: var(--ink); }
    scrolls from carrying on into the page behind them */
 .ed__scroll,
 .res__body,
-.cpane__body,
-.pop__tags {
+.cpane__body {
   scrollbar-width: thin;
   scrollbar-color: var(--line-2) transparent;
 }
 
 .res__body::-webkit-scrollbar,
-.cpane__body::-webkit-scrollbar,
-.pop__tags::-webkit-scrollbar {
+.cpane__body::-webkit-scrollbar {
   width: 9px;
   height: 9px;
 }
 
 .res__body::-webkit-scrollbar-track,
-.cpane__body::-webkit-scrollbar-track,
-.pop__tags::-webkit-scrollbar-track { background: transparent; }
+.cpane__body::-webkit-scrollbar-track { background: transparent; }
 
 .res__body::-webkit-scrollbar-thumb,
-.cpane__body::-webkit-scrollbar-thumb,
-.pop__tags::-webkit-scrollbar-thumb {
+.cpane__body::-webkit-scrollbar-thumb {
   background: var(--line-2);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .res__body::-webkit-scrollbar-thumb:hover,
-.cpane__body::-webkit-scrollbar-thumb:hover,
-.pop__tags::-webkit-scrollbar-thumb:hover { background: var(--ink-50); background-clip: content-box; }
+.cpane__body::-webkit-scrollbar-thumb:hover { background: var(--ink-50); background-clip: content-box; }
 
 
 /* ---------- FOCUS ---------- */
@@ -3211,8 +3190,6 @@ button:hover > .result-chevron { color: var(--ink); }
   .sub,
   .wb__custom,
   .drop { animation: none; }
-
-  .pv__wait { animation: none; opacity: 0.7; }
 }
 
 
@@ -4376,10 +4353,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .menu__now { overflow: hidden; text-overflow: ellipsis; }
 
-/* a stored value is set as it was typed; `a[i]` is not `A[I]` */
-.menu__now[data-verbatim],
-.menu__label[data-verbatim] { text-transform: none; letter-spacing: 0.04em; }
-
 .menu__caret {
   color: var(--ink-30);
   transition: transform 160ms var(--ease);
@@ -4756,7 +4729,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 .staff > * { position: relative; z-index: 1; }
 .staff svg { transition: rotate var(--t-3) var(--ease-over); }
-.staff::before {
+/* the light, which a bar button marked in the accent has too, under its word */
+.staff::before,
+.seg > button[data-accent]:not(:disabled)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -4764,6 +4739,13 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   translate: -110% 0;
   animation: staff-light 7s var(--ease-draw) infinite;
 }
+.seg > button[data-accent]::after { z-index: -1; }
+.seg > button[data-accent]:not(:disabled)::after { animation-duration: 3s; }
+/* pointed at, it answers with one at once, and then goes on as before */
+.seg > button[data-accent]:is(:hover, :focus-visible):not(:disabled)::after {
+  animation: light-now 700ms var(--ease-draw), staff-light 3s var(--ease-draw) 700ms infinite;
+}
+@keyframes light-now { to { translate: 110% 0; } }
 @keyframes staff-light {
   0%, 78% { translate: -110% 0; }
   100% { translate: 110% 0; }
@@ -4775,7 +4757,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 .staff:focus-visible { outline: 2px solid var(--ink); }
 @media (pointer: coarse) { .staff { min-height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .staff::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .staff::before, .seg > button[data-accent]:not(:disabled)::after { display: none; } }
 
 
 /* ==========================================================
@@ -4977,7 +4959,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* one height for the section list's head and the section's own, so their rules meet */
 .lab-project { --lab-head: 68px; flex: 1; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.lab-project .dim, .lab-project .frm__hint, .lab-project .grp__note { color: var(--ink-70); }
+.lab-project .dim, .lab-project .frm__hint { color: var(--ink-70); }
 .lab-project .frm__row[data-bad] .frm__hint { color: var(--accent); }
 .lab-project .bar {
   display: grid;
@@ -5029,7 +5011,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .sbar__acts { flex-wrap: wrap; }
 .lab-project .sbar__meta + .sbar__acts { margin-left: auto; }
 .lab-project .sbar__meta { margin-left: 8px; }
-.lab-project .frm__hint, .lab-project .grp__note, .lab-project .plain { font-size: 12px; letter-spacing: 0; }
+.lab-project .frm__hint, .lab-project .plain { font-size: 12px; letter-spacing: 0; }
 .lab-project .grp__head { padding-bottom: 8px; }
 .lab-project .grp__h { font: 700 12px var(--font-mono), monospace; }
 .lab-jumps {
@@ -5985,8 +5967,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .sbox[data-tone="waiting"][data-foot] { outline: 1px dashed var(--line-2); outline-offset: -1px; }
 .sbox[data-foot] > .sbox__line { margin: 0 2px 2px; border-top: 1px dotted var(--line-2); }
 
-.ck__note { display: flex; align-items: center; gap: 10px; }
-
 /* ==========================================================
    EDU — the curriculum
    ========================================================== */
@@ -6190,9 +6170,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .grp__h { font: inherit; margin: 0; }
 
-.grp__n { justify-self: end; font-variant-numeric: tabular-nums; }
 
-.grp__note { grid-column: 1 / -1; max-width: 78ch; line-height: 1.55; }
 
 /* The file the format describes, drawn: names and ellipses, nothing at random. */
 .shape { display: grid; gap: 2px; }
@@ -6317,47 +6295,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .ref .syn__cols { column-gap: 22px; }
 
   .ref .syn__cols > span:last-child { padding-inline: 0; }
-}
-
-
-.gd { border: 1px solid var(--line); }
-
-.gd__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 9px 13px;
-  background: var(--paper-2);
-}
-
-.gd__head > .seg { margin-left: auto; }
-
-.gd__rows { display: grid; margin: 0; padding: 0; }
-
-.gd__row {
-  display: grid;
-  grid-template-columns: minmax(0, 22ch) minmax(0, 1fr);
-  gap: 8px 18px;
-  padding: 9px 13px;
-  border-top: 1px solid var(--line);
-}
-
-.gd__row > dt { margin: 0; }
-
-.gd__how { margin: 0; min-width: 0; overflow-x: auto; }
-
-.gd__how > code {
-  display: block;
-  font-family: var(--font-mono), monospace;
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre;
-  color: var(--ink);
-}
-
-@media (max-width: 640px) {
-  .gd__row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
 /* ---------- NEW PROJECT ---------- */
@@ -6967,6 +6904,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 /* the one display line on a page is set, not faded in */
 .pgtitle { animation: set-type 520ms var(--ease) both; }
+/* and what can be started there comes a beat behind it; no clip is left on it, or it would cut off the panel that opens from it */
+.pghead__acts,
+.lab-start .done__acts { animation: set-type 520ms var(--ease) 90ms backwards; }
 
 /* a page's first band and its title arrive together */
 .h2,

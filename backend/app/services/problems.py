@@ -122,7 +122,6 @@ def _rows(db: Session, problems: list[tuple[Problem, str]], reader: User | None)
         ProblemOut(
             code=p.code,
             title=p.title,
-            difficulty=p.difficulty,
             tags=p.tags,
             author=author,
             coauthors=co[p.id],
@@ -234,20 +233,6 @@ def _put_in_place(db: Session, p: Problem, v: ProblemVersion) -> None:
         ))
     db.delete(v)
     db.flush()
-
-
-def rate(db: Session, me: User, code: str, level: str, tags: list[str]) -> FullProblemOut:
-    """Publishing again leaves both as they are, so they are set here and nowhere else."""
-    if not me.operator:
-        raise Forbidden("only an operator can rate problems")
-    p = db.scalar(select(Problem).where(_visible(code)).with_for_update())
-    if p is None:
-        raise NotFound("there is no such problem")
-    if p.source == "seed":
-        raise Conflict("this problem came with the site: its level and tags are set in the seed")
-    p.difficulty, p.tags = level, tags
-    db.commit()
-    return full(db, p.code, me)
 
 
 def states(db: Session, me: User) -> list[ProblemState]:
@@ -406,7 +391,6 @@ def load_seed(db: Session, seed: Path = SEED) -> int:
             p.edition += 1
         p.withdrawn = False
         p.title = r["title"]
-        p.difficulty = r["difficulty"]
         p.tags = r["tags"]
         p.author_id = who[r["author"]].id
         p.org = r["org"]

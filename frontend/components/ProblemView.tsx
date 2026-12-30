@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Approval } from "./Approvals";
 import { ProblemStatement } from "./ProblemStatement";
-import { RateProblem } from "./RateProblem";
 import { Workbench } from "./Workbench";
 import { judgeStatus } from "./JudgeResults";
 import { ResultsSheet } from "./ResultsSheet";
@@ -131,7 +130,6 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
                 href={(v) => (v === "waiting" ? waitingHref : problemHref)(problem.code)} />
             )}
             <ProjectLink code={problem.code} />
-            <RateProblem problem={problem} />
             {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
             <Spot name="editor-toggle">
               <ToggleChip on={solving} onChange={setSolving}>

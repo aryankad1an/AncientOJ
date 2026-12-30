@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Tags, Disclosure, LevelMark, ReviewMark, SolveMark } from "./ui";
+import { Tags, Disclosure, ReviewMark, SolveMark } from "./ui";
 import { fmt, orgName, problemHref, waitingHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
@@ -18,7 +18,6 @@ export function ProblemRow({ problem, showTags, solved, toReview }: {
       <span className="ptab__title">
         <span className="ptab__name">{problem.title}</span>
         <span className="ptab__marks">
-          {problem.difficulty !== "unrated" && <LevelMark level={problem.difficulty} />}
           {solved !== undefined && <SolveMark solved={solved} />}
           {problem.approved === false ? <ReviewMark kind="waiting" /> : problem.waiting && <ReviewMark kind="newer" />}
         </span>

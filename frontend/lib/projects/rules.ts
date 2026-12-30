@@ -200,8 +200,6 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
     code,
     edition: 0,
     title: p.meta.title.trim() || p.name,
-    /* rated and tagged once it is on the problemset, not by its setter */
-    difficulty: "unrated",
     tags: [],
     author,
     coauthors: p.meta.coauthors.filter((h) => h !== author),

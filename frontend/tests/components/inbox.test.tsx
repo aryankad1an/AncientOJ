@@ -403,7 +403,7 @@ describe("the problems waiting for approval", () => {
       if (operationName !== "problem") return Response.json(null);
       asked.push(variables);
       return Response.json({
-        ...sums, difficulty: "unrated", tags: [], org: null, added: "2026-12-01", solved: 0, acceptance: 0, approved: false,
+        ...sums, tags: [], org: null, added: "2026-12-01", solved: 0, acceptance: 0, approved: false,
         waiting: true, origin: [], limits: { timeMs: 1000, memoryMb: 64 }, checker: { kind: "tokens" },
         statement: [{ k: "p", s: [{ t: "Add them up." }] }], input: [], output: [], samples: [],
       });

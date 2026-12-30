@@ -38,7 +38,7 @@ def doc(code, checker="tokens", samples=(("1", "1 2", "3"),)):
 
 def row(code, **more):
     return {
-        "code": code, "title": f"Problem {code}", "difficulty": "easy", "tags": ["math"],
+        "code": code, "title": f"Problem {code}", "tags": ["math"],
         "author": "cy", "coauthors": [], "org": None, "added": "2026-01-20", "solved": 3, "acceptance": 50,
         **more,
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { DefList, LevelMark, ReviewMark, Spot, Tags, TextButton, UserLink } from "./ui";
+import { DefList, ReviewMark, Spot, Tags, TextButton, UserLink } from "./ui";
 import { ms, type FullProblem } from "@/lib/content";
 
 /** What the problem is called, whose it is, and the limits it is judged under. */
@@ -32,7 +32,6 @@ export function ProblemHead({ problem, edit }: {
           rows={[
             ["Time limit", ms(problem.limits.timeMs)],
             ["Memory limit", `${problem.limits.memoryMb} MB`],
-            ...(problem.difficulty === "unrated" ? [] : [["Level", <LevelMark key="level" level={problem.difficulty} />] as [string, ReactNode]]),
           ]}
         />
         {edit}

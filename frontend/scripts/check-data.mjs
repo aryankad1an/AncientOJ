@@ -65,11 +65,10 @@ if (!labs.files?.types?.length || !labs.files?.accept?.length)
 
 /**
  * Every program the lab writes is a function to finish, so every kind of
- * program needs a frame and a contract in every language the judge runs — a
+ * program needs a frame in every language the judge runs — a
  * missing one leaves a setter with an empty editor and no signature.
  */
 ["checker", "validator", "generator"].forEach((kind) => {
-  if (!labs.guides?.[kind]?.length) fail("labs", `no contract for the ${kind}`);
   judge.languages.forEach((l) => {
     const frame = labs.frames?.[kind]?.[l.id];
     if (!frame) fail("labs", `no ${kind} frame for ${l.id}`);
@@ -99,7 +98,6 @@ problems.forEach((p) => {
   const at = `problems/${p.code}`;
   if (!handles.has(p.author)) fail(at, `author ${p.author} is not in people.json`);
   if (p.org !== null && !slugs.has(p.org)) fail(at, `org ${p.org} is not in orgs.json`);
-  if (p.difficulty !== "unrated" && !site.levels.includes(p.difficulty)) fail(at, `unknown difficulty ${p.difficulty}`);
   if (p.tags.length === 0) fail(at, "no tags");
   if (p.acceptance < 0 || p.acceptance > 100) fail(at, "acceptance is not a percentage");
 

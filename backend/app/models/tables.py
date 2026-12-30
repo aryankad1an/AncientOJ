@@ -237,7 +237,8 @@ class Problem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(16), unique=True)
     title: Mapped[str] = mapped_column(String(120))
-    difficulty: Mapped[str] = mapped_column(String(16))
+    # nothing reads or sets it while rating is off: the ratings given before are kept here
+    difficulty: Mapped[str] = mapped_column(String(16), default="unrated")
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # an account, always: one that sets a problem cannot be deleted from under it
     author_id: Mapped[int] = mapped_column(

@@ -51,14 +51,13 @@ describe("people", () => {
   });
 });
 
-it("offers each org, author and tag once, and counts problems in the open apart", () => {
-  const p = (author: string, org: string | null, tags: string[]) =>
-    ({ code: "", title: "", difficulty: "easy", author, org, tags, added: "", solved: 0, acceptance: 0 }) as const;
-  const f = problemFacets([p("bo", "uni", ["dp", "math"]), p("al", null, ["math"]), p("bo", null, [])]);
+it("offers each org and author once, and counts problems in the open apart", () => {
+  const p = (author: string, org: string | null) =>
+    ({ code: "", title: "", author, org, tags: [], added: "", solved: 0, acceptance: 0 });
+  const f = problemFacets([p("bo", "uni"), p("al", null), p("bo", null)]);
   expect(f).toEqual({
     orgs: ["uni"],
     authors: ["al", "bo"],
-    tags: ["dp", "math"],
     perAuthor: { bo: "2", al: "1" },
     perOrg: { uni: "1", "": "2" },
   });

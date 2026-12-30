@@ -75,7 +75,6 @@ export type Result = {
   openChat: ChatPage;
   sendMessage: Message;
   approveProblem: FullProblem;
-  rateProblem: FullProblem;
   addTemplate: Template;
   removeTemplate: boolean;
   run: RunResult;

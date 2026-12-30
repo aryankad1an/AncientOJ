@@ -124,7 +124,7 @@ ProjectFile[] }`.
 `TestBuild { id, stale, input, inputBytes, answer, answerBytes, output,
 outputBytes, valid, fault, verdict, message, ms, memoryKb }`. Each file is its
 first `sampleBytes` (1 kB, in `frontend/data/judge.json`).
-`Package { owner, coauthors: i64[], code, title, difficulty, tags, org,
+`Package { owner, coauthors: i64[], code, title,
 limits {timeMs, memoryMb}, checker {kind, eps?}, judgedBy, tests:
 [{name, sample, input, answer, note}], files: [{name, type, data}] }`.
 

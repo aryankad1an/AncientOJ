@@ -9,7 +9,7 @@ import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { CaseData, RunResult, Submission } from "@/lib/judge";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
 import { cached, later, profile, reader, slide } from "../things";
@@ -38,7 +38,7 @@ function templateServer(kept: Template[] = []) {
 
 const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
   edition: 7,
-  code: "AOJ-P001", title: "Sum", difficulty: "easy", tags: [], author: "ann", org: null,
+  code: "AOJ-P001", title: "Sum", tags: [], author: "ann", org: null,
   added: "2026-01-20", solved: 0, acceptance: 0,
   origin: [], limits: { timeMs: 1000, memoryMb: 64 }, checker: { kind: "tokens" },
   statement: [], input: [], output: [],
@@ -81,7 +81,7 @@ it("numbers samples by their place, not by the id a Labs test carries, and sets 
 });
 
 it("keeps the surviving problem reachable from stale filter links", () => {
-  visit("/problemset?tag=gone&level=hard&sort=level&author=missing&org=none");
+  visit("/problemset?tag=gone&sort=gone&author=missing&org=none");
   render(<ProblemTable problems={[problem({ org: "first" })]} />, { wrapper: cached() });
   expect(screen.getByRole("link", { name: /Sum/ })).toHaveAttribute("href", "/problemset/p001");
 });
@@ -149,11 +149,11 @@ it("marks what the reader solved and what they only tried, and nothing for a vis
   expect(asked).not.toHaveBeenCalledWith("myProblems");
   reader(profile());
   const row = (name: RegExp) => screen.getByRole("link", { name });
-  await waitFor(() => expect(row(/One/)).toHaveTextContent("Oneeasysolved"));
-  expect(row(/Two/)).toHaveTextContent("Twoeasytried");
-  expect(row(/Three/)).not.toHaveTextContent(/Threeeasy(solved|tried)/);
+  await waitFor(() => expect(row(/One/)).toHaveTextContent("Onesolved"));
+  expect(row(/Two/)).toHaveTextContent("Twotried");
+  expect(row(/Three/)).not.toHaveTextContent(/Three(solved|tried)/);
   reader(null);
-  expect(row(/One/)).not.toHaveTextContent("Oneeasysolved");
+  expect(row(/One/)).not.toHaveTextContent("Onesolved");
 });
 
 it("keeps a problem's tags hidden until they are asked for", async () => {
@@ -161,23 +161,6 @@ it("keeps a problem's tags hidden until they are asked for", async () => {
   expect(screen.queryByText("greedy")).toBeNull();
   await userEvent.click(button("show tags"));
   expect(screen.getByText("greedy")).toBeVisible();
-});
-
-it("is rated by an operator, and says why where that is refused", async () => {
-  vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));
-  reader(profile());
-  show();
-  expect(screen.queryByRole("button", { name: "rate" })).toBeNull();
-  reader(profile({ operator: true }));
-  const send = vi.spyOn(api, "rateProblem").mockRejectedValueOnce(new ApiError(409, "set in the seed")).mockResolvedValue(problem());
-  await userEvent.click(button("rate"));
-  await userEvent.click(button("hard"));
-  await userEvent.type(screen.getByRole("textbox", { name: /Tags/ }), "graphs, two pointers,");
-  await userEvent.click(button("save"));
-  expect(send).toHaveBeenCalledWith("AOJ-P001", "hard", ["graphs", "two pointers"]);
-  expect(await screen.findByText("set in the seed")).toBeVisible();
-  await userEvent.click(button("save"));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "save" })).toBeNull());
 });
 
 describe("the workbench", () => {

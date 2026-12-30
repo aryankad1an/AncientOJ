@@ -26,9 +26,6 @@ test. That is also how the judge gets tried out.
   answers are checked is not shown: a solver has no use for it. An unknown code is a not-found page.
 - P1a. It lists up to ten entries that link to the problem, the most liked
   first. Its tags are hidden until asked for, since they can give the idea away.
-- P1b. An operator sets its level and up to eight tags there. A setter cannot,
-  and publishing again changes neither. One still loaded from the seed takes
-  both from the seed.
 - P2. Beside the statement, an editor in C++20 or Python 3. Only languages
   the judge runs are offered. The draft is kept in this browser, as before.
 

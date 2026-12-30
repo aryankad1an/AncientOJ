@@ -102,17 +102,6 @@ export type PostPage<T = Post> = {
   authors: { handle: string; count: number }[];
 };
 
-export type Difficulty =
-  | "trivial"
-  | "easy"
-  | "medium"
-  | "hard"
-  | "expert"
-  | "insane";
-
-/** How hard a problem is, or that nobody has said yet. */
-export type Level = Difficulty | "unrated";
-
 /** A problem the reader has had judged: solved, or tried and not solved yet. */
 export type ProblemState = { code: string; solved: boolean };
 
@@ -122,7 +111,6 @@ export type PostLink = { code: string; title: string; author: string; date: stri
 export type Problem = {
   code: string;
   title: string;
-  difficulty: Level;
   tags: string[];
   /** a handle in `data/people.json` — never a display name */
   author: string;

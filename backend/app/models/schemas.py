@@ -9,7 +9,6 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
-    Field,
     PlainSerializer,
     SerializerFunctionWrapHandler,
     StringConstraints,
@@ -293,7 +292,6 @@ class ChatPage(Wire):
 class ProblemOut(Wire):
     code: str
     title: str
-    difficulty: str
     tags: list[str]
     author: str
     coauthors: list[str]
@@ -325,19 +323,6 @@ class ApprovalOut(Wire):
 class ApprovalIn(Wire):
     edition: int
     approved: bool
-
-
-def _tags(tags: list[str]) -> list[str]:
-    """Each once, however it was typed."""
-    return list(dict.fromkeys(" ".join(t.lower().split()) for t in tags))
-
-
-Tag = Annotated[text(1, LIMITS["tags"]["length"]), StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9 +-]*$")]
-
-
-class RatingIn(Wire):
-    level: Literal["unrated", "trivial", "easy", "medium", "hard", "expert", "insane"]
-    tags: Annotated[list[Tag], AfterValidator(_tags), Field(max_length=LIMITS["tags"]["most"])]
 
 
 class ProblemState(Wire):

@@ -248,8 +248,6 @@ for progress without fetching the test files on each update. When the build
 finishes, it loads the full report. Once all publication checks pass, the
 owner can publish the problem.
 
-A published problem starts unrated and untagged, since setters don't rate their
-own problems. An operator sets how hard it is, and its tags, from its page.
 Declaring the input format line by line is switched off for now, and we kept its
 code so it can come back.
 
@@ -306,7 +304,7 @@ them. They include:
 
 - Layout: `PageHead`, `Backdrop`, `SectionBar`/`Block`, `PageBar`/`SubBar`, `SplitPane`, `Disclosure`, `Popover`, `Busy`.
 - Lists: `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`.
-- Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`, `TagPicker`, `useTagFilter`), `Menu`.
+- Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`), `Menu`.
 - Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, `EditableText`, and `MemberPicker` for crediting members.
 - Writing: `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`.
 - People: `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`.
@@ -316,8 +314,7 @@ Pages build from those, and none re-implements a row, a filter, a button or an
 expand. Every animated expand on the site is `Disclosure`. Every control in a
 filter bar is `BarButton`, so heights and timings always match.
 
-Each filter bar fits on one line. Tags sit behind a popover, which also holds
-the any/every switch. Tags show as plain dim mono text, not pills.
+Each filter bar fits on one line. Tags show as plain dim mono text, not pills.
 
 ## Licence
 

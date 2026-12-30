@@ -675,10 +675,6 @@ async fn package(State(app): State<Shared>, who: Caller, Path(id): Path<String>)
         "coauthors": store::coauthors(&app.db, &id).await?,
         "code": row.published_code,
         "title": doc.meta.title.trim(),
-        // rated and tagged once it is on the problemset, not by its setter
-        "difficulty": "unrated",
-        "tags": [],
-        "org": "",
         "limits": {"timeMs": doc.meta.time_ms, "memoryMb": doc.meta.memory_mb},
         "checker": build::shown_checker(&doc),
         "judgedBy": build::judged_by(&doc),

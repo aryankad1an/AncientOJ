@@ -5,7 +5,7 @@ from fastapi import APIRouter, Path, Query, Response
 
 from app.api.deps import Db, Member, Reader
 from app.models.schemas import (
-    ApprovalIn, ApprovalOut, CaseData, FullProblemOut, PostLink, ProblemOut, ProblemState, RatingIn, RunIn, RunOut,
+    ApprovalIn, ApprovalOut, CaseData, FullProblemOut, PostLink, ProblemOut, ProblemState, RunIn, RunOut,
     SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmitIn,
 )
 from app.models.tables import Submission
@@ -49,12 +49,6 @@ def read(code: str, db: Db, reader: Reader, version: Version = None) -> FullProb
 def approve(code: str, form: ApprovalIn, db: Db, me: Member) -> FullProblemOut:
     """Whether a problem published from Labs has been looked over: an operator's to say."""
     return problems.approve(db, me, code, form.approved, form.edition)
-
-
-@router.put("/problems/{code}/rating")
-def rate(code: str, form: RatingIn, db: Db, me: Member) -> FullProblemOut:
-    """How hard it is and what it is about: an operator's to say."""
-    return problems.rate(db, me, code, form.level, form.tags)
 
 
 @router.get("/problems/{code}/posts")

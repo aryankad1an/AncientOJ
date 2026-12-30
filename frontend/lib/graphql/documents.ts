@@ -76,7 +76,6 @@ export type Variables = {
   openChat: { handle: string; before?: string };
   sendMessage: { handle: string; body: string };
   approveProblem: { code: string; approved: boolean; edition: number };
-  rateProblem: { code: string; level: "unrated" | "trivial" | "easy" | "medium" | "hard" | "expert" | "insane"; tags: Array<string> };
   addTemplate: { input: TemplateInput };
   removeTemplate: { id: string };
   run: { input: RunInput };
@@ -107,8 +106,8 @@ export const documents = {
   alerts: "query alerts($before: ID) { alerts(before: $before) { items { id kind actor { handle firstName lastName avatar } post title comment excerpt date read } more } }",
   unread: "query unread { unread { alerts messages approvals } }",
   chats: "query chats($before: ID) { chats(before: $before) { peer { handle firstName lastName avatar } last { id mine body date } unread } }",
-  problems: "query problems($author: String) { problems(author: $author) { code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn } }",
-  problem: "query problem($code: String!, $waiting: Boolean) { problem(code: $code, waiting: $waiting) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
+  problems: "query problems($author: String) { problems(author: $author) { code title tags author coauthors org added solved acceptance approved waiting withdrawn } }",
+  problem: "query problem($code: String!, $waiting: Boolean) { problem(code: $code, waiting: $waiting) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   approvals: "query approvals { approvals { code title author edition newer date } }",
   myProblems: "query myProblems { myProblems { code solved } }",
   problemPosts: "query problemPosts($code: String!) { problemPosts(code: $code) { code title author date } }",
@@ -148,8 +147,7 @@ export const documents = {
   readAlerts: "mutation readAlerts($upTo: ID!) { readAlerts(upTo: $upTo) }",
   openChat: "mutation openChat($handle: String!, $before: ID) { openChat(handle: $handle, before: $before) { peer { handle firstName lastName avatar } items { id mine body date } more } }",
   sendMessage: "mutation sendMessage($handle: String!, $body: String!) { sendMessage(handle: $handle, body: $body) { id mine body date } }",
-  approveProblem: "mutation approveProblem($code: String!, $approved: Boolean!, $edition: Int!) { approveProblem(code: $code, approved: $approved, edition: $edition) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
-  rateProblem: "mutation rateProblem($code: String!, $level: Level!, $tags: [String!]!) { rateProblem(code: $code, level: $level, tags: $tags) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
+  approveProblem: "mutation approveProblem($code: String!, $approved: Boolean!, $edition: Int!) { approveProblem(code: $code, approved: $approved, edition: $edition) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   addTemplate: "mutation addTemplate($input: TemplateInput!) { addTemplate(input: $input) { id kind about name language source made } }",
   removeTemplate: "mutation removeTemplate($id: ID!) { removeTemplate(id: $id) }",
   run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message } }",
@@ -161,7 +159,7 @@ export const documents = {
   uploadProjectFile: "mutation uploadProjectFile($id: ID!, $input: FileInput!) { uploadProjectFile(id: $id, input: $input) { revision id name type bytes w h added url } }",
   dropProjectFile: "mutation dropProjectFile($id: ID!, $file: ID!) { dropProjectFile(id: $id, file: $file) }",
   buildProject: "mutation buildProject($id: ID!, $tests: [ID!]) { buildProject(id: $id, tests: $tests) { state step done of message tests { id stale staleValid staleVerdict input inputBytes answer answerBytes output outputBytes valid fault verdict message ms memoryKb } } }",
-  publishProject: "mutation publishProject($id: ID!, $revision: Int!, $doc: DocumentInput!) { publishProject(id: $id, revision: $revision, doc: $doc) { edition code title difficulty tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
+  publishProject: "mutation publishProject($id: ID!, $revision: Int!, $doc: DocumentInput!) { publishProject(id: $id, revision: $revision, doc: $doc) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   unpublishProject: "mutation unpublishProject($id: ID!) { unpublishProject(id: $id) }",
   viewer: "query viewer{viewer:me{username}}",
   buildProgress: "query buildProgress($id:ID!){buildProgress:projectBuild(id:$id){state step done of message}}",
