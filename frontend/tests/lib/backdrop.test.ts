@@ -40,20 +40,20 @@ it("draws a string aside with the pointer until it slips off, and lets it swing 
   const aside = (n: number, along: number) => values[(n * long + along * FINE) * KEPT];
   step(FRAME, [4.8, 5]);
   // over string 5, slowly
-  for (let x = 4.8; x < 5.3; x += 0.02) step(FRAME, [x, 5]);
-  expect(aside(5, 5)).toBeCloseTo(0.28, 1);
+  for (let x = 4.8; x < 5.2; x += 0.02) step(FRAME, [x, 5]);
+  expect(aside(5, 5)).toBeCloseTo(0.18, 1);
   expect([aside(4, 5), aside(6, 5)]).toEqual([0, 0]);
   // held where it is, it lies still
   let t = 0;
-  while (step(FRAME, [5.3, 5]) && t < 20) t += FRAME;
+  while (step(FRAME, [5.2, 5]) && t < 20) t += FRAME;
   expect(t).toBeLessThan(6);
-  expect(aside(5, 5)).toBeGreaterThan(0.2);
+  expect(aside(5, 5)).toBeGreaterThan(0.12);
   let back = 0;
   for (let i = 0; i < 40; i++) { step(FRAME, [5.7, 5]); back = Math.min(back, aside(5, 5)); }
-  expect(back).toBeLessThan(-0.05);
+  expect(back).toBeLessThan(-0.03);
   // however fast it goes, none is missed, nor drawn into the next
   step(FRAME, [10.5, 5]);
-  for (const n of [6, 7, 8, 9, 10]) expect(aside(n, 5)).toBeGreaterThan(0.05);
+  for (const n of [6, 7, 8, 9, 10]) expect(aside(n, 5)).toBeGreaterThan(0.03);
   expect(Math.max(...values.filter((_, i) => i % KEPT === 0).map(Math.abs))).toBeLessThanOrEqual(SLIPS);
   for (t = 0; step(FRAME, undefined) && t < 20;) t += FRAME;
   expect(t).toBeLessThan(6);

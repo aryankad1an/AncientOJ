@@ -97,7 +97,7 @@ export function sheet(wide: number, deep: number, { speed, drag, pull, reach, pu
 /** Places on a string to each cell it goes past. */
 export const FINE = 2;
 /** How far a string can be drawn aside before it slips off, in cells. */
-export const SLIPS = 0.42;
+export const SLIPS = 0.24;
 /** Cells a wave goes along a string in a second, how fast it swings, in radians a second, and how fast that dies away. */
 const RUNS = 9, SWINGS = 15, DIES = 2.3;
 

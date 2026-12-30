@@ -95,21 +95,21 @@ export const squares = grid({
   look: camera(24, 56),
   unit: (v) => (v.w < 720 ? 22 : 30),
   made: (_, { nx, nz }, on) => ({
-    of: sheet(nx, nz, { speed: 8.5, drag: 2, pull: 34, reach: 0.95, push: 300 }),
+    of: sheet(nx, nz, { speed: 8.5, drag: 2, pull: 34, reach: 0.95, push: 190 }),
     // a place is the middle of a cell
     at: (x, y) => { const [fx, fz] = on(x, y); return [fx - 0.5, fz - 0.5]; },
   }),
   answer: `vec3 seen(vec2 page) {
   vec2 g = floorAt(page), fw = max(fwidth(g), vec2(1e-5)), px = min(fract(g), 1. - fract(g)) / fw;
   float w = texelFetch(matter, clamp(ivec2(floor(g - origin)), ivec2(0), textureSize(matter, 0) - 1), 0).r, much = min(1., abs(w) * 1.25);
-  vec3 col = mix(paper, ink, ruled(min(px.x, px.y)) * (PLAIN + pool(g, 4.) * .09));
-  vec2 off = abs(fract(g) - .5) - .43 * pow(much, .6), in_ = 1. - smoothstep(-.6, .6, off / fw);
-  return mix(col, w > 0. ? accent : ink, in_.x * in_.y * smoothstep(.015, .12, much) * (w > 0. ? mix(.12, .62, much) : mix(.08, .22, much)));
+  vec3 col = mix(paper, ink, ruled(min(px.x, px.y)) * (PLAIN + pool(g, 4.) * .05));
+  vec2 off = abs(fract(g) - .5) - .36 * pow(much, .6), in_ = 1. - smoothstep(-.6, .6, off / fw);
+  return mix(col, w > 0. ? accent : ink, in_.x * in_.y * smoothstep(.015, .12, much) * (w > 0. ? mix(.08, .38, much) : mix(.05, .13, much)));
 }`,
 });
 
 /** px of the page to a place on the blog's sheet, px it goes on past the edge, and px it is pushed up. */
-const WEAVE = 7, PAST = 8 * WEAVE, UP = 19;
+const WEAVE = 7, PAST = 8 * WEAVE, UP = 11;
 /** A sheet drawn tight, pushed up from below, with a wake behind it. */
 export const swell = grid({
   look: camera(36, 42),
@@ -131,9 +131,9 @@ vec3 seen(vec2 page) {
   vec2 g = floorAt(p), px = min(fract(g), 1. - fract(g)) / max(fwidth(g), vec2(1e-5));
   /* the light comes from the upper left */
   float lit = dot(s.yz, vec2(.75, .65)) * 3.6, much = min(1., abs(s.x) * .9 + length(s.yz) * 2.6);
-  vec3 col = mix(paper, ink, dark > .5 ? clamp(lit, 0., 1.) * .16 : clamp(-lit, 0., 1.) * .13);
-  if (dark > .5) col *= 1. - clamp(-lit, 0., 1.) * .35;
-  return mix(col, ink, ruled(min(px.x, px.y)) * (PLAIN + much * .3));
+  vec3 col = mix(paper, ink, dark > .5 ? clamp(lit, 0., 1.) * .09 : clamp(-lit, 0., 1.) * .07);
+  if (dark > .5) col *= 1. - clamp(-lit, 0., 1.) * .2;
+  return mix(col, ink, ruled(min(px.x, px.y)) * (PLAIN + much * .16));
 }`,
 });
 
@@ -153,12 +153,12 @@ vec2 string(float n, float x, float along, float first, float most, vec2 dx, vec
 }
 vec3 seen(vec2 page) {
   vec2 g = floorAt(page) - origin, dx = vec2(dFdx(g.x), dFdy(g.x)), dz = vec2(dFdx(g.y), dFdy(g.y)), n = floor(g), most = cells;
-  float still = PLAIN + pool(g + origin, 5.) * .1;
+  float still = PLAIN + pool(g + origin, 5.) * .05;
   vec3 col = paper;
   for (int i = 0; i < 2; i++) {
     vec2 a = string(n.x + float(i), g.x, g.y, 0., most.x, dx, dz), b = string(n.y + float(i), g.y, g.x, most.x, most.y, dz, dx);
-    col = mix(col, mix(ink, accent, min(1., a.y * 2.5)), a.x * mix(still, .95, min(1., a.y * 1.6)));
-    col = mix(col, mix(ink, accent, min(1., b.y * 2.5)), b.x * mix(still, .95, min(1., b.y * 1.6)));
+    col = mix(col, mix(ink, accent, min(1., a.y * 2.5)), a.x * mix(still, .5, min(1., a.y * 1.3)));
+    col = mix(col, mix(ink, accent, min(1., b.y * 2.5)), b.x * mix(still, .5, min(1., b.y * 1.3)));
   }
   return col;
 }`,

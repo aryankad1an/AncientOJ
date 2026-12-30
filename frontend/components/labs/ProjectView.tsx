@@ -186,7 +186,7 @@ function Open({ project }: { project: Stored }) {
             />
             {!viewing && (
               <Spot name={unsaved && "save"}>
-                <BarButton on={unsaved} busy={save === "saving"} onClick={saveNow} title="Ctrl+S, or ⌘S on a Mac"
+                <BarButton accent={unsaved} busy={save === "saving"} onClick={saveNow} title="Ctrl+S, or ⌘S on a Mac"
                   disabled={save === "saving" ? "it is being saved" : !unsaved && "every edit is saved"}>
                   save
                 </BarButton>

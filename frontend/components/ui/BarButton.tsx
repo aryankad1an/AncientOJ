@@ -11,6 +11,7 @@ import { useSlide } from "./useSlide";
 /** Every bar control is one of these, so they share a height. Use it rather than rolling another button. */
 export function BarButton({
   on = false,
+  accent = false,
   busy = false,
   onClick,
   children,
@@ -24,6 +25,8 @@ export function BarButton({
   focusable = false,
 }: {
   on?: boolean;
+  /** lightly marked, with a light that crosses it, for one worth noticing beside others that are filled */
+  accent?: boolean;
   /** what it does is under way; one whose `onClick` hands back a promise knows that by itself */
   busy?: boolean;
   onClick?: () => unknown;
@@ -52,6 +55,7 @@ export function BarButton({
         type={submit ? "submit" : "button"}
         // under way it lets its fill go, so the signal stands out on any of them
         data-on={on && !shown}
+        data-accent={(accent && !shown) || undefined}
         data-busy={shown || undefined}
         aria-busy={working || undefined}
         data-open={expanded}
