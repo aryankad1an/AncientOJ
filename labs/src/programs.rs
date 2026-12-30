@@ -9,8 +9,10 @@
 //!   `input.txt` and `answer.txt` as streams; exit 0 accepts,
 //!   1 rejects. One written before that is handed all three files as lines.
 //!
-//! Anything else, including an exception the setter's code throws, is an exit
-//! that is neither 0 nor 1, which the caller reports as the program failing.
+//! Anything else, including an exception the setter's code throws in its function
+//! or outside it, is an exit that is neither 0 nor 1, which the caller reports as
+//! the program failing. Python and Java exit with 1 on their own when code outside
+//! the function throws, so their wrappers see to it that they do not.
 
 /// FNV-1a of a test's id: the seed its script is run with, so a test prints
 /// the same file at every build.
@@ -149,6 +151,19 @@ def _aoj_verdict(call):
 
 "#;
 
+/// Goes before the setter's code: what it throws as it is read is no answer.
+const PY_THROWN: &str = r#"
+def _aoj_thrown(*thrown):
+    traceback.print_exception(*thrown)
+    sys.stderr.flush()
+    import os
+    os._exit(3)
+
+
+sys.excepthook = _aoj_thrown
+
+"#;
+
 fn python(kind: &str, code: &str) -> String {
     let main = match kind {
         "generator" => "\n\n_aoj_seed = int(sys.stdin.read().split()[0])\ngenerate(Rng(_aoj_seed))\nsys.stdout.flush()\n",
@@ -156,7 +171,8 @@ fn python(kind: &str, code: &str) -> String {
         "checker" => "\n\n_aoj_verdict(lambda: check(_aoj_open(\"input.txt\"), _aoj_open(\"answer.txt\")))\n",
         _ => "\n\n_aoj_verdict(valid)\n",
     };
-    format!("{PY_HEAD}\n{code}{main}")
+    let thrown = if kind == "generator" { "" } else { PY_THROWN };
+    format!("{PY_HEAD}{thrown}\n{code}{main}")
 }
 
 /* ------------------------------------------------------------------- Java */
@@ -231,13 +247,14 @@ public class Main {
 
 fn java(kind: &str, code: &str) -> String {
     let main = match kind {
-        "generator" => "    public static void main(String[] args) throws Exception {\n        long seed = Long.parseUnsignedLong(aojStdin().trim().split(\"\\\\s+\")[0]);\n        new Main().generate(new Rng(seed));\n        System.out.flush();\n    }\n",
-        "checker lines" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojFile(\"input.txt\"), aojFile(\"answer.txt\"), aojFile(\"output.txt\")));\n    }\n",
-        "checker" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().check(aojOpen(\"input.txt\"), aojOpen(\"answer.txt\")));\n    }\n",
-        _ => "    public static void main(String[] args) {\n        aojVerdict(() -> new Main().valid());\n    }\n",
+        "generator" => "    public static void main(String[] args) throws Exception {\n        long seed = Long.parseUnsignedLong(aojStdin().trim().split(\"\\\\s+\")[0]);\n        new Setter().generate(new Rng(seed));\n        System.out.flush();\n    }\n",
+        "checker lines" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Setter().check(aojFile(\"input.txt\"), aojFile(\"answer.txt\"), aojFile(\"output.txt\")));\n    }\n",
+        "checker" => "    public static void main(String[] args) {\n        aojVerdict(() -> new Setter().check(aojOpen(\"input.txt\"), aojOpen(\"answer.txt\")));\n    }\n",
+        _ => "    public static void main(String[] args) {\n        aojVerdict(() -> new Setter().valid());\n    }\n",
     };
-    let indented: String = code.lines().map(|l| format!("    {l}\n")).collect();
-    format!("{JAVA_HEAD}{indented}\n{main}}}\n")
+    // a class of its own, so that what its fields throw is thrown once aojVerdict has called it
+    let indented: String = code.lines().map(|l| format!("        {l}\n")).collect();
+    format!("{JAVA_HEAD}    static class Setter {{\n{indented}    }}\n\n{main}}}\n")
 }
 
 /* ------------------------------------------------------------------- Rust */
