@@ -31,6 +31,6 @@ export LABS_URL="http://$(docker port "$net-labs" 8091)"
 export LABS_KEY=dev-labs-key
 export JUDGE_URL="http://$(docker port "$net-judge" 8080)"
 for service in "$JUDGE_URL" "$LABS_URL"; do
-  curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$service/health" >/dev/null
+  curl --retry 10 --retry-all-errors --retry-delay 1 -fsS "$service/health" >/dev/null
 done
 .venv/bin/python -m pytest -q tests/judging_workflow.py "$@"
