@@ -1,7 +1,17 @@
-# AncientOJ
+<div align="center">
+
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo/light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/dark.svg">
+    <img src="docs/logo/dark.svg" alt="AncientOJ" width="180">
+  </picture>
+</h1>
 
 [![Tests](https://github.com/aryankad1an/AncientOJ/actions/workflows/tests.yml/badge.svg)](https://github.com/aryankad1an/AncientOJ/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+</div>
 
 AncientOJ is an online judge and an open archive of algorithms. It holds
 problems, the editorials that explain them, and the arguments behind both.
