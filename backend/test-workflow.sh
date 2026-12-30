@@ -21,10 +21,12 @@ docker run -d --name "$net-judge" --network "$net" -p 127.0.0.1::8080 \
   --cap-add SYS_ADMIN --cgroupns private --security-opt apparmor=unconfined \
   --tmpfs /judge/work:exec,mode=0711 ancientoj/judge-test /judge/target/release/judge >/dev/null
 bash ../wait-for-test-db.sh "$net-db" postgres workflow_test
+export TEST_DATABASE_URL="postgresql+psycopg://postgres:test@$(docker port "$net-db" 5432)/workflow_test"
+# Labs reads the API's members, so their table comes first, as compose has it
+DATABASE_URL="$TEST_DATABASE_URL" .venv/bin/python -m alembic upgrade head 2>/dev/null
 docker run -d --name "$net-labs" --network "$net" -p 127.0.0.1::8091 \
   -e DATABASE_URL="postgres://postgres:test@$net-db:5432/workflow_test" \
   -e JUDGE_URL="http://$net-judge:8080" ancientoj/labs-test /labs/target/release/labs >/dev/null
-export TEST_DATABASE_URL="postgresql+psycopg://postgres:test@$(docker port "$net-db" 5432)/workflow_test"
 export LABS_URL="http://$(docker port "$net-labs" 8091)"
 export LABS_KEY=dev-labs-key
 export JUDGE_URL="http://$(docker port "$net-judge" 8080)"
