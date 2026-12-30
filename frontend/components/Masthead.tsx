@@ -1,18 +1,19 @@
 "use client";
 
-import { Suspense, useEffect, useRef, type ComponentProps } from "react";
+import { Suspense, useEffect, useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Wordmark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { Count } from "./ui/Count";
 import { Going } from "./ui/Going";
+import { IconButton } from "./ui/IconButton";
+import { Popover } from "./ui/Popover";
 import { spot } from "./ui/Spot";
 import { NAV } from "@/lib/content";
 import { helpAbout } from "@/lib/help";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
 import { useMe } from "@/lib/session";
-import { revealChosen } from "@/lib/strip";
 
 /** How often a signed-in page asks what is unread. */
 export const UNREAD_POLL = 60_000;
@@ -35,7 +36,6 @@ function Way(props: ComponentProps<typeof Link>) {
 export function Masthead() {
   const path = usePathname();
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
-  const strip = useRef<HTMLElement>(null);
   const me = useMe();
 
   /** signed out, the way to a profile is the way in; signed in, the inbox comes just before it, so the profile ends the row */
@@ -77,9 +77,34 @@ export function Masthead() {
   /** signed in, the profile link is you: your handle, as written */
   const label = (n: { href: string; label: string }) =>
     n.href === "/profile" && me ? <span className="you">{me.username}</span> : n.label;
-  // the phone strip scrolls sideways; the section you are in is brought into it,
-  // and again once who you are is known, since your inbox and handle widen the strip
-  useEffect(() => revealChosen(strip.current, '[data-on="true"]'), [path, me, total]);
+
+  // on a phone the ways are in a menu, which stays until the page it leads to is there
+  const [open, setOpen] = useState(false);
+  const [was, setWas] = useState(path);
+  if (was !== path) {
+    setWas(path);
+    setOpen(false);
+  }
+
+  const ways = (className?: string) =>
+    items.map((n) => (
+      <Way
+        key={n.href}
+        href={n.href}
+        className={className}
+        data-on={on(n.href)}
+        data-mine={mine(n.href)}
+        {...at(n.href)}
+        aria-current={on(n.href) ? "page" : undefined}
+        aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
+        // the way to where you are already brings no other page, so nothing else would close the menu
+        onClick={(e) => e.currentTarget.pathname === path && setOpen(false)}
+      >
+        {label(n)}
+        {count(n.href)}
+        <Going />
+      </Way>
+    ));
 
   return (
     <header className="mast">
@@ -89,47 +114,30 @@ export function Masthead() {
         </Link>
 
         <nav className="nav">
-          {items.map((n) => (
-            <Way
-              key={n.href}
-              href={n.href}
-              className="nav__item mono"
-              data-on={on(n.href)}
-              data-mine={mine(n.href)}
-              {...at(n.href)}
-              aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
-            >
-              {label(n)}
-              {count(n.href)}
-              <Going />
-            </Way>
-          ))}
+          {ways("nav__item mono")}
           <span className="nav__tgl" {...spot("theme")}>
             <ThemeToggle />
           </span>
         </nav>
 
-        <span className="mob-only mast__tgl" {...spot("theme")}>
-          <ThemeToggle />
-        </span>
-      </div>
-
-      <nav ref={strip} className="mobnav mono">
-        {items.map((n) => (
-          <Way
-            key={n.href}
-            href={n.href}
-            data-on={on(n.href)}
-            data-mine={mine(n.href)}
-            {...at(n.href)}
-            aria-label={n.href === "/profile" && me ? `Profile, ${me.username}` : undefined}
+        <div className="mast__phone">
+          <span {...spot("theme")}>
+            <ThemeToggle />
+          </span>
+          <Popover
+            align="end"
+            open={open}
+            onOpen={setOpen}
+            trigger={({ open, toggle }) => (
+              <span {...spot("nav-menu")}>
+                <IconButton icon="menu" label={total ? `Menu, ${total} unread` : "Menu"} count={total} expanded={open} onClick={toggle} />
+              </span>
+            )}
           >
-            {label(n)}
-            {count(n.href)}
-            <Going />
-          </Way>
-        ))}
-      </nav>
+            {() => <nav className="mobnav mono">{ways()}</nav>}
+          </Popover>
+        </div>
+      </div>
     </header>
   );
 }

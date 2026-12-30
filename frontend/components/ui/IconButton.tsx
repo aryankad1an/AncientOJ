@@ -11,6 +11,8 @@ const PATHS = {
   duplicate: <path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3" />,
   delete: <path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.6 9h6.8l.6-9M6.75 7v4M9.25 7v4" />,
   error: <path d="M5.5 2.5h5l3 3v5l-3 3h-5l-3-3v-5zM8 5v3.5M8 10.6v.6" />,
+  // three rules, which cross while what they open is open
+  menu: <g className="icn__menu"><path d="M2 4h12" /><path d="M2 8h12" /><path d="M2 12h12" /></g>,
   warning: <path d="M8 2.5 14 13.5H2zM8 6.5v3.25M8 11.25v.75" />,
 } satisfies Record<string, ReactNode>;
 

@@ -418,6 +418,14 @@ button {
 .icnbtn[data-quiet] .count { background: var(--ink-50); }
 .icnbtn:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) { .icnbtn { width: 44px; height: 44px; } }
+/* the menu's outer rules cross, and the middle one is taken in, while it is open */
+.icn__menu path { transition: transform var(--t-2) var(--ease-snap); }
+.icn__menu path:nth-child(1) { transform-origin: 8px 4px; }
+.icn__menu path:nth-child(2) { transform-origin: 8px 8px; }
+.icn__menu path:nth-child(3) { transform-origin: 8px 12px; }
+[aria-expanded="true"] .icn__menu path:nth-child(1) { transform: translateY(4px) rotate(45deg); }
+[aria-expanded="true"] .icn__menu path:nth-child(2) { transform: scaleX(0); }
+[aria-expanded="true"] .icn__menu path:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
 
 /* ---------- BUSY ---------- */
 
@@ -661,8 +669,7 @@ button {
 
 /* what is yours, your inbox and you, is set off from the sections by a hairline */
 .nav__item:not([data-mine]) + .nav__item[data-mine] { margin-left: 13px; }
-.nav__item:not([data-mine]) + .nav__item[data-mine]::before,
-.mobnav a:not([data-mine]) + a[data-mine]::before {
+.nav__item:not([data-mine]) + .nav__item[data-mine]::before {
   content: "";
   position: absolute;
   left: -8px;
@@ -671,7 +678,6 @@ button {
   width: 1px;
   background: var(--line-2);
 }
-.mobnav a:not([data-mine]) + a[data-mine] { margin-left: 9px; }
 
 /* signed in, the profile link is you: your handle as you spell it, not
    shouted in the labels' capitals */
@@ -741,18 +747,6 @@ button {
   .you { max-width: 9ch; font-size: 11px; }
 }
 
-.mobnav {
-  display: none;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-}
-
-.mobnav a {
-  flex: none;
-  padding: 10px 14px;
-  color: var(--ink-50);
-}
-
 /* how many are waiting: a small accent count beside a name */
 .count {
   display: inline-block;
@@ -768,22 +762,70 @@ button {
   text-align: center;
   vertical-align: 1px;
 }
-.mobnav a[data-on="true"] {
-  color: var(--ink);
-}
-
-@media (max-width: 539px) { .mobnav { display: flex; } }
-
-.mob-only { display: none; }
-@media (max-width: 539px) { .mob-only { display: block; } }
-
-.mast__tgl { margin-left: auto; }
 
 /*
- * A phone has no height to spare: pinned, the masthead's two rows took an
- * eighth of the screen on every page, and a quarter with a section's bar under
- * it. There it scrolls away with the page, and a section's bar pins at the top
- * edge instead; the nav is one flick up. Tablets keep it pinned.
+ * A phone has no width for a row of ways: they are in a menu, a sheet as wide as
+ * the page that unrolls from under the masthead, each way a full row to a finger.
+ */
+.mast__phone { display: none; margin-left: auto; }
+@media (max-width: 539px) {
+  .mast__phone { display: flex; align-items: center; gap: 6px; }
+  /* a blur here would hold the veil inside the masthead, and nothing passes under it to blur */
+  .mast { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .mast__in { background: var(--paper); }
+  .mast .pop { position: static; }
+  /* the veil is under the masthead, whose own row stays in use */
+  .mast .pop__scrim { z-index: -1; background: color-mix(in srgb, var(--shadow) 50%, transparent); }
+  .mast .pop > .pop__panel {
+    inset: 100% 0 auto;
+    width: auto;
+    max-height: calc(100dvh - 60px);
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0;
+    border-color: var(--line-2);
+    background: var(--paper);
+    translate: none;
+  }
+  /* the mark ends on the gutter, as the wordmark begins on it; its target runs past */
+  .mast .icnbtn { width: 44px; height: 44px; margin-right: -12px; color: var(--ink); }
+  .mast .icnbtn:has(.count) { width: auto; padding-inline: 12px; }
+  .mast .icnbtn > svg { width: 20px; height: 20px; }
+}
+
+.mobnav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-inline: var(--gut);
+  color: var(--ink-70);
+  font-size: 13px;
+  transition: background var(--t-tap) var(--ease), color var(--t-1) var(--ease);
+}
+.mobnav a + a { border-top: 1px solid var(--line); }
+/* what is yours is set off from the sections by the heavier rule */
+.mobnav a:not([data-mine]) + a[data-mine] { border-top-color: var(--line-2); }
+.mobnav a:active { background: var(--paper-2); }
+.mobnav a:focus-visible { outline-offset: -2px; }
+.mobnav a[data-on="true"] { color: var(--ink); }
+.mobnav a[data-on="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--accent);
+  transform-origin: top;
+  animation: draw-y var(--t-3) var(--ease-draw) both;
+}
+.mobnav .you { max-width: 100%; font-size: 14px; }
+.mobnav .count { margin-left: auto; }
+
+/*
+ * A phone has no height to spare for a masthead and a section's bar under it.
+ * There the masthead scrolls away with the page, and the bar pins at the top
+ * edge instead; the menu is one flick up. Tablets keep it pinned.
  */
 @media (max-width: 539px), (max-height: 480px) {
   .mast { position: relative; }
@@ -1245,7 +1287,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   .seg > :is(button, a),
   .chip,
   .nav__item,
-  .mobnav a,
   .menu__opt,
   .addrow,
   .mde__tool,
@@ -2112,12 +2153,10 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* height of the sticky masthead, so panes below can clear it */
 :root { --mast: 60px; --pbar: 51px; }
-@media (max-width: 539px) { :root { --mast: 101px; } }
 
-/* on touch, the bar controls and the phone nav's links grow to 44px (see TOUCH),
-   and everything pinned under them has to clear the taller bars */
+/* on touch, the bar controls grow to 44px (see TOUCH), and everything pinned
+   under them has to clear the taller bars */
 @media (pointer: coarse) { :root { --pbar: 67px; } }
-@media (max-width: 539px) and (pointer: coarse) { :root { --mast: 106px; } }
 
 /* on a phone, and in any short window, the masthead scrolls away (see .mast), so nothing clears it */
 @media (max-width: 539px), (max-height: 480px) { :root { --mast: 0px; } }
@@ -6801,18 +6840,16 @@ html[data-shift]::after {
 /* ---------- DRAW: the marks that were painted underlines ---------- */
 
 /*
- * The pager and the phone's nav both said "you are here" with an inset shadow,
- * which cannot move. Each gets the rule the nav has: drawn from the left, and
- * taken back when the mark moves on.
+ * The pager said "you are here" with an inset shadow, which cannot move. It
+ * gets the rule the nav has: drawn from the left, and taken back when the mark
+ * moves on.
  */
-.pager .seg > :is(button, a),
-.mobnav a {
+.pager .seg > :is(button, a) {
   position: relative;
   transition: color var(--t-1) var(--ease), transform var(--t-tap) var(--ease);
 }
 
-.pager .seg > :is(button, a)::after,
-.mobnav a::after {
+.pager .seg > :is(button, a)::after {
   content: "";
   position: absolute;
   left: 0;
@@ -6826,8 +6863,7 @@ html[data-shift]::after {
 }
 
 .pager .seg > :is(button, a)[data-on="true"]::after,
-.pager .seg > :is(button, a):hover::after,
-.mobnav a[data-on="true"]::after { transform: scaleX(1); }
+.pager .seg > :is(button, a):hover::after { transform: scaleX(1); }
 
 /* its rule slides along to the page that was picked */
 .pager .seg--one > .seg__bar { background: linear-gradient(var(--accent), var(--accent)) bottom / 100% 1px no-repeat; }
@@ -6835,8 +6871,7 @@ html[data-shift]::after {
 .pager .seg--one > :is(button, a):not(:hover)::after { transition-duration: 0s; }
 
 /* the drawn rule replaces the painted one */
-.pager .seg > :is(button, a)[data-on="true"],
-.mobnav a[data-on="true"] { box-shadow: none; }
+.pager .seg > :is(button, a)[data-on="true"] { box-shadow: none; }
 
 .pager .seg > :is(button, a):not(:disabled):active { transform: translateY(1px); }
 

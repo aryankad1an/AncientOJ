@@ -590,6 +590,8 @@ describe("the inbox in the masthead", () => {
     show();
     await waitFor(() => expect(inbox()).toHaveTextContent("Inbox7"));
     expect(inbox()!.querySelector(".count")).toHaveAttribute("aria-label", "7 unread");
+    // on a phone the inbox is inside the menu, so the menu's button says it
+    expect(screen.getByRole("button", { name: "Menu, 7 unread" })).toHaveTextContent("7");
   });
 
   it("asks again each minute, and stops for nobody", async () => {

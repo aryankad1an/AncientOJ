@@ -13,12 +13,9 @@ import { Unreachable } from "@/components/Unreachable";
 import { mismatch } from "@/components/ChangePassword";
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
-import { setMe, useMe } from "@/lib/session";
+import { useMe } from "@/lib/session";
 import { refreshes, router, visit } from "../navigation";
 import { cached, later, pageOf, post, profile, reader } from "../things";
-import * as strip from "@/lib/strip";
-
-vi.mock("@/lib/strip", async (actual) => ({ ...(await actual<typeof import("@/lib/strip")>()), revealChosen: vi.fn() }));
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const field = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
@@ -469,14 +466,45 @@ describe("Masthead", () => {
     expect(links.at(-1)).toHaveTextContent(/^ann$/);
   });
 
-  it("brings where you are back into the phone strip once who you are is known, as that widens it", () => {
-    visit("/profile");
-    setMe(undefined);
-    show();
-    const reveal = vi.mocked(strip.revealChosen);
-    reveal.mockClear();
-    act(() => setMe(profile()));
-    expect(reveal).toHaveBeenCalledWith(document.querySelector("nav.mobnav"), '[data-on="true"]');
+  describe("its menu, on a phone", () => {
+    const menu = () => document.querySelector<HTMLElement>("nav.mobnav");
+    const open = () => userEvent.click(button("Menu"));
+
+    it("holds every way the row does, and marks where you are", async () => {
+      visit("/blog/new");
+      reader(profile());
+      const row = show().map((a) => a.textContent);
+      expect(menu()).toBeNull();
+      await open();
+      const ways = within(menu()!).getAllByRole("link");
+      expect(ways.map((a) => a.textContent)).toEqual(row);
+      expect(within(menu()!).getByRole("link", { current: "page" })).toHaveTextContent("Blog");
+    });
+
+    it("stays until the page it leads to is there, and does not come back with the page it was opened on", async () => {
+      visit("/blog");
+      show();
+      await open();
+      // the way to somewhere else says it is under way, so a press alone does not close it
+      const labs = within(menu()!).getByRole("link", { name: "Labs" });
+      labs.addEventListener("click", (e) => e.preventDefault());
+      await userEvent.click(labs);
+      expect(menu()).not.toBeNull();
+      act(() => visit("/labs"));
+      expect(menu()).toBeNull();
+      act(() => visit("/blog"));
+      expect(menu()).toBeNull();
+    });
+
+    it("closes on the way to where you are already, which brings no other page", async () => {
+      visit("/blog");
+      show();
+      await open();
+      const blog = within(menu()!).getByRole("link", { name: "Blog" });
+      blog.addEventListener("click", (e) => e.preventDefault());
+      await userEvent.click(blog);
+      expect(menu()).toBeNull();
+    });
   });
 });
 
