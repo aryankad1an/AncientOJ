@@ -286,17 +286,18 @@ and it also reads as the "A" in AncientOJ. It sits beside a serif wordmark, in
 Most pages have no header. The nav says where you are, so each opens straight on
 its content. The three that list what members make (the problemset, the blog and
 Labs) have a low one, `PageHead`, as high on each: the page's name, across from
-it what can be started there if anything, and a scene of its own drawn behind
+it what can be started there if anything, and a grid of its own drawn behind
 them. Full-width section bands separate the blocks, and nothing on the home page
 appears twice.
 
-The scenes are procedural and drawn with WebGL (`frontend/lib/backdrop/`). They
-stay clear of the words, wait while they are out of sight, and are one still
+The drawings are procedural, in WebGL (`frontend/lib/backdrop/`). A page's head
+has a bare grid that is still until the pointer is on it: on the problemset the
+squares it goes over warm up and cool again, on the blog the floor swells under
+it, and in Labs the lines nearest to it are drawn out. A grid asks for no frames
+while nothing on it moves. A section not built yet has slabs that rise and sink,
+clear of the words, and wait while they are out of sight. All are one still
 picture for a reader who asked for less motion. When the size changes they fade,
-and are drawn anew once it has settled. All but the blog's answer to the
-pointer. On the problemset, a block is always on its way through an open maze whose
-walls change places, and leaves a line of dots. On the blog, slabs drop onto the squares of the floor, bounce and
-make stacks of every size. In Labs, blocks topple end over end.
+and are drawn anew once it has settled.
 
 The UI primitives live in `frontend/components/ui/`, and its `index.ts` exports
 them. They include:

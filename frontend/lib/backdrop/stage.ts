@@ -24,9 +24,11 @@ export interface View {
 
 export interface Scene {
   resize(v: View): void;
-  frame(v: View, dt: number): void;
+  /** True once nothing on it moves any more until the pointer does. */
+  frame(v: View, dt: number): boolean | void;
 }
-export type MakeScene = (gl: WebGL2RenderingContext) => Scene;
+/** One that is `flat` has no sides to smooth and nothing in front of anything else. */
+export type MakeScene = ((gl: WebGL2RenderingContext) => Scene) & { flat?: boolean };
 
 /** Milliseconds without a change after which a size is taken to have settled; it has faded by then. */
 const SETTLES = 180;
@@ -64,7 +66,7 @@ export function wordsOf(el: Element, from: DOMRect, width: number): Box | null {
 export function stage(host: HTMLElement, make: MakeScene): () => void {
   const over = host.parentElement!;
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { alpha: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: !make.flat, depth: !make.flat, powerPreference: "low-power" });
   // decoration: a browser that cannot draw it shows the plain page
   if (!gl) return () => {};
   host.append(canvas);
@@ -88,16 +90,22 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     v.dark = document.documentElement.dataset.theme === "dark";
   };
 
+  /** Whether there is more to come. */
   const draw = (dt: number) => {
     if (went) {
       const at = canvas.getBoundingClientRect();
-      Object.assign(aim, { x: went[0] - at.left, y: went[1] - at.top, on: went[1] > at.top });
+      Object.assign(aim, { x: went[0] - at.left, y: went[1] - at.top, on: went[0] >= at.left && went[0] < at.right && went[1] >= at.top && went[1] < at.bottom });
       went = undefined;
     }
     const k = 1 - Math.exp(-dt * 7);
     v.pointer = v.near < 0.01 ? [aim.x, aim.y] : [v.pointer[0] + (aim.x - v.pointer[0]) * k, v.pointer[1] + (aim.y - v.pointer[1]) * k];
-    v.near += ((aim.on ? 1 : 0) - v.near) * (1 - Math.exp(-dt * 4));
-    scene?.frame(v, dt);
+    const to = aim.on ? 1 : 0;
+    v.near += (to - v.near) * (1 - Math.exp(-dt * 4));
+    // near enough is there
+    if (Math.abs(to - v.near) < 0.004) v.near = to;
+    if (Math.hypot(aim.x - v.pointer[0], aim.y - v.pointer[1]) < 0.2) v.pointer = [aim.x, aim.y];
+    const there = v.near === to && (!to || (v.pointer[0] === aim.x && v.pointer[1] === aim.y));
+    return !scene?.frame(v, dt) || !there;
   };
 
   const measure = () => {
@@ -125,12 +133,11 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     const dt = last === undefined ? 0 : Math.min(now - last, 50) / 1000;
     last = now;
     v.t += dt;
-    draw(dt);
-    asked = requestAnimationFrame(tick);
+    asked = draw(dt) ? requestAnimationFrame(tick) : 0;
   };
   const run = () => {
     cancelAnimationFrame(asked);
-    last = undefined;
+    [asked, last] = [0, undefined];
     if (!v.still && inSight && !settling) asked = requestAnimationFrame(tick);
   };
   /** Made to fit again out of sight: it fades, waits until the size has settled, and comes back. */
@@ -169,8 +176,9 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   window.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
     went = [e.clientX, e.clientY];
+    if (!asked) run();
   }, { passive: true, signal });
-  document.documentElement.addEventListener("pointerleave", () => { went = undefined; aim.on = false; }, { signal });
+  document.documentElement.addEventListener("pointerleave", () => { went = undefined; aim.on = false; if (!asked) run(); }, { signal });
 
   colours();
   fit();

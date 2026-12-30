@@ -60,7 +60,7 @@ element below is an existing primitive.
 | --- | --- |
 | Signed out | `SignInFirst`, as the problem page's editor uses it |
 | Labs not running, or the API down | `FeedEmpty` with the refusal's own words and a `BarButton` "try again" |
-| Header of a shelf with projects | `PageHead` over the scene `monoliths`, with "write problem" and a link to the help |
+| Header of a shelf with projects | `PageHead` over the grid `rules`, with "write problem" and a link to the help |
 | Loading the shelf | `Loading` |
 | Empty shelf, "Start a project" | unchanged (`done` block, `BarButton`) |
 | Project rows | `FeedRow`, unchanged, plus the state word in the existing `prj__kind` mono span |

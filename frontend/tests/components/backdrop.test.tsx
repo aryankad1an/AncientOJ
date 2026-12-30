@@ -36,10 +36,10 @@ beforeEach(() => {
     ({ left: 0, top: 0, right: size.width, bottom: size.height, ...size }) as DOMRect);
 });
 
-it.each(["slabs", "monoliths", "maze", "stacks"] as const)("%s moves, and is given back when it goes", (scene) => {
+it("moves, and is given back when it goes", () => {
   motion(false);
   const said = surface();
-  const { unmount, container } = render(<main><Backdrop scene={scene} /></main>);
+  const { unmount, container } = render(<main><Backdrop scene="slabs" /></main>);
   const before = said.drawn;
   // what does not move is not drawn again, so it is given a while
   for (let t = 0; t < 8000; t += 40) frames.shift()!(t);
@@ -51,7 +51,7 @@ it.each(["slabs", "monoliths", "maze", "stacks"] as const)("%s moves, and is giv
   expect(container.querySelector("canvas")).toBeNull();
 });
 
-it.each(["slabs", "monoliths", "maze", "stacks"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
+it.each(["slabs", "squares", "swell", "rules"] as const)("%s is one picture for somebody who asked for no motion", (scene) => {
   motion(true);
   const said = surface();
   render(<main><Backdrop scene={scene} /></main>);
@@ -62,7 +62,7 @@ it.each(["slabs", "monoliths", "maze", "stacks"] as const)("%s is one picture fo
 it("is drawn at the size of what it lies behind, and again when that changes", () => {
   motion(true);
   const said = surface();
-  const { container } = render(<main><Backdrop scene="monoliths" /></main>);
+  const { container } = render(<main><Backdrop scene="slabs" /></main>);
   const canvas = container.querySelector("canvas")!, first = said.drawn;
   act(() => grown());
   expect([canvas.style.height, said.drawn]).toEqual(["600px", first]);
@@ -75,7 +75,7 @@ it("is drawn at the size of what it lies behind, and again when that changes", (
 it("asks for no frames while it is out of sight", () => {
   motion(false);
   surface();
-  render(<main><Backdrop scene="monoliths" /></main>);
+  render(<main><Backdrop scene="slabs" /></main>);
   act(() => seen(false));
   expect(frames).toEqual([]);
   act(() => seen(true));
@@ -87,7 +87,7 @@ it("is made to fit once a changing size has settled, unseen until then", () => {
   motion(false);
   surface();
   size = { width: 900, height: 600 };
-  const { container } = render(<main><Backdrop scene="monoliths" /></main>);
+  const { container } = render(<main><Backdrop scene="slabs" /></main>);
   const canvas = container.querySelector("canvas")!, looks = () => [canvas.style.height, "away" in canvas.dataset, frames.length];
   for (const height of [500, 420]) {
     size = { width: 900, height };
@@ -98,4 +98,27 @@ it("is made to fit once a changing size has settled, unseen until then", () => {
   act(() => vi.advanceTimersByTime(200));
   expect(looks()).toEqual(["420px", false, 1]);
   vi.useRealTimers();
+});
+
+it.each(["squares", "swell", "rules"] as const)("%s asks for frames only while the pointer has something moving", (scene) => {
+  motion(false);
+  const said = surface();
+  render(<main><Backdrop scene={scene} /></main>);
+  let now = 0;
+  /** Lets it go on until it asks for no more; how often it drew. */
+  const settle = () => {
+    const before = said.drawn, from = now;
+    while (frames.length && now - from < 20000) frames.shift()!((now += 16));
+    expect(frames).toEqual([]);
+    return said.drawn - before;
+  };
+  const point = (clientX: number, clientY: number) =>
+    window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX, clientY }), { pointerType: "mouse" }));
+  settle();
+  point(400, 900);
+  expect(settle()).toBe(0);
+  point(400, 300);
+  expect(settle()).toBeGreaterThan(10);
+  point(400, 900);
+  expect(settle()).toBeGreaterThan(10);
 });

@@ -125,7 +125,7 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
 
   return (
     <main className="shelf">
-      <PageHead scene="maze" title="Problemset" />
+      <PageHead scene="squares" title="Problemset" />
       <SubBar>
         <FilterBar
           onReset={query || narrowed || get("sort") || get("dir") ? clear : undefined}

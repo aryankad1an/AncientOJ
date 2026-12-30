@@ -95,7 +95,7 @@ export function ProjectList() {
         <Start action={<NewProject align="start" onCreated={opened} />} />
       ) : (
         <main className="shelf">
-          <PageHead scene="monoliths" section="Labs" title="Projects">
+          <PageHead scene="rules" section="Labs" title="Projects">
             <NewProject onCreated={opened} />
             <TextLink href="/help/problems">how to create a problem</TextLink>
           </PageHead>
