@@ -12,12 +12,6 @@
       "joined": "2026-01-14",
       "blurb": "IIIT Lucknow '26. Segment tree guy. I will find a way to put a lazy propagation in your Div. 2 B.",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "iiit-lucknow",
-          "since": "2021"
-        }
-      ],
       "recent": []
     },
     {
@@ -26,16 +20,6 @@
       "joined": "2026-01-19",
       "blurb": "ICPC NERC '24, '25. Coordinator for AncientOJ rounds. Please stop sending me problems about MEX.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "ancientoj-core",
-          "since": "2026"
-        },
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2022"
-        }
-      ],
       "recent": []
     },
     {
@@ -44,12 +28,6 @@
       "joined": "2026-01-21",
       "blurb": "Teaching CS 201 (Algorithms) at Pune. Every problem in our set has an editorial, whether you like it or not.",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -58,16 +36,6 @@
       "joined": "2026-01-16",
       "blurb": "writes div2 A/B. if you think A is too easy, you should see the ones we rejected",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "div2-ladder",
-          "since": "2023"
-        },
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -76,20 +44,6 @@
       "joined": "2026-01-28",
       "blurb": "SUST CSE. Runs the Div 2 Ladder. Weekly sets every Friday, 1300-1900.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "div2-ladder",
-          "since": "2023"
-        },
-        {
-          "org": "sust-cp-lab",
-          "since": "2022"
-        },
-        {
-          "org": "iiit-lucknow",
-          "since": "2019"
-        }
-      ],
       "recent": []
     },
     {
@@ -98,16 +52,6 @@
       "joined": "2026-02-02",
       "blurb": "memset(dp, 0x3f, sizeof dp);",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        },
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -116,7 +60,6 @@
       "joined": "2026-02-04",
       "blurb": "the handle is not a joke, it is a lifestyle",
       "lastVisit": "2026-09-28",
-      "orgs": [],
       "recent": []
     },
     {
@@ -125,20 +68,6 @@
       "joined": "2026-02-06",
       "blurb": "Hanoi. VNOI. Trees, rerooting, and too much bubble tea.",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2022"
-        },
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2024"
-        },
-        {
-          "org": "div2-ladder",
-          "since": "2023"
-        }
-      ],
       "recent": []
     },
     {
@@ -147,12 +76,6 @@
       "joined": "2026-02-09",
       "blurb": "1200 -> 1900 in 8 months. Wrote a long blog about it, sorry in advance.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "div2-ladder",
-          "since": "2026"
-        }
-      ],
       "recent": [
         {
           "date": "2026-09-18",
@@ -168,20 +91,6 @@
       "joined": "2026-02-11",
       "blurb": "Kyoto. AtCoder yellow, CF orange on a good day.",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2024"
-        },
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        },
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2026"
-        }
-      ],
       "recent": [
         {
           "date": "2026-09-15",
@@ -203,16 +112,6 @@
       "joined": "2026-02-15",
       "blurb": "Warsaw. bitset<64> enthusiast. I don't write comments in my code and I'm not sorry.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "vistula-icpc-camp",
-          "since": "2021"
-        },
-        {
-          "org": "iiit-lucknow",
-          "since": "2019"
-        }
-      ],
       "recent": []
     },
     {
@@ -221,12 +120,6 @@
       "joined": "2026-02-18",
       "blurb": "Sharif University of Technology. Mostly data structures, sometimes geometry against my will.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        }
-      ],
       "recent": []
     },
     {
@@ -235,16 +128,6 @@
       "joined": "2026-02-20",
       "blurb": "Probability, expected values, and the parts of geometry that survive floating point.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        },
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2025"
-        }
-      ],
       "recent": []
     },
     {
@@ -253,20 +136,6 @@
       "joined": "2026-02-12",
       "blurb": "Meridian Systems. I write the geometry problems and the tests that break your geometry.",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "meridian-systems",
-          "since": "2025"
-        },
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        },
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2022"
-        }
-      ],
       "recent": []
     },
     {
@@ -275,7 +144,6 @@
       "joined": "2026-03-01",
       "blurb": "O(n^2) is fine if you believe hard enough",
       "lastVisit": "2026-09-28",
-      "orgs": [],
       "recent": []
     },
     {
@@ -284,20 +152,6 @@
       "joined": "2026-03-03",
       "blurb": "Dhaka. Tester for Rounds #3-#7. I find the O(n sqrt n) that passes.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "sust-cp-lab",
-          "since": "2023"
-        },
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2024"
-        },
-        {
-          "org": "div2-ladder",
-          "since": "2023"
-        }
-      ],
       "recent": []
     },
     {
@@ -306,7 +160,6 @@
       "joined": "2026-03-07",
       "blurb": "Campinas, BR. Python main. Yes, it passes. Usually.",
       "lastVisit": "2026-09-28",
-      "orgs": [],
       "recent": []
     },
     {
@@ -315,16 +168,6 @@
       "joined": "2026-03-10",
       "blurb": "SPb. Problemsetter. Hates weak pretests more than you do.",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "iiit-lucknow",
-          "since": "2020"
-        },
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        }
-      ],
       "recent": []
     },
     {
@@ -333,12 +176,6 @@
       "joined": "2026-03-14",
       "blurb": "2nd year, trying to reach specialist before placements",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2023"
-        }
-      ],
       "recent": []
     },
     {
@@ -347,7 +184,6 @@
       "joined": "2026-03-18",
       "blurb": "Taipei. Centroid decomposition solves everything, change my mind.",
       "lastVisit": "2026-09-26",
-      "orgs": [],
       "recent": []
     },
     {
@@ -356,16 +192,6 @@
       "joined": "2026-03-22",
       "blurb": "Backend dev by day. Segfault by night.",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "div2-ladder",
-          "since": "2023"
-        },
-        {
-          "org": "iiit-lucknow",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -374,16 +200,6 @@
       "joined": "2026-03-29",
       "blurb": "",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2026"
-        },
-        {
-          "org": "iiit-lucknow",
-          "since": "2019"
-        }
-      ],
       "recent": [
         {
           "date": "2026-08-31",
@@ -411,16 +227,6 @@
       "joined": "2026-04-02",
       "blurb": "cyan since 2024. it's comfortable here.",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2024"
-        },
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -429,12 +235,6 @@
       "joined": "2026-04-06",
       "blurb": "if it's not dp it's greedy, if it's not greedy it's dp",
       "lastVisit": "2026-09-26",
-      "orgs": [
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -443,20 +243,6 @@
       "joined": "2026-02-10",
       "blurb": "Wroclaw. ICPC coach. Please read the output format.",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "vistula-icpc-camp",
-          "since": "2021"
-        },
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2025"
-        },
-        {
-          "org": "taocp-reading-group",
-          "since": "2025"
-        }
-      ],
       "recent": [
         {
           "date": "2026-09-28",
@@ -490,7 +276,6 @@
       "joined": "2026-04-17",
       "blurb": "Cairo. ECPC. Number theory and bad jokes.",
       "lastVisit": "2026-09-28",
-      "orgs": [],
       "recent": []
     },
     {
@@ -499,7 +284,6 @@
       "joined": "2026-04-23",
       "blurb": "Bucharest. OI trainer. Ask me about Cartesian trees.",
       "lastVisit": "2026-09-26",
-      "orgs": [],
       "recent": []
     },
     {
@@ -508,7 +292,6 @@
       "joined": "2026-05-02",
       "blurb": "KIT. Former competitive programmer, current competitive procrastinator.",
       "lastVisit": "2026-09-27",
-      "orgs": [],
       "recent": []
     },
     {
@@ -517,12 +300,6 @@
       "joined": "2026-05-09",
       "blurb": "documenting the grind. specialist since 21 Sep. expert is next.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "hanoi-oi-prep",
-          "since": "2025"
-        }
-      ],
       "recent": []
     },
     {
@@ -531,16 +308,6 @@
       "joined": "2026-05-15",
       "blurb": "Tokyo. strings, suffix arrays, and nothing else.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "iiit-lucknow",
-          "since": "2023"
-        },
-        {
-          "org": "sust-cp-lab",
-          "since": "2021"
-        }
-      ],
       "recent": []
     },
     {
@@ -549,16 +316,6 @@
       "joined": "2026-05-27",
       "blurb": "I submit in Rust so the borrow checker can reject me before the judge does.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2024"
-        },
-        {
-          "org": "sust-cp-lab",
-          "since": "2019"
-        }
-      ],
       "recent": []
     },
     {
@@ -567,7 +324,6 @@
       "joined": "2026-06-08",
       "blurb": "Porto. XOR basis is my love language.",
       "lastVisit": "2026-09-26",
-      "orgs": [],
       "recent": []
     },
     {
@@ -576,12 +332,6 @@
       "joined": "2026-06-19",
       "blurb": "Ankara. Linear algebra in disguise.",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "kyoto-algo-circle",
-          "since": "2024"
-        }
-      ],
       "recent": []
     },
     {
@@ -590,16 +340,6 @@
       "joined": "2026-07-03",
       "blurb": "class 12. JEE + CP. my parents think this is studying",
       "lastVisit": "2026-09-28",
-      "orgs": [
-        {
-          "org": "iiit-lucknow",
-          "since": "2026"
-        },
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -608,7 +348,6 @@
       "joined": "2026-07-22",
       "blurb": ".",
       "lastVisit": "2026-09-28",
-      "orgs": [],
       "recent": []
     },
     {
@@ -617,12 +356,6 @@
       "joined": "2026-08-10",
       "blurb": "Amman. Randomized solutions only. Sometimes they are even correct.",
       "lastVisit": "2026-09-25",
-      "orgs": [
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     },
     {
@@ -631,16 +364,6 @@
       "joined": "2026-08-29",
       "blurb": "Novosibirsk SU. First month here, hi.",
       "lastVisit": "2026-09-27",
-      "orgs": [
-        {
-          "org": "iiit-lucknow",
-          "since": "2026"
-        },
-        {
-          "org": "cs-201-algorithms",
-          "since": "2026"
-        }
-      ],
       "recent": []
     }
   ]

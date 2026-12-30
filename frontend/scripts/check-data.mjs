@@ -4,9 +4,8 @@
  *
  * Those files are the single source of truth, which only means anything if the
  * references between them hold: a problem's author is a handle in the people
- * register, its organisation is a slug in the directory, every problem has a
- * statement, every article points at problems that exist, and no fact is stored
- * twice under two names.
+ * register, every problem has a statement, and no fact is stored twice under two
+ * names.
  *
  * Plain node, no dependencies: `npm run data:check`.
  */
@@ -20,10 +19,8 @@ const read = (name) => load(dir, name);
 const seed = (name) => load(join(dir, "../../backend/seed"), name);
 
 const people = seed("people").items;
-const orgs = seed("orgs");
 const problems = seed("problems");
 const statements = seed("statements");
-const edu = seed("edu");
 const profile = seed("profile");
 const site = read("site");
 const judge = read("judge");
@@ -31,11 +28,7 @@ const labs = read("labs");
 const library = read("library");
 
 const handles = new Set(people.map((p) => p.handle));
-const slugs = new Set(orgs.items.map((o) => o.slug));
 const codes = new Set(problems.map((p) => p.code));
-const articles = new Set(edu.articles.map((a) => a.id));
-const categories = new Set(edu.categories.map((c) => c.id));
-const sections = new Set(edu.categories.flatMap((c) => c.sections.map((s) => s.id)));
 const checkers = new Set(labs.checkers.map((c) => c.id));
 
 const problems_ = [];
@@ -51,10 +44,7 @@ const unique = (where, values) => {
 };
 
 unique("people", people.map((p) => p.handle));
-unique("orgs", orgs.items.map((o) => o.slug));
-unique("orgs", orgs.items.map((o) => o.code));
 unique("problems", problems.map((p) => p.code));
-unique("edu", edu.articles.map((a) => a.id));
 
 unique("labs", labs.tabs.map((t) => t.id));
 
@@ -86,18 +76,9 @@ if (!labs.files?.types?.length || !labs.files?.accept?.length)
   });
 });
 
-orgs.items.forEach((o) => {
-  if (!orgs.kinds.includes(o.kind)) fail(`orgs/${o.slug}`, `unknown kind ${o.kind}`);
-  if (!orgs.access.includes(o.access)) fail(`orgs/${o.slug}`, `unknown access ${o.access}`);
-  o.admins.forEach((a) => {
-    if (!handles.has(a)) fail(`orgs/${o.slug}`, `admin ${a} is not in people.json`);
-  });
-});
-
 problems.forEach((p) => {
   const at = `problems/${p.code}`;
   if (!handles.has(p.author)) fail(at, `author ${p.author} is not in people.json`);
-  if (p.org !== null && !slugs.has(p.org)) fail(at, `org ${p.org} is not in orgs.json`);
   if (p.tags.length === 0) fail(at, "no tags");
   if (p.acceptance < 0 || p.acceptance > 100) fail(at, "acceptance is not a percentage");
 
@@ -125,28 +106,6 @@ Object.keys(statements).forEach((code) => {
   if (!codes.has(code)) fail(`statements/${code}`, "no problem carries this code");
 });
 
-unique("edu", edu.categories.map((c) => c.id));
-unique("edu", edu.categories.flatMap((c) => c.sections.map((s) => s.id)));
-unique("edu", edu.articles.map((a) => a.n));
-
-edu.articles.forEach((a) => {
-  const at = `edu/${a.id}`;
-  if (!categories.has(a.category)) fail(at, `unknown category ${a.category}`);
-  if (!sections.has(a.section)) fail(at, `unknown section ${a.section}`);
-  if (!(a.n > 0)) fail(at, "no place in the curriculum");
-  if (!(a.learners >= 0)) fail(at, "no learner count");
-  if (!a.section.startsWith(a.category)) fail(at, "its section is in another category");
-  a.needs.forEach((n) => {
-    if (!articles.has(n)) fail(at, `needs ${n}, which is not an article`);
-  });
-  a.problems.forEach((c) => {
-    if (!codes.has(c)) fail(at, `points at ${c}, which is not a problem`);
-  });
-});
-
-profile.orgs.forEach((o) => {
-  if (!slugs.has(o.org)) fail("profile", `org ${o.org} is not in orgs.json`);
-});
 profile.recent.forEach((r) => {
   if (!codes.has(r.code)) fail("profile", `submission on ${r.code}, which is not a problem`);
   if (!judge.verdicts[r.verdict]) fail("profile", `unknown verdict ${r.verdict}`);
@@ -157,12 +116,9 @@ if (!handles.has(profile.username)) fail("profile", "the account is not in peopl
 people.forEach((p) => {
   const at = `people/${p.handle}`;
   if (p.handle === profile.username) {
-    if (p.orgs || p.recent) fail(at, "activity stored twice — it belongs in profile.json");
+    if (p.recent) fail(at, "activity stored twice — it belongs in profile.json");
     return;
   }
-  (p.orgs ?? []).forEach((o) => {
-    if (!slugs.has(o.org)) fail(at, `org ${o.org} is not in orgs.json`);
-  });
   (p.recent ?? []).forEach((r) => {
     if (!codes.has(r.code)) fail(at, `submission on ${r.code}, which is not a problem`);
     if (!judge.verdicts[r.verdict]) fail(at, `unknown verdict ${r.verdict}`);
@@ -189,9 +145,7 @@ site.nav.forEach((n) => {
 
 if (problems_.length === 0) {
   console.log(
-    `data ok — ${problems.length} problems, ` +
-      `${edu.articles.length} articles, ${orgs.items.length} organisations, ` +
-      `${people.length} people`,
+    `data ok — ${problems.length} problems, ${people.length} people`,
   );
   process.exit(0);
 }

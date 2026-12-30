@@ -15,8 +15,7 @@ and loads the starting content before the API starts (see the root README).
     app/models/     tables, and what goes over the wire
     app/core/       settings, database, passwords
     migrations/     alembic
-    seed/           the problemset `migrate` loads, and what the sections still to be built will
-                    need: organisations, the curriculum, the people they name
+    seed/           the problemset `migrate` loads, and the people it can name as setters
 
 `app/core/config.py` lists every setting; `DATABASE_URL` is always given.
 

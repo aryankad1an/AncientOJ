@@ -45,9 +45,9 @@ alerts. The [GraphQL guide](graphql.md) explains how to select fields.
 
 `backend/seed/` holds the problemset the API loads, which today is AOJ-P002 and
 its statement. Its solution, and the inputs and scripts its hidden tests are
-made from, are in `backend/app/setters/`. The seed also holds the organisations,
-curriculum and people that unfinished sections will need. `npm run data:check`
-checks that every reference between those files resolves.
+made from, are in `backend/app/setters/`. The seed also holds the people a
+problem can name as its setter. `npm run data:check` checks that every reference
+between those files resolves.
 
 Entries, comments and problem statements are written in Markdown, with maths
 between `$` signs. `frontend/lib/markdown.ts` parses all of them.
