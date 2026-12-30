@@ -171,6 +171,11 @@
       "text": "What you paste is never cut short. Near the limit, you are told how many characters are left."
     },
     {
+      "id": "code-colour",
+      "at": "tool-block",
+      "text": "Code between ``` marks is shown in colour. Name the language after the first one, like ```cpp, or write ```text to leave it plain."
+    },
+    {
       "id": "maths",
       "at": "tool-maths",
       "text": "This is for maths. Whatever stands between dollar signs, like $n^2$, is set as a formula."

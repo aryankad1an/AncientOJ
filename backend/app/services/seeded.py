@@ -59,7 +59,7 @@ def _block(b: dict) -> str:
         case "h":
             return f"{'#' * max(1, b.get('lvl', 3) - 1)} {b['t']}"
         case "code":
-            return f"```\n{b['t']}\n```"
+            return f"```{b.get('lang', '')}\n{b['t']}\n```"
         case "math":
             return f"$$\n{b['t']}\n$$"
         case "list":

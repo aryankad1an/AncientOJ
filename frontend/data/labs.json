@@ -271,8 +271,8 @@
       },
       {
         "group": "Code",
-        "what": "code block",
-        "how": "```\nfor (int i = 0; i < n; i++)\n  ans = max(ans, a[i]);\n```"
+        "what": "code block, in colour; the word after the marks names its language, or text for none",
+        "how": "```cpp\nfor (int i = 0; i < n; i++)\n  ans = max(ans, a[i]);\n```"
       },
       {
         "group": "Maths",

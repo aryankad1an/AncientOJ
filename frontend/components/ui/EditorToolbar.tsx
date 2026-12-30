@@ -14,7 +14,7 @@ const PLAIN: ToolDef[][] = TOOL_GROUPS;
 const WITH_PICTURE: ToolDef[][] = [...TOOL_GROUPS.slice(0, -1), [PICTURE, ...TOOL_GROUPS[TOOL_GROUPS.length - 1]]];
 
 /** the tools a tip is about, by the names of their places */
-const TOOL_SPOTS: Partial<Record<ToolDef["tool"], string>> = { bold: "tool-bold", bullets: "tool-bullets", maths: "tool-maths", picture: "tool-picture", mention: "tool-mention" };
+const TOOL_SPOTS: Partial<Record<ToolDef["tool"], string>> = { bold: "tool-bold", bullets: "tool-bullets", block: "tool-block", maths: "tool-maths", picture: "tool-picture", mention: "tool-mention" };
 
 /**
  * The Markdown editor's tools, then the way to the help. One tab stop: the

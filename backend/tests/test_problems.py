@@ -397,11 +397,11 @@ def test_a_statement_goes_back_to_the_markdown_that_made_it():
         {"k": "h", "t": "Then", "lvl": 3},
         {"k": "list", "items": [[{"t": "one"}], [{"t": "two", "a": "/x"}]], "n": True},
         {"k": "table", "align": ["l", "r"], "head": [[x], [{"t": "t"}]], "rows": [[[{"t": "1"}], [{"t": "2"}]]]},
-        {"k": "math", "t": "a+b"}, {"k": "code", "t": "x;"},
+        {"k": "math", "t": "a+b"}, {"k": "code", "t": "x;"}, {"k": "code", "t": "y", "lang": "py"},
         {"k": "img", "name": "a.png", "alt": "a", "cap": "c", "w": 30, "h": 20, "sized": True},
     ]) == (
         "Given $n$, **all** of `it`\n\n## Then\n\n1. one\n2. [two](/x)\n\n| $n$ | t |\n| :-- | --: |\n| 1 | 2 |"
-        "\n\n$$\na+b\n$$\n\n```\nx;\n```\n\n![a](a.png \"c\" =30x20)"
+        "\n\n$$\na+b\n$$\n\n```\nx;\n```\n\n```py\ny\n```\n\n![a](a.png \"c\" =30x20)"
     )
 
 

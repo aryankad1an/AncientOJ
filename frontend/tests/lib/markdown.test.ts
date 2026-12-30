@@ -91,7 +91,7 @@ describe("blocks", () => {
   ])("%j", (src, out) => expect(kinds(src)).toEqual(out));
 
   it("keeps code as it was typed", () =>
-    expect(parseMarkdown("```cpp\n  **x** @y $z$\n\n```")).toEqual([{ k: "code", t: "  **x** @y $z$\n" }]));
+    expect(parseMarkdown("```cpp\n  **x** @y $z$\n\n```")).toEqual([{ k: "code", lang: "cpp", t: "  **x** @y $z$\n" }]));
 
   it("keeps a list inside the item it is indented under", () => {
     const s = (t: string) => [{ t }];

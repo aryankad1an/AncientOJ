@@ -31,7 +31,8 @@ export type Block =
   | { k: "p"; s: Span[] }
   /** `lvl` is the depth the source gave it: 2 for a section, 3 for the one under it */
   | { k: "h"; t: string; lvl?: number }
-  | { k: "code"; t: string }
+  /** `lang` is what its writer called the language, after the fence */
+  | { k: "code"; t: string; lang?: string }
   | { k: "quote"; s: Span[] }
   | List
   /** A table. `align` is the source's, not guessed from the cells. */

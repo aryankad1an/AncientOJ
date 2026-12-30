@@ -45,7 +45,11 @@ def _block(b) -> bool:
         case "p" | "quote":
             return _spans(b.get("s"))
         case "h" | "code" | "math":
-            return isinstance(b.get("t"), str) and type(b.get("lvl", 3)) is int
+            return (
+                isinstance(b.get("t"), str)
+                and type(b.get("lvl", 3)) is int
+                and isinstance(b.get("lang", ""), str)
+            )
         case "list":
             return _list_of(b.get("items"), _spans) and isinstance(b.get("n", False), bool)
         case "table":

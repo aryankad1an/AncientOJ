@@ -2,7 +2,9 @@ import { Art } from "./Art";
 import { Math } from "./Math";
 import { TextLink } from "./TextLink";
 import { UserLink } from "./UserLink";
+import { memo } from "react";
 import { type Align, type Block, type List, type Span } from "@/lib/content";
+import { tinted } from "@/lib/snippet";
 
 /** The handles a text mentions that belong to somebody. Without it nobody has been asked, as in a preview. */
 type Known = { known?: readonly string[] };
@@ -35,6 +37,11 @@ function Spans({ spans, known }: { spans: Span[] } & Known) {
   );
 }
 
+/** Code, in colour. It is worked out again only when the code itself changes. */
+const Snippet = memo(function Snippet({ text, lang }: { text: string; lang?: string }) {
+  return <code>{tinted(text, lang).map((p, i) => (p.k ? <i key={i} data-t={p.k}>{p.t}</i> : p.t))}</code>;
+});
+
 /** Renders the block model used by posts and comments. */
 export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
   return (
@@ -53,7 +60,7 @@ export function RichText({ blocks, known }: { blocks: Block[] } & Known) {
           case "code":
             return (
               <pre key={i} className="rt__code">
-                <code>{b.t}</code>
+                <Snippet text={b.t} lang={b.lang} />
               </pre>
             );
           case "quote":

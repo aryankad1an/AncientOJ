@@ -212,10 +212,11 @@ export function parseMarkdown(text: string, resolve?: Resolve): Block[] {
 
     if (trimmed.startsWith("```")) {
       flushAll();
+      const lang = /^`+\s*([^\s`]*)/.exec(trimmed)?.[1].toLowerCase();
       const body: string[] = [];
       i += 1;
       while (i < lines.length && !lines[i].trim().startsWith("```")) body.push(lines[i++]);
-      out.push({ k: "code", t: body.join("\n") });
+      out.push({ k: "code", t: body.join("\n"), ...(lang && { lang }) });
       continue;
     }
 
