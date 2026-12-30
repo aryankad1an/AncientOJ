@@ -4900,7 +4900,9 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-project .bar__name { font-size: 18px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
 .lab-project .bar__end { flex-wrap: nowrap; }
 .lab-project .bar__end .seg { flex-wrap: nowrap; }
-.lab-save { min-width: 8ch; }
+.lab-saving { display: flex; align-items: center; gap: 4px 12px; }
+.lab-save { min-width: 8ch; white-space: nowrap; }
+.lab-save[data-error] { color: var(--accent); }
 /* said as a mark beside the name, not as a word about saving */
 .lab-save[data-locked] {
   min-width: 0;
@@ -4912,7 +4914,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   color: var(--accent);
   cursor: default;
 }
-.lab-save[data-error] .txtbtn { color: var(--accent); }
 .lab-project .fnc__head { gap: 8px; }
 .lab-project .frm__in::placeholder { color: var(--ink-50); }
 .lab-project .frm__num .frm__in { min-width: 0; max-width: 100%; }
@@ -4975,10 +4976,14 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .sbar__meta { margin-left: auto; }
   .lab-project { --lab-head: 56px; }
 }
-/* a laptop's half: the bar stays one line, so the way back is its arrow */
+/* the name and the state of its edits share a line, so the way back is its arrow */
+@media (max-width: 699px) {
+  .lab-project .bar .backlink__to { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lab-saving { gap: 4px 8px; }
+}
+/* a laptop's half: the bar stays one line */
 @media (min-width: 540px) and (max-width: 699px) {
   .lab-project { --lab-head: 54px; }
-  .lab-project .bar .backlink__to { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .lab-project .bar__name { font-size: 16px; }
   .lab-project .bar { grid-template-columns: auto minmax(0, max-content) minmax(max-content, 1fr) auto; }
   .lab-project .bar__end { gap: 6px; }
@@ -5008,7 +5013,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .bld { color: var(--ink-70); }
 .bld[data-ok="true"] { color: var(--accepted); }
 .bld[data-ok="false"] { color: var(--accent); }
-@media (max-width: 899px) { .pubst__word { display: none; } }
+/* below a wide window the project's name needs the room; the panel says it in full */
+@media (max-width: 1339px) { .pubst__word { display: none; } }
 
 /* The collapsible checklist becomes a horizontally scrolling strip on mobile. */
 .wsp { display: grid; grid-template-columns: minmax(0, 1fr); }

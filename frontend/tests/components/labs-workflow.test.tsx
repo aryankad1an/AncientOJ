@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProjectList } from "@/components/labs/ProjectList";
 import { ProjectView } from "@/components/labs/ProjectView";
@@ -135,12 +135,12 @@ function LiveProject() {
   return project && <ProjectView project={project} />;
 }
 
-it("discards a cancelled rename, rejects whitespace and retries the exact failed edit", async () => {
+it("discards a cancelled rename, rejects whitespace and saves the exact edit once asked, by the button or the shortcut", async () => {
   const user = userEvent.setup();
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   const save = vi
     .spyOn(labs, "patch")
-    .mockRejectedValueOnce(new Error("offline"))
+    .mockRejectedValueOnce(new ApiError(0, "offline"))
     .mockResolvedValue({ revision: 2, updated: draft().updated });
   render(<LiveProject />);
   const name = await screen.findByRole("button", { name: "Histogram" });
@@ -153,10 +153,41 @@ it("discards a cancelled rename, rejects whitespace and retries the exact failed
   expect(save).not.toHaveBeenCalled();
   await user.keyboard("{Enter}");
   await user.keyboard("  Trees {Enter}");
-  await user.click(await screen.findByRole("button", { name: "retry save" }));
+  expect(save).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "save" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your edits are not saved. offline");
+  await user.keyboard("{Control>}s{/Control}");
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
   expect(save.mock.calls.map((c) => c[2])).toEqual([{ name: "Trees" }, { name: "Trees" }]);
   expect(screen.getByRole("heading", { level: 1, name: "Trees" })).toBeVisible();
+});
+
+it("shows each side of what a co-author changed too, and saves the one picked", async () => {
+  const user = userEvent.setup();
+  reader(profile());
+  const theirs = { ...draft(), revision: 2, savedBy: "bob", name: "Theirs", meta: { ...draft().meta, title: "Their title" } };
+  vi.spyOn(labs, "read").mockResolvedValueOnce(draft()).mockResolvedValue(theirs);
+  const save = vi.spyOn(labs, "patch").mockRejectedValueOnce(new ApiError(409, "stale")).mockResolvedValue({ revision: 3, updated: "" });
+  visit("/labs?project=h");
+  render(<><Labs /><Toaster /></>);
+  const title = await screen.findByRole("textbox", { name: /Public title/ });
+  await user.type(title, "My title");
+  await user.click(screen.getByRole("button", { name: "save" }));
+  const strip = await screen.findByRole("alert");
+  expect(strip).toHaveTextContent("@bob changed what you changed too");
+  // the rest of what they saved is here already, and a second press sends nothing
+  expect(screen.getByRole("heading", { level: 1, name: "Theirs" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "save" }));
+  expect(await screen.findByText("Pick whose title to keep first.")).toBeVisible();
+  expect(save).toHaveBeenCalledOnce();
+  await user.click(within(strip).getByRole("button", { name: "@bob’s" }));
+  expect(title).toHaveValue("Their title");
+  await user.click(within(strip).getByRole("button", { name: "mine" }));
+  expect(title).toHaveValue("My title");
+  await user.click(screen.getByRole("button", { name: "save" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(save.mock.lastCall).toMatchObject(["h", 2, { meta: { title: "My title" } }]);
 });
 
 it("takes a preview edit straight to the requested Markdown editor", async () => {
@@ -182,7 +213,6 @@ it("offers to publish only once a published project is edited, and says that the
   await user.keyboard("{Escape}");
 
   await user.type(screen.getByRole("textbox", { name: /Public title/ }), "s");
-  await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
   expect(publish).toBeEnabled();
   await user.click(publish);
   expect(screen.getByText(/keeps the version it has/)).toBeVisible();
@@ -280,15 +310,16 @@ it("learns that its problem was approved elsewhere, on coming back to the projec
   expect(await screen.findByRole("button", { name: "P003 · waiting for approval" })).toBeVisible();
   page.unmount();
 
-  const status = vi.spyOn(labs, "standing").mockResolvedValue({ ...published, approved: true, waiting: true });
+  const now = (over: object) => ({ revision: 1, built: null, published: { ...published, ...over } });
+  const status = vi.spyOn(labs, "standing").mockResolvedValue(now({ approved: true, waiting: true }));
   render(<LiveProject />);
   expect(await screen.findByRole("button", { name: "P003 · public · new version waiting" })).toBeVisible();
-  status.mockResolvedValue({ ...published, approved: true });
+  status.mockResolvedValue(now({ approved: true }));
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   expect(await screen.findByRole("button", { name: "P003 · public" })).toBeVisible();
 
   expect(read).toHaveBeenCalledTimes(1);
-  status.mockResolvedValue({ ...published, withdrawn: true });
+  status.mockResolvedValue(now({ withdrawn: true }));
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
   expect(await screen.findByRole("button", { name: "P003 · withdrawn" })).toBeVisible();
 });
@@ -697,8 +728,9 @@ it("offers a checker on streams no draft that was written to read lines", async 
   render(<LiveProject />);
   await user.click(await screen.findByRole("button", { name: /^C\+\+20/ }));
   await user.click(screen.getByRole("option", { name: "Python 3" }));
+  await user.click(screen.getByRole("button", { name: "save" }));
   await waitFor(() => expect(save).toHaveBeenCalledWith("h", 1,
-    { checker: { ...own, lang: "python3", code: starterOf("checker", "python3") } }, false));
+    { checker: { ...own, lang: "python3", code: starterOf("checker", "python3") } }));
 });
 
 it("keeps every error folded behind one mark that counts them, with the same one said once for many tests", async () => {
@@ -800,7 +832,10 @@ it("switches the validator on with the sample to write in and the input format b
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), doc: { ...draft().doc, input: "One number, **n**." },
     validator: { lang: "python3", code: "def valid(n):\n    return n > 0", reads: "" } });
   const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
-  const sent = (validator: object) => waitFor(() => expect(save.mock.lastCall![2]).toEqual({ validator }));
+  const sent = async (validator: object) => {
+    fireEvent.keyDown(document.activeElement!, { key: "s", ctrlKey: true });
+    await waitFor(() => expect(save.mock.lastCall?.[2]).toEqual({ validator }));
+  };
   visit("/labs?project=h&tab=validator");
   render(<LiveProject />);
   // one from before there was a step to run it counts as off

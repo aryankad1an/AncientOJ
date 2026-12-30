@@ -4,20 +4,24 @@ export { ORIGINAL } from "./model";
 export type { Build, Issue, Level, Readiness, Stored, Summary, TestBuild, Upload } from "./api";
 export { labs } from "./api";
 export {
+  choose,
   createProject,
   detachFile,
+  discard,
   duplicateProject,
   flush,
-  mergeProject,
+  onNewer,
   openTest,
   patchProject,
   removeProject,
   resetProjects,
   useProject,
   useProjects,
-  useSaveState,
+  useSaving,
+  type OnShelf,
   type SaveState,
 } from "./store";
+export type { Clash, Side } from "./merge";
 export { byTest, onBuildEnd, readBuild, resetBuilds, startBuild, useBuild } from "./build";
 export { publish, unpublish, usePublish, type Publishing } from "./publish";
 export { attachPictures, figureRef } from "./pictures";

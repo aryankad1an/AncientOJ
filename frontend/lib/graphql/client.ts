@@ -4,7 +4,7 @@ import { documents, type Variables } from "./documents";
 import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Who } from "../api";
 import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemState, Profile, Tally } from "../content";
 import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
-import type { Build, Readiness, Stored, Summary } from "../projects/api";
+import type { Build, Readiness, Standing, Stored, Summary } from "../projects/api";
 import type { ProjectFile } from "../files";
 import type { Template } from "../templates";
 
@@ -49,7 +49,7 @@ export type Result = {
   projects: Summary[];
   project: Stored;
   projectBuild: Build;
-  projectStanding: Stored["published"];
+  projectStanding: Standing;
   projectReadiness: Readiness;
   signUp: Profile;
   signIn: Profile;

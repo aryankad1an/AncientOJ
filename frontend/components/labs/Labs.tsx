@@ -4,10 +4,11 @@ import { ProjectList } from "./ProjectList";
 import { ProjectView } from "./ProjectView";
 import { Start } from "./Start";
 import { useSearchParams } from "next/navigation";
-import { BarButton, FeedEmpty, Loading } from "../ui";
+import { useEffect } from "react";
+import { BarButton, FeedEmpty, Loading, toast } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
 import { useMe } from "@/lib/session";
-import { useProject } from "@/lib/projects";
+import { onNewer, useProject } from "@/lib/projects";
 
 /**
  * One shelf of projects, and one project open at a time. The open one is in
@@ -27,6 +28,17 @@ export function Labs() {
 function OpenProject({ id }: { id: string }) {
   const { set } = useUrlState();
   const { project, state, reason, reload } = useProject(id);
+  const me = useMe()?.username;
+  useEffect(
+    () =>
+      onNewer((e) => {
+        // what both changed is asked on the page itself
+        if (e.id !== id || e.clash) return;
+        const who = !e.by ? "Somebody" : e.by === me ? "You" : `@${e.by}`;
+        toast(`${who} saved this project${e.by === me ? " elsewhere" : ""}. ${e.mine ? "Your unsaved edits are kept on top." : "You have the latest now."}`);
+      }),
+    [id, me],
+  );
   const back = <BarButton onClick={() => set({ project: null, tab: null, view: null })}>back to projects</BarButton>;
 
   if (project) return <ProjectView project={project} />;

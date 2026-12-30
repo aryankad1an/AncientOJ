@@ -11,3 +11,4 @@
 - [x] **LB-9 Containers and docs.** compose, README, backend README. *Done when* `docker compose up` runs all of it.
 - [x] **LB-10 Verification.** In a browser: create, write, build, publish, solve, approve.
 - [x] **LB-11 Versions of a problem.** Migration 0017, publishing into a version that waits, `seen_by` on every read of a problem and its submissions, approval of either, `waiting` in Labs' standing, the two versions on the problem's page. *Done when* tests show that an edit never changes or removes the approved problem before it is approved, and that nobody else can see what waits.
+- [x] **LB-12 Working together.** Edits kept in the browser and sent on save, a save on top of a co-author's, the choice where both changed the same part, `saved_by`, and a `standing` an open page asks for. *Done when* tests show that no save undoes another's unseen, and that edits survive a closed page, a failed save and a newer version of the project.

@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { initialsOf, type Profile } from "@/lib/content";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { LIMITS } from "@/lib/limits";
+import { renameDrafts } from "@/lib/projects/drafts";
 import { setMe, useSend } from "@/lib/session";
 import { LARGEST, shrink, type Fit } from "@/lib/shrink";
 
@@ -80,6 +81,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
         lastName: lastName.trim(),
         bio: bio.trim(),
       });
+      renameDrafts(p.username, saved.username);
       // the name has changed already, whatever becomes of the picture
       setMe(saved);
       if (saved.username !== p.username) {

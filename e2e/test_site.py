@@ -32,6 +32,11 @@ class Browser(httpx.Client):
         assert "errors" not in r.json(), r.text
         return r.json()["data"][name]
 
+    def refused(self, name, /, **variables):
+        """The status it is turned down with."""
+        r = self.post("/api/graphql", json={"query": QUERIES[name], "operationName": name, "variables": variables})
+        return r.json()["errors"][0]["extensions"]["status"]
+
     def page(self, path):
         r = self.get(path, follow_redirects=True)
         assert r.status_code == 200, (path, r.status_code)
@@ -211,10 +216,34 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     assert "Two times" not in anon.page("/problemset")
     assert submit(bob, code, "print(2 * int(input()))")["verdict"] == "AC"
     assert "Add n to n." in ann.page(f"{place}?version=waiting")
-    assert ann.ask("projectStanding", id=pid) == {
+    assert ann.ask("projectStanding", id=pid)["published"] == {
         "code": code, "approved": True, "waiting": True, "withdrawn": False, "edited": False}
     ann.ask("approveProblem", code=code, approved=True, edition=ann.ask("problem", code=code, waiting=True)["edition"])
     assert "Add n to n." in anon.page(place) and "Two times" in anon.page("/problemset")
+
+
+def test_two_authors_of_one_project_never_undo_each_others_saves(ann, bob):
+    project = ann.ask("createProject", name="Shared")
+    pid, first = project["id"], project["revision"]
+    assert bob.refused("project", id=pid) == 404
+    credited = {**project["meta"], "coauthors": ["bob"]}
+    revision = ann.ask("patchProject", id=pid, revision=first, patch={"meta": credited})["revision"]
+
+    theirs = bob.ask("project", id=pid)
+    assert (theirs["role"], theirs["savedBy"], [p["id"] for p in bob.ask("projects")]) == ("coauthor", "ann", [pid])
+    saved = bob.ask("patchProject", id=pid, revision=revision, patch={"name": "Bob's"})["revision"]
+    assert ann.ask("projectStanding", id=pid)["revision"] == saved
+    # Ann's page is a save behind: nothing of it is taken before she has read Bob's
+    assert ann.refused("patchProject", id=pid, revision=revision, patch={"name": "Ann's"}) == 409
+    now = ann.ask("project", id=pid)
+    assert (now["name"], now["savedBy"]) == ("Bob's", "bob")
+    # the publication and the authors are the owner's
+    assert bob.refused("publishProject", id=pid, revision=saved, doc={"statement": [], "input": [], "output": [], "origin": [], "notes": []}) == 403
+    assert bob.refused("removeProject", id=pid) == 403
+
+    ann.ask("patchProject", id=pid, revision=saved, patch={"meta": {**credited, "coauthors": []}})
+    assert bob.refused("patchProject", id=pid, revision=saved, patch={"name": "Bob's again"}) == 404
+    assert bob.ask("projects") == []
 
 
 def test_a_submission_outlives_the_judge_going_down(bob, anon):

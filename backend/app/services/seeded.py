@@ -119,7 +119,7 @@ def _test(code: str, t) -> dict:
 
 
 def standing(db: Session, me: User, code: str) -> dict:
-    return _publication(_find(db, me, code))
+    return {"revision": 1, "built": None, "published": _publication(_find(db, me, code))}
 
 
 def _publication(p: Problem) -> dict:

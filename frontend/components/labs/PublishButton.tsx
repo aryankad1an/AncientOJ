@@ -8,17 +8,19 @@ import type { Publishing, Stored } from "@/lib/projects";
  * Publishes the project, or its edits, a slide away. While something is left
  * to fix there is nothing to ask: a press says what.
  */
-export function PublishButton({ published, publishing, behind, onPublish }: {
+export function PublishButton({ published, publishing, behind, second = false, onPublish }: {
   published: Stored["published"];
   publishing: Publishing;
   /** there are edits that are not published */
   behind: boolean;
+  /** there is something else to do first, so it is not the filled button of the bar */
+  second?: boolean;
   onPublish: () => void;
 }) {
   const live = !!published && !published.withdrawn;
   const word = publishing.busy ? "publishing…" : live ? "publish edits" : published ? "publish again" : "publish";
   const same = {
-    on: !live || behind,
+    on: !second && (!live || behind),
     disabled: publishing.busy ? "it is being published" : live && !behind && UNCHANGED,
   };
   if (publishing.blocking) return <BarButton {...same} onClick={onPublish}>{word}</BarButton>;

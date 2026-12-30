@@ -269,6 +269,11 @@
       "text": "Click, then slide the handle all the way to publish. The project is checked first, so nothing half finished goes out."
     },
     {
+      "id": "save",
+      "at": "save",
+      "text": "Your edits stay in this browser until you press save. Ctrl+S does it too, or ⌘S on a Mac."
+    },
+    {
       "id": "rename",
       "at": "project-name",
       "text": "Click the name to rename the project. The title solvers see is set in Overview, and stays."
@@ -281,7 +286,7 @@
     {
       "id": "coauthors",
       "at": "coauthors",
-      "text": "Add a co-author by name, up to ten of them. They can edit the project, and are credited on the problem."
+      "text": "Add a co-author by name, up to ten of them. They can edit the project, and are credited on the problem. What each of you saves is put together."
     },
     {
       "id": "paste-picture",

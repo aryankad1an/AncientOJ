@@ -26,11 +26,14 @@ const listeners = new Set<() => void>();
 
 export function setMe(next: Me) {
   const changed = me && me.username !== next?.username;
-  if (me?.username !== next?.username) session++;
+  if (me?.username !== next?.username) {
+    session++;
+    // edits this browser keeps are whoever's made them
+    resetProjects(next?.username);
+  }
   me = next;
   if (changed) {
     forgetDrafts();
-    resetProjects();
     resetBuilds();
     resetTemplates();
   }

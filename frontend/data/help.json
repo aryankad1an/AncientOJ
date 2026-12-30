@@ -17,7 +17,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin new project labs first how to create make publish",
-          "body": "A problem is a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **new project** and give it a name. Readers never see this name.\n2. Fill in the sections on the left, from top to bottom.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil then, only you and your co-authors can see it. Your work is saved as you type.",
+          "body": "A problem is a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **new project** and give it a name. Readers never see this name.\n2. Fill in the sections on the left, from top to bottom.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil then, only you and your co-authors can see it. Press **save** as you go: see [saving](/help/problems#saving).",
           "tries": {
             "problem": "*Find the largest number.*",
             "input": "3\n4 9 2",
@@ -35,6 +35,12 @@
               }
             ]
           }
+        },
+        {
+          "id": "saving",
+          "title": "Saving, and working with co-authors",
+          "also": "save unsaved autosave ctrl s lost draft discard conflict merge together same time mine theirs copy",
+          "body": "As you type, your edits are kept in this browser. They are still there if you close the page.\n\nPress **save**, or Ctrl+S (⌘S on a Mac), to save them to the project. Your co-authors and your other devices see only what is saved. Running the tests and publishing save first.\n\nYou can work on a project at the same time as your co-authors. What they save comes to your page by itself, and your unsaved edits stay on top of it.\n\nIf you both changed the same thing, such as the statement or one test, the page asks before it saves anything. Press **mine**, or the button with your co-author's name, to see each version. Leave the one you want to keep, then press **save**.\n\nTo throw your unsaved edits away, press **discard**."
         },
         {
           "id": "overview",

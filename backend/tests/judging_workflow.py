@@ -233,11 +233,11 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     problems.load_seed(db)
     # the problemset has it as it was, and its new version waits
     assert gql(ann, "problem", code=code)["title"] == before["title"]
-    standing = gql(ann, "projectStanding", id=pid)
+    standing = gql(ann, "projectStanding", id=pid)["published"]
     assert (standing["approved"], standing["waiting"], standing["edited"]) == (True, True, False)
     new = gql(ann, "problem", code=code, waiting=True)
     problems.approve(db, User(operator=True), code, True, new["edition"])
-    assert not gql(ann, "projectStanding", id=pid)["waiting"]
+    assert not gql(ann, "projectStanding", id=pid)["published"]["waiting"]
     after = gql(ann, "problem", code=code)
     assert (after["title"], after["tags"], after["org"]) == ("Three Heaps", before["tags"], before["org"])
     assert submit(gql, ann, code, setters.solution(code), "cpp20")["verdict"] == "AC"
@@ -286,7 +286,7 @@ def test_labs_to_public_history(ann, anon, bob, gql):
     doc = {key: [{"k": "p", "s": [{"t": patch["doc"][key]}]}] for key in ("statement", "input", "output")}
     doc.update(origin=[], notes=[])
     public = gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=doc)
-    assert gql(ann, "projectStanding", id=pid)["code"] == public["code"]
+    assert gql(ann, "projectStanding", id=pid)["published"]["code"] == public["code"]
     assert len(public["samples"]) == 1 and not public["approved"]
     code = public["code"]
     sample = {"problem": code, "source": "print(2)", "language": "python3",

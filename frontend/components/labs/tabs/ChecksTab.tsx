@@ -4,7 +4,7 @@ import { BarButton, Block, DefList, Loading, SectionBar, TextButton } from "../.
 import { PublishButton } from "../PublishButton";
 import { counted } from "../Findings";
 import { TABS, checkerLabel } from "@/lib/labs";
-import { foundIn, toChecker, useBuild, type Checks, type Level, type Publishing, type Stored } from "@/lib/projects";
+import { foundIn, toChecker, useBuild, useSaving, type Checks, type Level, type Publishing, type Stored } from "@/lib/projects";
 
 /**
  * Which sections are ready, what publishing will do, and the button that does
@@ -30,6 +30,7 @@ export function ChecksTab({
   onList: (level: Level) => void;
 }) {
   const { tests: builds, running } = useBuild(project.id);
+  const { save } = useSaving(project.id);
   const { blocking } = publishing;
   const { report, fresh, failed, retry } = checks;
   const { published } = project;
@@ -55,6 +56,8 @@ export function ChecksTab({
             ? "running tests…"
             : !report
               ? undefined
+              : save !== "saved" && save !== "saving"
+                ? "as last saved"
               : !fresh
                 ? "checking…"
                 : tally().map((t) => t.said).join(" · ") || "all passed"

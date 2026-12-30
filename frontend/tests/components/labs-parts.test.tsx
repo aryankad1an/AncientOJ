@@ -34,7 +34,6 @@ afterEach(resetProjects);
 
 it("shows the file an input format makes, as its lines are written, moved and taken out", async () => {
   const user = userEvent.setup();
-  const save = vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: "" });
   await open(FormatTab);
   const file = () => [...document.querySelectorAll(".shape__t")].map((l) => l.textContent);
   const holds = async (line: number, kind: RegExp) => {
@@ -59,8 +58,6 @@ it("shows the file an input format makes, as its lines are written, moved and ta
   await user.click(screen.getAllByRole("button", { name: "remove" })[0]);
   await slide("remove");
   expect(file()).toEqual(["n"]);
-  await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3000 });
-  expect(save.mock.lastCall![2]).toMatchObject({ format: [{ kind: "ints", names: "n" }] });
 });
 
 const picture = { id: "f", name: "tree.svg", type: "image/svg+xml", bytes: 2000, w: 4, h: 3, added: "today", url: "/tree" };

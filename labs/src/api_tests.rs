@@ -601,7 +601,48 @@ async fn stale_writes_cannot_replace_a_saved_section() {
     assert_eq!(ann.go("PATCH", &path, patch("first")).await.0, StatusCode::OK);
     assert_eq!(ann.go("PATCH", &path, patch("stale")).await.0, StatusCode::CONFLICT);
     assert_eq!(ann.go("GET", &path, None).await.1["doc"]["input"], "first");
-    assert_eq!(ann.go("GET", &format!("{path}/standing"), None).await.1, Value::Null);
+}
+
+/// A co-author's page may be older than the owner's last word on who writes the project.
+#[tokio::test]
+async fn a_save_from_an_older_page_is_a_conflict_whoever_was_credited_since() {
+    let Some(app) = service().await else { return };
+    let (ann, bob) = (Ask::new(&app, ANN), Ask::new(&app, BOB));
+    let id = created(&app, ANN, "credits").await;
+    let path = format!("/projects/{id}");
+    assert_eq!(ann.go("PATCH", &path, Some(json!({"meta": {"coauthors": ["bob"]}}))).await.0, StatusCode::OK);
+    let opened = bob.go("GET", &path, None).await.1["revision"].clone();
+    assert_eq!(ann.go("PATCH", &path, Some(json!({"meta": {"coauthors": ["bob", "cat"]}}))).await.0, StatusCode::OK);
+    for credited in [json!(["bob"]), json!(["a-handle-since-changed"])] {
+        let (status, said) = bob.go("PATCH", &path, Some(json!({"revision": opened, "meta": {"title": "T", "coauthors": credited}}))).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    }
+}
+
+#[tokio::test]
+async fn a_writer_is_told_who_saved_last_and_of_what_happened_since() {
+    let Some(app) = service_with(&FakeJudge::default().start().await).await else { return };
+    let (ann, bob) = (Ask::new(&app, ANN), Ask::new(&app, BOB));
+    let id = finished(&ann, "together", json!([{"id": "a", "input": "1", "sample": true}])).await;
+    let path = format!("/projects/{id}");
+    ann.go("PATCH", &path, Some(json!({"meta": {"title": "T", "coauthors": ["bob"]}}))).await;
+    let by = async || ann.go("GET", &path, None).await.1["savedBy"].clone();
+    assert_eq!(by().await, "ann");
+    let (_, before) = ann.go("GET", &format!("{path}/standing"), None).await;
+    assert_eq!((&before["built"], &before["published"]), (&Value::Null, &Value::Null));
+
+    let picture = json!({"name": "a.png", "type": "image/png", "data": "AAAA"});
+    let file = bob.go("POST", &format!("{path}/files"), Some(picture)).await.1["id"].as_str().unwrap().to_string();
+    assert_eq!(by().await, "bob");
+    ann.go("PATCH", &path, Some(json!({"name": "ours"}))).await;
+    assert_eq!(by().await, "ann");
+    bob.go("DELETE", &format!("{path}/files/{file}"), None).await;
+    assert_eq!(by().await, "bob");
+    build(&bob, &id).await;
+
+    let (_, after) = ann.go("GET", &format!("{path}/standing"), None).await;
+    assert_eq!(after["revision"].as_i64(), before["revision"].as_i64().map(|r| r + 3));
+    assert!(after["built"].is_string());
 }
 
 #[tokio::test]

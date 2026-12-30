@@ -33,7 +33,19 @@ export type Summary = {
 };
 
 /** A project open for writing: its row, its document, and the revision saved. */
-export type Stored = Project & Omit<Summary, keyof Project> & { revision: number };
+export type Stored = Project & Omit<Summary, keyof Project> & {
+  revision: number;
+  /** the handle of who saved it last, where that is known */
+  savedBy?: string | null;
+};
+
+/** What may have happened to a project while its page stood open. */
+export type Standing = {
+  revision: number;
+  /** when its tests were last set running, or were done */
+  built: string | null;
+  published: Published;
+};
 
 /** What the last build made of one test. Each file is its start, as much as a sample may be; the byte counts are whole. */
 export type TestBuild = {
@@ -85,13 +97,15 @@ export type Upload = { name: string; type: string; w: number; h: number; data: s
 
 /** A patch is the project's own keys, any of them. */
 export type Patch = Partial<Omit<Project, "id" | "created" | "updated" | "files">>;
+/** A save names the co-authors only to change them, which only the owner may. */
+export type Edits = Omit<Patch, "meta"> & { meta?: Omit<Project["meta"], "coauthors"> & { coauthors?: string[] } };
 
 export const labs = {
   list: () => graph("projects", {}),
   create: (name: string, kind: ProjectKind) => graph("createProject", { name, kind }),
   read: (id: string) => graph("project", { id }),
   standing: (id: string) => graph("projectStanding", { id }),
-  patch: (id: string, revision: number, patch: Patch, keepalive = false) => graph("patchProject", { id, revision, patch }, { keepalive }),
+  patch: (id: string, revision: number, patch: Edits) => graph("patchProject", { id, revision, patch }),
   duplicate: (id: string) => graph("duplicateProject", { id }),
   remove: (id: string) => command("removeProject", { id }),
   upload: (id: string, f: Upload) =>

@@ -5,20 +5,17 @@ import { test as newTest, starterOf, isWritten } from "@/lib/labs";
 import { blankProject } from "@/lib/projects/model";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
-  SAVE_AFTER,
   attachFile,
   detachFile,
   duplicateProject,
   loadShelf,
   useProjects,
-  useProject,
   flush,
   loadProject,
-  mergeProject,
   patchProject,
   resetProjects,
   savedProject,
-  useSaveState,
+  type SaveState,
 } from "@/lib/projects/store";
 import { mergeEdits } from "@/lib/projects/merge";
 import { FILES } from "@/lib/files";
@@ -67,6 +64,7 @@ const saved = (revision: number) => json({ revision, updated: "2026-12-16T00:00:
 beforeEach(() => {
   resetProjects();
   resetBuilds();
+  localStorage.clear();
   vi.useFakeTimers();
 });
 afterEach(() => vi.useRealTimers());
@@ -77,20 +75,6 @@ async function opened() {
 }
 
 describe("saving a project", () => {
-  it("sends the edits of one pause as one patch, once typing stops", async () => {
-    await opened();
-    const sent = server(() => saved(2));
-    patchProject("p1", { name: "a" });
-    vi.advanceTimersByTime(SAVE_AFTER - 1);
-    patchProject("p1", { meta: { ...stored().meta, title: "T" } });
-    vi.advanceTimersByTime(SAVE_AFTER - 1);
-    expect(sent).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ operation: "patchProject", id: "p1" });
-    expect(sent[0].body).toMatchObject({ name: "a", meta: { title: "T" } });
-  });
-
   it("sends a second patch only once the first is answered", async () => {
     await opened();
     let answer!: (r: Response) => void;
@@ -107,21 +91,6 @@ describe("saving a project", () => {
     answer(saved(2));
     await Promise.all([first, second]);
     expect(sent.map((s) => (s.body as { name: string }).name)).toEqual(["a", "b"]);
-  });
-
-  it("keeps a failed patch, says why, and sends it under the next edit", async () => {
-    await opened();
-    const { result } = renderHook(() => useSaveState("p1"));
-    let sent = server(() => json({ detail: "the project is over 8 MB" }, 413));
-    patchProject("p1", { name: "a" });
-    await expect(flush("p1")).rejects.toThrow("the project is over 8 MB");
-    expect(result.current).toEqual({ failed: "the project is over 8 MB" });
-
-    sent = server(() => saved(2));
-    patchProject("p1", { tests: [] });
-    await flush("p1");
-    expect(sent[0].body).toEqual({ name: "a", tests: [] });
-    expect(result.current).toBe("saved");
   });
 
   it("keeps what was typed while the project loaded on top of what came back", async () => {
@@ -198,18 +167,7 @@ it("does not duplicate the old server version when a save fails", async () => {
   expect(sent.map(s => s.operation)).toEqual(["patchProject"]);
 });
 
-it("saves the pending edit when leaving before the debounce", async () => {
-  await opened();
-  const sent = server(() => saved(2));
-  const project = renderHook(() => useProject("p1"));
-  act(() => patchProject("p1", { name: "edited" }));
-  project.unmount();
-  await vi.advanceTimersByTimeAsync(0);
-  expect(sent.map(s => s.operation)).toEqual(["projectStanding", "patchProject"]);
-  expect(sent[1].body).toEqual({ name: "edited" });
-});
-
-it("holds what is typed while it is being published as an edit still to publish", async () => {
+it("holds what is saved while it is being published as an edit still to publish", async () => {
   await opened();
   const going = later<Response>();
   const built = { state: "done", tests: stored().tests.map((t) => ({ id: t.id, stale: false })) };
@@ -258,8 +216,13 @@ it("takes no report from before a build for one of the project after it", async 
   const again = later<Response>();
   server(() => (ready ? json({ ready, issues: [] }) : again.promise));
   const project = stored();
-  const hook = renderHook(({ running }) => useReadiness(project, "saved", running), { initialProps: { running: false } });
+  type Props = { running: boolean; save?: SaveState };
+  const hook = renderHook(({ running, save = "saved" }: Props) => useReadiness(project, save, running),
+    { initialProps: { running: false, save: "unsaved" } as Props });
   await act(() => vi.advanceTimersByTimeAsync(0));
+  // opened with edits not saved yet, it says how the saved project stands, and that it is about that
+  expect([hook.result.current.fresh, hook.result.current.report?.ready]).toEqual([false, true]);
+  hook.rerender({ running: false });
   expect(hook.result.current.fresh).toBe(true);
 
   // the build changes what is ready and not the revision
@@ -489,22 +452,6 @@ it("treats a helper above an unchanged generator as user code", () => {
   expect(isWritten("generator", "cpp20", "const int MY_LIMIT = 127;\n" + starter)).toBe(true);
 });
 
-it("retains a conflict as unsaved work and keeps the original base revision", async () => {
-  await opened();
-  const versions: number[] = [];
-  vi.stubGlobal("fetch", graphFetch(({ operationName, variables }) => {
-    if (operationName === "patchProject") versions.push(variables.revision);
-    return json({ detail: "conflict" }, 409);
-  }));
-  patchProject("p1", { name: "my work" });
-  await expect(flush("p1")).rejects.toThrow("conflict");
-  await expect(flush("p1")).rejects.toThrow("conflict");
-  expect(versions).toEqual([1, 1]);
-  expect(savedProject("p1")).toBeNull();
-  const view = renderHook(() => useProject("p1"));
-  expect(view.result.current.project?.name).toBe("my work");
-});
-
 it("serializes file changes with saves and advances the local revision", async () => {
   await opened();
   const seen: number[] = [];
@@ -526,42 +473,6 @@ it("serializes file changes with saves and advances the local revision", async (
   expect(savedProject("p1")).toMatchObject({ files: [], revision: 5 });
 });
 
-it("merges independent edits against the latest revision but leaves an overlapping edit pending", async () => {
-  await opened();
-  const original = savedProject("p1")!;
-  const latest = { ...original, revision: 2, doc: { ...original.doc, statement: "their work" } };
-  patchProject("p1", { name: "my title" });
-  server(() => json({ detail: "stale" }, 409));
-  await expect(flush("p1")).rejects.toThrow("stale");
-  const view = renderHook(() => useSaveState("p1"));
-  expect(view.result.current).toMatchObject({ conflict: true });
-  const sent = server(({ operation }) => operation === "project" ? json(latest) : saved(3));
-  await act(() => mergeProject("p1"));
-  expect(sent.at(-1)?.body).toEqual({ name: "my title" });
-  expect(savedProject("p1")).toMatchObject({ name: "my title", doc: latest.doc, revision: 3 });
-  view.unmount();
-
-  patchProject("p1", { name: "another title" });
-  const calls = server(() => json({ ...latest, revision: 4, name: "their title" }));
-  await expect(mergeProject("p1")).rejects.toThrow("Both editors changed name");
-  expect(calls.map((s) => s.operation)).toEqual(["project"]);
-  expect(savedProject("p1")).toBeNull();
-});
-
-it("does not adopt a coauthor's unseen revision after a file edit", async () => {
-  await opened();
-  const versions: number[] = [];
-  vi.stubGlobal("fetch", graphFetch(({ operationName, variables }) => {
-    if (operationName !== "patchProject") return json(3);
-    versions.push(variables.revision);
-    return json({ detail: "conflict" }, 409);
-  }));
-  await detachFile("p1", "file");
-  patchProject("p1", { name: "mine" });
-  await expect(flush("p1")).rejects.toThrow("conflict");
-  expect(versions).toEqual([1]);
-});
-
 describe("two editors' work on one project", () => {
   const [a, b, c] = ["a", "b", "c"].map((id) => newTest({ id, input: id }));
   const at = (tests: Stored["tests"]): Stored => ({ ...stored(), tests });
@@ -573,7 +484,7 @@ describe("two editors' work on one project", () => {
     const { patch, clashes } = mergeEdits(base, { doc: { ...base.doc, output: "2n" } }, theirs);
     expect(clashes).toEqual([]);
     expect(patch.doc).toMatchObject({ input: "One integer n", output: "2n" });
-    expect(mergeEdits(base, { solution: { ...base.solution, code: "mine" } }, theirs).clashes).toEqual(["solution"]);
+    expect(mergeEdits(base, { solution: { ...base.solution, code: "mine" } }, theirs).clashes).toMatchObject([{ what: "solution" }]);
   });
 
   it("keeps edits, additions, deletions and moves of different tests", () => {
@@ -587,7 +498,7 @@ describe("two editors' work on one project", () => {
   it.each([
     ["the same test", [{ ...a, input: "mine" }, b, c], [{ ...a, input: "theirs" }, b, c], "T1"],
     ["a test one of them deleted", [a, c], [a, { ...b, input: "theirs" }, c], "T2"],
-    ["the order, in two ways", [b, a, c], [a, c, b], "the order of the tests"],
+    ["the order, in two ways", [b, a, c], [a, c, b], "order of the tests"],
   ])("leaves %s to the setter", (_, mine, theirs, clash) =>
-    expect(mergeEdits(at([a, b, c]), { tests: mine }, at(theirs)).clashes).toEqual([clash]));
+    expect(mergeEdits(at([a, b, c]), { tests: mine }, at(theirs)).clashes).toMatchObject([{ what: clash }]));
 });

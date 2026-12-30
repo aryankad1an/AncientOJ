@@ -63,7 +63,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   revision, the published code. Coauthors are a table, so "projects I can
   open" is one query. Pictures are a table of bytes. What a build produced
   (generated inputs, answers, verdicts) is a table keyed by project and test,
-  never inside the document, so an autosave never carries megabytes.
+  never inside the document, so a save never carries megabytes.
 - **Reads, never writes, two of the API's tables**: `users` (handle to id for
   coauthors, and handles to show) and `problems` (whether a published problem
   is approved, for the shelf).
@@ -131,7 +131,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 ### `web`
 - `/labs` renders the existing screens. The browser store becomes an
   API-backed store with the same function names, so the tabs barely change:
-  saves are debounced and merged per project, and a failed save says so on
+  edits are kept in the browser and sent on save, and a failed save says so on
   the project bar.
 - Build state, the publish control and the operator's approval are new
   pieces made from existing primitives (UX).
@@ -152,7 +152,7 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 - **One JSON document per project.** The screens already treat a project as
   one value, and none of its inside is queried. Columns hold only what lists
   and access need.
-- **Builds kept apart from the document**, so autosaves stay small and a
+- **Builds kept apart from the document**, so saves stay small and a
   stale build is visible rather than silently mixed with new edits.
 - **The browser renders the statement for publishing.** The parsers are
   written once, in TypeScript, and the preview is already the published page.
@@ -160,16 +160,20 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
   pictures point.
 - **Harnesses in labs, not the judge.** The judge stays a runner of whole
   programs. Only labs knows what a generator or validator function is.
+- **Two kinds of saving.** Typing writes to the browser alone. The service is
+  written to when somebody presses save, runs the tests or publishes, so it gets
+  a few whole saves in place of one for every pause, and co-authors never see
+  half an edit.
 - **Concurrent edits.** Each save checks its base revision under the project
-  lock. On conflict the editor keeps pending edits and offers to merge changes
-  to independent sections. An overlapping section requires manual review.
-  Editors can download their copy before reloading.
+  lock. On conflict the page reads the newer project and puts both editors'
+  changes together. Where both changed the same part, nothing is sent until the
+  editor picks a side, and both sides are kept until then.
 - **Approval decides what is public.** A problem, or a new version of one, is its
   setters' and the operators' until it is approved. The version approved before
   stays public meanwhile, so an edit never takes a problem off the problemset.
 
 ## Non-functional
-- An autosave answers in under 50 ms.
+- A save answers in under 50 ms.
 - A build of 60 small tests finishes in well under a minute with two judge
   workers. Compiling dominates, so each distinct program is compiled once per
   build.

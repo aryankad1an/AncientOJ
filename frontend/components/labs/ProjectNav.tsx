@@ -38,7 +38,7 @@ export function ProjectNav({
   const caption = running
     ? "Building tests…"
     : save !== "saved"
-      ? "Last saved checks"
+      ? "Checks as last saved"
       : report
         ? `${done} of ${TABS.length} ready`
         : "Checking…";

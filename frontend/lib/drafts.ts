@@ -32,11 +32,23 @@ export function writeStored(key: string, value: string): boolean {
 }
 
 /** Forgets a key outright, so a sent draft leaves nothing behind in storage. */
-function removeStored(key: string) {
+export function removeStored(key: string) {
   try {
     window.localStorage.removeItem(key);
   } catch {
     /* storage refused; the empty value in memory is what is read back */
+  }
+}
+
+/** Moves every key that starts with `from` to start with `to`. */
+export function renameStored(from: string, to: string) {
+  try {
+    for (const key of Object.keys(window.localStorage).filter((k) => k.startsWith(from))) {
+      window.localStorage.setItem(to + key.slice(from.length), window.localStorage.getItem(key)!);
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    /* storage refused: there is nothing to move, or no room to */
   }
 }
 

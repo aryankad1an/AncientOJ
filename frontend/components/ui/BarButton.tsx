@@ -92,7 +92,8 @@ export function Segmented<T extends string>({
   spots,
 }: {
   options: readonly T[];
-  value: T;
+  /** null while none is chosen yet */
+  value: T | null;
   onChange?: (v: T) => void;
   href?: (v: T) => string;
   /** what a choice says, when it says more than its name */

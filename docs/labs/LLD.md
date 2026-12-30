@@ -61,7 +61,7 @@ migrations/        0001_labs.sql
 
 ### Tables (schema `labs`)
 - `projects`: `id text pk` (10 chars of a-z0-9), `owner_id bigint`, `name
-  text`, `kind text`, `doc jsonb`, `revision int`, `created_at`, `updated_at
+  text`, `kind text`, `doc jsonb`, `revision int`, `saved_by bigint null`, `created_at`, `updated_at
   timestamptz`, `published_code text null`, `published_at timestamptz null`.
   Index on `owner_id`.
 - `coauthors`: `project_id` (fk, cascade), `user_id bigint`, `position int`.
@@ -101,7 +101,7 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects` | member | `Summary[]`, owned or coauthored, by `updated_at` desc |
 | `POST /projects {name, kind}` | member | `Project`, a `blankProject` |
 | `GET /projects/{id}` | owner, coauthor, operator | `Project` |
-| `PATCH /projects/{id} {revision, name?, meta?, doc?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | 409 on a stale revision. Merges the keys given. `meta.coauthors` replaces the coauthors table. Answers `{revision, updated}` |
+| `PATCH /projects/{id} {revision, name?, meta?, doc?, format?, validator?, solution?, tests?, checker?}` | owner, coauthor | 409 on a stale revision, checked before anything else in the save. Merges the keys given. `meta.coauthors` replaces the coauthors table, and is left out unless the owner changed it. Answers `{revision, updated}` |
 | `POST /projects/{id}/duplicate` | owner, coauthor | `Project`, owned by the caller, no coauthors, files copied, not published |
 | `DELETE /projects/{id}` | owner | 204 |
 | `POST /projects/{id}/files {name, type, data, w, h}` | owner, coauthor | `ProjectFile` with the new revision (no data). `data` is base64. A taken name gets `-2`, `-3` … |
@@ -112,11 +112,11 @@ owner, coauthor, or none. None is 404 "no project with that id".
 | `GET /projects/{id}/build/{test}/{input\|answer\|output}` | owner, coauthor, operator | the whole file, as a download. 404 when the last build left none |
 | `GET /projects/{id}/readiness` | owner, coauthor, operator | `{ready, issues: Issue[]}` |
 | `GET /projects/{id}/package` | internal, owner | `Package`; 409 "not ready to publish" |
-| `GET /projects/{id}/standing` | owner, coauthor, operator | `{code, approved, waiting, withdrawn, edited}` or null |
+| `GET /projects/{id}/standing` | owner, coauthor, operator | `{revision, built, published}`: what an open page asks to see whether anything is new |
 
 `Summary { id, name, kind, created, updated, title, owner, role, done, of,
 published: {code, approved, waiting, withdrawn, edited} | null }`.
-`Project { …Summary, revision, …Doc, meta.coauthors: string[], files:
+`Project { …Summary, revision, savedBy, …Doc, meta.coauthors: string[], files:
 ProjectFile[] }`.
 `ProjectFile { id, name, type, bytes, w, h, added, url }`, where `url` is
 `/api/labs/projects/{id}/files/{file}`.
@@ -342,23 +342,33 @@ Routes: `POST /labs/projects/{id}/publish`, `DELETE
 - `lib/projects/store.ts`, same exports, now API-backed:
   - `useProjects(): {items, state}` (`state` loading, ready, failed);
   - `useProject(id): {project, state}`;
-  - `patchProject(id, patch)` applies locally at once, merges the patch into
-    a pending one, and saves 400 ms after the last edit; `useSaveState(id)`
-    gives `saved`, `saving`, or `{failed: reason, conflict?}`, and a failed
-    save is retried with the next edit;
-  - `mergeProject(id)` settles a conflict: `lib/projects/merge.ts` puts both
-    editors' work together by statement field, detail and test, and refuses
-    where both changed the same one;
+  - `patchProject(id, patch)` applies locally at once and merges the patch into
+    a pending one. 400 ms after the last edit, and when the page goes,
+    `lib/projects/drafts.ts` writes it to `localStorage` under the account's
+    handle, with the revision it was made on. Nothing is sent;
+  - `flush(id)` sends the pending patch, one save at a time. On a 409 it reads
+    the project again, merges, and sends once more;
+  - `lib/projects/merge.ts` puts both editors' work together by statement field,
+    detail and test. Where both changed the same one it gives a `Clash` with
+    both sides: `flush` refuses until `choose(id, clash, side)` has settled each;
+  - `useSaving(id)` gives `{save, kept, clashes, built}`, `save` being `saved`,
+    `unsaved`, `saving` or `{failed: reason}`, and `kept` whether the browser
+    had room for the edits;
+  - `discard(id)` goes back to what was last saved;
+  - an open project asks for its `standing` every 30 seconds while it is on
+    screen and on coming back to it, and reads the project only if that is new.
+    Other tabs follow the draft through `storage` events;
   - `createProject`, `duplicateProject`, `removeProject`, `attachFile`,
-    `detachFile` are async;
-  - `flush(id)` saves at once (before a build or publish).
+    `detachFile` are async.
 - `lib/projects/build.ts`: `useBuild(id)`, polling 200 ms after a start and
-  then every 600 ms while `running`; `startBuild(id, tests?)` flushes, then posts.
+  then every 600 ms while `running`; `startBuild(id, tests?)` flushes, looks for a newer save, then posts.
 - `lib/projects/rules.ts`: `testInput`, `filledSamples`, `review`,
   `progress`, `toProblem` take the build's `TestBuild` map, for inputs and
   answers. `generated` leaves `Test`.
 - `lib/projects/publish.ts`: `publish(id)` flushes, runs the tests that have
   changed, reads the project back, renders `toProblem`, and posts `{doc, revision}`.
+  If a co-author saved meanwhile it shows that and stops, so the owner publishes
+  only what they have seen.
 - `components/labs/`: `Labs` handles signed out, loading, failed; `ProjectView`
   shows the save state and the publish control; `Warnings` lists what is
   left to do; `ChecksTab` says which sections are ready and publishes; `TestsTab`, `TestStrip`, `TestPanel`, `SolutionTab`,

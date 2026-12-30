@@ -8,16 +8,16 @@ import { testState, whyFailed, type Builds } from "./rules";
 import type { SaveState } from "./store";
 
 /**
- * Asked again whenever a save, a picture or a build changes the answer. The
- * last report stays up while it is, and `fresh` says whether it is about the
- * project as it now stands.
+ * Asked again whenever a save, a picture or a build changes the answer, which
+ * is about the project as it is saved. The last report stays up meanwhile, and
+ * `fresh` says whether it is about the project as it stands on the page.
  */
 export function useReadiness(project: Stored, save: SaveState, running: boolean) {
   const { id, revision, files } = project;
   const [got, setGot] = useState<{ report: Readiness; about: object } | null>(null);
   const [failed, setFailed] = useState(false);
   const [asked, setAsked] = useState(0);
-  const settled = save === "saved" && !running;
+  const settled = save !== "saving" && !running;
   /* the project as it stands, new with whatever a report depends on: a build that ends settles it anew */
   const now = useMemo(() => ({ id, revision, files, settled }), [id, revision, files, settled]);
 
@@ -43,7 +43,7 @@ export function useReadiness(project: Stored, save: SaveState, running: boolean)
 
   return {
     report: got?.report ?? null,
-    fresh: settled && got?.about === now,
+    fresh: settled && save === "saved" && got?.about === now,
     failed,
     retry: () => {
       setFailed(false);

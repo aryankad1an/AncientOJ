@@ -64,10 +64,11 @@ pub struct ProjectRow {
     pub updated_at: DateTime<Utc>,
     pub published_code: Option<String>,
     pub published_at: Option<DateTime<Utc>>,
+    pub saved_by: Option<i64>,
 }
 
-const PROJECT_COLS: &str =
-    "p.id, p.owner_id, p.name, p.kind, p.doc, p.revision, p.created_at, p.updated_at, p.published_code, p.published_at";
+const PROJECT_COLS: &str = "p.id, p.owner_id, p.name, p.kind, p.doc, p.revision, p.created_at, p.updated_at,
+     p.published_code, p.published_at, p.saved_by";
 
 /// The project `$1`, where the member `$2` owns it or helps write it.
 const WRITES: &str = "p.id = $1 AND (p.owner_id = $2 OR EXISTS
@@ -104,12 +105,13 @@ pub async fn overseen(db: &Db, project: &str, user: i64) -> Result<Option<Projec
 #[derive(Clone, Debug, FromRow)]
 pub struct Head {
     pub owner_id: i64,
+    pub revision: i32,
     pub published_code: Option<String>,
 }
 
 pub async fn head(db: &Db, project: &str, user: i64) -> Result<Option<(Head, Role)>, sqlx::Error> {
     let head: Option<Head> =
-        sqlx::query_as(&format!("SELECT p.owner_id, p.published_code FROM labs.projects p WHERE {WRITES}"))
+        sqlx::query_as(&format!("SELECT p.owner_id, p.revision, p.published_code FROM labs.projects p WHERE {WRITES}"))
             .bind(project)
             .bind(user)
             .fetch_optional(db)
@@ -173,7 +175,7 @@ pub enum PatchResult {
 
 /// Writes the keys given over the stored document, and the name when given.
 /// Answers the new revision and when it was made.
-pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map<String, Value>,
+pub async fn patch(db: &Db, id: &str, by: i64, name: Option<&str>, keys: &serde_json::Map<String, Value>,
     credits: Option<&[i64]>, max_bytes: usize, expected: i32,
 ) -> Result<PatchResult, sqlx::Error> {
     let mut tx = db.begin().await?;
@@ -198,7 +200,7 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
         set_coauthors(&mut tx, id, users).await?;
     }
     let row = sqlx::query(
-        "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1,
+        "UPDATE labs.projects SET doc = $2, name = COALESCE($3, name), revision = revision + 1, saved_by = $5,
          updated_at = CASE WHEN $4 THEN updated_at ELSE now() END
          WHERE id = $1 RETURNING revision, updated_at",
     )
@@ -207,6 +209,7 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
     .bind(name)
     // the validator is no part of the published problem
     .bind(name.is_none() && credits.is_none() && keys.keys().all(|k| k == "validator"))
+    .bind(by)
     .fetch_one(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -214,9 +217,10 @@ pub async fn patch(db: &Db, id: &str, name: Option<&str>, keys: &serde_json::Map
 }
 
 /// Counts a change to the project's files as an edit, in the transaction that makes it.
-async fn touch(tx: &mut sqlx::PgConnection, id: &str) -> Result<i32, sqlx::Error> {
-    sqlx::query_scalar("UPDATE labs.projects SET revision = revision + 1, updated_at = now() WHERE id = $1 RETURNING revision")
+async fn touch(tx: &mut sqlx::PgConnection, id: &str, by: i64) -> Result<i32, sqlx::Error> {
+    sqlx::query_scalar("UPDATE labs.projects SET revision = revision + 1, saved_by = $2, updated_at = now() WHERE id = $1 RETURNING revision")
         .bind(id)
+        .bind(by)
         .fetch_one(tx)
         .await
 }
@@ -369,7 +373,7 @@ pub struct NewFile<'a> {
 }
 
 /// Keeps a file, or answers None where the project would have too many, or too much of them.
-pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, most: &vocab::Files) -> Result<Option<(FileRow, i32)>, sqlx::Error> {
+pub async fn add_file(db: &Db, project: &str, by: i64, f: NewFile<'_>, most: &vocab::Files) -> Result<Option<(FileRow, i32)>, sqlx::Error> {
     let mut tx = db.begin().await?;
     // one upload at a time per project, so two cannot take the same name or the same room
     sqlx::query("SELECT 1 FROM labs.projects WHERE id = $1 FOR UPDATE")
@@ -400,12 +404,12 @@ pub async fn add_file(db: &Db, project: &str, f: NewFile<'_>, most: &vocab::File
     .bind(f.data)
     .fetch_one(&mut *tx)
     .await?;
-    let revision = touch(&mut tx, project).await?;
+    let revision = touch(&mut tx, project, by).await?;
     tx.commit().await?;
     Ok(Some((row, revision)))
 }
 
-pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<Option<i32>, sqlx::Error> {
+pub async fn delete_file(db: &Db, project: &str, by: i64, file: &str) -> Result<Option<i32>, sqlx::Error> {
     let mut tx = db.begin().await?;
     let gone = sqlx::query("DELETE FROM labs.files WHERE project_id = $1 AND id = $2")
         .bind(project)
@@ -416,7 +420,7 @@ pub async fn delete_file(db: &Db, project: &str, file: &str) -> Result<Option<i3
     if gone == 0 {
         return Ok(None);
     }
-    let revision = touch(&mut tx, project).await?;
+    let revision = touch(&mut tx, project, by).await?;
     tx.commit().await?;
     Ok(Some(revision))
 }
@@ -665,7 +669,10 @@ pub async fn finish_run(db: &Db, project: &str, failed: Option<&str>) -> Result<
 
 /// The small status read used when a tab returns to the foreground.
 #[derive(FromRow)]
-pub struct Publication {
+pub struct Now {
+    pub revision: i32,
+    /// when its tests were last set running, or were done
+    pub built: Option<DateTime<Utc>>,
     pub code: Option<String>,
     pub approved: bool,
     pub waiting: bool,
@@ -676,9 +683,11 @@ pub struct Publication {
 /// Does a newer version of the problem `q` wait beside the approved one?
 const WAITING: &str = "EXISTS (SELECT 1 FROM public.problem_versions v WHERE v.problem_id = q.id)";
 
-pub async fn publication(db: &Db, project: &str, user: i64) -> Result<Option<Publication>, sqlx::Error> {
+/// What may have happened to a project while its page stood open, without the project itself.
+pub async fn now(db: &Db, project: &str, user: i64) -> Result<Option<Now>, sqlx::Error> {
     sqlx::query_as(&format!(
-        "SELECT q.code, COALESCE(q.approved, false) AS approved, COALESCE(q.withdrawn, false) AS withdrawn,
+        "SELECT p.revision, (SELECT COALESCE(r.finished_at, r.started_at) FROM labs.runs r WHERE r.project_id = p.id) AS built,
+                q.code, COALESCE(q.approved, false) AS approved, COALESCE(q.withdrawn, false) AS withdrawn,
                 {WAITING} AS waiting,
                 COALESCE(p.updated_at > p.published_at, false) AS edited
          FROM labs.projects p LEFT JOIN public.problems q ON q.code = p.published_code

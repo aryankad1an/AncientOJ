@@ -233,20 +233,20 @@ fn publication(code: &str, status: &store::Standing, edited: bool) -> Value {
 }
 
 async fn standing(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
-    let Some(row) = store::publication(&app.db, &id, who.user).await? else {
-        return Err(refuse(StatusCode::NOT_FOUND, "no project with that id"));
-    };
-    Ok(Json(match row.code {
-        Some(code) => publication(&code, &store::Standing { approved: row.approved, waiting: row.waiting, withdrawn: row.withdrawn }, row.edited),
-        None => Value::Null,
-    }))
+    let row = store::now(&app.db, &id, who.user).await?.ok_or_else(|| refuse(StatusCode::NOT_FOUND, NO_PROJECT))?;
+    let status = store::Standing { approved: row.approved, waiting: row.waiting, withdrawn: row.withdrawn };
+    Ok(Json(json!({
+        "revision": row.revision, "built": row.built.map(|at| at.to_rfc3339()),
+        "published": row.code.map(|code| publication(&code, &status, row.edited)),
+    })))
 }
 
 async fn project_json(app: &App, who: &Caller, row: &ProjectRow) -> Answer<Value> {
     let mut out = summaries(app, who, std::slice::from_ref(row), true).await?.remove(0);
     let co = store::coauthors(&app.db, &row.id).await?;
-    let handles = store::handles(&app.db, &co).await?;
+    let handles = store::handles(&app.db, &co.iter().copied().chain(row.saved_by).collect::<Vec<_>>()).await?;
     out["meta"]["coauthors"] = json!(co.iter().filter_map(|u| handles.get(u)).collect::<Vec<_>>());
+    out["savedBy"] = json!(row.saved_by.and_then(|u| handles.get(&u)));
     Ok(out)
 }
 
@@ -343,6 +343,14 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
         None => None,
     };
 
+    let expected = body.get("revision").and_then(Value::as_i64).and_then(|n| i32::try_from(n).ok())
+        .ok_or_else(|| unprocessable("a save needs the revision you opened".into()))?;
+    let conflict = || refuse(StatusCode::CONFLICT, "somebody else saved the project since you opened it");
+    // looked at before who is credited, which an older page has as it was
+    if expected != row.revision {
+        return Err(conflict());
+    }
+
     let mut credits = None;
     // coauthors are named in meta and kept apart, as accounts
     if let Some(wanted) = body.get("meta").and_then(|m| m.get("coauthors")) {
@@ -369,15 +377,12 @@ async fn patch(State(app): State<Shared>, who: Caller, Path(id): Path<String>, J
         }
     }
 
-    let expected = body.get("revision").and_then(Value::as_i64).and_then(|n| i32::try_from(n).ok())
-        .ok_or_else(|| unprocessable("a save needs the revision you opened".into()))?;
     let (revision, updated) = match store::patch(
-        &app.db, &id, name.as_deref(), &keys, credits.as_deref(), MAX_DOC, expected,
+        &app.db, &id, who.user, name.as_deref(), &keys, credits.as_deref(), MAX_DOC, expected,
     ).await? {
         store::PatchResult::Saved(revision, updated) => (revision, updated),
         store::PatchResult::TooLarge => return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "the project is over 8 MB")),
-        store::PatchResult::Conflict => return Err(refuse(StatusCode::CONFLICT,
-            "Another edit was saved since you opened this project. Merge your changes, or download your copy.")),
+        store::PatchResult::Conflict => return Err(conflict()),
     };
     Ok(Json(json!({"revision": revision, "updated": updated.to_rfc3339()})))
 }
@@ -443,7 +448,7 @@ async fn add_file(State(app): State<Shared>, who: Caller, Path(id): Path<String>
         return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, format!("a file is at most {} kB", limits.max_bytes / 1000)));
     }
     let f = store::NewFile { name: &name, kind: &up.kind, w: up.w.max(0), h: up.h.max(0), data: &data };
-    let (row, revision) = store::add_file(&app.db, &id, f, limits)
+    let (row, revision) = store::add_file(&app.db, &id, who.user, f, limits)
         .await?
         .ok_or_else(|| refuse(StatusCode::PAYLOAD_TOO_LARGE, format!(
             "a project keeps {} pictures at most, {} kB in all", limits.max_files, limits.total_bytes / 1000)))?;
@@ -472,7 +477,7 @@ async fn file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(St
 
 async fn remove_file(State(app): State<Shared>, who: Caller, Path((id, file)): Path<(String, String)>) -> Answer<Json<Value>> {
     entry(&app, &id, &who).await?;
-    let revision = store::delete_file(&app.db, &id, &file).await?
+    let revision = store::delete_file(&app.db, &id, who.user, &file).await?
         .ok_or_else(|| refuse(StatusCode::NOT_FOUND, "no file with that id"))?;
     Ok(Json(json!({ "revision": revision })))
 }

@@ -33,7 +33,8 @@ type Query {
   projects: [ProjectSummary!]!
   project(id: ID!): Project!
   projectBuild(id: ID!): Build!
-  projectStanding(id: ID!): Publication
+  """What may have happened to a project while its page stood open, without the project itself."""
+  projectStanding(id: ID!): ProjectStanding!
   projectReadiness(id: ID!): Readiness!
   """Whether what the site runs on answers."""
   status: Status!
@@ -176,13 +177,14 @@ type Submission {
 }
 
 type Publication { code: String!, approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!, edited: Boolean! }
+type ProjectStanding { revision: Int!, built: String, published: Publication }
 type ProjectSummary {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication
 }
 type Project {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
-  owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!
+  owner: String!, role: String!, done: Int!, of: Int!, published: Publication, revision: Int!, savedBy: String
   meta: Meta!, doc: Prose!, files: [ProjectFile!]!
   format: [FormatField!]!, validator: Validator!, solution: Program!
   tests: [ProjectTest!]!, checker: Checker!
@@ -206,7 +208,7 @@ type TestBuild {
   output: String, outputBytes: Int!, valid: Boolean, fault: String, verdict: String, message: String, ms: Int!, memoryKb: Int!
 }
 type Meta { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
-input MetaInput { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!]! }
+input MetaInput { title: String!, origin: String!, timeMs: Int!, memoryMb: Int!, coauthors: [String!] }
 type Prose { statement: String!, input: String!, output: String!, notes: String! }
 input ProseInput { statement: String!, input: String!, output: String!, notes: String! }
 type FormatField { id: ID!, kind: String!, names: String!, count: String!, cols: String!, of: String!, alphabet: String! }

@@ -6,7 +6,7 @@ import { ApiError, reason } from "../api";
 import { labs, type Build, type TestBuild } from "./api";
 import { concluded, forgetKept, indexedTerms, keep, keptOf, like, same, type Terms } from "./kept";
 import type { Project } from "./model";
-import { flush, savedProject, useTyped } from "./store";
+import { flush, look, savedProject, useTyped } from "./store";
 
 /** How often a running build is asked about. */
 export const POLL_EVERY = 600;
@@ -169,7 +169,9 @@ export async function startBuild(id: string, tests?: string[]) {
     only: tests ?? null,
   });
   try {
+    // the tests are run as they are saved, so the page is brought up to that first
     await flush(id);
+    await look(id);
     if (requests.get(id) !== request) return;
     const build = keeping(await labs.build(id, tests), previous);
     if (requests.get(id) !== request) return;
@@ -178,10 +180,16 @@ export async function startBuild(id: string, tests?: string[]) {
   } catch (e) {
     if (requests.get(id) !== request) return;
     hold(id, { build: previous, error: reason(e) });
+    requests.delete(id);
+    // somebody else may have set them running, which this page then follows as its own
     if (e instanceof ApiError && e.status === 409) {
-      requests.delete(id);
+      asked.delete(id);
       await readBuild(id);
-    } else ended(id);
+      asked.add(id);
+      if (held.get(id)?.build?.state === "running") return;
+      hold(id, { error: reason(e) });
+    }
+    ended(id);
   } finally {
     if (requests.get(id) === request) requests.delete(id);
   }
@@ -218,8 +226,11 @@ export function resetBuilds() {
   emit();
 }
 
-/** The project's build, its tests by id, and why the last call failed. */
-export function useBuild(id: string, revision?: number) {
+/**
+ * The project's build, its tests by id, and why the last call failed. It is read
+ * again for another `revision`, and once somebody has run the tests, at `built`.
+ */
+export function useBuild(id: string, revision?: number, built?: string | null) {
   const h = useSyncExternalStore(
     subscribe,
     () => held.get(id) ?? NONE,
@@ -232,7 +243,7 @@ export function useBuild(id: string, revision?: number) {
       if (requests.has(id)) refresh.add(id);
       else void readBuild(id);
     } else if (!held.has(id)) void readBuild(id);
-  }, [id, revision]);
+  }, [id, revision, built]);
   const project = useTyped(id);
   const build = useMemo(() => beside(id, h.build ?? IDLE, project, h.terms), [id, h.build, h.terms, project]);
   return { build, tests: byTest(build), error: h.error, only: h.only, running: build.state === "running" };

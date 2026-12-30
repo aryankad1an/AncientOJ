@@ -12,7 +12,7 @@ import { runChanged } from "./build";
 import type { Project } from "./model";
 import type { Checks } from "./readiness";
 import { testState, tooLongForSample, toProblem, type Builds } from "./rules";
-import { markPublished, flush, savedProject } from "./store";
+import { markPublished, flush, savedProject, sync } from "./store";
 
 /** The parts of the problem page the statement makes. */
 export function publishedDoc(p: Project) {
@@ -30,22 +30,26 @@ export function publishedDoc(p: Project) {
 /**
  * Saves, runs the tests that have changed, then publishes; answers the code the
  * problem is published under. The statement is read back from the service, as
- * its tests are: this page may hold an older one than another tab has saved.
+ * its tests are, and has to be the one on this page: nobody publishes what a
+ * co-author saved without having seen it.
  */
 export async function publish(id: string): Promise<string> {
   await flush(id);
+  const seen = savedProject(id)?.revision;
   await runChanged(id);
-  const sent = savedProject(id);
   const project = await labs.read(id);
-  if (!sent || sent.revision !== project.revision) throw new ApiError(409, "The project changed. Reload before publishing.");
+  if (seen !== project.revision) {
+    await sync(id).catch(() => {});
+    throw new ApiError(409, "Somebody saved the project meanwhile. Look it over, then publish again.");
+  }
   const problem = await labs.publish(id, project.revision, publishedDoc(project));
   markPublished(id, {
     code: problem.code,
     approved: Boolean(problem.approved),
     waiting: Boolean(problem.waiting),
     withdrawn: false,
-    // what was typed while it was on its way is not published yet
-    edited: !sent || savedProject(id) !== sent,
+    // what was saved while it was on its way is not published yet
+    edited: savedProject(id)?.revision !== project.revision,
   });
   return problem.code;
 }

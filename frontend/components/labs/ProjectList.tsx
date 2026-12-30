@@ -26,7 +26,7 @@ import {
   toast,
 } from "../ui";
 import { useUrlState } from "@/lib/urlstate";
-import { duplicateProject, removeProject, useProjects, type Stored, type Summary } from "@/lib/projects";
+import { duplicateProject, removeProject, useProjects, type OnShelf, type Stored, type Summary } from "@/lib/projects";
 import { reason as why } from "@/lib/api";
 
 const STATES = ["all", "drafts", "published", "withdrawn"] as const;
@@ -188,7 +188,7 @@ export function ProjectRow({
   onDuplicate,
   onRemove,
 }: {
-  project: Summary;
+  project: OnShelf;
   n: number;
   href: string;
   busy?: boolean;
@@ -225,6 +225,7 @@ export function ProjectRow({
             </>
           )}
           {role !== "owner" && `with @${project.owner} · `}saved <When iso={project.updated} />
+          {project.unsaved && <span className="acc"> · unsaved edits in this browser</span>}
         </>
       }
       right={

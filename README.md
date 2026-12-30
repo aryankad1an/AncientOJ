@@ -213,8 +213,12 @@ The section list shows which parts are ready. While something is left to
 fix, a mark on the project's bar counts the errors. A second one counts the
 warnings, which are about optional parts and don't stop you publishing. Open
 either and select a line to go to the section or test it is about. Switch between **Edit**
-and **Preview** to see the problem as a reader would. Labs saves as you type
-and offers **retry save** if a request fails.
+and **Preview** to see the problem as a reader would.
+
+Labs keeps your edits in the browser as you type, and sends them to the project
+when you press **save** or Ctrl+S. Co-authors can work on a project at the same
+time: what each of them saves is put together, and where two of them changed
+the same thing the page asks whose to keep.
 
 | Section | What it holds |
 | --- | --- |

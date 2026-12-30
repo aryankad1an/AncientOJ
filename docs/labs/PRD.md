@@ -59,9 +59,14 @@ they keep everything in one browser and fake every run. This makes them real.
   was last saved. Each one shows whether it is a draft, published or approved.
 - R3. A project can be renamed, duplicated (the copy belongs to whoever made it
   and credits nobody) and removed. Only the owner removes. Removing asks first.
-- R4. Every edit is saved to the account as it is typed. No save button. A
-  project opened in two places keeps the last save. If a save fails, the author
-  is told, and the edit is not lost from the page.
+- R4. Every edit is kept in the browser as it is typed, and survives closing
+  the page. It reaches the project, and the co-authors, when the author presses
+  save. Running the tests and publishing save first. If a save fails, the author
+  is told, and the edit is not lost.
+- R4a. Several authors can work on a project at once. A save never undoes what
+  somebody else saved: changes to different parts are put together, and where
+  two changed the same part the one who saves second sees both and picks. An
+  open page shows what others save without being reloaded.
 - R5. Only the owner and the coauthors can see or change a project. Anyone else
   gets "no project with that id".
 

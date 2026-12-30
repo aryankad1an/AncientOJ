@@ -74,7 +74,9 @@ it says `waiting for approval`, `public`, or `public · new version waiting`. A 
 | --- | --- |
 | Project bar, build/preview switch | `PageBar`, `Segmented`, `BarButton`, unchanged |
 | Rename | `EditableText`: the name itself, with "click to rename" on hover. Enter saves, Escape cancels |
-| Save state | the existing `mono dim plain` span in the bar: "saved as you type", "saving…", or in accent "not saved: {reason}" |
+| Save | `BarButton`, lit while there is something to save. Ctrl+S and ⌘S do the same |
+| Save state | the existing `mono dim plain` span beside the name: "Saved", "Unsaved", "Saving…", or in accent "Not saved" and "Save soon". While there are edits, a `ConfirmButton` discards them |
+| Both changed the same part | `Clashes`: a strip under the bar with a `Field` for each part and a `Segmented` of "mine" and "@bob’s". Picking one shows it on the page |
 | Publish control | "publish", "publish again" or "publish edits" in the bar, which publishes, or opens the errors if something is left to fix |
 | Errors and warnings | `Findings`, twice: an `IconButton` in the bar with a `Count`, there only while its list has something in it, opening a `Popover` with a line for each, from every section, that opens its place. Errors have to be put right before publishing, and are lit. Warnings are about what is optional: a mark of their own, and nothing lit |
 | Checks, not ready | `ChecksTab`: a row per section with how many errors and warnings it has, which open their list |
@@ -146,9 +148,13 @@ it says `waiting for approval`, `public`, or `public · new version waiting`. A 
 | A row that waits | `ReviewMark` under the title: "waiting", or "new version" for an approved problem, whose row opens on that version from the `waiting` list |
 
 ## States and copy
-- Saving: "saving…". Saved: "saved as you type". Failed: "not saved: the labs
-  service is not running". The page keeps the edit and tries again on the
-  next one.
+- Edits not sent yet: "Unsaved". Saving: "Saving…". Saved: "Saved". Failed: "Not
+  saved", and a strip with the reason: "Your edits are not saved. the labs
+  service is not running". The edits stay, and save tries again.
+- No room in the browser for the edits: "Save soon", and leaving the page asks.
+- A co-author saved: a toast "@bob saved this project." with "Your unsaved edits
+  are kept on top." if there are any. Both changed the same part: "@bob changed
+  what you changed too. Pick whose to keep, then save."
 - Tests running: "running the test scripts · 12 of 40". Done: "37 of 40
   passed".
 - A refusal from the judge or labs reads as it was said.

@@ -480,7 +480,7 @@ def test_graphql_project_lifecycle(gql, ann, fake):
     }
     program = {"lang": "python3", "code": ""}
     project = {
-        **summary, "revision": 1, "files": [], "tests": [], "format": [],
+        **summary, "revision": 1, "savedBy": "ann", "files": [], "tests": [], "format": [],
         "meta": {"title": "Sum", "origin": "", "timeMs": 1000, "memoryMb": 64, "coauthors": []},
         "doc": {"statement": "Add", "input": "", "output": "", "notes": ""},
         "validator": {**program, "reads": "stdin", "on": True}, "solution": program,

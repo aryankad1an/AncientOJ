@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ProblemStatement, type Piece } from "../ProblemStatement";
-import { EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
+import { BarButton, ConfirmButton, EditableText, PageBar, ReadOnly, Segmented, Spot, TextButton, spot, tip, toast } from "../ui";
+import { Clashes } from "./Clashes";
+import { downloadCopy } from "./download";
 import { CODE } from "./CodeField";
 import { CHECKS, ProjectNav } from "./ProjectNav";
 import { PublishButton } from "./PublishButton";
@@ -21,8 +23,8 @@ import { TABS } from "@/lib/labs";
 import {
   PREVIEW_CODE,
   buildTrouble,
+  discard,
   flush,
-  mergeProject,
   onBuildEnd,
   patchProject,
   readOnlyWhy,
@@ -31,7 +33,7 @@ import {
   usePublish,
   useReadiness,
   foundIn,
-  useSaveState,
+  useSaving,
   type Level,
   type Stored,
 } from "@/lib/projects";
@@ -71,8 +73,8 @@ export function ProjectView({ project }: { project: Stored }) {
 
 function Open({ project }: { project: Stored }) {
   const { get, set } = useUrlState();
-  const save = useSaveState(project.id);
-  const { tests: builds, running } = useBuild(project.id, project.revision);
+  const { save, kept, clashes, built } = useSaving(project.id);
+  const { tests: builds, running } = useBuild(project.id, project.revision, built);
   const checks = useReadiness(project, save, running);
   /* whichever section a run was started from, and wherever its test stands, what went wrong is said in view */
   const { id, tests } = project;
@@ -84,11 +86,25 @@ function Open({ project }: { project: Stored }) {
       }),
     [id, tests],
   );
-  const own = project.role === "owner";
+  const picking = clashes.some((c) => !c.pick);
+  /* a save that fails says why on the page; one that waits for the setter to pick is only pointed at */
+  const saveNow = useCallback(() => void flush(id).catch((e) => picking && toast(e.message, { error: true })), [id, picking]);
   const viewing = project.role === "viewer";
+  useEffect(() => {
+    if (viewing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      if (!e.repeat) saveNow();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [viewing, saveNow]);
+  const own = project.role === "owner";
   const published = project.published;
   const live = !!published && !published.withdrawn;
-  const behind = live && (published.edited || save !== "saved");
+  const unsaved = save !== "saved";
+  const behind = live && (published.edited || unsaved);
   const [rail, setRail] = useState(() => readStored(RAIL_KEY) !== "shut");
   // the panel slides with the rail once it is folded by hand, not as the page opens
   const [moved, setMoved] = useState(false);
@@ -168,10 +184,18 @@ function Open({ project }: { project: Stored }) {
                 set({ view: v === "build" ? null : v });
               }}
             />
+            {!viewing && (
+              <Spot name={unsaved && "save"}>
+                <BarButton on={unsaved} onClick={saveNow} title="Ctrl+S, or ⌘S on a Mac"
+                  disabled={save === "saving" ? "it is being saved" : !unsaved && "every edit is saved"}>
+                  save
+                </BarButton>
+              </Spot>
+            )}
             {published && <PublishState project={{ ...project, published }} behind={behind} />}
             {own && !(checking && view === "build") && (
               <Spot name="publish">
-                <PublishButton published={published} publishing={publishing} behind={behind} onPublish={publish} />
+                <PublishButton published={published} publishing={publishing} behind={behind} second={unsaved} onPublish={publish} />
               </Spot>
             )}
           </>
@@ -185,43 +209,34 @@ function Open({ project }: { project: Stored }) {
             onChange={(name) => patchProject(project.id, { name })}
           />
         </h1>
-        <span
-          className="mono dim plain lab-save"
-          role="status"
-          data-error={typeof save === "object" || undefined}
-          data-locked={viewing || undefined}
-          {...tip(readOnlyWhy(project))}
-        >
-          {viewing ? (
-            "Read only"
-          ) : save === "saved" ? (
-            "Saved"
-          ) : save === "saving" ? (
-            "Saving…"
-          ) : save.conflict ? (
-            <TextButton onClick={() => void mergeProject(id).catch((e) => toast(e.message, { error: true }))}>
-              merge changes
-            </TextButton>
-          ) : (
-            <TextButton onClick={() => void flush(project.id).catch(() => {})}>retry save</TextButton>
+        <span className="lab-saving">
+          <span
+            className="mono dim plain lab-save"
+            role="status"
+            data-error={typeof save === "object" || !kept || undefined}
+            data-locked={viewing || undefined}
+            {...tip(viewing ? readOnlyWhy(project) : unsaved && (kept
+              ? "kept in this browser until you save"
+              : "too much for this browser to keep: save before you leave"))}
+          >
+            {viewing ? "Read only" : save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save !== "unsaved" ? "Not saved" : kept ? "Unsaved" : "Save soon"}
+          </span>
+          {!viewing && unsaved && save !== "saving" && (
+            <ConfirmButton quiet align="start" question="Discard your unsaved edits?" detail="The project goes back to what was last saved."
+              confirm="discard" onConfirm={() => discard(id)}>
+              discard
+            </ConfirmButton>
           )}
         </span>
       </PageBar>
 
       {typeof save === "object" && (
         <div className="strip" role="alert">
-          <span className="mono acc plain">Changes couldn’t be saved. {save.failed}</span>
-          {save.conflict && (
-            <TextButton onClick={() => {
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(new Blob([JSON.stringify(project, null, 2)], { type: "application/json" }));
-              link.download = `project-${id}.json`;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-            }}>download my copy</TextButton>
-          )}
+          <span className="mono acc plain">Your edits are not saved. {save.failed}</span>
+          <TextButton onClick={() => downloadCopy(project)}>download my copy</TextButton>
         </div>
       )}
+      {clashes.length > 0 && <Clashes project={project} clashes={clashes} />}
 
       {view === "preview" ? (
         <div ref={panel} tabIndex={-1} className="lab-preview" role="region" aria-label="Problem preview">
