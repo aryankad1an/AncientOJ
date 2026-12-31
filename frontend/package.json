@@ -20,7 +20,7 @@
     "@zxcvbn-ts/language-common": "^4.2.0",
     "@zxcvbn-ts/language-en": "^4.1.2",
     "katex": "^0.19.1",
-    "next": "16.3.3",
+    "next": "16.5.3",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -35,7 +35,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9",
-    "eslint-config-next": "16.3.3",
+    "eslint-config-next": "16.5.3",
     "jsdom": "^29.1.1",
     "typescript": "^5",
     "vitest": "^4.1.12"

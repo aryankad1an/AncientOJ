@@ -70,9 +70,9 @@ def test_everything_not_public_is_refused_signed_out(anon, kind, name):
 def test_every_route_that_changes_something_is_refused_signed_out(anon):
     open_to_all = {"/auth/signup", "/auth/login", "/auth/logout", "/graphql"}
     asked = {
-        (method, route.path): anon.request(method, route.path.replace("{", "").replace("}", "")).status_code
-        for route in app.routes for method in getattr(route, "methods", None) or ()
-        if method not in ("GET", "HEAD", "OPTIONS") and route.path not in open_to_all
+        (method, path): anon.request(method.upper(), path.replace("{", "").replace("}", "")).status_code
+        for path, methods in app.openapi()["paths"].items() for method in methods
+        if method != "get" and path not in open_to_all
     }
     assert len(asked) > 10 and set(asked.values()) == {401}, asked
 
