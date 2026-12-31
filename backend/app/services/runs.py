@@ -9,7 +9,7 @@ from secrets import token_urlsafe
 
 from app.core.errors import NotFound, Refusal, TooMany, Unavailable
 from app.core.limits import LIMITS
-from app.models.schemas import RunOut
+from app.models.schemas import Progress, RunOut
 from app.services.turns import turns
 
 WAITING = "RUN"
@@ -22,6 +22,8 @@ class Run:
     member: int
     id: str = field(default_factory=lambda: token_urlsafe(12))
     started: bool = False
+    # how far the judge is with it
+    progress: Progress | None = None
     # when it was done, and what came of it
     ended: float | None = None
     result: RunOut | Refusal | None = None
@@ -32,8 +34,9 @@ class Runs:
         self._lock = threading.Lock()
         self._runs: dict[str, Run] = {}
 
-    def start(self, member: int, work: Callable[[str], RunOut]) -> RunOut:
-        """Lines up `work`, which is given the run's id, unless too many are waiting already."""
+    def start(self, member: int, work: Callable[[str, Callable[[Progress], None]], RunOut]) -> RunOut:
+        """Lines up `work`, which is given the run's id and says how far it is, unless too many are
+        waiting already."""
         most = LIMITS["runs"]
         with self._lock:
             self._sweep()
@@ -49,10 +52,13 @@ class Runs:
             run = Run(member)
             self._runs[run.id] = run
 
+        def told(progress: Progress) -> None:
+            run.progress = progress
+
         def job() -> None:
             run.started = True
             try:
-                result = work(run.id)
+                result = work(run.id, told)
             except Refusal as e:
                 result = e
             except Exception:
@@ -79,7 +85,8 @@ class Runs:
                     if other is run:
                         break
                     ahead += not other.started
-                return RunOut(id=run.id, verdict=WAITING, cases=[], ahead=0 if run.started else ahead)
+                return RunOut(id=run.id, verdict=WAITING, cases=[], ahead=0 if run.started else ahead,
+                              progress=run.progress)
         if isinstance(run.result, Refusal):
             raise run.result
         return run.result

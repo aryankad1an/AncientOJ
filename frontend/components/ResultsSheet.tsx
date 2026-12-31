@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { ProblemSubmissions, submitStatus } from "./JudgeResults";
+import { ProblemSubmissions, submitProgress } from "./JudgeResults";
 import { SignInToJudge } from "./RunPanel";
 import { CollapseButton, Resizer, clampPct, spot } from "./ui";
 import type { FullProblem } from "@/lib/content";
@@ -39,7 +39,7 @@ export function ResultsSheet({ open, onHeight, onClose, onOpen, judge, signedIn,
           requestAnimationFrame(() => body.current?.focus({ preventScroll: true }));
         }}>
         <span className="mono" {...spot("results")}>Results</span>
-        <span className="res__meta">{submitStatus(judge)}</span>
+        <span className="res__meta">{submitProgress(judge)}</span>
         <span className="wb__status-end" aria-hidden>▴</span>
       </button>
       <div className="sheet" ref={box} hidden={!open} role="region" aria-label="Results"

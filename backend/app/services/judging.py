@@ -16,7 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.errors import NotFound, Refusal, Unavailable, Unprocessable
-from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
+from app.models.schemas import CaseOut, Progress, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.models.tables import Problem, Submission, User
 from app.services import problems, submissions
 from app.services.runs import runs
@@ -77,8 +77,10 @@ def _send(c: httpx.Client, body: dict) -> httpx.Response:
         return c.post("/submissions", content=_encoded(body), headers={"content-type": "application/json"})
 
 
-def judge(body: dict, *, resume: str | None = None, accepted: Callable[[str], None] | None = None) -> dict:
-    """Submit once, then poll the accepted job, including after an API restart."""
+def judge(body: dict, *, resume: str | None = None, accepted: Callable[[str], None] | None = None,
+          told: Callable[[Progress], None] | None = None) -> dict:
+    """Submit once, then poll the accepted job, including after an API restart. `told` hears how
+    far it is each time it is asked after."""
     sid = resume
     try:
         with httpx.Client(base_url=settings.judge_url, timeout=10) as c:
@@ -112,6 +114,8 @@ def judge(body: dict, *, resume: str | None = None, accepted: Callable[[str], No
                     _validate(got, body["tests"])
                     _whole_outputs(c, got)
                     return got
+                if told and got["status"] == "running":
+                    told(Progress(tests=len(body["tests"]), verdicts=[c["verdict"] for c in got["cases"]]))
                 time.sleep(POLL_S)
     except (KeyError, TypeError, ValueError):
         raise NoVerdict("Judge unavailable. Try again shortly.") from None
@@ -232,11 +236,12 @@ def _tested(c: dict, test) -> dict:
     return {**kept.model_dump(by_alias=True), "sample": test["sample"], "digest": test["digest"]}
 
 
-def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tuple[str, dict, dict[int, str]]:
+def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None,
+            told: Callable[[Progress], None]) -> tuple[str, dict, dict[int, str]]:
     """Persist just the IDs, sample flags and digests needed to interpret a late verdict."""
     if job:
         snapshot = job["tests"]
-        got = judge({"tests": snapshot}, resume=job["id"])
+        got = judge({"tests": snapshot}, resume=job["id"], told=told)
     else:
         snapshot = [{"id": str(t.position), "sample": t.sample, "digest": submissions.digest(t.input, t.answer)}
                     for t in tests]
@@ -248,7 +253,7 @@ def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tu
         got = judge(
             {**terms, "source": s.source, "keepOutput": SUBMITTED_OUTPUT, "stopAtFailure": True,
              "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]},
-            accepted=accepted,
+            accepted=accepted, told=told,
         )
     return got["verdict"], {
         "failedOn": next((i for i, c in enumerate(got["cases"], 1) if c["verdict"] != "AC"), None),
@@ -290,9 +295,9 @@ def run(db, member: User, form: RunIn) -> RunOut:
     return runs.start(member.id, partial(_ran, body))
 
 
-def _ran(body: dict, id: str) -> RunOut:
+def _ran(body: dict, id: str, told: Callable[[Progress], None]) -> RunOut:
     """What the judge makes of a run, as the page shows it."""
-    got = judge(body)
+    got = judge(body, told=told)
     cases = []
     for c, test in zip(got["cases"], body["tests"]):
         case = _case(c, input=test["input"], expected=None if c["id"] == CUSTOM else test["answer"],
@@ -338,17 +343,22 @@ def submit(db, member: User, form: SubmitIn) -> SubmissionOut:
 def _settle(db, s: Submission, terms: dict, tests: list) -> None:
     """Judges a saved submission and writes down what came of it."""
     # Read the job before releasing the connection for the duration of judging.
-    job = s.judge_job
+    job, sid = s.judge_job, s.id
     db.commit()
     try:
-        s.verdict, s.report, outputs = _judged(db, s, terms, tests, job)
-    except JobLost:
+        try:
+            s.verdict, s.report, outputs = _judged(db, s, terms, tests, job,
+                                                     partial(submissions.at_work.__setitem__, sid))
+        except JobLost:
+            s.judge_job = None
+            db.commit()
+            raise
         s.judge_job = None
+        submissions.keep_outputs(db, s.id, outputs)
         db.commit()
-        raise
-    s.judge_job = None
-    submissions.keep_outputs(db, s.id, outputs)
-    db.commit()
+    finally:
+        # not before the verdict is there to be read, or it would seem to be waiting again
+        submissions.at_work.pop(sid, None)
 
 
 class Queue:

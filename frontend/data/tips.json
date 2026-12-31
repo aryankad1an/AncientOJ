@@ -52,6 +52,11 @@
       "keys": true
     },
     {
+      "id": "judging-cells",
+      "at": "results",
+      "text": "While your code is judged, there is a box here for each test, and each fills with its verdict as soon as it is done."
+    },
+    {
       "id": "submit-leave",
       "at": "submit",
       "text": "Your code is saved as soon as you submit it. You can close the page while it is judged, and the verdict will be here when you come back."

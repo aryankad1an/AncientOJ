@@ -189,7 +189,7 @@ when the other fails.
 | No saved attempts | Problem or own profile “You haven’t submitted a solution yet.” Other profile “No submissions yet.” On the profile offer **View problemset**. |
 | Reading history or code | “Loading submissions…” or “Loading submission…” in the affected area. Reserve the row position. |
 | Read fails | “Couldn’t load submissions.” or “Couldn’t load this submission.” **Try again** retries only that read. Keep loaded rows and code available. |
-| Attempt in progress | “Running samples…”, “Running custom input…” or “Judging all tests…” in the active view or collapsed strip. |
+| Attempt in progress | “Running samples…”, “Running custom input…” or “Judging…” in the active view, with a box for each test that fills once the judge is done with it. |
 | File or request refused | Show the specific reason near Upload or in the affected results view. Preserve the draft. For an outdated page offer **Reload**. |
 | Judge unavailable | “Judge unavailable. Try again shortly.” Keep earlier results visible. |
 | Save failed | “Submission wasn’t saved.” Leave prior history in place. Show no new verdict. |

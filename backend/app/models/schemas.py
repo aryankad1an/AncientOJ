@@ -493,6 +493,13 @@ class CaseOut(Sparse):
     message: str | None = None
 
 
+class Progress(Wire):
+    """How far the judge is with something it is at work on."""
+    tests: int
+    # of the tests it is done with, in order; none while it compiles
+    verdicts: list[str]
+
+
 class RunOut(Sparse):
     id: str
     # RUN until it is done
@@ -501,6 +508,8 @@ class RunOut(Sparse):
     message: str | None = None
     # while it waits: how many asked for before it have not started
     ahead: int | None = None
+    # once the judge has it, until it is done
+    progress: Progress | None = None
 
 
 class SubmissionSummary(Wire):
@@ -510,6 +519,8 @@ class SubmissionSummary(Wire):
     problem: str
     language: str
     verdict: str
+    # while the judge is at work on it
+    progress: Progress | None = None
 
 
 class SubmissionPage(Wire):

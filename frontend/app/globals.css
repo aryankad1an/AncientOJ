@@ -3141,8 +3141,56 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .res__err button { float: right; color: var(--ink); }
 .res__err a, .res__err button { text-decoration: underline; text-underline-offset: 3px; }
 
-/* the line a sweep runs along while a submission is judged */
-.res__bar { background: var(--line); }
+/*
+ * Work at the judge. Until it is known what there is to do, a tape of cells goes
+ * by; then there is a cell for each test. The signal runs through the one under
+ * way, and a verdict is stamped on it when the judge tells of one.
+ */
+.jdg { display: grid; gap: 10px; padding: 14px var(--gut) 16px; border-bottom: 1px solid var(--line); animation: rise 220ms var(--ease) both; }
+.jdg__head { display: flex; align-items: center; gap: 10px; min-height: 26px; letter-spacing: 0.04em; }
+.jdg__mark { --lap: 1200ms; flex: none; width: 26px; height: 26px; color: var(--ink-50); overflow: visible; }
+.jdg[data-waiting] .jdg__mark { --lap: 2400ms; }
+.jdg__count { font-variant-numeric: tabular-nums; animation: tick-up var(--t-2) var(--ease) both; }
+.jdg__time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.jdg__cells { display: flex; gap: 3px; height: 14px; }
+.jdg__cells[data-many] { gap: 0; }
+.jdg__cell {
+  --tone: var(--ink-50);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 64px;
+  overflow: hidden;
+  background: var(--line);
+}
+.jdg__cells[data-many] > .jdg__cell { max-width: none; }
+.jdg__cell[data-tone="ok"] { --tone: var(--accepted); }
+.jdg__cell[data-tone="bad"] { --tone: var(--accent); }
+.jdg__cell::before { content: ""; position: absolute; inset: 0; background: var(--tone); transform: scaleY(0); transform-origin: bottom; }
+.jdg__cell[data-tone]::before { transform: none; animation: draw-y var(--t-3) var(--ease-over) calc(var(--beat) * var(--step)) backwards; }
+.jdg__cell[data-now]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: jdg-pass 900ms linear infinite;
+}
+.jdg__tape {
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 21px, transparent 21px 24px);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  animation: jdg-tape 900ms linear infinite;
+}
+@keyframes jdg-pass {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes jdg-tape { to { background-position-x: 24px; } }
+@media (prefers-reduced-motion: reduce) {
+  .jdg__cell[data-now]::after { background: var(--accent); opacity: 0.5; animation: none; }
+  .jdg__tape { animation: none; }
+}
 
 .res__sec { border-bottom: 1px solid var(--line); }
 

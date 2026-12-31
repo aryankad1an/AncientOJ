@@ -5,7 +5,7 @@ import { graph } from "./graphql/client";
 import { reason, statusOf } from "./api";
 import { byteLength } from "./bytes";
 import { JUDGE, type FullProblem } from "./content";
-import { runCustom, runSamples, submitSolution, type RunResult } from "./judge";
+import { runCustom, runSamples, submitSolution, type Progress, type RunResult } from "./judge";
 import { setMe } from "./session";
 import { useHistory } from "./submissions";
 
@@ -22,6 +22,8 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const [busy, setBusy] = useState<Action | null>(null);
   /** how many runs go before the one waiting */
   const [ahead, setAhead] = useState(0);
+  /** how far the judge is with it */
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [completed, setCompleted] = useState<Action>();
   const [error, setError] = useState<{ action: Action; message: string }>();
   const [uncertain, setUncertain] = useState<string>();
@@ -80,7 +82,10 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
         await history.publish(saved);
       } else {
         const at = new Date().toISOString();
-        const waiting = (run: RunResult) => setAhead(run.ahead ?? 0);
+        const waiting = (run: RunResult) => {
+          setAhead(run.ahead ?? 0);
+          setProgress(run.progress ?? null);
+        };
         const result = action === "custom"
           ? await runCustom(request, custom, waiting) : await runSamples(request, problem.samples, waiting);
         const stdin = action === "custom" ? custom : undefined;
@@ -96,12 +101,13 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
       inFlight.current = false;
       setBusy(null);
       setAhead(0);
+      setProgress(null);
     }
   };
 
   return {
     history, runs, custom, setCustom, send, unjudged, refusal, noSamples,
-    busy, ahead, completed, error, clearError: () => setError(undefined), uncertain,
+    busy, ahead, progress, completed, error, clearError: () => setError(undefined), uncertain,
     check: () => uncertain && confirm(uncertain),
   };
 }

@@ -236,12 +236,12 @@ class FakeJudge:
             self.outputs = []
             return httpx.Response(204)
         self.polls += 1
-        if self.polls < 3:
-            return httpx.Response(200, json={"id": "J1", "status": "running", "cases": []})
         cases = [
             {"id": t["id"], "ms": 5, "memoryKb": 900, "output": "out", **c}
             for t, c in zip(self.sent["tests"], self.cases)
         ]
+        if self.polls < 3:
+            return httpx.Response(200, json={"id": "J1", "status": "running", "cases": cases[:self.polls - 1]})
         return httpx.Response(
             200,
             json={"id": "J1", "status": "done", "verdict": self.verdict, "cases": cases,
@@ -605,6 +605,33 @@ def test_a_run_waits_its_turn_and_only_its_member_may_ask_after_it(seed, ann, bo
     assert len(runs._runs) == 1
 
 
+def test_what_the_judge_is_at_work_on_says_how_far_it_is_until_it_is_done(seed, ann, fake, monkeypatch):
+    ann.waits = False
+    run = "/runs/" + ann.post("/run", json=run_body(("1", "1 2", "3"))).json()["id"]
+    ann.post("/submissions", json=submission())
+
+    def row():
+        return ann.get("/problems/p001/submissions").json()["items"][0]
+
+    def seen(ask) -> list:
+        """What `ask` answers each time the judge is waited for, over the next job."""
+        said = []
+        fake(FakeJudge([{"verdict": "AC"}, {"verdict": "WA"}], "WA"))
+        monkeypatch.setattr(judging.time, "sleep", lambda _: said.append(ask().get("progress")))
+        turns._do(*turns._next())
+        return said
+
+    so_far = [{"tests": 2, "verdicts": []}, {"tests": 2, "verdicts": ["AC"]}]
+    assert row()["progress"] is None
+    assert seen(lambda: ann.get(run).json()) == so_far
+    keep, saving = submissions.keep_outputs, []
+    monkeypatch.setattr(submissions, "keep_outputs", lambda *a: (saving.extend(submissions.at_work), keep(*a)))
+    assert seen(row) == so_far
+    assert saving, "said to be waiting again while its verdict is saved"
+    assert "progress" not in ann.get(run).json()
+    assert row()["verdict"] == "WA" and row()["progress"] is None
+
+
 def test_a_submission_is_saved_and_given_back_before_it_is_judged(seed, ann, fake):
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     ann.waits = False
@@ -665,7 +692,7 @@ def test_public_history_follows_the_member_and_keeps_exact_source(seed, ann, ano
     seed(**{"AOJ-P001": doc("AOJ-P001")})
     history = anon.get("/profiles/renamed/submissions").json()
     assert history["items"] == ann.get("/problems/p001/submissions").json()["items"]
-    assert history["items"] == [{k: saved[k] for k in ("id", "title", "problem", "at", "language", "verdict")}]
+    assert history["items"] == [{k: saved[k] for k in ("id", "title", "problem", "at", "language", "verdict", "progress")}]
     assert anon.get("/submissions/" + saved["id"]).json() == saved
     assert anon.get(f"/submissions/{saved['id']}/source").json() == body["source"]
     assert anon.get("/problems/p001/submissions").status_code == 401

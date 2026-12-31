@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Loading, Spot, Sweep, TextButton, TextLink, ToggleChip, VerdictMark, When, spot } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Judging, Loading, Spot, TextButton, TextLink, ToggleChip, VerdictMark, When, spot } from "./ui";
 import { languageById, ms, problemHref, verdictLabel, type VerdictCode } from "@/lib/content";
 import { counted } from "@/lib/counted";
 import { verdictHelp } from "@/lib/helplinks";
-import type { CaseData, CaseResult, SubmissionReport, SubmissionSummary } from "@/lib/judge";
+import type { CaseData, CaseResult, Progress, SubmissionReport, SubmissionSummary } from "@/lib/judge";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useEver } from "@/lib/unfold";
@@ -125,6 +125,12 @@ export function submitStatus({ busy, uncertain, error, history }: Runner) {
   return latest ? verdictLabel(latest.verdict) : "";
 }
 
+/** The same with how far the judge is, for the eye: read aloud, each step would talk over the last. */
+export function submitProgress(judge: Runner) {
+  const far = !judge.busy && !judge.error && judge.history.items[0]?.progress;
+  return submitStatus(judge) + (far ? ` · ${far.verdicts.length} of ${far.tests}` : "");
+}
+
 /** What just happened, as a screen reader is told it; an error speaks for itself. */
 export function judgeStatus(judge: Runner) {
   const { busy, ahead, completed, error, runs } = judge;
@@ -137,11 +143,18 @@ export function judgeStatus(judge: Runner) {
 }
 
 /** A run or a submission on its way, or why it did not go through. */
-export function JudgeNotice({ judge, action }: { judge: Runner; action: Action }) {
-  const { busy, error, uncertain } = judge;
+export function JudgeNotice({ judge, action, tests }: {
+  judge: Runner;
+  action: Action;
+  /** how many tests it is run on, where that is known before the judge says */
+  tests?: number;
+}) {
+  const { busy, ahead, progress, error, uncertain } = judge;
+  // nothing is compared with input of the reader's own, so no cell is right or wrong
+  const verdicts = action === "custom" ? progress?.verdicts.map(() => "EX" as const) : progress?.verdicts;
   return (
     <>
-      {busy === action && <><div className="res__bar"><Sweep /></div><p className="res__idle">{judgeStatus(judge)}</p></>}
+      {busy === action && <Judging label={judgeStatus(judge)} tests={progress?.tests ?? tests} verdicts={verdicts} waiting={ahead > 0} />}
       {error?.action === action && (
         <p role="alert" className="res__err">
           {error.message}
@@ -311,11 +324,18 @@ function SubmissionCases({ row, s, profile }: {
   );
 }
 
+/** What the judge is doing with a submission, or that it has not come to it. */
+const workOn = (p: Progress | null | undefined) =>
+  !p ? "Waiting for the judge…" : p.verdicts.length ? "Judging…" : "Compiling, then the first test…";
+
 function SavedDetail({ row, profile }: { row: SubmissionSummary; profile: boolean }) {
   return isWaiting(row) ? (
-    <ReportTools row={row} profile={profile}>
-      <span className="sub__counts">Saved. The verdict shows here once it has been judged.</span>
-    </ReportTools>
+    <>
+      <Judging label={workOn(row.progress)} tests={row.progress?.tests} verdicts={row.progress?.verdicts} waiting={!row.progress} />
+      <ReportTools row={row} profile={profile}>
+        <span className="sub__counts">Saved. The verdict shows here once it has been judged.</span>
+      </ReportTools>
+    </>
   ) : <Judged row={row} profile={profile} />;
 }
 
@@ -360,7 +380,8 @@ export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible:
         {current && seen && (
           <div key={current.id} className="sub">
             <div className="row--submission">
-              <VerdictMark code={current.verdict} full />
+              {/* another verdict is another mark, so it lands as one */}
+              <VerdictMark key={current.verdict} code={current.verdict} full />
               <span className="attempt-lang">{languageById(current.language).label}</span>
               <When iso={current.at} precise />
             </div>

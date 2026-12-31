@@ -185,9 +185,10 @@ type CaseData {
   input: String, inputBytes: Int, expected: String, expectedBytes: Int, output: String, outputBytes: Int
   message: String, changed: Boolean!
 }
-type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String, ahead: Int }
+type Progress { tests: Int!, verdicts: [String!]! }
+type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String, ahead: Int, progress: Progress }
 type SubmissionSummary {
-  title: String!, at: String!, id: ID!, problem: String!, language: String!, verdict: String!
+  title: String!, at: String!, id: ID!, problem: String!, language: String!, verdict: String!, progress: Progress
 }
 type SubmissionPage { items: [SubmissionSummary!]!, next: ID }
 type SubmissionPages { items: [SubmissionSummary!]!, page: Int!, pages: Int!, total: Int! }

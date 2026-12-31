@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.core.limits import LIMITS
 from app.models.schemas import (
-    CaseData, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
+    CaseData, Progress, SubmissionOut, SubmissionPage, SubmissionPages, SubmissionReport, SubmissionSummary,
     SubmitIn,
 )
 from app.models.tables import Problem, ProblemTest, Submission, SubmissionOutput, User
@@ -28,6 +28,8 @@ SHOWN = 256
 # the verdict of a submission that has none yet, and its report until then
 WAITING = "RUN"
 UNJUDGED = {"failedOn": None, "ms": 0, "memoryKb": 0, "cases": [], "message": None}
+# how far the judge is with each submission it is at work on; only this process needs to know
+at_work: dict[int, Progress] = {}
 # how a report from before outputs were kept whole ends one it cut
 CUT = "\n…"
 
@@ -76,7 +78,8 @@ def _summaries(db: Session, q) -> list[SubmissionSummary]:
         .join(Problem).order_by(Submission.at.desc(), Submission.id.desc())
     ).all()
     return [SubmissionSummary(id=str(r.id), problem=r.code, title=r.title, at=r.at,
-                              language=r.language, verdict=r.verdict) for r in rows]
+                              language=r.language, verdict=r.verdict,
+                              progress=at_work.get(r.id) if r.verdict == WAITING else None) for r in rows]
 
 
 def numbered(db: Session, reader: User | None, user_id: int, page: int) -> SubmissionPages:

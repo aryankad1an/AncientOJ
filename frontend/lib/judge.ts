@@ -43,6 +43,9 @@ export type CaseData = {
   changed?: boolean;
 };
 
+/** How far the judge is: how many tests there are, and the verdicts of those it is done with. */
+export type Progress = { tests: number; verdicts: VerdictCode[] };
+
 export type RunResult = {
   /** Client context survives language changes and compile errors with no cases. */
   custom?: boolean;
@@ -55,6 +58,8 @@ export type RunResult = {
   message?: string | null;
   /** while it waits for its turn: how many asked for before it have not started */
   ahead?: number | null;
+  /** once the judge has it, until it is done */
+  progress?: Progress | null;
 };
 
 export type SubmissionSummary = {
@@ -64,6 +69,8 @@ export type SubmissionSummary = {
   problem: string;
   language: string;
   verdict: VerdictCode;
+  /** while the judge is at work on it */
+  progress?: Progress | null;
 };
 
 export type Submission = SubmissionSummary & SubmissionReport & { source: string };

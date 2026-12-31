@@ -37,7 +37,9 @@ routes have no `/docs` or `/openapi.json`. The schema in this repository is the
 reference.
 
 `run` returns at once with an `id`, the verdict `RUN` and how many runs are
-`ahead`. Ask `runResult(id)` until the verdict is another. Only the member who
+`ahead`. Ask `runResult(id)` until the verdict is another. While the judge is at
+work, `progress` has how many tests there are and the verdicts so far, on a run
+and on a submission in a list. Only the member who
 started a run can ask, for two minutes after it finishes. `submit` also returns
 at once, and `submission(id)` has the verdict when there is one.
 

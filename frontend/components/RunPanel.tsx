@@ -21,7 +21,7 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
   const run = judge.busy === kind ? undefined : judge.runs[kind];
   const result = (
     <>
-      <JudgeNotice judge={judge} action={kind} />
+      <JudgeNotice judge={judge} action={kind} tests={custom ? 1 : problem.samples.length} />
       {run && <RunView key={run.at} run={run} stdin={judge.custom} />}
     </>
   );

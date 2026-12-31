@@ -10,7 +10,7 @@ import { visit } from "../navigation";
 import { JUDGE, languageById, type FullProblem } from "@/lib/content";
 import { useJudgeRunner } from "@/lib/runner";
 import { useMe } from "@/lib/session";
-import type { CaseData, RunResult, Submission } from "@/lib/judge";
+import type { CaseData, RunResult, Submission, SubmissionSummary } from "@/lib/judge";
 import { api } from "@/lib/api";
 import type { Template } from "@/lib/templates";
 import { button, cached, later, media, phone, profile, reader, slide } from "../things";
@@ -502,6 +502,25 @@ it("says how many runs go before one that waits its turn", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("Waiting for 2 runs before yours…");
   answer.answer(Response.json({ id: "r", verdict: "AC", cases: [sub("1").cases[0]] }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed"));
+});
+
+it("fills a test's box when the judge says that test is done, and no other", async () => {
+  reader(profile());
+  let row: SubmissionSummary = { ...sub("1", { verdict: "RUN" }), progress: null };
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    Response.json(name === "submissionReport" ? sub("1") : { items: [row], next: null })));
+  show();
+  await userEvent.click(button(/^Results/));
+  const now = screen.getByRole("region", { name: "Current submission" });
+  await waitFor(() => expect(now).toHaveTextContent("Waiting for the judge…"));
+  expect(within(now).queryByRole("progressbar")).toBeNull();
+
+  row = { ...row, progress: { tests: 4, verdicts: ["AC", "AC"] } };
+  const bar = await within(now).findByRole("progressbar", { name: "Tests judged" }, { timeout: 4000 });
+  expect(bar).toHaveAttribute("aria-valuenow", "2");
+  expect([...bar.children].map(c => c.getAttribute("data-tone"))).toEqual(["ok", "ok", null, null]);
+  expect([...bar.children].findIndex(c => c.hasAttribute("data-now"))).toBe(2);
+  expect(now).toHaveTextContent("2 of 4");
 });
 
 it("gives a submission being sent the sheet, with the ones before it below", async () => {

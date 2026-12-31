@@ -68,6 +68,7 @@ export { SiteTips } from "./SiteTips";
 export { Spot, spot } from "./Spot";
 export { ReadOnly, useReadOnly } from "./ReadOnly";
 export { VerdictMark } from "./Verdict";
+export { Judging } from "./Judging";
 export { SplitPane } from "./SplitPane";
 export { Glide } from "./Glide";
 export { Resizer, clampPct } from "./Resizer";
