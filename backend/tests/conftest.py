@@ -7,8 +7,8 @@ from types import SimpleNamespace
 if "TEST_DATABASE_URL" not in os.environ:
     raise SystemExit("run the tests with backend/test.sh, which gives them a database of their own")
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
-# no test sends mail
-os.environ["RESEND_API_KEY"] = ""
+# no test sends mail, nor a picture to be looked over
+os.environ["RESEND_API_KEY"] = os.environ["OPENAI_API_KEY"] = ""
 
 import pytest
 from alembic import command
@@ -21,7 +21,7 @@ from app.core.db import Base, SessionLocal, engine
 from app.core.limits import LIMITS
 from app.main import app
 from app.models import tables  # noqa: F401
-from app.services import accounts, blog, emails, judging, mail, problems, setters, testgen
+from app.services import accounts, blog, emails, judging, mail, pictures, problems, setters, testgen
 from app.services.runs import runs
 from app.services.turns import turns
 from tests import piles
@@ -48,7 +48,7 @@ def clean(schema, monkeypatch):
     # mail is sent there and then, not a moment later
     monkeypatch.setattr(mail, "outbox", SimpleNamespace(submit=lambda job, *given: job(*given)))
     for throttle in (accounts.logins, accounts.hunted, accounts.networks, accounts.joins, accounts.changes,
-                     emails.letters, emails.askers, emails.confirmations):
+                     emails.letters, emails.askers, emails.confirmations, pictures.asked):
         throttle._failures.clear()
     accounts.members._counts.clear()
     accounts.visitors._counts.clear()

@@ -18,6 +18,7 @@
 | Persistence | SQLAlchemy 2, Alembic | relational data; explicit migrations |
 | Sign-in | Argon2 passwords; random session token in an HTTP-only cookie, stored hashed | revocable, no outside service to sign in |
 | Forgotten password | a single-use link, mailed through Resend's HTTP API to an optional, confirmed email | an account needs no email; mail from a server of one's own is seldom delivered |
+| Explicit pictures | OpenAI's moderation API, asked before a picture is kept | free; nothing refused is ever stored or shown |
 | Text | Markdown is stored; the frontend parses it | one parser; entries can be edited |
 | Identity | internal id; the handle is an attribute | renames orphan nothing |
 | Votes | one row per voter, plus imported starting counts | one vote each; sample counts survive |

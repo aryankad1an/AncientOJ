@@ -16,7 +16,7 @@ held = [socket.create_server(("127.0.0.1", 0)) for _ in range(3)]
 print(*(s.getsockname()[1] for s in held))')
 export WEB_PORT JUDGE_PORT LABS_PORT
 # what is set for a real one stays out of this one
-export SITE_ORIGINS="http://localhost:$WEB_PORT" COOKIE_SECURE=false RESEND_API_KEY=
+export SITE_ORIGINS="http://localhost:$WEB_PORT" COOKIE_SECURE=false RESEND_API_KEY= OPENAI_API_KEY=
 
 finish() {
   code=$?

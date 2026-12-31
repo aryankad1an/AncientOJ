@@ -97,7 +97,8 @@ web ──/api──▶ api (FastAPI) ──/labs/* forwarded, member attached�
 ### `api` (FastAPI)
 - **Gateway.** `/labs/{path}` is forwarded to labs with the key and the
   member. Visitors get 401 before anything is forwarded. Labs' status and
-  `detail` are passed back unchanged.
+  `detail` are passed back unchanged. A picture on its way to Files is looked
+  over first (`services/pictures.py`, in docs/blog-profiles/LLD.md).
 - **Publishing.** `POST /labs/projects/{id}/publish` is the API's own route.
   It takes the statement as the page renders it (the browser owns the
   Markdown and LaTeX parsers), asks labs for the package, and writes the

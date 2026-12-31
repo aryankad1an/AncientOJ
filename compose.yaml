@@ -66,6 +66,7 @@ services:
       LABS_URL: http://labs:8081
       LABS_KEY: ${LABS_KEY:-dev-labs-key}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

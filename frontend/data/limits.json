@@ -49,6 +49,7 @@
     "address": 3000
   },
   "signUpsAnHour": 500,
+  "picturesAnHour": 60,
   "mail": {
     "toOneAnHour": 3,
     "fromOneNetworkAnHour": 20,

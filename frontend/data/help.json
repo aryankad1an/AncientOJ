@@ -270,7 +270,7 @@
           "id": "profile",
           "title": "Edit your profile",
           "also": "picture avatar photo name bio change handle rename initials",
-          "body": "On your [profile](/profile), press **edit profile** to change your picture, name, handle or bio.\n\n- A bio can have {{limits.bio}} characters.\n- If you change your handle, sign in with the new one from then on."
+          "body": "On your [profile](/profile), press **edit profile** to change your picture, name, handle or bio.\n\n- A bio can have {{limits.bio}} characters.\n- If you change your handle, sign in with the new one from then on.\n- An explicit or graphic picture is refused."
         },
         {
           "id": "password",
@@ -282,7 +282,7 @@
           "id": "public",
           "title": "What other people can see",
           "also": "privacy private public visible who can see submissions code hidden drafts",
-          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n| | Your email |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem.\n\nAdmins can ban an account. It is signed out and cannot sign in again until the ban is lifted. What it wrote stays, unless an admin deletes that too."
+          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n| | Your email |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem.\n\nAdmins can ban an account. It is signed out and cannot sign in again until the ban is lifted. What it wrote stays, unless an admin deletes that too.\n\nWhen you add a picture, OpenAI checks a copy of it for explicit or graphic content:\n\n- It is sent without your name or handle.\n- An SVG is not sent."
         },
         {
           "id": "alerts",
@@ -399,7 +399,7 @@
           "id": "files",
           "title": "7. Files",
           "also": "picture image figure diagram photo screenshot upload paste drop caption size width png jpg svg gif",
-          "body": "Pictures for the statement are kept here. There are two ways to add one:\n\n- **From the statement**, which is quicker. Press the picture button above the text, or drop or paste a picture into it.\n  - It is saved under **Files** and placed where your cursor is.\n- **From Files**. Add the picture, press **copy** beside it, and paste the line into the statement.\n\nOnce it is in the statement:\n\n- To add a caption, write it in quotes after the name.\n- To change the size, click the picture's line and type a width or a height in pixels. The other side follows.\n\nWhat fits:\n\n- A project holds up to {{labs.files.maxFiles}} pictures, {{labs.files.totalBytes|size}} together.\n- Photos and screenshots are compressed for you.\n- A GIF or an SVG is kept as it is, so it has to be under {{labs.files.maxBytes|size}}.",
+          "body": "Pictures for the statement are kept here. There are two ways to add one:\n\n- **From the statement**, which is quicker. Press the picture button above the text, or drop or paste a picture into it.\n  - It is saved under **Files** and placed where your cursor is.\n- **From Files**. Add the picture, press **copy** beside it, and paste the line into the statement.\n\nOnce it is in the statement:\n\n- To add a caption, write it in quotes after the name.\n- To change the size, click the picture's line and type a width or a height in pixels. The other side follows.\n\nWhat fits:\n\n- A project holds up to {{labs.files.maxFiles}} pictures, {{labs.files.totalBytes|size}} together.\n- Photos and screenshots are compressed for you.\n- A GIF or an SVG is kept as it is, so it has to be under {{labs.files.maxBytes|size}}.\n- You can add {{limits.picturesAnHour}} pictures an hour. An explicit or graphic one is refused.",
           "shows": [
             {
               "label": "in the statement",

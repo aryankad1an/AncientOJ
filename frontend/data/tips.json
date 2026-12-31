@@ -363,6 +363,11 @@
       "text": "Add a picture here, or drop or paste one straight into the text. It is kept under Files for you, with room for thirty."
     },
     {
+      "id": "checked-pictures",
+      "at": "tool-picture",
+      "text": "Each picture is checked for explicit or graphic content as you add it, so it can take a moment to appear."
+    },
+    {
       "id": "solution-answers",
       "at": "solution-run",
       "text": "Your solution works out the expected output of every test, so you only write the input."

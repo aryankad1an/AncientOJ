@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # on a live site
     resend_api_key: SecretStr = SecretStr("")
     mail_from: str = "AncientOJ <noreply@ancientoj.dev>"
+    # what OpenAI looks over members' pictures for. With none they go unchecked, except on a live
+    # site, which takes none
+    openai_api_key: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def secret_where_live(self):

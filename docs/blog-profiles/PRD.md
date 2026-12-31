@@ -57,7 +57,7 @@ under construction, and says so.
   seen, what they wrote, and the problems they set. A problem that waits for
   approval is listed for its setters and operators alone, and says that it waits.
 - P2. Members change their handle, name, bio and picture (image, up to 512 kB).
-  A new handle carries all their writing with it.
+  A new handle carries all their writing with it. An explicit or graphic picture is refused.
 - P3. An operator bans somebody from their profile, and lifts it there. A banned
   account is signed out, cannot sign in, and is marked on its profile. The operator can
   also delete everything of theirs that others see: entries, comments, messages,

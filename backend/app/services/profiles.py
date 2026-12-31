@@ -6,7 +6,7 @@ from app.core.errors import NotFound, TooLarge, WrongType
 from app.core.limits import LIMITS
 from app.models.schemas import MeOut, ProfileEdit, ProfileOut
 from app.models.tables import User
-from app.services import accounts
+from app.services import accounts, pictures
 
 MAX_AVATAR = LIMITS["avatarBytes"]
 
@@ -46,25 +46,13 @@ def edit(db: Session, user: User, form: ProfileEdit) -> User:
     return user
 
 
-def image_type(data: bytes) -> str | None:
-    """What a picture is, from its own first bytes. No SVG: it can carry script."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
-
-
 def set_avatar(db: Session, user: User, data: bytes) -> User:
     if len(data) > MAX_AVATAR:
         raise TooLarge(f"a picture can be {MAX_AVATAR // 1024} kB at most")
-    kind = image_type(data)
+    kind = pictures.image_type(data)
     if kind is None:
         raise WrongType("a picture has to be a PNG, JPEG, GIF or WebP")
+    pictures.look_over(user.id, data, kind)
     user.avatar, user.avatar_type = data, kind
     user.avatar_version += 1
     db.commit()

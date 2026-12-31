@@ -44,7 +44,7 @@ JSON, camelCase. Errors are `{"detail": "<sentence>"}`.
 | `PUT /profiles/{handle}/ban` | erase | Profile; operators only (403); 409 an operator. Signs them out and keeps them out; with `erase`, takes down what others could see of theirs, submissions aside. Works again on somebody banned |
 | `DELETE /profiles/{handle}/ban` | — | Profile; operators only (403) |
 | `PATCH /profile` | username, firstName, lastName, bio | Profile; 409 |
-| `PUT/DELETE /profile/avatar` | raw image bytes | Profile; 413; 415 |
+| `PUT/DELETE /profile/avatar` | raw image bytes | Profile; 413; 415; 422 explicit; 429; 503 when it cannot be checked |
 | `GET /avatars/{id}/{version}` | — | the bytes, cached for good |
 
 - **Post** — code, title, author, date, edited, featured, pinned, body, mentions, up, down, vote, comments (count)
@@ -77,6 +77,11 @@ Not signed in on a write: 401. Somebody else's writing: 403, but an operator may
 - That another account has an email is said only to whoever opened the link mailed to it.
 - `services/mail.py` sends through Resend. With no `RESEND_API_KEY`, a link goes to the
   API's log, except on a live site, where the log says only that no mail can be sent.
+- `services/pictures.py` has OpenAI's moderation look over every PNG, JPEG, GIF and WebP before
+  it is kept: profile pictures, and what goes into a Labs project's Files. It is sent the picture
+  alone. One that shows sex, gore or self-harm is refused (422), and while OpenAI cannot be
+  asked no picture is taken (503). With no `OPENAI_API_KEY` they go unchecked, except on a live
+  site, which takes none. An SVG is not checked: an operator sees it before the problemset does.
 - Each sign-in deletes at most 100 expired sessions, by the `expires_at` index.
 - The 50 most prolific authors are counted at most once a minute per process, and
   again at once after this process publishes or deletes an entry. Their handles are

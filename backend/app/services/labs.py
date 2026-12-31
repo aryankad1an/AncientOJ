@@ -2,6 +2,7 @@
 asking and passes a member's calls on, and asks it for what publishing needs."""
 
 from functools import cache
+from urllib.parse import quote
 
 import httpx
 from sqlalchemy import text
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import Conflict, NotFound, Refusal, Unavailable
+from app.services import pictures
 
 DOWN = "the labs service is not running; try again shortly"
 # what only the API asks for, on its own behalf, when it publishes
@@ -37,11 +39,15 @@ def _ask(method: str, path: str, member: int, *, internal: bool = False, **kw) -
 def forward(method: str, path: str, query: str, body: bytes, content_type: str | None, member: int):
     """A member's call, as labs answers it: status, body and the headers in `KEPT`."""
     parts = path.strip("/").split("/")
-    if len(parts) >= 3 and parts[0] == "projects" and parts[2] in OWN:
+    # what is checked here is the address labs is asked for: no dots to walk elsewhere, and the
+    # rest quoted, so that a ? or a # in a part does not end it early
+    if {".", ".."} & set(parts) or (len(parts) >= 3 and parts[0] == "projects" and parts[2] in OWN):
         raise NotFound("no such route")
+    if method == "POST" and len(parts) == 3 and parts[0] == "projects" and parts[2] == "files":
+        pictures.look_over_upload(member, body)
     r = _ask(
         method,
-        "/" + "/".join(parts) + (f"?{query}" if query else ""),
+        "/" + "/".join(quote(p, safe="") for p in parts) + (f"?{query}" if query else ""),
         member,
         content=body or None,
         headers={"content-type": content_type} if content_type and body else {},
