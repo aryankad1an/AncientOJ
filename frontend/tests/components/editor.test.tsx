@@ -92,6 +92,35 @@ describe("a new entry", () => {
     await waitFor(() => expect(says()).toBe("draft not saved"));
   });
 
+  it("sends what could not be sent once there is a connection, without another key pressed", async () => {
+    saveDraft.mockRejectedValueOnce(new ApiError(0, "could not reach the server; try again"));
+    await opened();
+    await userEvent.type(title(), "T");
+    await waitFor(() => expect(says()).toBe("draft not saved"));
+    fireEvent(window, new Event("online"));
+    await waitFor(() => expect(says()).toBe("draft saved"));
+    expect(saveDraft).toHaveBeenLastCalledWith({ title: "T", body: "" });
+    expect(localStorage.getItem("aoj:of:ann:post-draft")).toBeNull();
+  });
+
+  it("has what never got there when the page is next opened, unless the account's is newer", async () => {
+    vi.mocked(api.draft).mockResolvedValue(kept("Old", ""));
+    saveDraft.mockRejectedValue(new ApiError(0, "could not reach the server; try again"));
+    const first = open();
+    await waitFor(() => expect(title()).toHaveValue("Old"));
+    await userEvent.type(title(), "er");
+    await waitFor(() => expect(says()).toBe("draft not saved"));
+    first.unmount();
+    saveDraft.mockImplementation(async (w) => kept(w.title, w.body));
+    const second = open();
+    await waitFor(() => expect(title()).toHaveValue("Older"));
+    second.unmount();
+
+    localStorage.setItem("aoj:of:ann:post-draft", JSON.stringify({ title: "Stale", body: "", at: Date.parse("2026-01-09T10:00:00Z") }));
+    open();
+    await waitFor(() => expect(title()).toHaveValue("Old"));
+  });
+
   it("saves the draft at once when asked", async () => {
     await opened();
     expect(button("save draft")).toBeDisabled();
@@ -360,4 +389,35 @@ it("loads the next account’s draft without flushing the old account’s typing
   reader(profile({ username: "bob" }));
   await screen.findByDisplayValue("Second");
   expect(saveDraft).not.toHaveBeenCalled();
+});
+
+it("opens on the words that never got there, and does not send them for another account", async () => {
+  const wrapper = cached();
+  vi.mocked(api.draft).mockResolvedValue(kept("First", "Body"));
+  const lost = later<Draft>();
+  saveDraft.mockReturnValueOnce(lost.promise);
+  const first = render(<PostEditor handle="ann" />, { wrapper });
+  await screen.findByDisplayValue("First");
+  fireEvent.change(title(), { target: { value: "Offline" } });
+  first.unmount();
+  await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1));
+  await act(async () => lost.refuse(new ApiError(0, "could not reach the server; try again")));
+
+  render(<PostEditor handle="ann" />, { wrapper });
+  await screen.findByDisplayValue("Offline");
+  expect(saveDraft).toHaveBeenLastCalledWith({ title: "Offline", body: "Body" });
+
+  const late = later<Draft>();
+  saveDraft.mockReturnValueOnce(late.promise);
+  fireEvent.change(title(), { target: { value: "Private" } });
+  await waitFor(() => expect(saveDraft).toHaveBeenLastCalledWith({ title: "Private", body: "Body" }));
+  const sent = saveDraft.mock.calls.length;
+  vi.mocked(api.draft).mockResolvedValue(kept("Second", "Body"));
+  reader(null);
+  reader(profile({ username: "bob" }));
+  await screen.findByDisplayValue("Second");
+  await act(async () => late.refuse(new ApiError(0, "could not reach the server; try again")));
+  fireEvent(window, new Event("online"));
+  fireEvent(window, new Event("pagehide"));
+  expect(saveDraft).toHaveBeenCalledTimes(sent);
 });
