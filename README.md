@@ -15,11 +15,11 @@
 
 </div>
 
-AncientOJ is an online judge and an open archive of algorithms. It holds
-problems, the editorials that explain them, and the arguments behind both.
+AncientOJ is an online judge and an open archive of algorithms: problems, the
+editorials that explain them, and the discussion around both.
 
-You can solve problems in C++20, Python 3, Java 17 or Rust and get a verdict for
-each test, write about them on the blog, and set problems of your own.
+Solve a problem in C++20, Python 3, Java 17 or Rust and you get a verdict for
+each test. You can also write about problems on the blog and set your own.
 
 This repository is the source of the live site,
 [ancientoj.dev](https://ancientoj.dev), which runs what is merged into `main`.
@@ -50,21 +50,21 @@ cd AncientOJ
 docker compose up --build -d
 ```
 
-The site is at <http://localhost:3000>. To use another port, set `WEB_PORT`. The
-defaults are enough to work on the site, and [`.env.example`](.env.example)
-lists every setting.
+The site is at <http://localhost:3000>. Set `WEB_PORT` to use another port. You
+don't need to change anything else to work on the site, but
+[`.env.example`](.env.example) lists every setting.
 
-A new database has no accounts and no problems. Sign up on the site, then make
-yourself an operator so you can approve problems and feature entries:
+The database starts empty, with no accounts and no problems. Sign up on the site,
+then make yourself an operator so you can approve problems and feature entries:
 
 ```bash
 docker compose exec api python -m app.cli operator YOUR_HANDLE
 ```
 
-Problems are written in Labs. Publish one from there and approve it, and it is in
-the problemset to solve. The site's help has a guide to creating a problem.
+To get a problem to solve, write one in Labs, publish it, then approve it. The
+guide "Creating a problem" in the site's help goes through every step.
 
-To check that judging works without one, send solutions straight to the judge:
+You can check the judge without a problem by sending it solutions directly:
 
 ```bash
 python3 judge/try.py                   # every example, test by test
@@ -145,8 +145,8 @@ Bug reports, unclear problem statements and feature ideas are all welcome as
 [issues](https://github.com/aryankad1an/AncientOJ/issues).
 
 **Report security problems to the maintainer privately, never in a public
-issue.** The site is live, so anyone could use a hole reported in public until
-it is fixed.
+issue.** The site is live, so until a hole is fixed, anyone who reads about it
+could use it.
 
 To change the code:
 
@@ -156,8 +156,9 @@ To change the code:
 4. Add a test for any new behaviour that no existing test covers.
 5. Open a pull request against `main` and name the issue it closes.
 
-GitHub runs every suite on each pull request. A maintainer reviews it and merges
-it. Once the suites pass on `main` too, the site updates itself.
+GitHub runs every suite on each pull request, and a maintainer reviews and merges
+it. The suites then run again on `main`. If they all pass, the change goes live
+on [ancientoj.dev](https://ancientoj.dev) by itself.
 
 The code follows two conventions:
 
