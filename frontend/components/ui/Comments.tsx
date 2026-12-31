@@ -33,7 +33,7 @@ type Acts = {
 function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts: Acts }) {
   const box = useCommentBox(`reply:${entry}:${comment.id}`);
   const editor = useCommentBox(`edit:${entry}:${comment.id}`);
-  const draft = useCommentDraft(`aoj:reply:${entry}:${comment.id}`);
+  const draft = useCommentDraft(`reply:${entry}:${comment.id}`);
   const [text, setText] = useState(comment.body);
   const { tally, cast } = useVote(comment, commentPath(comment.id));
   const { gate } = useGate();
@@ -190,7 +190,7 @@ export function Comments({
   const [list, setList] = useState<Comment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const box = useCommentBox(`comment:${entry}`);
-  const draft = useCommentDraft(`aoj:comment:${entry}`);
+  const draft = useCommentDraft(`comment:${entry}`);
   const { gate } = useGate();
   const { busy, error, send } = useSend();
   const id = useId();

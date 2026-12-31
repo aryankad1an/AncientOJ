@@ -26,7 +26,7 @@ import {
 import { api } from "@/lib/api";
 import { chatHref, profileHref, type Post, type PostHead, type PostPage, type Problem, type Profile } from "@/lib/content";
 import { counted } from "@/lib/counted";
-import { setMe, useMe, useSend } from "@/lib/session";
+import { signedOut, useMe, useSend } from "@/lib/session";
 import { useProfileHistory } from "@/lib/submissions";
 
 type Props = {
@@ -50,7 +50,7 @@ export function ProfileView({ profile, ...section }: Props) {
   const signOut = () =>
     send(async () => {
       await api.signOut();
-      setMe(null);
+      signedOut();
       leave(() => {
         router.push("/");
         router.refresh();

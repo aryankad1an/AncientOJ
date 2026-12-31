@@ -6,7 +6,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { Comment } from "./content";
-import { useDraft } from "./drafts";
+import { ownKey, useDraft, useOwner } from "./drafts";
 import { listeners } from "./listeners";
 
 /** Changes one comment, wherever in the tree it is. */
@@ -63,10 +63,10 @@ const NO_DRAFT = { text: "" };
 
 /**
  * What is being typed into one box, kept across closing it and across a reload.
- * The key names the entry and the comment being answered, so two open replies
- * never share a draft.
+ * `name` has the entry and the comment being answered, so two open replies
+ * never share a draft, and nor do two accounts.
  */
-export function useCommentDraft(key: string) {
-  const { value, patch, reset, saved, clearSubmitted } = useDraft(key, NO_DRAFT);
+export function useCommentDraft(name: string) {
+  const { value, patch, reset, saved, clearSubmitted } = useDraft(ownKey(name, useOwner()), NO_DRAFT);
   return { text: value.text, set: (text: string) => patch({ text }), clear: reset, saved, clearSubmitted };
 }

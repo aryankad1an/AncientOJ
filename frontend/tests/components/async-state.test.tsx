@@ -106,10 +106,10 @@ it("reports a failed draft write and clears the warning after a successful retry
   fireEvent.change(box, { target: { value: "draft" } });
   expect(screen.getByText("draft not saved")).toBeVisible();
   expect(box).toHaveValue("draft");
-  expect(localStorage.getItem("storage-failure")).toBeNull();
+  expect(localStorage.getItem("aoj:storage-failure")).toBeNull();
   fireEvent.change(box, { target: { value: "retry" } });
   expect(screen.getByText("draft saved")).toBeVisible();
-  expect(localStorage.getItem("storage-failure")).toContain("retry");
+  expect(localStorage.getItem("aoj:storage-failure")).toContain("retry");
 });
 
 it("uses newer server data on remount but preserves a later client update", () => {

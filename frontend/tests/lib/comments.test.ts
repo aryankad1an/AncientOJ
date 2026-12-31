@@ -92,8 +92,8 @@ it("keeps what is typed in each box apart", () => {
   const b = renderHook(() => useCommentDraft("draft:b"));
   act(() => a.result.current.set("for a"));
   expect([a.result.current.text, b.result.current.text]).toEqual(["for a", ""]);
-  expect(localStorage.getItem("draft:a")).toContain("for a");
+  expect(localStorage.getItem("aoj:draft:a")).toContain("for a");
   act(() => a.result.current.clear());
   expect(a.result.current.text).toBe("");
-  expect(localStorage.getItem("draft:a")).toBeNull();
+  expect(localStorage.getItem("aoj:draft:a")).toBeNull();
 });

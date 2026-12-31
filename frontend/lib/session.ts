@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { api, reason, statusOf } from "./api";
 import type { Profile } from "./content";
 import { listeners } from "./listeners";
-import { forgetDrafts } from "./query";
+import { askOwner, claimDrafts, releaseDrafts } from "./drafts";
+import { forgetMember } from "./query";
 import { resetProjects } from "./projects/store";
 import { resetBuilds } from "./projects/build";
 import { resetTemplates } from "./templates";
@@ -31,14 +32,22 @@ export function setMe(next: Me) {
     session++;
     // edits this browser keeps are whoever's made them
     resetProjects(next?.username);
+    if (next) claimDrafts(next.username);
+    else askOwner();
   }
   me = next;
   if (changed) {
-    forgetDrafts();
+    forgetMember();
     resetBuilds();
     resetTemplates();
   }
   tell();
+}
+
+/** Signed out, on purpose: a session that only ran out is `setMe(null)`, and keeps what is on the screen. */
+export function signedOut() {
+  releaseDrafts();
+  setMe(null);
 }
 
 /** Another tab may have signed out or switched accounts while this one slept. */

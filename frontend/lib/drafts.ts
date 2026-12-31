@@ -4,15 +4,10 @@ import { useCallback, useSyncExternalStore } from "react";
 import { listeners, never } from "./listeners";
 
 /**
- * Where an unsent solution lives between visits. Every access is guarded: a
- * private window, disabled storage or a full quota all throw.
+ * Where what is not sent yet lives between visits, each account's apart from
+ * every other's. Every access is guarded: a private window, disabled storage or
+ * a full quota all throw.
  */
-
-/** One draft per problem per language, so switching either never loses work. */
-export const draftKey = (code: string, lang: string) => `aoj:draft:${code}:${lang}`;
-
-/** The language last chosen, remembered across problems. */
-export const LANG_KEY = "aoj:lang";
 
 export function readStored(key: string): string | null {
   try {
@@ -41,17 +36,94 @@ export function removeStored(key: string) {
   }
 }
 
+const storedKeys = () => {
+  try {
+    return Object.keys(window.localStorage);
+  } catch {
+    return [];
+  }
+};
+
+/** Moves one value, over what was there. It stays where it was when there is no room for it. */
+function moveStored(from: string, to: string) {
+  const value = readStored(from);
+  if (value === null || !writeStored(to, value)) return;
+  removeStored(from);
+  // a form that has read either already reads it again
+  reread(from);
+  reread(to);
+}
+
 /** Moves every key that starts with `from` to start with `to`. */
 export function renameStored(from: string, to: string) {
-  try {
-    for (const key of Object.keys(window.localStorage).filter((k) => k.startsWith(from))) {
-      window.localStorage.setItem(to + key.slice(from.length), window.localStorage.getItem(key)!);
-      window.localStorage.removeItem(key);
-    }
-  } catch {
-    /* storage refused: there is nothing to move, or no room to */
-  }
+  if (from === to) return;
+  for (const key of storedKeys()) if (key.startsWith(from)) moveStored(key, to + key.slice(from.length));
 }
+
+/* ----------------------------------------------------------------- whose */
+
+/** Whose this browser is: whoever signed in last, until they sign out. */
+const WHO_KEY = "aoj:who";
+/** What is kept for each account; the same names straight after `aoj:` are a visitor's. */
+const KEPT = ["draft:", "lang", "comment:", "reply:", "labs:code:", "post-draft"];
+const ofAccount = (handle: string) => `aoj:of:${handle}:`;
+
+let who: string | undefined;
+const whose = listeners();
+const leaving = listeners();
+
+/**
+ * The account that what is written here is kept for; empty for a visitor. A
+ * session that ran out, or an API that has not answered yet, does not change
+ * it: only signing out does, or somebody else signing in.
+ */
+const owner = () => (who ??= readStored(WHO_KEY) ?? "");
+export const useOwner = () => useSyncExternalStore(whose.on, owner, () => "");
+
+/** The name in storage of something kept for `handle`, or for whoever this browser is now. */
+export const ownKey = (name: string, handle = owner()) => (handle ? ofAccount(handle) : "aoj:") + name;
+
+/** One draft per problem per language, so switching either never loses work. */
+export const draftKey = (code: string, lang: string) => ownKey(`draft:${code}:${lang}`);
+/** The language last chosen, remembered across problems. */
+export const langKey = () => ownKey("lang");
+
+/** Calls `flush` before this browser becomes somebody else's: what waits to be written is still the last one's. */
+export const beforeOwner = leaving.on;
+
+function become(handle: string | undefined) {
+  leaving.tell();
+  who = handle;
+}
+
+/** `handle` has signed in. What they wrote as a visitor, to submit it now, say, comes along. */
+export function claimDrafts(handle: string) {
+  become(handle);
+  writeStored(WHO_KEY, handle);
+  for (const key of storedKeys()) {
+    const name = key.slice("aoj:".length);
+    if (!key.startsWith("aoj:") || !KEPT.some((k) => (/\W$/.test(k) ? name.startsWith(k) : name === k))) continue;
+    // an emptied box is no reason to lose what the account has
+    if (["", '{"text":""}'].includes(readStored(key)?.trim() ?? "")) removeStored(key);
+    else moveStored(key, ownKey(name));
+  }
+  whose.tell();
+}
+
+/** Nobody is signed in: what is written is still kept for whoever was, unless they signed out, here or in another tab. */
+export function askOwner() {
+  become(undefined);
+  whose.tell();
+}
+
+/** They signed out: what is theirs stays, out of sight until they are back. */
+export function releaseDrafts() {
+  leaving.tell();
+  removeStored(WHO_KEY);
+}
+
+/** An account that changes its handle keeps what is kept for it. */
+export const renameOwner = (from: string, to: string) => renameStored(ofAccount(from), ofAccount(to));
 
 /** Another tab may change the remembered language; this keeps them agreed. */
 export function subscribeStored(onChange: () => void) {
@@ -98,6 +170,15 @@ function entryFor<T extends object>(key: string, empty: T): Entry {
     entry.value = value;
   }
   return entry;
+}
+
+/** Forgets what was read of `key`, for whoever shows it to read it again. */
+function reread(key: string) {
+  const entry = entries.get(key);
+  if (!entry) return;
+  entry.value = null;
+  entry.saved = false;
+  entry.tell();
 }
 
 /**

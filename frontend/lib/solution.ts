@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { JUDGE, languageById, type Language } from "./content";
-import { LANG_KEY, draftKey, readStored, subscribeStored, writeStored } from "./drafts";
+import { beforeOwner, draftKey, langKey, readStored, subscribeStored, useOwner, writeStored } from "./drafts";
 import { JUDGED } from "./judge";
 
 /** How long a typist may pause before the draft is written to storage. */
@@ -33,9 +33,10 @@ export type Solution = {
  * corrects it during hydration.
  */
 export function useSolutionDraft(problemCode: string): Solution {
+  const owner = useOwner();
   const remembered = useSyncExternalStore(
     subscribeStored,
-    () => readStored(LANG_KEY),
+    () => readStored(langKey()),
     () => null,
   );
   const [chosen, setChosen] = useState<string | null>(null);
@@ -68,11 +69,13 @@ export function useSolutionDraft(problemCode: string): Solution {
     showSource(file?.text ?? readStored(draftKey(problemCode, language.id)) ?? language.template);
     setFilename(file?.name ?? null);
     window.addEventListener("pagehide", flush);
+    const off = beforeOwner(flush);
     return () => {
+      off();
       window.removeEventListener("pagehide", flush);
       flush();
     };
-  }, [problemCode, language, flush]);
+  }, [problemCode, language, owner, flush]);
 
   const setSource = useCallback((value: string) => {
     showSource(value);
@@ -85,7 +88,7 @@ export function useSolutionDraft(problemCode: string): Solution {
   const chooseLanguage = useCallback((id: string) => {
     flush();
     setChosen(id);
-    writeStored(LANG_KEY, id);
+    writeStored(langKey(), id);
   }, [flush]);
 
   const load = useCallback(

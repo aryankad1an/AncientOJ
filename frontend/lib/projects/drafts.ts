@@ -3,7 +3,7 @@
  * made them. A draft has the parts that were changed as they were and as they
  * are, so it can be carried over to whatever is saved by the time it is opened.
  */
-import { readStored, removeStored, renameStored, writeStored } from "../drafts";
+import { readStored, removeStored, renameOwner, renameStored, writeStored } from "../drafts";
 import type { Patch, Stored } from "./api";
 import { pick, same, type Clash } from "./merge";
 
@@ -30,7 +30,10 @@ export const draftsOf = (handle?: string) => {
 export const projectDraftKey = (id: string) => `${PREFIX}${who}:${id}`;
 
 /** An account that changes its handle keeps its drafts. */
-export const renameDrafts = (from: string, to: string) => renameStored(`${PREFIX}${from}:`, `${PREFIX}${to}:`);
+export function renameDrafts(from: string, to: string) {
+  renameStored(`${PREFIX}${from}:`, `${PREFIX}${to}:`);
+  renameOwner(from, to);
+}
 
 export const hasDraft = (id: string) => readStored(projectDraftKey(id)) !== null;
 export const dropDraft = (id: string) => removeStored(projectDraftKey(id));

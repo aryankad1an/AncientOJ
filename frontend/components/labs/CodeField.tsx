@@ -6,7 +6,7 @@ import { JUDGE, LANGUAGES, languageById, languageForFile } from "@/lib/content";
 import { isStarter, isWritten, readyCode, readyOf, starterOf, type ProgramKind } from "@/lib/labs";
 import { useKept } from "@/lib/templates";
 import { LabTemplates } from "./LabTemplates";
-import { readStored, writeStored } from "@/lib/drafts";
+import { ownKey, readStored, writeStored } from "@/lib/drafts";
 
 const LANG_IDS = LANGUAGES.map((l) => l.id);
 const LANG_LABELS = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
@@ -14,8 +14,8 @@ const LANG_LABELS = Object.fromEntries(LANGUAGES.map((l) => [l.id, l.label]));
 /** An editor of a program that can be written in, wherever it stands on the page. */
 export const CODE = ".fnc__edit [role=textbox]:not([aria-readonly])";
 
-/** What is written stays with the language it was written in, and with the project. */
-const cacheKey = (slot: string, lang: string) => `aoj:labs:code:${slot}:${lang}`;
+/** What is written stays with the language it was written in, with the project, and with who wrote it. */
+const cacheKey = (slot: string, lang: string) => ownKey(`labs:code:${slot}:${lang}`);
 
 type CodePatch = { lang?: string; code?: string };
 

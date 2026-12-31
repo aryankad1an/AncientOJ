@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { sessionId, useMe } from "./session";
 import { api, type Draft } from "./api";
-import { readStored, removeStored, type DraftStatus } from "./drafts";
+import { ownKey, readStored, removeStored, type DraftStatus } from "./drafts";
 
 export type PostDraft = { title: string; body: string };
 
@@ -25,7 +25,7 @@ function useDraftKey() {
 const SAVE_AFTER = 700;
 
 /** Where a draft lived before the account kept it. */
-const LOCAL = "aoj:post-draft";
+const LOCAL = "post-draft";
 
 /**
  * The account's draft. One written before drafts were kept in the account is
@@ -38,14 +38,14 @@ async function loadDraft({ signal }: { signal: AbortSignal }): Promise<Draft> {
   if (kept.saved) return kept;
   let local: PostDraft | null = null;
   try {
-    local = { ...EMPTY_DRAFT, ...(JSON.parse(readStored(LOCAL) ?? "null") as Partial<PostDraft>) };
+    local = { ...EMPTY_DRAFT, ...(JSON.parse(readStored(ownKey(LOCAL)) ?? "null") as Partial<PostDraft>) };
   } catch {
     /* a half-written value is not worth an error */
   }
   if (signal.aborted || session !== sessionId() || !local || !hasDraft(local)) return kept;
   const moved = await api.saveDraft({ title: String(local.title), body: String(local.body) });
   // where storage refuses, it is moved again next time, onto the same draft
-  removeStored(LOCAL);
+  removeStored(ownKey(LOCAL));
   return moved;
 }
 

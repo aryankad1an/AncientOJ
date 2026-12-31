@@ -218,11 +218,11 @@ describe("a new entry", () => {
   });
 
   it("moves a draft this browser kept into the account", async () => {
-    localStorage.setItem("aoj:post-draft", JSON.stringify({ title: "Local", body: "words" }));
+    localStorage.setItem("aoj:of:ann:post-draft", JSON.stringify({ title: "Local", body: "words" }));
     await opened();
     await waitFor(() => expect(title()).toHaveValue("Local"));
     expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "Local", body: "words" });
-    expect(localStorage.getItem("aoj:post-draft")).toBeNull();
+    expect(localStorage.getItem("aoj:of:ann:post-draft")).toBeNull();
   });
 
   it("is not opened over a draft the account could not be asked for", async () => {

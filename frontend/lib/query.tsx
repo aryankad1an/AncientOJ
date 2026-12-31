@@ -25,7 +25,9 @@ export function makeQueryClient() {
 let browser: QueryClient | undefined;
 const clientHere = () => (isServer ? makeQueryClient() : (browser ??= makeQueryClient()));
 
-export function forgetDrafts() {
+/** Somebody else is at the browser: what the last member was shown is not kept for them. */
+export function forgetMember() {
+  browser?.removeQueries({ type: "inactive" });
   browser?.removeQueries({ queryKey: ["post-draft"] });
 }
 
