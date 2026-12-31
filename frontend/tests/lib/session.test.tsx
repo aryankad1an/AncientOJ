@@ -28,6 +28,13 @@ describe("useMe", () => {
     expect(me).toHaveBeenCalledTimes(1);
   });
 
+  it("does not ask what a sign-in has told it already", () => {
+    const me = vi.spyOn(s.api, "me").mockResolvedValue(null);
+    s.setMe(profile());
+    expect(renderHook(() => s.useMe()).result.current?.username).toBe("ann");
+    expect(me).not.toHaveBeenCalled();
+  });
+
   it("is null for nobody", async () => {
     vi.spyOn(s.api, "me").mockResolvedValue(null);
     const { result } = renderHook(() => s.useMe());

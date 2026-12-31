@@ -53,7 +53,7 @@ export async function refreshSession() {
 }
 
 function ask() {
-  if (asked) return;
+  if (asked || me !== undefined) return;
   asked = true;
   api.me().then(
     // somebody may have signed in while this was on its way
