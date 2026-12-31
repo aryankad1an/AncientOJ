@@ -9,9 +9,10 @@ import { ASKED, HELP_GROUPS, HOME_PARTS, searchHelp } from "@/lib/help";
 import { helpHref, hrefIn } from "@/lib/helplinks";
 import { useUrlState } from "@/lib/urlstate";
 
+/** A list under its name, which is set as the headings of the lists inside a guide are. */
 const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
-  <section id={id} className="guide__part" aria-label={title}>
-    <header className="guide__head"><h2>{title}</h2></header>
+  <section id={id} className="guide__part guide__list" aria-label={title}>
+    <h2 className="mono dim">{title}</h2>
     {children}
   </section>
 );

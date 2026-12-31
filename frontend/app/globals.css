@@ -317,7 +317,11 @@ button {
   .guide__pair[data-code] { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
 }
 /* the templates, a line each */
-.guide__lib > h3 { padding: 10px 0; font-weight: 400; border-bottom: 1px solid var(--line-2); }
+:is(.guide__lib > h3, .guide__list > h2) { padding: 10px 0; font-weight: 400; border-bottom: 1px solid var(--line-2); }
+/* a list's name has a line of its own, so none parts it from the list before */
+.guide__list { gap: 0; padding-block: 20px 12px; }
+.guide__list + .guide__list { border-top: 0; }
+.guide__list > .asked { padding-top: 8px; }
 .guide__lib .row { grid-template-columns: 14px minmax(0, 1fr); padding-inline: 10px; }
 .guide__lib .row:not([data-open]) { row-gap: 0; }
 .guide__lib .row__body { margin-top: 4px; color: var(--ink-70); }
