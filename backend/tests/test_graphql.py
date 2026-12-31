@@ -1,10 +1,105 @@
 """GraphQL contracts, execution limits and shared session behaviour."""
 
+import json
+import logging
 from base64 import b64encode
+from uuid import uuid4
 
-from graphql import get_introspection_query
+import pytest
+from graphql import GraphQLInputObjectType, GraphQLList, GraphQLNonNull, get_introspection_query, get_named_type, is_leaf_type
 
+from app.graph import resolvers
+from app.main import app
+from app.services import accounts, labs
+from app.services.profiles import MAX_AVATAR
 from scripts.generate_graphql import OUTPUT, generate
+
+OPERATIONS = [(kind, name) for kind, roots in (("Query", resolvers.QUERIES), ("Mutation", resolvers.MUTATIONS)) for name in roots]
+# what a visitor may ask for. An operation missing here is a member's, and so is one yet to be written
+PUBLIC = {
+    "me", "profile", "handleCheck", "users", "posts", "post", "comments", "problems", "problem", "problemPosts",
+    "profileSubmissions", "submission", "submissionReport", "submissionSource", "submissionCase", "status",
+    "signUp", "signIn", "signOut",
+}
+# words a form takes, where any others would be refused before the reader is looked at
+TAKEN = {"username": "ann", "password": "correct horse", "current": "correct horse", "new": "a brand new horse",
+         "language": "python3", "kind": "solution", "sort": "newest"}
+
+
+def filled(kind, name):
+    """The operation as a client writes it, and a value for everything it takes."""
+
+    def value(name, of):
+        if isinstance(of, GraphQLNonNull):
+            return value(name, of.of_type)
+        if isinstance(of, GraphQLList):
+            return [value(name, of.of_type)]
+        if isinstance(of, GraphQLInputObjectType):
+            return {k: value(k, f.type) for k, f in of.fields.items()}
+        if of.name in ("String", "ID"):
+            return str(uuid4()) if name == "requestId" else TAKEN.get(name, "1")
+        return {"Int": 1, "Float": 1.0, "Boolean": True}.get(of.name, {})
+
+    field = resolvers.schema.get_type(kind).fields[name]
+    takes = ", ".join(f"${a}: {arg.type}" for a, arg in field.args.items())
+    gives = ", ".join(f"{a}: ${a}" for a in field.args)
+    query = f"{kind.lower()} {f'({takes})' if takes else ''} {{ {name}{f'({gives})' if gives else ''}"
+    query += "}" if is_leaf_type(get_named_type(field.type)) else " { __typename } }"
+    return query, {a: value(a, arg.type) for a, arg in field.args.items()}
+
+
+def with_each_text(value, bad):
+    """`value` once for every text in it, with `bad` in that one's place."""
+    if isinstance(value, str):
+        yield bad
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from ({**value, k: other} for other in with_each_text(v, bad))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from ([*value[:i], other, *value[i + 1:]] for other in with_each_text(v, bad))
+
+
+@pytest.mark.parametrize(("kind", "name"), [o for o in OPERATIONS if o[1] not in PUBLIC])
+def test_everything_not_public_is_refused_signed_out(anon, kind, name):
+    query, variables = filled(kind, name)
+    body = anon.post("/graphql", json={"query": query, "variables": variables}).json()
+    assert [e["extensions"]["status"] for e in body["errors"]] == [401], body
+
+
+def test_every_route_that_changes_something_is_refused_signed_out(anon):
+    open_to_all = {"/auth/signup", "/auth/login", "/auth/logout", "/graphql"}
+    asked = {
+        (method, route.path): anon.request(method, route.path.replace("{", "").replace("}", "")).status_code
+        for route in app.routes for method in getattr(route, "methods", None) or ()
+        if method not in ("GET", "HEAD", "OPTIONS") and route.path not in open_to_all
+    }
+    assert len(asked) > 10 and set(asked.values()) == {401}, asked
+
+
+def test_text_that_cannot_be_kept_is_refused_wherever_it_is_put(ann, monkeypatch):
+    monkeypatch.setattr(accounts, "count_change", lambda user: None)
+    monkeypatch.setattr(labs, "forward", lambda *a: pytest.fail("Labs was sent text it cannot read"))
+    half_an_emoji, passed = "a\ud83d", []
+    for kind, name in OPERATIONS:
+        query, variables = filled(kind, name)
+        for bad in with_each_text(variables, half_an_emoji):
+            body = ann.post("/graphql", content=json.dumps({"query": query, "variables": bad}),
+                            headers={"content-type": "application/json"}).json()
+            status = body["errors"][0]["extensions"]["status"] if "errors" in body else 200
+            if not 400 <= status < 500:
+                passed.append((name, bad, status))
+    assert passed == []
+
+
+def test_a_failure_of_the_server_s_own_is_told_to_nobody_but_its_log(ann, gql, monkeypatch, caplog):
+    def broken(c):
+        raise RuntimeError("password=hunter2")
+
+    monkeypatch.setitem(resolvers.QUERIES, "unread", broken)
+    with caplog.at_level(logging.ERROR):
+        assert gql(ann, "unread", error=500) == "the request could not be completed"
+    assert "hunter2" in caplog.text
 
 
 def test_client_documents_are_current():
@@ -24,6 +119,10 @@ def test_session_and_public_fields(gql, anon):
     png = b"\x89PNG\r\n\x1a\nfake"
     link = gql(anon, "setAvatar", data=b64encode(png).decode())["avatar"]
     assert anon.get(link.removeprefix("/api")).content == png
+    # one that is refused leaves the picture there is
+    gql(anon, "setAvatar", data="not base64!", error=422)
+    gql(anon, "setAvatar", data=b64encode(png + bytes(MAX_AVATAR)).decode(), error=413)
+    assert gql(anon, "me")["avatar"] == link
     assert gql(anon, "dropAvatar")["avatar"] is None
     assert gql(anon, "signOut") and gql(anon, "me") is None
     assert gql(anon, "signIn", input=login)["username"] == "alice"

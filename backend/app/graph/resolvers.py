@@ -40,6 +40,14 @@ def positive(value: str) -> int:
     return int(value)
 
 
+def kept(value: str) -> str:
+    """Text that Postgres and Labs can take; an emoji cut in half is not."""
+    try:
+        return s.storable(value)
+    except ValueError as e:
+        raise Unprocessable(str(e)) from None
+
+
 def cursor(before):
     return positive(before) if before is not None else None
 
@@ -97,7 +105,7 @@ def segment(value):
 
 def project(c, method, id=None, suffix="", body=None, *, query=""):
     path = "projects" + (f"/{segment(id)}" if id is not None else "") + suffix
-    content = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode() if body is not None else b""
+    content = kept(json.dumps(body, ensure_ascii=False, separators=(",", ":"))).encode() if body is not None else b""
     status, data, _ = labs.forward(method, path, query, content, "application/json", c.member.id)
     if status == 204:
         return True
@@ -232,8 +240,9 @@ def wire(value):
 def resolve(_, info, **kwargs):
     roots = QUERIES if info.parent_type.name == "Query" else MUTATIONS
     try:
-        if any(isinstance(v, str) and "\x00" in v for v in kwargs.values()):
-            raise Unprocessable("contains a character that cannot be stored")
+        for value in kwargs.values():
+            if isinstance(value, str):
+                kept(value)
         resolver = roots[info.field_name]
         if resolver is project_build:
             kwargs["info"] = info

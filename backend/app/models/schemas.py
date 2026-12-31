@@ -19,7 +19,7 @@ from pydantic.alias_generators import to_camel
 from app.core.limits import LIMITS
 
 
-def _storable(s: str) -> str:
+def storable(s: str) -> str:
     """Refuses what Postgres cannot keep: NUL, and half of a surrogate pair."""
     if "\x00" in s:
         raise ValueError("contains a character that cannot be stored")
@@ -57,13 +57,13 @@ def text(min: int, max: int):
     return Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=min, max_length=max),
-        AfterValidator(_storable),
+        AfterValidator(storable),
     ]
 
 
 Handle = Annotated[text(1, 24), AfterValidator(_handle)]
 Title = Annotated[text(1, LIMITS["entry"]["title"]), AfterValidator(_one_line)]
-Password = Annotated[str, AfterValidator(_storable), AfterValidator(_password)]
+Password = Annotated[str, AfterValidator(storable), AfterValidator(_password)]
 Vote = Literal[-1, 0, 1]
 
 Iso = Annotated[
@@ -91,12 +91,12 @@ class SignUp(Wire):
 class SignIn(Wire):
     # not `Handle` and `Password`: wrong ones should read as wrong, not as badly formed
     handle: text(1, 254)
-    password: Annotated[str, StringConstraints(max_length=1024), AfterValidator(_storable)]
+    password: Annotated[str, StringConstraints(max_length=1024), AfterValidator(storable)]
 
 
 class PasswordChange(Wire):
     # as at sign-in: a wrong one should read as wrong, not as badly formed
-    current: Annotated[str, StringConstraints(max_length=1024), AfterValidator(_storable)]
+    current: Annotated[str, StringConstraints(max_length=1024), AfterValidator(storable)]
     new: Password
 
 
@@ -142,7 +142,7 @@ class PostIn(Wire):
 
 def raw(max: int):
     """Text kept exactly as typed: a draft is half-written, and its spaces are part of it."""
-    return Annotated[str, StringConstraints(max_length=max), AfterValidator(_storable)]
+    return Annotated[str, StringConstraints(max_length=max), AfterValidator(storable)]
 
 
 class DraftIn(Wire):
@@ -374,7 +374,7 @@ class FullProblemOut(ProblemOut):
     judgeable: bool = True
 
 
-Source = Annotated[str, AfterValidator(_storable)]
+Source = Annotated[str, AfterValidator(storable)]
 
 
 class SolutionIn(Wire):
