@@ -4808,8 +4808,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .shelf > .subbar > .bar:not([data-fold]):has(> .bar__field) { flex-wrap: nowrap; column-gap: 10px; }
   .shelf > .subbar > .bar:not([data-fold]):has(> .bar__field) > .bar__end { flex: none; }
   .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .mono:has(+ .pop > .seg > [data-on="true"]) { display: none; }
-  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop :is(.pop > .seg, .seg > button, .menu__now) { min-width: 0; max-width: 100%; }
-  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop { min-width: 0; }
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop,
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop .seg > button { min-width: 0; }
   .prj .row__lead { align-self: start; padding-top: 5px; }
   /* how far it is and what can be done with it, on one line */
   .row.prj { row-gap: 4px; padding-block: 18px 10px; }
