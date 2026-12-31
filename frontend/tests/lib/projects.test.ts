@@ -2,21 +2,29 @@ import buildEdits from "@/data/build-edits.json";
 import { graphFetch } from "../graph";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { test as newTest, starterOf, isWritten } from "@/lib/labs";
+import { reason } from "@/lib/api";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
   attachFile,
   detachFile,
+  choose,
   duplicateProject,
   loadShelf,
   useProjects,
   flush,
   loadProject,
   patchProject,
+  removeProject,
   resetProjects,
   savedProject,
+  sync,
+  useSaving,
+  useTyped,
+  KEEP_AFTER,
   type SaveState,
 } from "@/lib/projects/store";
-import { mergeEdits } from "@/lib/projects/merge";
+import { mergeEdits, withPart } from "@/lib/projects/merge";
+import { hasDraft } from "@/lib/projects/drafts";
 import { FILES } from "@/lib/files";
 import { attachPictures } from "@/lib/projects/pictures";
 import { publish, usePublish } from "@/lib/projects/publish";
@@ -242,6 +250,99 @@ it("clears the previous account's projects and ignores a late response", async (
   await loading;
   const shelf = renderHook(() => useProjects(false));
   expect(shelf.result.current.items).toEqual([]);
+});
+
+it("takes a removed project off the shelf with the edits kept of it, and neither when it could not be removed", async () => {
+  await opened();
+  patchProject("p1", { name: "typed" });
+  await act(() => vi.advanceTimersByTimeAsync(KEEP_AFTER));
+  server(() => json([stored()]));
+  await loadShelf();
+  const shelf = renderHook(() => useProjects(false));
+  expect(shelf.result.current.items).toMatchObject([{ id: "p1", unsaved: true }]);
+
+  server(() => json({ detail: "unpublish it first" }, 409));
+  await expect(removeProject("p1")).rejects.toThrow("unpublish it first");
+  expect(shelf.result.current.items).toHaveLength(1);
+  expect(hasDraft("p1")).toBe(true);
+
+  server(() => new Response(null, { status: 204 }));
+  await act(() => removeProject("p1"));
+  expect(shelf.result.current.items).toEqual([]);
+  expect(hasDraft("p1")).toBe(false);
+  expect(savedProject("p1")).toBeNull();
+});
+
+it("says why the shelf could not be read, and reads it when asked again", async () => {
+  server(() => json({ detail: "labs is away" }, 503));
+  const shelf = renderHook(() => useProjects());
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(shelf.result.current).toMatchObject({ state: "failed", reason: "labs is away" });
+  server(() => json([stored()]));
+  await act(() => shelf.result.current.reload());
+  expect(shelf.result.current).toMatchObject({ state: "ready", reason: "", items: [{ id: "p1" }] });
+});
+
+it("does not put a save answered after the account changed on the next one's shelf", async () => {
+  reader(profile());
+  await opened();
+  const late = later<Response>();
+  server(() => late.promise);
+  patchProject("p1", { name: "ann's" });
+  const saving = flush("p1");
+  const refused = expect(saving).rejects.toThrow("the signed-in account changed");
+  await vi.advanceTimersByTimeAsync(0);
+  reader(profile({ username: "bob" }));
+  late.answer(saved(2));
+  await refused;
+  expect(renderHook(() => useProjects(false)).result.current.items).toEqual([]);
+  expect(savedProject("p1")).toBeNull();
+});
+
+it("keeps the unsaved edits of a setter who lost the project, and lets a viewer type nothing", async () => {
+  await opened();
+  const typed = renderHook(() => useTyped("p1"));
+  act(() => patchProject("p1", { name: "typed" }));
+  server((s) => s.operation === "patchProject" ? json({ detail: "conflict" }, 409)
+    : json({ ...stored(), role: "viewer", revision: 2, name: "theirs" }));
+  // as every button words it
+  expect(await act(() => flush("p1").catch(reason))).toBe("You no longer have edit access to this project.");
+  expect(typed.result.current?.name).toBe("typed");
+  expect(renderHook(() => useSaving("p1")).result.current.save)
+    .toEqual({ failed: "You no longer have edit access to this project." });
+  server(() => json({ detail: "there is no such project" }, 404));
+  expect(await act(() => flush("p1").catch(reason))).toBe("The project was deleted, or you no longer write it.");
+  expect(typed.result.current?.name).toBe("typed");
+  server(() => json({ ...stored(), role: "viewer", name: "theirs" }));
+
+  act(() => resetProjects());
+  await act(() => loadProject("p1"));
+  act(() => patchProject("p1", { name: "typed" }));
+  expect(typed.result.current?.name).toBe("theirs");
+});
+
+it("sends nothing until every part two people changed is picked, however many saves came between", async () => {
+  await opened();
+  patchProject("p1", { name: "mine", solution: { ...stored().solution, code: "mine" } });
+  const theirs = { ...stored(), revision: 2, name: "theirs" };
+  server(() => json(theirs));
+  await sync("p1");
+  // a later save clashes elsewhere, and the first clash still stands
+  server(() => json({ ...theirs, revision: 3, solution: { ...stored().solution, code: "theirs" } }));
+  await sync("p1");
+  const saving = renderHook(() => useSaving("p1"));
+  const typed = renderHook(() => useTyped("p1"));
+  expect(saving.result.current.clashes.map((c) => c.what)).toEqual(["project name", "solution"]);
+
+  const sent = server(() => saved(4));
+  expect(await act(() => flush("p1").catch(reason))).toBe("Pick whose project name, solution to keep first.");
+  expect(sent).toEqual([]);
+  act(() => choose("p1", saving.result.current.clashes[0], "theirs"));
+  act(() => choose("p1", saving.result.current.clashes[1], "mine"));
+  expect(typed.result.current).toMatchObject({ name: "theirs", solution: { code: "mine" } });
+  await act(() => flush("p1"));
+  expect(sent.map((s) => s.body)).toEqual([{ solution: { ...stored().solution, code: "mine" } }]);
+  expect(saving.result.current).toMatchObject({ save: "saved", clashes: [] });
 });
 
 it("ignores an older build read and resumes polling after a transient error", async () => {
@@ -499,4 +600,17 @@ describe("two editors' work on one project", () => {
     ["the order, in two ways", [b, a, c], [a, c, b], "order of the tests"],
   ])("leaves %s to the setter", (_, mine, theirs, clash) =>
     expect(mergeEdits(at([a, b, c]), { tests: mine }, at(theirs)).clashes).toMatchObject([{ what: clash }]));
+
+  it("puts the tests in the order picked, and leaves one added since where it is", () => {
+    const added = newTest({ id: "n" });
+    const [clash] = mergeEdits(at([a, b, c]), { tests: [b, a, c] }, at([a, c, b])).clashes;
+    expect(ids(withPart(at([b, added, a, c]), clash, clash.theirs).tests)).toBe("ancb");
+  });
+
+  it("does not guess between tests that share an id", () => {
+    const twins = [a, { ...a, input: "other" }];
+    const { patch, clashes } = mergeEdits(at([a]), { tests: twins }, at([a, b]));
+    expect(clashes).toMatchObject([{ what: "tests", mine: twins, theirs: [a, b] }]);
+    expect(patch.tests).toEqual(twins);
+  });
 });

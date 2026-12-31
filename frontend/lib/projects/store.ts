@@ -200,7 +200,7 @@ async function reread(id: string, start: number) {
   checkSession(start);
   const now = open.get(id);
   if (!now) return;
-  if (latest.role === "viewer" && now.pending) throw new Error("You no longer have edit access to this project.");
+  if (latest.role === "viewer" && now.pending) throw new ApiError(403, "You no longer have edit access to this project.");
   adopt(id, latest);
 }
 
@@ -407,9 +407,9 @@ export function patchProject(id: string, patch: Patch) {
 }
 
 /** Both changed a part, and the setter has yet to say whose stays. */
-class Unpicked extends Error {
+class Unpicked extends ApiError {
   constructor(clashes: Clash[]) {
-    super(`Pick whose ${clashes.map((c) => c.what).join(", ")} to keep first.`);
+    super(422, `Pick whose ${clashes.map((c) => c.what).join(", ")} to keep first.`);
   }
 }
 
@@ -460,7 +460,7 @@ export async function flush(id: string) {
           checkSession(start);
           const failed = isGone(e) ? GONE : reason(e);
           put(id, { save: { failed } });
-          throw isGone(e) ? new Error(failed) : e;
+          throw isGone(e) ? new ApiError(404, failed) : e;
         }
       }
     }
