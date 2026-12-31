@@ -66,7 +66,8 @@ api ──HTTP/JSON──▶ judge ─┬─ queue (memory, FIFO, bounded)
   On a host with AppArmor, it also needs the default profile relaxed so it can
   remount `/sys/fs/cgroup` read-write.
 - The judge has no network of its own beyond the compose network, and it is
-  never published publicly. Its scratch directory is a size-capped tmpfs.
+  never published publicly. Its scratch directory is a size-capped tmpfs, and the
+  rest of its files are read-only.
 
 ## Contract (slice 1)
 The request carries what slice 4 will look up by problem:

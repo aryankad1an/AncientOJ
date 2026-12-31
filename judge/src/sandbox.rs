@@ -213,10 +213,10 @@ impl Drop for Group {
     }
 }
 
-/// Shared scratch space would let one solution leave something for the next,
-/// so only root may write there.
+/// Shared scratch space would let one solution leave something for the next, or
+/// fill the disk a file at a time, so only root may write there.
 pub fn lock_shared_dirs() {
-    for d in ["/tmp", "/var/tmp", "/dev/shm"] {
+    for d in ["/tmp", "/var/tmp", "/run/lock", "/dev/shm", "/dev/mqueue"] {
         let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o1770));
     }
 }

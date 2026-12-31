@@ -102,6 +102,8 @@ services:
     cap_add: [SYS_ADMIN]
     cgroup: private
     security_opt: [apparmor=unconfined]
+    # nothing is ever written to the server's disk; what it needs to write is below, in memory
+    read_only: true
     environment:
       JUDGE_WORKERS: ${JUDGE_WORKERS:-2}
     tmpfs:

@@ -147,16 +147,28 @@ fn nothing_it_starts_outlives_the_run() {
 }
 
 #[test]
-fn shared_scratch_space_is_closed_to_it() {
-    for dir in ["/tmp", "/var/tmp", "/dev/shm"] {
-        let out = sh(&format!("echo left > {dir}/note"), None, lim());
-        assert_ne!(out.exit, Exit::Code(0), "{dir} was writable");
-    }
+fn it_finds_nowhere_to_leave_a_file_for_the_next() {
+    // every folder there is, but for the Rust that builds these tests, which the judge's own
+    // image does not have
+    let out = python_in(
+        "import os\n\
+         for at, folders, _ in os.walk('/'):\n\
+        \x20   folders[:] = [f for f in folders if os.path.join(at, f) not in ('/proc', '/usr/local/cargo', '/usr/local/rustup')]\n\
+        \x20   try: open(os.path.join(at, 'left'), 'w'); print(at)\n\
+        \x20   except OSError: pass\n\
+         print('looked')",
+        Limits { cpu_ms: 20_000, wall_ms: 40_000, ..lim() },
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "looked\n", "{:?} {}", out.exit, String::from_utf8_lossy(&out.stderr));
 }
 
 fn python(script: &str) -> Outcome {
+    python_in(script, lim())
+}
+
+fn python_in(script: &str, lim: Limits) -> Outcome {
     let argv = ["/usr/bin/python3".to_string(), "-c".into(), script.into()];
-    run(common::cgroups(), &argv, &common::work(), None, common::UID, &lim()).unwrap()
+    run(common::cgroups(), &argv, &common::work(), None, common::UID, &lim).unwrap()
 }
 
 #[test]

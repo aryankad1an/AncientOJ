@@ -196,7 +196,7 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   and the live site don't start it before slice 4. It has:
   - `cap_add: [SYS_ADMIN]`, `cgroup: private` and
     `security_opt: [apparmor=unconfined]`;
-  - `tmpfs: /judge/work` with `size=512m`;
+  - `tmpfs: /judge/work` with `size=512m`, and `read_only: true` for the rest;
   - port `127.0.0.1:${JUDGE_PORT:-8090}:8080`.
 - `judge/test.sh` builds the `test` target and runs it with the same
   capabilities as the service.
@@ -212,6 +212,6 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   and the binary is 0750.
 - Each run gets an empty network namespace (`unshare(CLONE_NEWNET)` in
   `pre_exec`, before `setuid`), so J6 holds already in slice 1.
-- `sandbox::lock_shared_dirs()` sets `/tmp`, `/var/tmp` and `/dev/shm` to
-  1770 at start, so that nothing a solution writes can be left there for the
-  next one. `TMPDIR` points at the run's own directory.
+- `sandbox::lock_shared_dirs()` sets `/tmp`, `/var/tmp`, `/run/lock`, `/dev/shm`
+  and `/dev/mqueue` to 1770 at start, so that nothing a solution writes can be
+  left there for the next one. `TMPDIR` points at the run's own directory.
