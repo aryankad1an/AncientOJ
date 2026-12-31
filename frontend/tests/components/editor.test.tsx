@@ -179,6 +179,44 @@ describe("a new entry", () => {
     expect(says()).toBe("");
   });
 
+  it("shows the draft again when the account could not let it go", async () => {
+    vi.mocked(api.draft).mockResolvedValue(kept("Kept", "Words"));
+    vi.spyOn(api, "dropDraft").mockRejectedValue(new ApiError(503, "try again shortly"));
+    await opened();
+    await userEvent.click(button("discard"));
+    await slide("discard");
+    expect(await screen.findByText("try again shortly")).toBeInTheDocument();
+    await waitFor(() => expect(title()).toHaveValue("Kept"));
+    expect(body()).toHaveValue("Words");
+    // and what is typed next is typed into it
+    fireEvent.change(title(), { target: { value: "Kept on" } });
+    await userEvent.click(button("save draft"));
+    expect(saveDraft).toHaveBeenLastCalledWith({ title: "Kept on", body: "Words" });
+    // words not sent yet are the only copy there is
+    fireEvent.change(title(), { target: { value: "Kept on and on" } });
+    await userEvent.click(button("discard"));
+    await slide("discard");
+    await waitFor(() => expect(title()).toHaveValue("Kept on and on"));
+    expect(says()).toBe("draft not saved");
+  });
+
+  it("saves what was just typed when the tab closes, and when the writer goes to another page", async () => {
+    const { unmount } = open();
+    await screen.findByLabelText("Entry title");
+    fireEvent.change(title(), { target: { value: "Half" } });
+    fireEvent(window, new Event("pagehide"));
+    // a request that outlives its page
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "Half", body: "" }, true);
+    fireEvent.change(body(), { target: { value: "a word" } });
+    unmount();
+    // at once, without waiting for the pause to be over
+    await act(async () => {});
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+    expect(saveDraft).toHaveBeenLastCalledWith({ title: "Half", body: "a word" });
+    fireEvent(window, new Event("pagehide"));
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
   it("moves a draft this browser kept into the account", async () => {
     localStorage.setItem("aoj:post-draft", JSON.stringify({ title: "Local", body: "words" }));
     await opened();

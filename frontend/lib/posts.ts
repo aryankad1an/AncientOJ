@@ -149,12 +149,22 @@ export function usePostDraft(enabled = true) {
   }, [client, key]);
 
   const discard = useCallback(async () => {
+    const [kept, words, unsent] = [client.getQueryData<Draft>(key), latest.current, pending.current];
     forget();
+    const discarding = version.current;
     const run = chain.current.then(() => sessionId() === key[2] ? api.dropDraft() : undefined);
     chain.current = run.catch(() => {});
     try {
       await run;
     } catch (error) {
+      // still in the account, so it is shown again, unless something new is being written by now
+      if (sessionId() === key[2] && version.current === discarding && latest.current === EMPTY_DRAFT) {
+        client.setQueryData(key, kept);
+        latest.current = words;
+        pending.current = unsent;
+        setTyped(words);
+        setStatus(unsent ? "failed" : null);
+      }
       await client.invalidateQueries({ queryKey: key });
       throw error;
     }
