@@ -7,7 +7,8 @@
  */
 import { useSyncExternalStore } from "react";
 import data from "@/data/tips.json";
-import { readStored, writeStored } from "./drafts";
+import { readStored, subscribeStored, writeStored } from "./drafts";
+import { listeners } from "./listeners";
 
 /** `text` may hold `{mod}`, which is ⌘ or ctrl, whichever the reader has. `keys` is one about
  * the keyboard, which a touch screen is not told of. `more` is the page that says the rest. The
@@ -30,7 +31,7 @@ const KEY = "aoj:tips";
 
 /** stands in where the browser refuses storage, so the same tip is not shown for ever */
 let refused: Kept | null = null;
-const listeners = new Set<() => void>();
+const { on, tell } = listeners();
 
 /** Read afresh each time: another tab may have shown one since. */
 export function tipsKept(): Kept {
@@ -46,18 +47,15 @@ export function tipsKept(): Kept {
 export function keepTips(patch: Partial<Kept>) {
   const next = { ...tipsKept(), ...patch };
   refused = writeStored(KEY, JSON.stringify(next)) ? null : next;
-  listeners.forEach((l) => l());
+  tell();
 }
 
 export const markSeen = (id: string) => keepTips({ seen: [...new Set([...tipsKept().seen, id])] });
 
+/** Told of what changes here, and in another tab. */
 const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  window.addEventListener("storage", fn);
-  return () => {
-    listeners.delete(fn);
-    window.removeEventListener("storage", fn);
-  };
+  const offs = [on(fn), subscribeStored(fn)];
+  return () => offs.forEach((off) => off());
 };
 
 /** Whether the reader wants tips; they do until they say otherwise. */

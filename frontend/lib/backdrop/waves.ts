@@ -31,7 +31,7 @@ function evenly(each: (hand: Point | undefined) => void) {
   };
 }
 
-export interface Sheet {
+interface Sheet {
   /** places a wave goes in a second */
   speed: number;
   /** how fast it loses its force, and how hard it is drawn back flat */

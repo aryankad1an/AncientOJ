@@ -11,6 +11,7 @@ import {
   ConfirmButton,
   Feed,
   FeedEmpty,
+  FeedFailed,
   FeedRow,
   Field,
   FilterBar,
@@ -91,85 +92,79 @@ export function ProjectList() {
       </FeedEmpty>
     );
 
+  if (!projects.length) return <Start action={<NewProject align="start" onCreated={opened} />} />;
+
   return (
-    <>
-      {!projects.length ? (
-        <Start action={<NewProject align="start" onCreated={opened} />} />
-      ) : (
-        <main className="shelf">
-          <PageHead scene="rules" section="Labs" title="Projects">
-            <NewProject onCreated={opened} />
-            <TextLink href="/help/problems">how to create a problem</TextLink>
-          </PageHead>
-          <div className="subbar">
-            <FilterBar
-              end={
-                <Field label="Sort">
-                  <SelectField
-                    options={["recent", "name"]}
-                    value={sort}
-                    allowNone={false}
-                    labels={{ recent: "last saved", name: "name A–Z" }}
-                    onChange={(v) => set({ sort: v === "recent" ? null : v })}
-                  />
-                </Field>
-              }
-              onReset={query || filter !== "all" || sort !== "recent" ? reset : undefined}
-            >
-              <Segmented
-                options={STATES.filter(
-                  (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
-                )}
-                value={filter}
-                onChange={(s) => set({ status: s === "all" ? null : s })}
-                label={(s) =>
-                  `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
-                }
+    <main className="shelf">
+      <PageHead scene="rules" section="Labs" title="Projects">
+        <NewProject onCreated={opened} />
+        <TextLink href="/help/problems">how to create a problem</TextLink>
+      </PageHead>
+      <div className="subbar">
+        <FilterBar
+          end={
+            <Field label="Sort">
+              <SelectField
+                options={["recent", "name"]}
+                value={sort}
+                allowNone={false}
+                labels={{ recent: "last saved", name: "name A–Z" }}
+                onChange={(v) => set({ sort: v === "recent" ? null : v })}
               />
-              <SearchField
-                value={query}
-                onChange={(v) => setAll("q", v ? [v] : [], true)}
-                label="Search by project, title, owner or code"
-                placeholder="Name, @owner or code"
-              />
-            </FilterBar>
-          </div>
-          <span className="sr-only" role="status">
-            {matches.length} projects found
-          </span>
-          {state === "failed" && (
-            <FeedEmpty action={<BarButton onClick={reload}>try again</BarButton>}>
-              {`Showing the last project list. ${reason}`}
-            </FeedEmpty>
-          )}
-          <Feed>
-            {matches.map((p, i) => (
-              <ProjectRow
-                key={p.id}
-                project={p}
-                n={i + 1}
-                href={href(p.id)}
-                busy={busy}
-                onDuplicate={() =>
-                  attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
-                }
-                onRemove={() =>
-                  attempt(async () => {
-                    await removeProject(p.id);
-                    toast(`Removed ${p.name}`);
-                  })
-                }
-              />
-            ))}
-          </Feed>
-          {!matches.length && (
-            <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
-              No projects match these filters.
-            </FeedEmpty>
-          )}
-        </main>
+            </Field>
+          }
+          onReset={query || filter !== "all" || sort !== "recent" ? reset : undefined}
+        >
+          <Segmented
+            options={STATES.filter(
+              (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
+            )}
+            value={filter}
+            onChange={(s) => set({ status: s === "all" ? null : s })}
+            label={(s) =>
+              `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
+            }
+          />
+          <SearchField
+            value={query}
+            onChange={(v) => setAll("q", v ? [v] : [], true)}
+            label="Search by project, title, owner or code"
+            placeholder="Name, @owner or code"
+          />
+        </FilterBar>
+      </div>
+      <span className="sr-only" role="status">
+        {matches.length} projects found
+      </span>
+      {state === "failed" && (
+        <FeedFailed onRetry={reload}>{`Showing the last project list. ${reason}`}</FeedFailed>
       )}
-    </>
+      <Feed>
+        {matches.map((p, i) => (
+          <ProjectRow
+            key={p.id}
+            project={p}
+            n={i + 1}
+            href={href(p.id)}
+            busy={busy}
+            onDuplicate={() =>
+              attempt(async () => router.push(href((await duplicateProject(p.id)).id)))
+            }
+            onRemove={() =>
+              attempt(async () => {
+                await removeProject(p.id);
+                toast(`Removed ${p.name}`);
+              })
+            }
+          />
+        ))}
+      </Feed>
+      {!matches.length && (
+        <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
+          No projects match these filters.
+        </FeedEmpty>
+      )}
+    </main>
   );
 }
 

@@ -3,6 +3,7 @@
  * the selection. Nothing here touches the DOM: an `Edit` says which range to
  * replace, with what, and what to select afterwards, and the surface makes it.
  */
+import { lineSpan } from "./lineops";
 import { MARK } from "./markdown";
 import { renumber } from "./mdlist";
 import { lineEnd, lineStart, type Edit } from "./surface/text";
@@ -50,9 +51,6 @@ export const TOOL_GROUPS: (ToolDef & { tool: Tool })[][] = [
     { tool: "mention", label: "Mention someone", writes: "@handle" },
   ],
 ];
-
-/** Start of the line `at` is on, and the end of the line `to` is on. */
-const lines = (v: string, at: number, to: number) => [lineStart(v, at), lineEnd(v, to)] as const;
 
 /** The indent and marker a line opens with, of whatever kind. */
 const LEAD = /^\s*(?:(?:[-*+]|\d+[.)]|#{1,3})\s+|>\s?)?/;
@@ -102,7 +100,7 @@ function wrap(sel: Sel, mark: string, placeholder: string): Edit {
  * is a toggle. The blank lines among several are left alone.
  */
 function prefix({ value: v, start: s, end: e }: Sel, kind: "heading" | "bullet" | "number" | "quote"): Edit {
-  const [from, to] = lines(v, s, e > s && v[e - 1] === "\n" ? e - 1 : e);
+  const [from, to] = lineSpan(v, s, e);
   const block = v.slice(from, to).split("\n");
   const has = MARK[kind];
   const on = block.every((l) => has.test(l) || (block.length > 1 && l.trim() === "")) && block.some((l) => has.test(l));
@@ -208,7 +206,7 @@ const ITEM = /^(\s*)([-*+]|\d+[.)]|>)(\s+|(?<=>))(.*)$/;
  */
 export function continueList({ value: v, start: s, end: e }: Sel): Edit | null {
   if (s !== e) return null;
-  const [from] = lines(v, s, s);
+  const from = lineStart(v, s);
   const m = ITEM.exec(v.slice(from, s));
   if (!m) return null;
   const [, pad, marker, gap, rest] = m;
@@ -223,8 +221,6 @@ export function continueList({ value: v, start: s, end: e }: Sel): Edit | null {
   return { from: s, to: s, text, select: [s + text.length, s + text.length] };
 }
 
-const QUOTED = /^>\s?/;
-
 /**
  * Shift+Enter on a quote line: a break that stays in the quote, the next line
  * opening with the same `>`. Even on a line left empty, where it is the blank
@@ -233,8 +229,8 @@ const QUOTED = /^>\s?/;
  */
 export function breakQuote({ value: v, start: s, end: e }: Sel): Edit | null {
   if (s !== e) return null;
-  const [from] = lines(v, s, s);
-  const m = QUOTED.exec(v.slice(from, s));
+  const from = lineStart(v, s);
+  const m = MARK.quote.exec(v.slice(from, s));
   if (!m) return null;
   const text = `\n${m[0]}`;
   return { from: s, to: s, text, select: [s + text.length, s + text.length] };

@@ -5,6 +5,9 @@ export type LineKind = "p" | "h2" | "h3" | "h4" | "li" | "ol" | "quote" | "fence
 
 const { heading: HEAD, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE, tableRule: TABLE_RULE } = MARK;
 
+/** What a heading's line is on the page, which has its own h1; nothing for a line that is none. */
+export const headingOf = (line: string) => (["h2", "h3", "h4"] as const)[(HEAD.exec(line)?.[1].length ?? 0) - 1];
+
 /**
  * What each line of a block is, read the way the page's parser reads it:
  * `#`…`###` then a space is a heading (h2…h4, since the page has its own h1),
@@ -12,7 +15,7 @@ const { heading: HEAD, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENC
  */
 export function lineKinds(src: string): LineKind[] {
   const lines = src.split("\n");
-  const table = lines.length > 1 && lines[0].includes("|") && TABLE_RULE.test(lines[1] ?? "");
+  const table = lines.length > 1 && lines[0].includes("|") && TABLE_RULE.test(lines[1]);
   const out: LineKind[] = [];
   let inCode = false;
   let inMath = false;
@@ -44,8 +47,8 @@ export function lineKinds(src: string): LineKind[] {
       out.push("table");
       continue;
     }
-    const h = HEAD.exec(line);
-    if (h) out.push((["h2", "h3", "h4"] as const)[h[1].length - 1]);
+    const heading = headingOf(line);
+    if (heading) out.push(heading);
     else if (NUMBER.test(line)) out.push("ol");
     else if (BULLET.test(line)) out.push("li");
     else if (QUOTE.test(line)) out.push("quote");

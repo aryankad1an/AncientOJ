@@ -59,6 +59,6 @@ it("offers each org and author once, and counts problems in the open apart", () 
     orgs: ["uni"],
     authors: ["al", "bo"],
     perAuthor: { bo: "2", al: "1" },
-    perOrg: { uni: "1", "": "2" },
+    perOrg: { uni: "1", none: "2" },
   });
 });

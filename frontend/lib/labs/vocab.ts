@@ -4,7 +4,7 @@ import type { Checker } from "../content";
 
 /* ------------------------------------------------------------- vocabulary */
 
-type Named = { id: string; label: string; hint?: string };
+type Named = { id: string; label: string; hint?: string; desc?: string };
 
 type Builtin = Named & { compare: CheckerKind; eps?: string };
 
@@ -20,8 +20,8 @@ export const byGroup = (rows: Recipe[]): { group: string; rows: Recipe[] }[] => 
   const out: { group: string; rows: Recipe[] }[] = [];
   rows.forEach((r) => {
     const group = r.group ?? "";
-    const last = out[out.length - 1];
-    if (last && last.group === group) last.rows.push(r);
+    const last = out.at(-1);
+    if (last?.group === group) last.rows.push(r);
     else out.push({ group, rows: [r] });
   });
   return out;
@@ -67,14 +67,11 @@ export const TOOLKITS = file.toolkits;
 type CheckerKind = Checker["kind"];
 
 const labelOf = (list: Named[], id: string) => list.find((x) => x.id === id)?.label ?? id;
-const hintOf = (list: Named[], id: string) => list.find((x) => x.id === id)?.hint ?? "";
-
-const descOf = (list: Named[], id: string) =>
-  (list.find((x) => x.id === id) as { desc?: string } | undefined)?.desc ?? "";
+const fieldOf = (kind: string) => FIELDS.find((f) => f.id === kind);
 
 export const fieldLabel = (kind: string) => labelOf(FIELDS, kind);
-export const fieldHint = (kind: string) => hintOf(FIELDS, kind);
-export const fieldDesc = (kind: string) => descOf(FIELDS, kind);
+export const fieldHint = (kind: string) => fieldOf(kind)?.hint ?? "";
+export const fieldDesc = (kind: string) => fieldOf(kind)?.desc ?? "";
 
 export const originLabel = (origin: string) => labelOf(ORIGINS, origin);
 export const builtinById = (id: string) => BUILTINS.find((b) => b.id === id) ?? BUILTINS[0];

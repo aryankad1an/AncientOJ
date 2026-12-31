@@ -1,23 +1,27 @@
 "use client";
 
-import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
-import { useRef, useState, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedMore, Loading, Spot, Sweep, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Loading, Spot, Sweep, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
+import { counted } from "@/lib/counted";
+import type { CaseData, CaseResult, SubmissionReport, SubmissionSummary } from "@/lib/judge";
 import type { Action, Practice, Runner } from "@/lib/runner";
-import { type CaseData, type CaseResult, type SubmissionReport, type SubmissionSummary } from "@/lib/judge";
-
+import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
+import { useEver } from "@/lib/unfold";
 
 const memory = (kb: number) => kb < 1024 ? `${kb} KB` : `${(kb / 1024).toFixed(1)} MB`;
 const passed = (cases: CaseResult[]) => cases.filter((c) => c.verdict === "AC").length;
 
 function Chevron() {
   return (
-    <svg className="result-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-      <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" />
-    </svg>
+    <Glyph size={16} weight={1.5} className="result-chevron">
+      <path d="m4 6 4 4 4-4" />
+    </Glyph>
   );
 }
+
+/** The words here begin with a capital. */
+const Failed = (props: Omit<ComponentProps<typeof FeedFailed>, "retry">) => <FeedFailed {...props} retry="Try again" />;
 
 function Peaks({ result }: { result: Pick<SubmissionReport, "ms" | "memoryKb"> }) {
   return (
@@ -28,7 +32,7 @@ function Peaks({ result }: { result: Pick<SubmissionReport, "ms" | "memoryKb"> }
   );
 }
 
-function Columns({ practice = false }: { practice?: boolean } = {}) {
+function Columns({ practice = false }: { practice?: boolean }) {
   return (
     <div className="case__cols mono dim">
       <span>test</span><span>{practice ? "result" : "verdict"}</span><span>time</span><span>memory</span>
@@ -38,8 +42,7 @@ function Columns({ practice = false }: { practice?: boolean } = {}) {
 
 // Keep sample data mounted during the closing transition.
 function Details({ open, children }: { open: boolean; children: ReactNode }) {
-  const [seen, setSeen] = useState(open);
-  if (open && !seen) setSeen(true);
+  const seen = useEver(open);
   return <Disclosure open={open}>{seen && children}</Disclosure>;
 }
 
@@ -99,8 +102,7 @@ function CaseDetail({ c, compared = true }: {
 function runSummary(run: Practice) {
   if (run.stdin !== undefined) return run.verdict === "EX" ? "Output ready" : verdictLabel(run.verdict);
   if (run.verdict !== "AC" && run.verdict !== "WA") return verdictLabel(run.verdict);
-  const count = run.cases.length;
-  return `${passed(run.cases)} of ${count} sample${count === 1 ? "" : "s"} passed`;
+  return `${passed(run.cases)} of ${counted(run.cases.length, "sample")} passed`;
 }
 
 /** Where the member's submissions stand: the one going in, or else the latest. */
@@ -163,7 +165,7 @@ export function RunView({ run, stdin }: {
       {run.message && <pre className="res__msg">{run.message}</pre>}
       {cases.length > 0 && !custom && <Columns practice />}
       {cases.map((c, i) => custom ? (
-        <div className="case__detail case__custom" key={c.id}>
+        <div className="case__detail" key={c.id}>
           <CaseDetail c={stdin === run.stdin ? { ...c, input: null } : c} compared={false} />
         </div>
       ) : (
@@ -176,16 +178,12 @@ export function RunView({ run, stdin }: {
 function Source({ id }: { id: string }) {
   const source = useSubmission(id, "source");
   if (source.isPending) return <Loading label="Loading code…" />;
-  if (source.isError) return (
-    <FeedEmpty action={<BarButton onClick={() => source.refetch()}>Try again</BarButton>}>
-      Couldn’t load submitted code.
-    </FeedEmpty>
-  );
+  if (source.isError) return <Failed onRetry={source.refetch}>Couldn’t load submitted code.</Failed>;
   return <CodePane label="Submitted code" text={source.data} numbered />;
 }
 
 /** "Sample 1", "Sample 2", "Test 1", …: samples and tests are each counted from 1. */
-export function caseNames(cases: CaseResult[]) {
+function caseNames(cases: CaseResult[]) {
   const seen = { sample: 0, test: 0 };
   return cases.map((c) => {
     const kind = c.sample ? "sample" : "test";
@@ -217,9 +215,7 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
           )}
         </>
       ) : data.isError ? (
-        <FeedEmpty action={<BarButton onClick={() => data.refetch()}>Try again</BarButton>}>
-          Couldn’t load {name.toLowerCase()}.
-        </FeedEmpty>
+        <Failed onRetry={data.refetch}>Couldn’t load {name.toLowerCase()}.</Failed>
       ) : <Loading label={`Loading ${name.toLowerCase()}…`} />}
     </CaseRow>
   );
@@ -235,9 +231,9 @@ function ReportTools({ row, profile, children }: { row: SubmissionSummary; profi
         <div className="report-actions">
           {profile && <BarLink href={problemHref(row.problem)}>View problem</BarLink>}
           <BarButton expanded={code} onClick={() => setCode(!code)}>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+            <Glyph size={14} weight={1.4}>
               <path d="m5 4-4 4 4 4m6-8 4 4-4 4M10 2 6 14" />
-            </svg>
+            </Glyph>
             {code ? "Hide code" : "View code"}
           </BarButton>
         </div>
@@ -309,13 +305,11 @@ function Judged({ row, profile }: { row: SubmissionSummary; profile: boolean }) 
   const detail = useSubmission(row.id, "report");
   if (detail.data) return <SubmissionCases row={row} s={detail.data} profile={profile} />;
   if (detail.isPending) return <Loading label="Loading submission…" />;
-  return <FeedEmpty action={<BarButton onClick={() => detail.refetch()}>Try again</BarButton>}>
-    Couldn’t load this submission.
-  </FeedEmpty>;
+  return <Failed onRetry={detail.refetch}>Couldn’t load this submission.</Failed>;
 }
 
 /** A list of submissions as far as it has been read, and how to read it again. */
-export type HistoryList = {
+type HistoryList = {
   items: SubmissionSummary[];
   pending: boolean;
   /** the list itself couldn't be read */
@@ -333,8 +327,7 @@ export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible:
   const items = judge.history.items.slice(judge.busy === "submit" && judge.history.items[0]?.verdict === "RUN" ? 1 : 0);
   const past = useRef<HTMLElement>(null);
   // its report is asked for once the sheet is first opened
-  const [seen, setSeen] = useState(visible);
-  if (visible && !seen) setSeen(true);
+  const seen = useEver(visible);
 
   const sending = judge.busy === "submit" || judge.error?.action === "submit";
   const current = sending ? undefined : items[0];
@@ -357,9 +350,7 @@ export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible:
           </div>
         )}
         {!sending && (query.isPending ? <Loading label="Loading submissions…" /> : failed ? (
-          <FeedEmpty action={<BarButton onClick={() => query.refetch()}>Try again</BarButton>}>
-            Couldn’t load submissions.
-          </FeedEmpty>
+          <Failed onRetry={query.refetch}>Couldn’t load submissions.</Failed>
         ) : !current && <FeedEmpty>You haven’t submitted a solution yet.</FeedEmpty>)}
         {before.length > 0 && (
           <div className="subs__more">
@@ -402,10 +393,8 @@ export function History({ list, footer, profile }: {
     </FeedEmpty>
   );
   return (
-    <div className={profile ? "res__body profile-history" : "submission-history"}>
-      {failed && <FeedEmpty action={<BarButton onClick={list.retry}>Try again</BarButton>}>
-        Couldn’t load submissions.
-      </FeedEmpty>}
+    <div className={profile && "res__body profile-history"}>
+      {failed && <Failed onRetry={list.retry}>Couldn’t load submissions.</Failed>}
       <Feed>
         {items.map(s => {
           const open = expanded === s.id;

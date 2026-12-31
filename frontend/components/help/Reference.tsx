@@ -77,13 +77,12 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
       <div className="syn ref">
         {groups.map((g) => (
           <section
-            className="syn__grp"
             key={g.group}
             aria-label={g.group}
             hidden={shown !== ALL && shown !== g.group.toLowerCase()}
           >
             <h2 className="mono syn__h">
-              <span className="syn__name">{g.group}</span>
+              <span>{g.group}</span>
               <span className="dim syn__cols" aria-hidden>
                 <span>you type</span>
                 <span>readers see</span>

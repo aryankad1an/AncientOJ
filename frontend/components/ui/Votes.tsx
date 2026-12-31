@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties } from "react";
-import { ApiError, api } from "@/lib/api";
+import { api, statusOf } from "@/lib/api";
 import type { Tally, Vote } from "@/lib/content";
 import { useGate, useMe } from "@/lib/session";
 import { spot } from "./Spot";
@@ -66,7 +66,7 @@ export function useVote(item: Tally, path: string) {
       } catch (e) {
         if (n !== latest.current) return;
         setState((s) => ({ ...s, vote: s.held.vote }));
-        if (e instanceof ApiError && e.status === 401) signIn();
+        if (statusOf(e) === 401) signIn();
       }
     });
   };

@@ -2,6 +2,7 @@
 
 import { AddRow, BarButton, ConfirmButton, FormRow, SectionBar, SelectField, TextField } from "../../ui";
 import { Verify } from "../Verify";
+import { counted } from "@/lib/counted";
 import { patchProject, type Project } from "@/lib/projects";
 import {
   ALPHABETS,
@@ -49,7 +50,7 @@ export function FormatTab({ project }: { project: Project }) {
           format.length === 0
             ? "optional — nothing declared"
             : at === -1
-              ? `${format.length} ${format.length === 1 ? "line" : "lines"} · one test case per file`
+              ? `${counted(format.length, "line")} · one test case per file`
               : `${format.length} lines · many test cases per file`
         }
       />

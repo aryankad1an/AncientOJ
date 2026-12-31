@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { WindowGuard } from "@/components/WindowGuard";
 import { USABLE, fitted } from "@/lib/window";
+import { media } from "../things";
 
 /** Makes the window this size, as dragging its corner does. */
 const resize = (w: number, h: number) =>
@@ -12,15 +13,8 @@ const resize = (w: number, h: number) =>
   });
 const page = () => render(<WindowGuard><input aria-label="Draft" /></WindowGuard>);
 const said = () => screen.queryByRole("dialog", { name: "This window is too small" });
-const touch = (coarse: boolean) => vi.stubGlobal("matchMedia", () => ({ matches: coarse }));
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
 
 it("covers the page only under the smallest usable size, on either side, and gives it back as it was", () => {
-  touch(false);
   resize(USABLE.w, USABLE.h);
   page();
   const draft = screen.getByLabelText("Draft");
@@ -38,7 +32,7 @@ it("covers the page only under the smallest usable size, on either side, and giv
 });
 
 it("does not take a phone's keyboard for a smaller window", () => {
-  touch(true);
+  media((q) => q === "(pointer: coarse)");
   resize(390, 700);
   page();
   screen.getByLabelText("Draft").focus();
@@ -50,7 +44,6 @@ it("does not take a phone's keyboard for a smaller window", () => {
 });
 
 it("shows the page in safe mode at the nearest size that works, and drops the mode once there is room", () => {
-  touch(false);
   sessionStorage.setItem("aoj:safe", "1");
   resize(146, 600);
   page();

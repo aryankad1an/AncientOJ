@@ -5,6 +5,7 @@ import type { Language } from "@/lib/content";
 import { completions, vocabulary, type Choice, type Suggestions } from "@/lib/completion";
 import type { highlight } from "@/lib/editor";
 import type { Surface } from "@/lib/surface/surface";
+import { lineStart } from "@/lib/surface/text";
 
 export function useCompletion({ language, value, index, target }: {
   language: Language;
@@ -33,8 +34,7 @@ export function useCompletion({ language, value, index, target }: {
     const s = target.current;
     if (!menu || !s?.collapsed || s.sel.head !== menu.pos || s.text !== value) return close();
     const { start, end } = menu;
-    const line = value.lastIndexOf("\n", start - 1) + 1;
-    const pad = value.slice(line, start).match(/^[ \t]*/)?.[0] ?? "";
+    const pad = value.slice(lineStart(value, start), start).match(/^[ \t]*/)?.[0] ?? "";
     const hasCall = item.insert.startsWith(item.label + "(") && value[end] === "(";
     const body = hasCall ? item.label : item.insert.replaceAll("\n", "\n" + pad);
     const hole = body.indexOf("$");

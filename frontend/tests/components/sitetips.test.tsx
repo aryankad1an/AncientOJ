@@ -1,31 +1,23 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { SiteTips } from "@/components/ui/SiteTips";
 import { Segmented } from "@/components/ui/BarButton";
 import { Spot } from "@/components/ui/Spot";
 import { CALM_MS, EVERY_MS, READ_MS, TIPS, WRITING_MS } from "@/lib/tips";
+import { media, wait } from "../things";
 
 /** two that are alone in their place, as they read in a browser that is not on a Mac */
 const [first, second] = TIPS.filter((t) => TIPS.filter((o) => o.at === t.at).length === 1).map((t) => ({ ...t, text: t.text.replaceAll("{mod}", "ctrl") }));
-
-const touch = (on: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: on && q === "(pointer: coarse)" }));
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 80, 28));
   // whatever is asked after is on top, unless a test lays something over it
   document.elementFromPoint = () => document.body;
-  touch(false);
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
 });
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const shown = () => screen.queryByRole("dialog", { name: "Tip" });
 const page = (more?: React.ReactNode) =>
   render(
@@ -138,7 +130,7 @@ it("leads to the page that says more, and counts as read by whoever goes there",
 });
 
 it("tells a touch screen nothing about keys", () => {
-  touch(true);
+  media((q) => q === "(pointer: coarse)");
   const key = TIPS.find((t) => t.keys)!;
   render(<><Spot name={key.at}><button>one</button></Spot><SiteTips /></>);
   wait(CALM_MS * 2);

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Sweep, spot } from "../ui";
-import { type Test } from "@/lib/labs";
+import type { Test } from "@/lib/labs";
 import { refused, testState, type TestBuild } from "@/lib/projects";
 
 /** A test as the section lists it, with what the last build made of it. */

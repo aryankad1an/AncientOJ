@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { problemFacets, type Problem } from "@/lib/content";
+import { NO_ORG, problemFacets, type Problem } from "@/lib/content";
 import { ProblemRow } from "./ProblemRow";
 import {
   BarButton,
@@ -22,10 +22,7 @@ import { graph } from "@/lib/graphql/client";
 import { useMe } from "@/lib/session";
 import { useUrlState } from "@/lib/urlstate";
 
-/** Org filter value for "belongs to no organisation", i.e. published in the open. */
-const NO_ORG = "none";
-
-/** Orgs filter by slug and read by name. `none` is a real choice, labelled and counted. */
+/** Orgs filter by slug and read by name. None of them is a real choice, labelled and counted. */
 const ORG_LABELS = { [NO_ORG]: "no organisation" };
 
 /** The problemset is what operators have approved. What waits for them is listed for its setters and for them. */
@@ -57,6 +54,9 @@ const COLUMNS: Column[] = [
 ];
 
 const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c])) as Record<Col, Column>;
+
+/** The way a column reads best, which it opens in. */
+const opensIn = (col: Col): Dir => (COLUMN[col].words ? "asc" : "desc");
 
 /** The sort menu names a column the way its header does. */
 const SORT_LABELS = Object.fromEntries(COLUMNS.map((c) => [c.id, c.head])) as Record<Col, string>;
@@ -100,26 +100,21 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
   const { get, set, setAll, clear } = useUrlState();
   const solved = useSolved();
   const query = get("q");
-  const facets = useMemo(() => {
-    const f = problemFacets(problems);
-    const { "": open = "0", ...perOrg } = f.perOrg;
-    return { ...f, orgCounts: { ...perOrg, [NO_ORG]: open } };
-  }, [problems]);
-  const org = facets.orgs.includes(get("org")) || (get("org") === NO_ORG && Number(facets.orgCounts[NO_ORG]))
-    ? get("org") : "";
+  const facets = useMemo(() => problemFacets(problems), [problems]);
+  const orgs = NO_ORG in facets.perOrg ? [NO_ORG, ...facets.orgs] : facets.orgs;
+  const org = orgs.includes(get("org")) ? get("org") : "";
   const author = facets.authors.includes(get("author")) ? get("author") : "";
   const some = useMemo(() => problems.some(waits), [problems]);
   const review = some && get("show") === "waiting";
   const col = (Object.hasOwn(COLUMN, get("sort")) ? get("sort") : "code") as Col;
-  const dir: Dir = (get("dir") || (COLUMN[col].words ? "asc" : "desc")) === "asc" ? "asc" : "desc";
+  const dir: Dir = (get("dir") || opensIn(col)) === "asc" ? "asc" : "desc";
 
   /** The same column reverses; a new one opens the way that column reads best. */
   const sort = (next: Col) => {
-    const opens = COLUMN[next].words ? "asc" : "desc";
-    const to = next === col ? (dir === "asc" ? "desc" : "asc") : opens;
+    const to = next !== col ? opensIn(next) : dir === "asc" ? "desc" : "asc";
     set({
       sort: next === "code" && to === "asc" ? null : next,
-      dir: to === opens && next !== col ? null : to,
+      dir: next === col ? to : null,
     });
   };
 
@@ -170,11 +165,11 @@ export function ProblemTable({ problems }: { problems: Problem[] }) {
           <Field label="Org">
             <SelectField
               value={org}
-              options={Number(facets.orgCounts[NO_ORG]) ? [NO_ORG, ...facets.orgs] : facets.orgs}
+              options={orgs}
               onChange={(v) => set({ org: v || null })}
               noneLabel="any"
               labels={ORG_LABELS}
-              meta={facets.orgCounts}
+              meta={facets.perOrg}
               searchLabel="find an org"
             />
           </Field>

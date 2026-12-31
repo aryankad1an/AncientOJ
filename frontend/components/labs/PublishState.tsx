@@ -2,10 +2,9 @@
 
 import { BarButton, BarLink, Popover, SlideToConfirm, Spot, toast, usePress, type Why } from "../ui";
 import { reason } from "@/lib/api";
-import { unpublish, type Stored } from "@/lib/projects";
+import { problemNo, waitingHref } from "@/lib/content";
+import { unpublish, type Published, type Stored } from "@/lib/projects";
 import { useMe } from "@/lib/session";
-import type { Published } from "@/lib/projects/api";
-import { waitingHref } from "@/lib/content";
 
 /** Why a project whose problem is up to date cannot be published. */
 export const UNCHANGED = "nothing has changed since it was published";
@@ -42,7 +41,7 @@ export function PublishState({ project, behind }: {
         trigger={({ open, toggle }) => (
           <BarButton expanded={open} busy={takeOut.working} onClick={toggle}>
             <span className="pubst" data-state={withdrawn ? "out" : behind ? "behind" : approved ? "ok" : undefined}>
-              {code.replace("AOJ-", "")}{" "}
+              {problemNo(code)}{" "}
               <span className="pubst__word">· {standing(published)}</span>
             </span>
           </BarButton>

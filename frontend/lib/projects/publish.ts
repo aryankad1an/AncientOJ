@@ -6,18 +6,18 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, reason } from "../api";
+import { ApiError, reason, statusOf } from "../api";
 import { labs, type Issue, type Published, type Stored } from "./api";
 import { runChanged } from "./build";
 import type { Project } from "./model";
 import type { Checks } from "./readiness";
-import { testState, tooLongForSample, toProblem, type Builds } from "./rules";
+import { PREVIEW_CODE, testState, tooLongForSample, toProblem, type Builds } from "./rules";
 import { markPublished, flush, savedProject, sync } from "./store";
 
 /** The parts of the problem page the statement makes. */
-export function publishedDoc(p: Project) {
+function publishedDoc(p: Project) {
   // the samples and the setter's name come from the labs service
-  const page = toProblem(p, "AOJ-NEW", "", {});
+  const page = toProblem(p, PREVIEW_CODE, "", {});
   return {
     origin: page.origin,
     statement: page.statement,
@@ -57,7 +57,10 @@ export async function publish(id: string): Promise<string> {
 /** Is it only that a test has yet to be run, or that Labs has not run it as it is now? Publishing runs it. */
 function onlyToRun({ code, testId }: Issue, { tests }: Project, builds: Builds) {
   const t = code === "run" && tests.find((test) => test.id === testId);
-  return !!t && (testState(builds[t.id]) === "waiting" || (!!builds[t.id].kept && testState(builds[t.id]) === "passed")) && (!t.sample || !tooLongForSample(t, builds[t.id]));
+  if (!t) return false;
+  const build = builds[t.id];
+  const state = testState(build);
+  return (state === "waiting" || (!!build.kept && state === "passed")) && !(t.sample && tooLongForSample(t, build));
 }
 
 const UNREADY = "Not published: fix the errors first";
@@ -79,7 +82,7 @@ export function usePublish(project: Stored, checks: Checks, builds: Builds, say:
       say(`Published as ${await publish(project.id)}`, false);
       return false;
     } catch (e) {
-      const unready = e instanceof ApiError && e.status === 409 && e.message === "not ready to publish";
+      const unready = statusOf(e) === 409 && reason(e) === "not ready to publish";
       say(unready ? UNREADY : `Not published. ${reason(e)}`, true);
       return unready;
     } finally {

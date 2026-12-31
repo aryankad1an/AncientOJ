@@ -5,11 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { sessionId, useMe } from "./session";
 import { api, type Draft } from "./api";
-import { readStored, type DraftStatus } from "./drafts";
+import { readStored, removeStored, type DraftStatus } from "./drafts";
 
 export type PostDraft = { title: string; body: string };
 
-export const EMPTY_DRAFT: PostDraft = { title: "", body: "" };
+const EMPTY_DRAFT: PostDraft = { title: "", body: "" };
 
 /** Whether anything has been typed into the draft yet. */
 export const hasDraft = (d: PostDraft) => `${d.title}${d.body}`.trim() !== "";
@@ -22,7 +22,7 @@ function useDraftKey() {
 }
 
 /** How long typing has to pause before what was typed is sent. */
-export const SAVE_AFTER = 700;
+const SAVE_AFTER = 700;
 
 /** Where a draft lived before the account kept it. */
 const LOCAL = "aoj:post-draft";
@@ -44,11 +44,8 @@ async function loadDraft({ signal }: { signal: AbortSignal }): Promise<Draft> {
   }
   if (signal.aborted || session !== sessionId() || !local || !hasDraft(local)) return kept;
   const moved = await api.saveDraft({ title: String(local.title), body: String(local.body) });
-  try {
-    window.localStorage.removeItem(LOCAL);
-  } catch {
-    /* storage refused; it is moved again next time, onto the same draft */
-  }
+  // where storage refuses, it is moved again next time, onto the same draft
+  removeStored(LOCAL);
   return moved;
 }
 
@@ -66,6 +63,8 @@ export function useKeptDraft(signedIn: boolean) {
   return { draft: data && hasDraft(data) ? data : null, drop };
 }
 
+/** What a kept draft says, without when it was kept. */
+const saidIn = (kept: Draft | undefined): PostDraft => (kept ? { title: kept.title, body: kept.body } : EMPTY_DRAFT);
 
 /**
  * The draft being written. What is typed shows at once and is sent once typing
@@ -87,8 +86,7 @@ export function usePostDraft(enabled = true) {
   // null until something is typed; until then the account's copy is the draft
   const [typed, setTyped] = useState<PostDraft | null>(null);
   const [status, setStatus] = useState<DraftStatus | null>(null);
-  const value: PostDraft | null =
-    typed ?? (read.data ? { title: read.data.title, body: read.data.body } : null);
+  const value = typed ?? (read.data ? saidIn(read.data) : null);
 
   // what the next patch builds on: whatever was typed last, else the account's copy
   const latest = useRef<PostDraft | null>(null);
@@ -122,9 +120,7 @@ export function usePostDraft(enabled = true) {
 
   const patch = useCallback(
     (p: Partial<PostDraft>) => {
-      const kept = client.getQueryData<Draft>(key);
-      const base = latest.current ?? (kept ? { title: kept.title, body: kept.body } : EMPTY_DRAFT);
-      const next = { ...base, ...p };
+      const next = { ...(latest.current ?? saidIn(client.getQueryData<Draft>(key))), ...p };
       latest.current = next;
       setTyped(next);
       pending.current = next;
@@ -137,8 +133,7 @@ export function usePostDraft(enabled = true) {
 
   /** Sends the draft as it stands, even if nothing changed since the last save. */
   const save = useCallback(() => {
-    const kept = client.getQueryData<Draft>(key);
-    pending.current ??= latest.current ?? (kept ? { title: kept.title, body: kept.body } : EMPTY_DRAFT);
+    pending.current ??= latest.current ?? saidIn(client.getQueryData<Draft>(key));
     return flush();
   }, [client, flush, key]);
 

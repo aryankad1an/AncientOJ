@@ -1,7 +1,7 @@
 /** Runs a drawing behind a part of the page: its size, the words it keeps clear of, the theme, the pointer and the clock. */
 
 /** left, top, right, bottom, in px of the backdrop */
-export type Box = readonly [number, number, number, number];
+type Box = readonly [number, number, number, number];
 type Colour = readonly [number, number, number];
 
 export interface View {
@@ -24,7 +24,7 @@ export interface View {
   accent: Colour;
 }
 
-export interface Scene {
+interface Scene {
   resize(v: View): void;
   /** True once nothing on it moves any more until the pointer does. */
   frame(v: View, dt: number): boolean | void;
@@ -65,7 +65,7 @@ const colour = (css: CSSStyleDeclaration, name: string): Colour => {
 };
 
 /** The box around what is written in an element, or can be pressed in it; not the empty rest of its column. */
-export function wordsOf(el: Element, from: DOMRect, width: number): Box | null {
+function wordsOf(el: Element, from: DOMRect, width: number): Box | null {
   const rects: DOMRect[] = [];
   const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (text.nextNode()) {

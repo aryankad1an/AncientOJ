@@ -25,10 +25,7 @@ async function open(Tab: (props: { project: Project }) => React.ReactNode, over:
   await act(async () => {});
 }
 
-beforeEach(() => {
-  visit("/labs?project=h");
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-});
+beforeEach(() => visit("/labs?project=h"));
 afterEach(resetProjects);
 
 it("shows the file an input format makes, as its lines are written, moved and taken out", async () => {

@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
+import { Glyph } from "./Glyph";
 import type { ToolDef } from "@/lib/mdedit";
 
-/**
- * The editor's tool marks: one 16px grid, one 1.5 stroke, round ends, drawn in
- * `currentColor`, so they sit with the mono type around them and take its ink.
- */
+/** The editor's tool marks. */
 const PATHS: Record<ToolDef["tool"], ReactNode> = {
   bold: <path d="M5 3.5h3.75a2.25 2.25 0 0 1 0 4.5H5zM5 8h4.25a2.25 2.25 0 0 1 0 4.5H5z" />,
   italic: <path d="M7.5 3.5h4.5M4 12.5h4.5M10 3.5l-4 9" />,
@@ -40,22 +38,6 @@ const PATHS: Record<ToolDef["tool"], ReactNode> = {
   ),
 };
 
-export function ToolIcon({ tool }: { tool: ToolDef["tool"] }) {
-  return (
-    <svg
-      className="mde__ico"
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      aria-hidden
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {PATHS[tool]}
-    </svg>
-  );
-}
+export const ToolIcon = ({ tool }: { tool: ToolDef["tool"] }) => (
+  <Glyph className="mde__ico" size={16} weight={1.5} round focusable="false">{PATHS[tool]}</Glyph>
+);

@@ -16,7 +16,7 @@ import {
   toast,
 } from "./ui";
 import { HandleRow, NewPasswordRow, handleProblem, passwordProblem } from "./AccountFields";
-import { ApiError, api } from "@/lib/api";
+import { api, reason, statusOf } from "@/lib/api";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { signInHref, signUpHref } from "@/lib/nav";
 import { setMe, useSend } from "@/lib/session";
@@ -98,8 +98,8 @@ export function SignUpForm({ next }: { next: string }) {
       remember({ handle: who.username, available: false, reason: "that handle is taken" });
       return who;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409)
-        remember({ handle: form.handle, available: false, reason: e.message });
+      if (statusOf(e) === 409)
+        remember({ handle: form.handle, available: false, reason: reason(e) });
       throw e;
     }
   };

@@ -3,9 +3,9 @@ import { Backdrop, type SceneName } from "./Backdrop";
 
 /**
  * The head of a page that lists things: its name set large, and across from it
- * what can be started there if anything, over a grid that answers to the pointer in the page's own way.
- * It is low, so the list starts near the top of the window, and as high on
- * every page.
+ * what can be started there if anything, over a grid that answers to the
+ * pointer in the page's own way. It is low, so the list starts near the top of
+ * the window, and as high on every page.
  */
 export function PageHead({ scene, section, title, children }: {
   scene: SceneName;

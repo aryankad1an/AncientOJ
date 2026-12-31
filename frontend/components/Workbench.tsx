@@ -32,6 +32,8 @@ import type { useSolutionDraft } from "@/lib/solution";
 
 /** Only what the judge runs is offered. */
 const OFFERED = LANGUAGES.filter((l) => JUDGED.includes(l.id));
+const OFFERED_IDS = OFFERED.map((l) => l.id);
+const OFFERED_LABELS = Object.fromEntries(OFFERED.map((l) => [l.id, l.label]));
 
 export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, onFileLoaded }: {
   problem: FullProblem;
@@ -185,8 +187,8 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
           <Spot name="language">
             <SelectField
               value={language.id}
-              options={OFFERED.map((l) => l.id)}
-              labels={Object.fromEntries(OFFERED.map((l) => [l.id, l.label]))}
+              options={OFFERED_IDS}
+              labels={OFFERED_LABELS}
               onChange={solution.chooseLanguage}
               allowNone={false}
             />

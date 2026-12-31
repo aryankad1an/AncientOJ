@@ -1,15 +1,14 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BarButton, IconButton, ReadOnly, TextField, Tips, ToggleChip } from "@/components/ui";
+import { wait } from "../things";
 
 /** What is being said, or nothing. */
 const saying = () => document.querySelector(".tip[data-on]")?.textContent ?? "";
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const point = (el: Element, pointerType = "mouse") => fireEvent.pointerMove(el, { pointerType });
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
 
 it("says why a button is greyed out, in place of what it does, and follows the reason as it changes", async () => {
   const page = (why: string | false) => <><BarButton disabled={why} title="saves it">save</BarButton><Tips /></>;

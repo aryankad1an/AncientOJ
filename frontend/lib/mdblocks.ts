@@ -5,8 +5,9 @@
  */
 import { INLINE, MARK, codeFence, codeText } from "./markdown";
 import { breakQuote, continueList } from "./mdedit";
+import { headingOf } from "./mdlines";
 import { nestItems } from "./mdlist";
-import type { Edit } from "./surface/text";
+import { lineEnd, lineStart, type Edit } from "./surface/text";
 
 const { heading: HEADING, bullet: BULLET, number: NUMBER, quote: QUOTE, fence: FENCE } = MARK;
 
@@ -17,8 +18,8 @@ export function kindOf(block: string): Kind {
   const first = block.split("\n")[0] ?? "";
   if (FENCE.test(first)) return "code";
   if (first.trim().startsWith("$$")) return "math";
-  const h = HEADING.exec(first);
-  if (h) return (["h2", "h3", "h4"] as const)[h[1].length - 1];
+  const heading = headingOf(first);
+  if (heading) return heading;
   const lines = block.split("\n").filter((l) => l.trim() !== "");
   if (lines.length && lines.every((l) => NUMBER.test(l))) return "olist";
   if (lines.length && lines.every((l) => BULLET.test(l) || NUMBER.test(l))) return "list";
@@ -45,16 +46,19 @@ type Enter =
 
 /**
  * What Enter means at `caret`. In a heading it ends the block. In a paragraph
- * it is a new line, and on an empty line it ends the paragraph. In a list or a quote it carries the marker on, and
- * on an item left empty it comes out a level, or leaves the list. In code, maths or a table it is a
- * newline, until the block is closed or an empty last line says it is done.
+ * it is a new line, and on an empty line it ends the paragraph. In a list or a
+ * quote it carries the marker on, and on an item left empty it comes out a
+ * level, or leaves the list. In code, maths or a table it is a newline, until
+ * the block is closed or an empty last line says it is done.
  */
 export function enterAt(block: string, caret: number): Enter {
   const kind = kindOf(block);
   const before = block.slice(0, caret);
   const after = block.slice(caret);
-  const lineStart = before.lastIndexOf("\n") + 1;
-  const line = block.slice(lineStart, block.indexOf("\n", caret) === -1 ? block.length : block.indexOf("\n", caret));
+  const from = lineStart(block, caret);
+  const line = block.slice(from, lineEnd(block, caret));
+  const above = block.slice(0, Math.max(from - 1, 0));
+  const below = block.slice(lineEnd(block, caret));
 
   if (kind === "code" || kind === "math") {
     // between the dollars of an empty `$$$$`, the formula gets a line of its own
@@ -63,21 +67,19 @@ export function enterAt(block: string, caret: number): Enter {
     if (closed(block, kind) && after.trim() === "") return { k: "split", before: block.trimEnd(), after: "" };
     // the fences are not shown while writing, so the way out is the one every
     // editor has: Enter on an empty last line leaves the block, closing it
-    const rest = after.slice(after.indexOf("\n") === -1 ? after.length : after.indexOf("\n")).trim();
+    const rest = below.trim();
     const fence = kind === "code" ? "```" : "$$";
     const isClose = rest === "" || (kind === "code" ? FENCE.test(rest) : rest.includes("$$"));
     // and only once something is written, so a fresh block is not left as it opens
-    const written = block.slice(0, Math.max(lineStart - 1, 0)).split("\n").length >= 2;
-    if (lineStart > 0 && written && line.trim() === "" && isClose && rest.split("\n").length <= 1) {
-      const kept = block.slice(0, lineStart - 1);
-      return { k: "split", before: `${kept}\n${rest || fence}`, after: "" };
-    }
-    return { k: "newline" };
+    const written = above.includes("\n");
+    return written && line.trim() === "" && isClose && !rest.includes("\n")
+      ? { k: "split", before: `${above}\n${rest || fence}`, after: "" }
+      : { k: "newline" };
   }
 
   if (kind === "table") {
     return line.trim() === ""
-      ? { k: "split", before: block.slice(0, Math.max(lineStart - 1, 0)), after: after.replace(/^\n/, "") }
+      ? { k: "split", before: above, after: after.replace(/^\n/, "") }
       : { k: "newline" };
   }
 
@@ -96,18 +98,13 @@ export function enterAt(block: string, caret: number): Enter {
   }
 
   // a heading is one line: Enter ends it
-  if (kind.startsWith("h")) return { k: "split", before: before.replace(/\s+$/, ""), after: after.replace(/^\s+/, "") };
+  if (kind.startsWith("h")) return { k: "split", before: before.trimEnd(), after: after.trimStart() };
 
   // In a paragraph Enter is a new line, as in any editor. Enter on a line left
   // empty is a blank line, which is how Markdown ends a paragraph: the block
   // ends there and the next begins, with the gap a paragraph has.
   if (line.trim() !== "") return { k: "newline" };
-  const lineEnd = block.indexOf("\n", caret) === -1 ? block.length : block.indexOf("\n", caret);
-  return {
-    k: "split",
-    before: block.slice(0, Math.max(lineStart - 1, 0)).replace(/\s+$/, ""),
-    after: block.slice(lineEnd).replace(/^\s+/, ""),
-  };
+  return { k: "split", before: above.trimEnd(), after: below.trimStart() };
 }
 
 /** What Shift+Enter means at `caret`: a new line inside the block, carrying a quote's `>` so the line stays in the quote. */
@@ -147,7 +144,7 @@ function visibleOffsets(block: string): number[] {
 
     let i = 0;
     for (const m of text.matchAll(INLINE)) {
-      const idx = m.index ?? 0;
+      const idx = m.index;
       for (; i < idx; i++) out.push(base + i);
       const token = m[0];
       if (token.startsWith("[")) {

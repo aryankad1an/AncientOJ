@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 /** out of 4: 3 is "safely unguessable", about 10^8 guesses or more */
-export const STRONG = 3;
+const STRONG = 3;
 export const SHORTEST = 8;
 /** all the API's estimator reads */
 const CHECKED = 72;

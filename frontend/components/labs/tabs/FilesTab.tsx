@@ -27,6 +27,7 @@ export function FilesTab({ project }: { project: Project }) {
 
   const { used: taken, of } = fileRoom(project);
   const placed = useMemo(() => placedFiles(project), [project]);
+  const refused = locked || (uploading && "wait for the upload to finish");
 
   const take = async (list: ArrayLike<File> | null) => {
     setHot(false);
@@ -75,7 +76,7 @@ export function FilesTab({ project }: { project: Project }) {
         label="Files"
         meta={`${taken ? kb(taken) : "0 kB"} of ${kb(of)}`}
         actions={project.files.length > 0 &&
-          <BarButton on onClick={picker.open} busy={uploading} disabled={locked || (uploading && "wait for the upload to finish")}>
+          <BarButton on onClick={picker.open} busy={uploading} disabled={refused}>
             add a picture
           </BarButton>
         }
@@ -108,7 +109,7 @@ export function FilesTab({ project }: { project: Project }) {
         {project.files.length === 0 ? (
           <div className="fls__empty">
             <p>{locked ? "This project has no pictures." : phone ? "Add pictures here, then place them in the statement by name." : "Drop pictures here, then place them in the statement by name."}</p>
-            <BarButton onClick={picker.open} busy={uploading} disabled={locked || (uploading && "wait for the upload to finish")}>
+            <BarButton onClick={picker.open} busy={uploading} disabled={refused}>
               {phone ? "choose pictures" : "choose files"}
             </BarButton>
             <p className="mono dim plain">
@@ -116,7 +117,7 @@ export function FilesTab({ project }: { project: Project }) {
             </p>
           </div>
         ) : (
-          <ul className="fls__list">
+          <ul>
             {project.files.map((f) => {
               const used = placed.has(f.name);
               return (
@@ -128,14 +129,14 @@ export function FilesTab({ project }: { project: Project }) {
                   </span>
 
                   <span className="fls__id">
-                    <span className="mono plain fls__name">{f.name}</span>
+                    <span className="mono plain">{f.name}</span>
                     <span className="mono dim plain">
                       {f.w && f.h ? `${f.w}×${f.h} · ` : ""}
                       {kb(f.bytes)} · added {f.added}
                     </span>
                   </span>
 
-                  <span className="mono dim plain fls__use" data-on={used || undefined}>
+                  <span className="mono dim plain fls__use">
                     {used ? "placed in the statement" : "not placed yet"}
                   </span>
 

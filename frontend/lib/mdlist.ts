@@ -5,7 +5,7 @@
 import { shiftLines } from "./lineops";
 import { lineKinds, markerOf } from "./mdlines";
 import { DEEPEST, MARK, indentOf, levelsAt, listDepth } from "./markdown";
-import { applied, difference, lineEnd, lineStart, type Edit } from "./surface/text";
+import { applied, difference, lineEnd, lineStart, rowOf, type Edit } from "./surface/text";
 
 const ITEM = new Set<string>(["li", "ol"]);
 
@@ -50,9 +50,8 @@ export function countedOn(src: string, e: Edit): Edit {
   const lines = text.split("\n");
   const kinds = lineKinds(text);
   const item = (i: number) => ITEM.has(kinds[i]);
-  const row = (at: number) => text.slice(0, at).split("\n").length - 1;
   // the first line the edit did not write in
-  let from = row(end) + Number(end !== lineStart(text, end));
+  let from = rowOf(text, end) + Number(end !== lineStart(text, end));
   if (!item(from)) from++;
   if (!item(from)) return e;
 
@@ -73,7 +72,7 @@ export function countedOn(src: string, e: Edit): Edit {
   const whole = now.join("\n");
   /** An offset stays by the same words, which are at its line's end. */
   const moved = (at: number) => {
-    const i = row(at);
+    const i = rowOf(text, at);
     const start = now.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
     return at === lineStart(text, at) ? start : Math.max(start, start + now[i].length - (lineEnd(text, at) - at));
   };
@@ -104,6 +103,9 @@ function relevel(old: string[], want: number[]) {
   });
 }
 
+/** What the line `at` is on is. */
+const kindAt = (src: string, at: number) => lineKinds(src)[rowOf(src, at)];
+
 const levelsOf = (lines: string[]) => lines.map(listDepth());
 
 /**
@@ -116,21 +118,20 @@ const levelsOf = (lines: string[]) => lines.map(listDepth());
 export function nestItems(src: string, start: number, end: number, by: 1 | -1): Edit | null {
   const kinds = lineKinds(src);
   const lines = src.split("\n");
-  const item = (i: number) => kinds[i] === "li" || kinds[i] === "ol";
-  const row = (at: number) => src.slice(0, at).split("\n").length - 1;
-  if (!item(row(start))) return null;
+  const item = (i: number) => ITEM.has(kinds[i]);
+  const row = rowOf(src, start);
+  if (!item(row)) return null;
 
-  let top = row(start);
+  let [top, foot] = [row, row];
   while (item(top - 1)) top--;
-  let foot = row(start);
   while (item(foot + 1)) foot++;
   const old = lines.slice(top, foot + 1);
   const levels = levelsOf(old);
-  const last = Math.min(row(end), foot) - top;
+  const last = Math.min(rowOf(src, end), foot) - top;
 
   // the first selected that can move, no deeper than one under the item above it; the rest go with it
   const free = (i: number) => (by < 0 ? levels[i] > 0 : levels[i] < DEEPEST - 1 && levels[i] <= (levels[i - 1] ?? 0));
-  const from = row(start) - top;
+  const from = row - top;
   let first = from;
   while (first <= last && !(free(first) && (by < 0 || first === from || levels[first] < levels[from]))) first++;
 
@@ -149,7 +150,7 @@ export function nestItems(src: string, start: number, end: number, by: 1 | -1): 
   const text = next.join("\n");
   /** An offset stays at its line's start, or by the same words, which are at its end: so many characters from it. */
   const moved = (at: number) => {
-    const i = row(at) - top;
+    const i = rowOf(src, at) - top;
     if (i >= old.length) return at + text.length - old.join("\n").length;
     const start = (ls: string[]) => head + ls.slice(0, i).reduce((n, l) => n + l.length + 1, 0);
     return start(next) + (at === start(old) ? 0 : Math.max(0, next[i].length - (start(old) + old[i].length - at)));
@@ -216,14 +217,12 @@ const HARD: Partial<Record<string, string>> = {
  * goes back to the control before.
  */
 export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit | null {
-  const row = (at: number) => src.slice(0, at).split("\n").length - 1;
-  const kinds = lineKinds(src).slice(row(start), row(end) + 1);
+  const kinds = lineKinds(src).slice(rowOf(src, start), rowOf(src, end) + 1);
   const lists = kinds.filter((k, i) => ITEM.has(k) && !ITEM.has(kinds[i - 1])).length;
   if (lists > 1 || (lists && !ITEM.has(kinds[0]))) return nestAll(src, start, end, by);
   const nested = nestItems(src, start, end, by);
   if (nested) return (by > 0 && joinAbove(src, start, end, nested)) || nested;
   const hard = kinds.find((k) => !SOFT.has(k));
-  const soft = !hard;
   const why = by < 0 ? "no indent to take off"
     : hard ? (HARD[hard] ?? "an indent would undo the heading") : "a blank line takes no indent";
   const still: Edit = { from: start, to: start, text: "", select: [start, end], why };
@@ -234,9 +233,9 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
     if ((kinds[0] === "p" || kinds[0] === "quote") && BARE.test(before)) return { from: start, to: start, text: " ", select: [start + 1, start + 1] };
     if (/\s$/.test(before) && before === markerOf(src.slice(from, lineEnd(src, start)), kinds[0])) return { ...still, why: ENOUGH };
     const opened = before.trim() !== "";
-    return soft || opened ? { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
+    return !hard || opened ? { from: start, to: start, text: INDENT, select: [start + INDENT.length, start + INDENT.length] } : still;
   }
-  const e = soft ? shiftLines(src, start, end, INDENT, by) : null;
+  const e = hard ? null : shiftLines(src, start, end, INDENT, by);
   if (e) return e;
   return by > 0 || kinds[0] === "code" ? still : null;
 }
@@ -248,7 +247,7 @@ export function tabAt(src: string, start: number, end: number, by: 1 | -1): Edit
  */
 export function untypeMarker(src: string, at: number): Edit | null {
   const from = lineStart(src, at);
-  const kind = lineKinds(src)[src.slice(0, at).split("\n").length - 1];
+  const kind = kindAt(src, at);
   if (from === at || src.slice(from, at) !== markerOf(src.slice(from, lineEnd(src, at)), kind)) return null;
   const out = nestItems(src, at, at, -1);
   return out && !out.why ? out : { from, to: at, text: "", select: [from, from] };
@@ -261,7 +260,7 @@ export function untypeMarker(src: string, at: number): Edit | null {
  */
 export function copied(src: string, start: number, end: number): string {
   const from = lineStart(src, start);
-  const kind = lineKinds(src)[src.slice(0, start).split("\n").length - 1];
+  const kind = kindAt(src, start);
   const words = src.slice(start, end);
   return words.includes("\n") && ITEM.has(kind) && start - from <= markerOf(src.slice(from, lineEnd(src, start)), kind).length ? src.slice(from, end) : words;
 }
@@ -272,7 +271,7 @@ export function copied(src: string, start: number, end: number): string {
  * words the list begins on a line of its own.
  */
 export function pasted(src: string, at: number, text: string): Edit | null {
-  const kind = lineKinds(src)[src.slice(0, at).split("\n").length - 1];
+  const kind = kindAt(src, at);
   const first = text.split("\n", 1)[0];
   if (!(kind === "p" || ITEM.has(kind)) || !(MARK.bullet.test(first) || MARK.number.test(first)) || src.slice(at, lineEnd(src, at)).trim() !== "") return null;
   const from = lineStart(src, at);

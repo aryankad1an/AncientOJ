@@ -8,12 +8,13 @@ import {
   Block,
   ConfirmButton,
   Feed,
-  FeedEmpty,
+  FeedFailed,
   FeedRowPanel,
   FormFoot,
   Loading,
   MarkdownEditor,
   PageBar,
+  ReadOnly,
   RichText,
   SectionBar,
   Spot,
@@ -23,15 +24,14 @@ import {
   toast,
   type WriteView,
 } from "./ui";
-import { sessionId, useMe } from "@/lib/session";
-import { ReadOnly } from "./ui/ReadOnly";
 import { api } from "@/lib/api";
 import { entryHref, entryNo, type Post } from "@/lib/content";
-import { minutesFor, parseMarkdown, words } from "@/lib/markdown";
-import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
+import { counted } from "@/lib/counted";
 import { DRAFT_SAYS, missingNote } from "@/lib/drafts";
 import { LIMITS, roomIn } from "@/lib/limits";
-import { useSend } from "@/lib/session";
+import { minutesFor, parseMarkdown, words } from "@/lib/markdown";
+import { hasDraft, usePostDraft, type PostDraft } from "@/lib/posts";
+import { sessionId, useMe, useSend } from "@/lib/session";
 
 /**
  * Grows the title's box to its text where `field-sizing` is not supported. A
@@ -70,12 +70,12 @@ function Preview({ draft, handle, entry }: { draft: PostDraft; handle: string; e
   );
 }
 
+type EditorProps = { handle: string; entry?: Post };
+
 /**
  * Writing a blog entry, or changing `entry`. A new one is a draft kept in the
  * account as it is typed; a change is only kept once it is saved.
  */
-type EditorProps = { handle: string; entry?: Post };
-
 export function PostEditor(props: EditorProps) {
   const me = useMe();
   return <Editor key={me?.username} {...props} />;
@@ -105,8 +105,8 @@ function Editor({ handle, entry }: EditorProps) {
   const title = draft?.title.trim() ?? "";
   const body = draft?.body ?? "";
   // counted once, and behind the typing: a long entry's count waits for a free moment
-  const counted = useDeferredValue(body);
-  const count = useMemo(() => words(counted), [counted]);
+  const settled = useDeferredValue(body);
+  const count = useMemo(() => words(settled), [settled]);
   const minutes = minutesFor(count);
 
   const room = roomIn(body, LIMITS.entry.body);
@@ -193,9 +193,7 @@ function Editor({ handle, entry }: EditorProps) {
       <>
         {bar}
         {stored.error ? (
-          <FeedEmpty action={<BarButton onClick={() => stored.retry()}>try again</BarButton>}>
-            The draft could not be fetched.
-          </FeedEmpty>
+          <FeedFailed onRetry={stored.retry}>The draft could not be fetched.</FeedFailed>
         ) : (
           <Loading label="Opening the draft" />
         )}
@@ -239,7 +237,7 @@ function Editor({ handle, entry }: EditorProps) {
 
           <SectionBar
             label="Body"
-            meta={count === 0 ? "empty" : [`${count} ${count === 1 ? "word" : "words"}`, `${minutes} min read`, room.note].filter(Boolean).join(" · ")}
+            meta={count === 0 ? "empty" : [counted(count, "word"), `${minutes} min read`, room.note].filter(Boolean).join(" · ")}
           />
           <Block>
             <ReadOnly why={busy || saved ? "entry submitted" : ""}>

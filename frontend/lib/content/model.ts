@@ -112,7 +112,7 @@ export type Problem = {
   code: string;
   title: string;
   tags: string[];
-  /** a handle in `data/people.json` — never a display name */
+  /** a handle, never a display name */
   author: string;
   /** further handles, credited beside the author */
   coauthors?: string[];
@@ -146,10 +146,7 @@ export type Checker =
   | { kind: "float"; eps: string }
   | { kind: "special" };
 
-/**
- * Everything the list row does not carry. Its own file because a real API serves
- * it separately with the `problems` and `problem` queries.
- */
+/** Everything a problem's page has that its row in the list does not. */
 export type ProblemStatement = {
   code: string;
   /** where the problem comes from — a paper, a book, a contest, a person */

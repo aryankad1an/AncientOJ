@@ -74,10 +74,8 @@ export type TestBuild = {
   memoryKb: number;
 };
 
-export type BuildState = "idle" | "running" | "done" | "failed";
-
 export type Build = {
-  state: BuildState;
+  state: "idle" | "running" | "done" | "failed";
   /** generate, validate, answer or judge */
   step: string;
   done: number;
@@ -86,9 +84,10 @@ export type Build = {
   tests: TestBuild[];
 };
 
-/** One thing between a project and publishing, and the section that fixes it. */
 /** An error has to be put right before publishing; a warning is about something optional. */
-export type Level = "error" | "warning";
+export const LEVELS = ["error", "warning"] as const;
+export type Level = (typeof LEVELS)[number];
+/** One thing the checks found, and the section that puts it right. */
 export type Issue = { level: Level; code?: string | null; testId?: string | null; section: string; where: string; text: string };
 export type Readiness = { ready: boolean; issues: Issue[] };
 

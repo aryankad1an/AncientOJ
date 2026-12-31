@@ -2,13 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Who } from "@/lib/api";
-import { whoCouldBe } from "@/lib/mentions";
+import { ASK_AFTER, whoCouldBe } from "@/lib/mentions";
 import { BarButton } from "./BarButton";
+import { PeopleList } from "./PeopleList";
 import { spot } from "./Spot";
 import { tip } from "./Tip";
-
-/** How long typing has to pause before anybody is asked for, as a mention waits. */
-const PAUSE = 120;
 
 /**
  * A list of members, grown one handle at a time: what is typed is looked up
@@ -60,7 +58,7 @@ export function MemberPicker({
       const people = await whoCouldBe(prefix);
       // a later keystroke has asked since: this answer is out of date
       if (n === asked.current) setFound(people);
-    }, PAUSE);
+    }, ASK_AFTER);
     return () => clearTimeout(t);
   }, [prefix, looking]);
 
@@ -106,8 +104,7 @@ export function MemberPicker({
           <li key={h}>
             <button
               type="button"
-              className="chip chip--sm mono"
-              data-on="true"
+              className="chip mono"
               {...tip(`take @${h} off`)}
               aria-label={`remove @${h}`}
               onClick={() => onChange(value.filter((x) => x !== h))}
@@ -147,22 +144,8 @@ export function MemberPicker({
         </BarButton>
 
         {shown && (
-          <ul className="ed__ac mpick__menu" id={listId} role="listbox" aria-label="Members">
-            {offered.map((w, i) => (
-              <li key={w.handle} role="option" aria-selected={i === at} data-on={i === at}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  // the field keeps the focus, so typing can go on
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => (value.length >= most ? void take() : add(w.handle))}
-                >
-                  <span className="ed__ac-l">@{w.handle}</span>
-                  <span className="ed__ac-d dim">{`${w.firstName} ${w.lastName}`.trim()}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <PeopleList className="mpick__menu" id={listId} aria-label="Members" people={offered} at={at}
+            onChoose={(w) => (value.length >= most ? void take() : add(w.handle))} />
         )}
       </div>
       {miss && <p className="mono frm__err" role="status">{miss}</p>}

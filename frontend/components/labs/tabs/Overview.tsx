@@ -80,7 +80,7 @@ export function Overview({ project }: { project: Stored }) {
           <Group label="Authors">
             <FormGrid>
               <FormRow label="Owner" as="group">
-                <span className="mono frm__static">
+                <span className="mono">
                   <UserLink handle={owner} />
                   {mayCredit && " (you)"}
                 </span>
@@ -106,7 +106,7 @@ export function Overview({ project }: { project: Stored }) {
                     most={LAB_LIMITS.coauthors}
                   />
                 ) : (
-                  <span className="mono frm__static">{coauthors.join(", ") || "nobody"}</span>
+                  <span className="mono">{coauthors.join(", ") || "nobody"}</span>
                 )}
               </FormRow>
             </FormGrid>

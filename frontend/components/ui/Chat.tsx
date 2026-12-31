@@ -15,7 +15,7 @@ export function ChatLog({ children, count }: { children: ReactNode; count: numbe
   return (
     <ol className="chat">
       {children}
-      <li ref={end} aria-hidden className="chat__end" />
+      <li ref={end} aria-hidden />
     </ol>
   );
 }

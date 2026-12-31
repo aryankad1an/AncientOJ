@@ -1,14 +1,13 @@
 /**
- * LaTeX maths, parsed into a small tree the page sets itself. The subset is the
- * one a competitive-programming statement uses; anything outside it is set as
- * the characters that were typed. `latexToText` gives the same source as one
- * plain line, for an `aria-label` or a word count.
+ * LaTeX maths as one plain line, for an excerpt or a word count. What the page
+ * shows is set in `tex.ts`. This knows the maths a competitive-programming
+ * statement uses; anything outside it reads as the characters that were typed.
  */
 
 /* ------------------------------------------------------------------ tables */
 
 /** The macros a competitive-programming statement actually uses. */
-export const MACROS: Record<string, string> = {
+const MACROS: Record<string, string> = {
   le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
   times: "×", cdot: "·", div: "÷", pm: "±", mp: "∓", ll: "≪", gg: "≫",
   ast: "∗", star: "⋆", circ: "∘", bullet: "•",
@@ -30,60 +29,14 @@ export const MACROS: Record<string, string> = {
   Lambda: "Λ", Theta: "Θ", Pi: "Π", Xi: "Ξ", Upsilon: "Υ",
 };
 
-/** Set upright, the way an operator name is, and never in the variable italic. */
-const NAMES = new Set([
-  "log", "ln", "lg", "exp", "max", "min", "gcd", "lcm", "deg", "det", "dim",
-  "sin", "cos", "tan", "arg", "bmod", "pmod", "mod", "lim", "sup", "inf",
-]);
-
-/** Grows on its own line, and takes its limits above and below when it does. */
+/** The large operators, which are no delimiters. */
 const BIG: Record<string, string> = {
   sum: "Σ", prod: "Π", coprod: "∐", int: "∫", iint: "∬", oint: "∮",
   bigcup: "⋃", bigcap: "⋂", bigoplus: "⨁", bigvee: "⋁", bigwedge: "⋀",
 };
 
-const FENCE_OPEN: Record<string, string> = {
-  "(": "(", "[": "[", "\\{": "{", "|": "|", "\\lfloor": "⌊", "\\lceil": "⌈",
-  "\\langle": "⟨", "\\lvert": "|", "\\vert": "|", ".": "",
-};
-
-const FENCE_CLOSE: Record<string, string> = {
-  ")": ")", "]": "]", "\\}": "}", "|": "|", "\\rfloor": "⌋", "\\rceil": "⌉",
-  "\\rangle": "⟩", "\\rvert": "|", "\\vert": "|", ".": "",
-};
-
-/** What sits either side of a symbol: a relation breathes, a comma does not. */
-const REL = new Set("=≤≥≠≡≈∼≃≅∈∉∋⊆⊂⊇⊃→←↔↦⇒⇐⇔≪≫<>∝∣");
-const BIN = new Set("+−×·÷±∓∪∩∖⊕⊗∗⋆∘∧∨");
-const PUNC = new Set(",;");
-/** An ellipsis stands between two things and needs air on both sides. */
-const DOTS = new Set("…⋯⋮⋱");
-
-type Spacing = "rel" | "bin" | "punc" | "dots";
-
-export type MathNode =
-  | { k: "var"; t: string }
-  | { k: "num"; t: string }
-  | { k: "txt"; t: string }
-  | { k: "sym"; t: string; sp?: Spacing; big?: boolean }
-  | { k: "frac"; num: MathNode[]; den: MathNode[] }
-  | { k: "sqrt"; body: MathNode[] }
-  | { k: "script"; base: MathNode; sup?: MathNode[]; sub?: MathNode[] }
-  | { k: "fence"; open: string; close: string; body: MathNode[] }
-  | { k: "space"; wide?: boolean };
-
-const spacingOf = (ch: string): Spacing | undefined =>
-  REL.has(ch)
-    ? "rel"
-    : BIN.has(ch)
-      ? "bin"
-      : DOTS.has(ch)
-        ? "dots"
-        : PUNC.has(ch)
-          ? "punc"
-          : undefined;
-
-const sym = (t: string): MathNode => ({ k: "sym", t, sp: spacingOf(t) });
+/** Relations, and what joins two terms: each has a space on either side. */
+const AIRY = new Set("=≤≥≠≡≈∼≃≅∈∉∋⊆⊂⊇⊃→←↔↦⇒⇐⇔≪≫<>∝∣+−×·÷±∓∪∩∖⊕⊗∗⋆∘∧∨");
 
 /* ------------------------------------------------------------------- lexer */
 
@@ -166,6 +119,9 @@ function lex(src: string): Tok[] {
 
 type Cursor = { toks: Tok[]; at: number; depth: number };
 
+/** A piece of a formula as text, and what is lowered and raised after it. */
+type Piece = { t: string; airy?: boolean; sub?: string; sup?: string };
+
 /**
  * How far notation may nest. Far past any formula, and well short of the stack:
  * the source is a stranger's, and one that overflowed would take the page with it.
@@ -176,12 +132,12 @@ const MAX_DEPTH = 100;
 const own = <T,>(table: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
-const peek = (c: Cursor) => c.toks[c.at];
+const peek = (c: Cursor): Tok | undefined => c.toks[c.at];
 
 /** The next thing a script or a `\frac` half attaches to: a group, or one atom. */
-function argument(c: Cursor): MathNode[] {
+function argument(c: Cursor): string {
   const tok = peek(c);
-  if (!tok) return [];
+  if (!tok) return "";
   if (tok.k === "open") {
     c.at += 1;
     const body = row(c, true);
@@ -190,124 +146,87 @@ function argument(c: Cursor): MathNode[] {
   }
   if (c.depth >= MAX_DEPTH) {
     c.at += 1;
-    return [];
+    return "";
   }
   c.depth += 1;
   const one = atom(c);
   c.depth -= 1;
-  return one ? [one] : [];
+  return one ? line([one]) : "";
 }
 
 /** One thing, before any script attached to it. */
-function atom(c: Cursor): MathNode | null {
+function atom(c: Cursor): Piece | null {
   const tok = peek(c);
   if (!tok) return null;
+  if (tok.k === "open") return { t: argument(c) };
 
-  if (tok.k === "open") return { k: "fence", open: "", close: "", body: argument(c) };
-  if (tok.k === "txt") { c.at += 1; return { k: "txt", t: tok.v }; }
-  if (tok.k === "close") { c.at += 1; return null; }
-  if (tok.k === "sup" || tok.k === "sub") { c.at += 1; return null; }
-
-  if (tok.k === "chr") {
-    const ch = tok.v;
-    if (/[0-9]/.test(ch)) {
-      let t = "";
-      while (peek(c)?.k === "chr" && /[0-9.]/.test((peek(c) as { v: string }).v)) {
-        t += (c.toks[c.at] as { v: string }).v;
-        c.at += 1;
-      }
-      return { k: "num", t };
-    }
-    c.at += 1;
-    if (/[a-zA-Z]/.test(ch)) return { k: "var", t: ch };
-    if (ch === "(" || ch === "[") return sym(ch);
-    return sym(ch);
-  }
-
-  // a command
   c.at += 1;
-  const name = tok.v;
-
-  if (name === "frac" || name === "dfrac" || name === "tfrac")
-    return { k: "frac", num: argument(c), den: argument(c) };
-
-  if (name === "sqrt") return { k: "sqrt", body: argument(c) };
-
-  if (name === "text" || name === "mathrm" || name === "operatorname" || name === "mathbf")
-    return { k: "txt", t: plain(argument(c)) };
-
-  if (name === "left" || name === "right") {
-    if (name === "right") return null; // handled by its `\left`
-    const open = delim(c);
-    const body = row(c, false, true);
-    const close = peek(c)?.k === "cmd" && (peek(c) as { v: string }).v === "right"
-      ? (c.at++, delim(c, true))
-      : "";
-    return { k: "fence", open, close, body };
+  if (tok.k === "txt") return { t: tok.v };
+  if (tok.k === "chr") {
+    if (!/[0-9]/.test(tok.v)) return { t: tok.v, airy: AIRY.has(tok.v) };
+    let t = tok.v;
+    for (let next = peek(c); next?.k === "chr" && /[0-9.]/.test(next.v); next = peek(c)) {
+      t += next.v;
+      c.at += 1;
+    }
+    return { t };
   }
+  if (tok.k !== "cmd") return null;
 
-  if (name === "," || name === ":" || name === ";" || name === " ")
-    return { k: "space" };
-  if (name === "quad" || name === "qquad") return { k: "space", wide: true };
-  if (name === "!") return null; // a negative thin space has no place here
-
-  const big = own(BIG, name);
-  if (big) return { k: "sym", t: big, big: true };
-  if (NAMES.has(name)) return { k: "txt", t: name };
-  const macro = own(MACROS, name);
-  if (macro) return sym(macro);
-
-  // unknown: set what was typed, upright, rather than drop it
-  return { k: "txt", t: name };
+  switch (tok.v) {
+    case "frac": case "dfrac": case "tfrac":
+      return { t: `${argument(c)}/${argument(c)}` };
+    case "sqrt":
+      return { t: `√${argument(c)}` };
+    case "text": case "mathrm": case "operatorname": case "mathbf":
+      return { t: argument(c) };
+    case "left": {
+      const inside = delimiter(c) + row(c, false, true);
+      const end = peek(c);
+      if (end?.k !== "cmd" || end.v !== "right") return { t: inside };
+      c.at += 1;
+      return { t: inside + delimiter(c) };
+    }
+    case ",": case ":": case ";": case " ": case "quad": case "qquad":
+      return { t: " " };
+    // a `\right` is read by its `\left`, and a negative thin space has no place here
+    case "right": case "!":
+      return null;
+  }
+  const glyph = own(MACROS, tok.v) ?? own(BIG, tok.v);
+  // unknown: what was typed, rather than nothing
+  return glyph ? { t: glyph, airy: AIRY.has(glyph) } : { t: tok.v };
 }
 
-/** The delimiter after `\left` or `\right`. */
-function delim(c: Cursor, closing = false): string {
+/** The delimiter after `\left` or `\right`; a `.` stands for none. */
+function delimiter(c: Cursor): string {
   const tok = peek(c);
-  if (!tok) return "";
-  c.at += 1;
-  const table = closing ? FENCE_CLOSE : FENCE_OPEN;
-  if (tok.k === "chr") return own(table, tok.v) ?? tok.v;
-  if (tok.k === "cmd") return own(table, `\\${tok.v}`) ?? own(MACROS, tok.v) ?? tok.v;
-  return "";
+  if (tok) c.at += 1;
+  if (tok?.k === "cmd") return own(MACROS, tok.v) ?? tok.v;
+  return tok?.k === "chr" && tok.v !== "." ? tok.v : "";
 }
 
 /** A run of atoms, with `^` and `_` folded onto the atom before them. */
-function row(c: Cursor, inGroup = false, untilRight = false): MathNode[] {
-  const out: MathNode[] = [];
-  if (c.depth >= MAX_DEPTH) return out;
+function row(c: Cursor, inGroup = false, untilRight = false): string {
+  if (c.depth >= MAX_DEPTH) return "";
   c.depth += 1;
 
-  while (c.at < c.toks.length) {
-    const tok = peek(c) as Tok;
+  const out: Piece[] = [];
+  for (let tok = peek(c); tok; tok = peek(c)) {
     if (inGroup && tok.k === "close") break;
     if (untilRight && tok.k === "cmd" && tok.v === "right") break;
-
     if (tok.k === "sup" || tok.k === "sub") {
       c.at += 1;
-      const part = argument(c);
-      const base = out.pop() ?? { k: "txt" as const, t: "" };
-      const script =
-        base.k === "script" ? base : { k: "script" as const, base, sup: undefined, sub: undefined };
-      out.push(
-        tok.k === "sup" ? { ...script, sup: part } : { ...script, sub: part },
-      );
+      const script = argument(c);
+      out.push({ ...(out.pop() ?? { t: "" }), airy: false, [tok.k]: script });
       continue;
     }
-
-    const before = c.at;
-    const node = atom(c);
-    if (node) out.push(node);
-    if (c.at === before) c.at += 1; // never spin on a token nothing consumed
+    const one = atom(c);
+    if (one) out.push(one);
   }
 
   c.depth -= 1;
-  return out;
-}
-
-/** `x^2 + \frac{n}{2}` as a tree. */
-export function parseMath(src: string): MathNode[] {
-  return row({ toks: lex(src), at: 0, depth: 0 });
+  return line(out);
 }
 
 /* -------------------------------------------------------------- plain text */
@@ -329,40 +248,17 @@ const script = (body: string, table: Record<string, string>, mark: string) =>
     ? [...body].map((ch) => table[ch]).join("")
     : `${mark}${body.length > 1 ? `(${body})` : body}`;
 
-/** One node as text, for the places a tree cannot go. */
-function flat(n: MathNode): string {
-  switch (n.k) {
-    case "frac":
-      return `${plain(n.num)}/${plain(n.den)}`;
-    case "sqrt":
-      return `√${plain(n.body)}`;
-    case "script":
-      return (
-        flat(n.base) +
-        (n.sub ? script(plain(n.sub), SUB, "_") : "") +
-        (n.sup ? script(plain(n.sup), SUP, "^") : "")
-      );
-    case "fence":
-      return `${n.open}${plain(n.body)}${n.close}`;
-    case "space":
-      return " ";
-    default:
-      return n.t;
-  }
-}
-
-/** A parsed run as one line of text. Relations keep the space around them. */
-function plain(nodes: MathNode[]): string {
-  return nodes
-    .map((n, i) => {
-      const t = flat(n);
-      const spaced = n.k === "sym" && (n.sp === "rel" || n.sp === "bin");
-      return spaced && i > 0 ? ` ${t} ` : t;
+/** Pieces as one line of text. */
+function line(pieces: Piece[]): string {
+  return pieces
+    .map(({ t, airy, sub = "", sup = "" }, i) => {
+      const whole = t + script(sub, SUB, "_") + script(sup, SUP, "^");
+      return airy && i > 0 ? ` ${whole} ` : whole;
     })
     .join("")
     .replace(/ {2,}/g, " ")
     .trim();
 }
 
-/** `1 \le n \le 2 \cdot 10^5` → `1 ≤ n ≤ 2 · 10⁵`, for labels and counting. */
-export const latexToText = (src: string) => plain(parseMath(src));
+/** `1 \le n \le 2 \cdot 10^5` → `1 ≤ n ≤ 2 · 10⁵`. */
+export const latexToText = (src: string) => row({ toks: lex(src), at: 0, depth: 0 });

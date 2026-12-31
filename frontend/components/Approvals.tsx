@@ -2,15 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useUnfolded } from "./PostRow";
 import { ProblemStatement } from "./ProblemStatement";
 import {
-  BarButton,
   BarLink,
   ConfirmButton,
   Disclosure,
   Feed,
   FeedEmpty,
+  FeedFailed,
   FeedRowExpandable,
   Loading,
   ReviewMark,
@@ -19,12 +18,13 @@ import {
   When,
   toast,
 } from "./ui";
-import { ApiError, api, type Waiting } from "@/lib/api";
-import { problemHref, waitingHref, type FullProblem } from "@/lib/content";
+import { api, statusOf, type Waiting } from "@/lib/api";
+import { problemHref, problemNo, waitingHref, type FullProblem } from "@/lib/content";
 import { graph } from "@/lib/graphql/client";
 import { refreshUnread } from "@/lib/inbox";
 import { useRefresh } from "@/lib/refresh";
 import { useMe, useSend } from "@/lib/session";
+import { useEver, useUnfolded } from "@/lib/unfold";
 
 type Judged = Pick<FullProblem, "code" | "edition" | "approved" | "waiting">;
 
@@ -49,7 +49,7 @@ export function useApproval(problem: Judged, onApproved?: () => void) {
         refresh();
       } catch (e) {
         setApproved(!on);
-        if (e instanceof ApiError && e.status === 409) refresh();
+        if (statusOf(e) === 409) refresh();
         toast(e instanceof Error ? e.message : "That did not go through");
         throw e;
       }
@@ -93,8 +93,7 @@ export function Approval({ problem, onApproved }: {
 function WaitingRow({ waiting: w }: { waiting: Waiting }) {
   const [open, setOpen] = useState(false);
   // once opened it stays, so what was fetched survives the fold
-  const [seen, setSeen] = useState(false);
-  if (open && !seen) setSeen(true);
+  const seen = useEver(open);
   const { data, isError, refetch } = useQuery({
     queryKey: ["approval", w.code, w.edition],
     queryFn: () => graph("problem", { code: w.code, waiting: true }),
@@ -110,7 +109,7 @@ function WaitingRow({ waiting: w }: { waiting: Waiting }) {
       className="row--approval"
       open={open}
       onToggle={() => setOpen((o) => !o)}
-      lead={w.code.replace("AOJ-", "")}
+      lead={problemNo(w.code)}
       title={w.title}
       sub={
         <>
@@ -132,9 +131,7 @@ function WaitingRow({ waiting: w }: { waiting: Waiting }) {
             </div>
           </>
         ) : isError ? (
-          <FeedEmpty action={<BarButton onClick={() => refetch()}>try again</BarButton>}>
-            The problem could not be fetched.
-          </FeedEmpty>
+          <FeedFailed onRetry={refetch}>The problem could not be fetched.</FeedFailed>
         ) : (
           seen && <Loading label="Opening" />
         )}

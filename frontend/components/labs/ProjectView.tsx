@@ -19,8 +19,10 @@ import { CheckerTab } from "./tabs/CheckerTab";
 import { ChecksTab } from "./tabs/ChecksTab";
 import { ValidatorTab } from "./tabs/ValidatorTab";
 import { Findings } from "./Findings";
+import { problemNo } from "@/lib/content";
 import { TABS } from "@/lib/labs";
 import {
+  LEVELS,
   PREVIEW_CODE,
   buildTrouble,
   discard,
@@ -45,7 +47,6 @@ import { readStored, writeStored } from "@/lib/drafts";
 const RAIL_KEY = "aoj:labs:rail";
 
 const VIEWS = ["build", "preview"] as const;
-const LEVELS = ["error", "warning"] as const;
 
 /** `onPick` opens another section, or one piece of the statement in it. */
 type Pick = (section: string, test?: string, of?: Piece) => void;
@@ -191,7 +192,7 @@ function Open({ project }: { project: Stored }) {
     <main className="lab-project">
       <PageBar
         back={viewing && published
-          ? { href: `/problemset/${published.code}`, label: published.code.replace("AOJ-", "") }
+          ? { href: `/problemset/${published.code}`, label: problemNo(published.code) }
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHold } from "@/lib/hold";
 
 /** jsdom lays nothing out: a box has whatever top this says, and a hidden one has no box. */
@@ -10,7 +10,6 @@ beforeEach(() => {
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
 });
-afterEach(() => vi.restoreAllMocks());
 
 function Held({ settled, hidden = false }: { settled: number; hidden?: boolean }) {
   const { ref, hold, release } = useHold<HTMLElement>(settled);

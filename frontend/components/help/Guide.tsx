@@ -30,7 +30,7 @@ function picture(s: HelpSection): ReactNode {
   if (s.tries)
     return (
       <>
-        <p className="guide__of"><RichLine spans={spans(s.tries.problem)} /></p>
+        <p><RichLine spans={spans(s.tries.problem)} /></p>
         <Tries of={s.tries} />
       </>
     );

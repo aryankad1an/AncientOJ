@@ -5,10 +5,10 @@ import { Block, RichText, SectionBar, Segmented, TextButton, TextLink, useReadOn
 import type { Piece } from "../../ProblemStatement";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
-import { RunAll, RunBar } from "../RunAll";
+import { RunAll, RunBar, useRunAll } from "../RunAll";
 import { isStarter, starterOf } from "@/lib/labs";
 import { parseMarkdown } from "@/lib/markdown";
-import { cannotRun, patchProject, resolver, startBuild, useBuild, validates, type Project } from "@/lib/projects";
+import { patchProject, resolver, validates, type Project } from "@/lib/projects";
 
 const SWITCH = ["off", "on"] as const;
 
@@ -22,7 +22,7 @@ export function ValidatorTab({ project, onPick }: {
   onPick: (section: string, test?: string, of?: Piece) => void;
 }) {
   const { validator: v } = project;
-  const { running } = useBuild(project.id);
+  const { refused, run } = useRunAll(project);
   const locked = useReadOnly();
   const on = validates(project);
   // one from before there was a step to run it was handed something else, and is started again
@@ -56,7 +56,7 @@ export function ValidatorTab({ project, onPick }: {
             <TextLink href="/help/validators">how to write one</TextLink>
             <RunAll
               id={project.id}
-              disabled={cannotRun(project, running) || (!on && "turn the validator on first")}
+              disabled={refused || (!on && "turn the validator on first")}
               title="checks every test with this validator, then runs the solution on it"
             />
           </>
@@ -75,14 +75,12 @@ export function ValidatorTab({ project, onPick }: {
               lang={v.lang}
               code={v.code}
               autoFocus={asked}
-              onRun={() => {
-                if (!cannotRun(project, running)) void startBuild(project.id);
-              }}
+              onRun={run}
               onChange={set}
             />
             <InputFormat project={project} onEdit={() => onPick("statement", undefined, "input")} />
           </div>
-          <RunBar id={project.id} of="valid" disabled={cannotRun(project, running)} />
+          <RunBar id={project.id} of="valid" disabled={refused} />
         </>
       ) : (
         <Block>

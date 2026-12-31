@@ -8,8 +8,9 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { reason } from "./api";
 import { graph, command } from "./graphql/client";
 import { LIMITS } from "./limits";
+import { listeners } from "./listeners";
 
-export type Shelf = "solutions" | "labs";
+type Shelf = "solutions" | "labs";
 
 /** As many as an account keeps on a shelf, across every language; the API holds the same line. */
 export const MOST_TEMPLATES: Record<Shelf, number> = { solutions: LIMITS.template.most, labs: LIMITS.template.mostForLabs };
@@ -36,21 +37,18 @@ const NONE: Template[] = [];
 let kept: Partial<Record<Shelf, Template[]>> = {};
 /** Goes up with the account, so that nothing asked for under one is shown to the next. */
 let generation = 0;
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-};
+const { on, tell } = listeners();
+
 function put(shelf: Shelf, next: Template[]) {
   kept = { ...kept, [shelf]: next };
-  listeners.forEach((l) => l());
+  tell();
 }
 
 /** Forgets everything; for another account. */
 export function resetTemplates() {
   kept = {};
   generation++;
-  listeners.forEach((l) => l());
+  tell();
 }
 
 async function load(shelf: Shelf) {
@@ -61,7 +59,7 @@ async function load(shelf: Shelf) {
 }
 
 const useShelf = (shelf: Shelf, enabled: boolean) =>
-  useSyncExternalStore(subscribe, () => (enabled ? (kept[shelf] ?? null) : NONE), () => null);
+  useSyncExternalStore(on, () => (enabled ? (kept[shelf] ?? null) : NONE), () => null);
 
 /** A shelf as it is known here, asked for if it is not yet: null until then, and nothing for somebody signed out. */
 export function useKept(shelf: Shelf, enabled: boolean) {

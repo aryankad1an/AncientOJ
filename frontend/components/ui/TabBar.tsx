@@ -3,10 +3,11 @@
 import type { ButtonHTMLAttributes, ComponentProps, CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { Count } from "./Count";
+import { Glyph } from "./Glyph";
 import { Going } from "./Going";
 import { useKeyboardUp } from "@/lib/keyboard";
 
-/** The marks a tab can carry, on the editor's 16px grid. */
+/** The marks a tab can carry. */
 const PATHS = {
   home: <path d="M2.5 7.5 8 2.5l5.5 5v6h-4v-4h-3v4h-4z" />,
   problems: <path d="M2.5 4h1.5M6.5 4h7M2.5 8h1.5M6.5 8h7M2.5 12h1.5M6.5 12h7" />,
@@ -21,9 +22,7 @@ export type TabIcon = keyof typeof PATHS;
 function Face({ icon, label }: { icon: TabIcon; label: string }) {
   return (
     <>
-      <svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" aria-hidden>
-        {PATHS[icon]}
-      </svg>
+      <Glyph size={20} weight={1.2} strokeLinejoin="round">{PATHS[icon]}</Glyph>
       <span>{label}</span>
     </>
   );

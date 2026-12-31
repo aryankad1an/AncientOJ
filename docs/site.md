@@ -107,11 +107,11 @@ projects.
 
 The section list shows which parts are ready; on a phone it opens from the
 section's title, the statement's four fields are shown one at a time, and all the
-tests are run from the foot of the window. Marks
-on the project's bar count the errors left to fix and the warnings, which are
-about optional parts and don't stop you publishing. Open either and select a
-line to go to the section or test it is about. Switch between **Edit** and
-**Preview** to see the problem as a reader would.
+tests are run from the foot of the window. Marks on the project's bar count the
+errors left to fix and the warnings, which are about optional parts and don't
+stop you publishing. Open either and select a line to go to the section or test
+it is about. Switch between **Edit** and **Preview** to see the problem as a
+reader would.
 
 Labs keeps your edits in the browser as you type, and sends them to the project
 when you press **save** or Ctrl+S. Co-authors can work on a project at the same

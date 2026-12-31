@@ -14,7 +14,7 @@ import { renderMath } from "../tex";
 import { stand } from "./geometry";
 import { Surface, type Drawn, type Hooks, type Key, type Row } from "./surface";
 import type { How } from "./history";
-import { applied, difference, lineEnd, lineStart, type Edit } from "./text";
+import { applied, difference, lineEnd, lineStart, rowOf, type Edit } from "./text";
 
 /** A block drawn as it reads: the host draws the page's own version of `src` into `el`. */
 export type Port = { el: HTMLElement; src: string; picture?: boolean };
@@ -95,7 +95,7 @@ export class MarkdownSurface extends Surface {
   }
 
   private lineOf(at: number) {
-    return this.text.slice(0, at).split("\n").length - 1;
+    return rowOf(this.text, at);
   }
 
   /** The block the caret is in, as text and where it starts, or null on a blank line between two. */
@@ -379,7 +379,7 @@ export class MarkdownSurface extends Surface {
   carryOn() {
     const last = this.now.blocks.at(-1);
     const end = this.text.length;
-    if (last && last.to === end && !CONTINUES.has(last.kind) || (last?.to === end && pictureIn(this.text.slice(last.from)))) this.edit({ from: end, to: end, text: "\n\n", select: [end + 2, end + 2] });
+    if (last?.to === end && (!CONTINUES.has(last.kind) || pictureIn(this.text.slice(last.from)))) this.edit({ from: end, to: end, text: "\n\n", select: [end + 2, end + 2] });
     else this.select(end);
     this.focus();
   }
@@ -460,7 +460,7 @@ function inline(into: HTMLElement, text: string, shown: boolean) {
   if (at < text.length) into.append(text.slice(at));
 }
 
-/** The marker a line of this kind opens with, as typed. */
+/** What a line or a block is drawn in, `over` pixels further down than it would be. */
 function row(kind: string, over = 0) {
   const el = make("div", "lv");
   el.dataset.k = kind;

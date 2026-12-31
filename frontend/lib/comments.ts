@@ -7,6 +7,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Comment } from "./content";
 import { useDraft } from "./drafts";
+import { listeners } from "./listeners";
 
 /** Changes one comment, wherever in the tree it is. */
 export function withComment(
@@ -35,21 +36,16 @@ export function without(list: Comment[], id: string): Comment[] {
  * the box that closed is its draft, so nothing is lost by the switch.
  */
 let openBox: string | null = null;
-const boxListeners = new Set<() => void>();
+const boxes = listeners();
 
 function setOpenBox(key: string | null) {
   openBox = key;
-  boxListeners.forEach((l) => l());
-}
-
-function subscribeBox(fn: () => void) {
-  boxListeners.add(fn);
-  return () => boxListeners.delete(fn);
+  boxes.tell();
 }
 
 /** Whether box `key` is the open one, and the way to open or close it. */
 export function useCommentBox(key: string) {
-  const open = useSyncExternalStore(subscribeBox, () => openBox === key, () => false);
+  const open = useSyncExternalStore(boxes.on, () => openBox === key, () => false);
   // a box that leaves the page does not stay open on paper
   useEffect(
     () => () => {

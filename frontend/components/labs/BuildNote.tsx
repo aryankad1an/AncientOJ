@@ -1,6 +1,7 @@
 "use client";
 
 import { TextButton } from "../ui";
+import { counted } from "@/lib/counted";
 import { refused, solutionStopped, useBuild, type Build, type TestBuild } from "@/lib/projects";
 import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
@@ -78,21 +79,19 @@ export function cameOf({ tests }: Build, of: "valid" | "verdict"): { ok?: boolea
   return { text, short: text.replace("since the last run", "· run again") };
 }
 
-const count = (n: number) => `${n} ${n === 1 ? "test" : "tests"}`;
-
 /** What the validator said of the tests, where that still stands. */
 function validity(tests: TestBuild[]) {
   const read = tests.filter((t) => !t.staleValid && (t.valid === true || refused(t)));
   const bad = read.filter(refused).length;
   if (!read.length) return null;
   return bad
-    ? { ok: false, text: `${count(bad)} ${bad === 1 ? "is" : "are"} not valid`, short: `${bad} of ${read.length} not valid` }
-    : { ok: true, text: read.length === 1 ? "the test is valid" : `all ${count(read.length)} are valid`, short: `${read.length} of ${read.length} valid` };
+    ? { ok: false, text: `${counted(bad, "test")} ${bad === 1 ? "is" : "are"} not valid`, short: `${bad} of ${read.length} not valid` }
+    : { ok: true, text: read.length === 1 ? "the test is valid" : `all ${counted(read.length, "test")} are valid`, short: `${read.length} of ${read.length} valid` };
 }
 
 /** How the reference solution did, where that still stands. Those the validator turned down were not judged at all. */
 function verdicts(tests: TestBuild[]) {
   const judged = tests.filter((t) => t.verdict && !t.staleVerdict);
   const ok = judged.filter((t) => t.verdict === "AC").length;
-  return judged.length ? { ok: ok === judged.length, text: `accepted on ${ok} of ${count(judged.length)}`, short: `${ok} of ${judged.length} accepted` } : null;
+  return judged.length ? { ok: ok === judged.length, text: `accepted on ${ok} of ${counted(judged.length, "test")}`, short: `${ok} of ${judged.length} accepted` } : null;
 }

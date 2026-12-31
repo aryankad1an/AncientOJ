@@ -1,20 +1,16 @@
-import type { Query } from "@/lib/nav";
 import { notFound, redirect } from "next/navigation";
 import { PersonView } from "@/components/ProfileView";
 import { Unreachable } from "@/components/Unreachable";
+import { handleOf, type HandleParams, type Query } from "@/lib/nav";
 import { ownTab, profileTab } from "@/lib/profiletab";
 import { read } from "@/lib/server";
 
-type Params = { params: Promise<{ handle: string }> };
-
-const handleOf = async ({ params }: Params) => decodeURIComponent((await params).handle);
-
-export async function generateMetadata(props: Params) {
+export async function generateMetadata(props: HandleParams) {
   return { title: `${await handleOf(props)} — AncientOJ` };
 }
 
 /** Anyone's profile, by handle. Your own lives at `/profile`, where it can be edited. */
-export default async function PersonPage(props: Params & { searchParams: Promise<Query> }) {
+export default async function PersonPage(props: HandleParams & { searchParams: Promise<Query> }) {
   const handle = await handleOf(props);
   const profile = await read("profile", { handle });
   if (profile === null) notFound();

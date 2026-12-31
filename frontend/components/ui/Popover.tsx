@@ -10,10 +10,10 @@ import {
   type RefObject,
 } from "react";
 
-/** The one popover: a bar button that opens a panel beneath itself. Escape and a click outside close it. */
 /** How much of the window a panel leaves under itself before it flips. */
 const AIR = 16;
 
+/** The one popover: a bar button that opens a panel beneath itself. Escape and a click outside close it. */
 export function Popover({
   trigger,
   children,

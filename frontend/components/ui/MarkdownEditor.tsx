@@ -4,8 +4,9 @@ import { memo, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardE
 import { createPortal } from "react-dom";
 import { EditorSurface } from "./EditorSurface";
 import { EditorToolbar } from "./EditorToolbar";
+import { hasFiles } from "./FileDrop";
 import { useFilePicker } from "./FilePicker";
-import { useMentions } from "./MentionMenu";
+import { useMentionsIn } from "./MentionMenu";
 import { PictureSize } from "./PictureSize";
 import { useReadOnly } from "./ReadOnly";
 import { RichText } from "./RichText";
@@ -84,10 +85,7 @@ export function MarkdownEditor({
   const [refused, setRefused] = useState("");
   const [hot, setHot] = useState(false);
   const locked = useReadOnly();
-
-  // a handle chosen from the menu replaces what was typed of it
-  const mentions = useMentions((from, to, text) =>
-    surface.current?.edit({ from, to, text, select: [from + text.length, from + text.length] }));
+  const mentions = useMentionsIn(surface);
 
   // what is drawn in the ports has its height only now, and the caret may be under it
   useLayoutEffect(() => surface.current?.paint(), [ports]);
@@ -110,7 +108,7 @@ export function MarkdownEditor({
   });
 
   /** A file held over the text, which the browser would otherwise open in its place. */
-  const carries = (e: DragEvent) => !!pictures && Array.from(e.dataTransfer.types).includes("Files");
+  const carries = (e: DragEvent) => !!pictures && hasFiles(e.dataTransfer);
 
   const keys = (e: KeyboardEvent<HTMLElement>) => {
     // while a mention is offered, its menu has the arrows, Enter, Tab and Escape
@@ -181,9 +179,7 @@ export function MarkdownEditor({
           onChange={(text, how) => {
             const kept = tidy(text);
             if (kept !== value) onChange(kept);
-            const s = surface.current;
-            if (s && (how === "type" || how === "erase")) mentions.look(text, s.sel.head);
-            else mentions.close();
+            mentions.typed(text, how);
             return kept;
           }}
           hooks={{

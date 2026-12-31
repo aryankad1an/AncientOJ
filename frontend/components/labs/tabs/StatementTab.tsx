@@ -8,14 +8,15 @@ import {
   figureRef,
   patchProject,
   resolver,
+  wordsOf,
   type DocField,
   type Project,
 } from "@/lib/projects";
+import { counted } from "@/lib/counted";
 import { cx } from "@/lib/cx";
 import { FILES } from "@/lib/files";
 import { LAB_LIMITS } from "@/lib/labs";
 import { roomIn } from "@/lib/limits";
-import { words } from "@/lib/markdown";
 import { usePhone } from "@/lib/media";
 
 /** The four pieces, each written as a blog entry is: Markdown, with maths between `$` signs. */
@@ -81,11 +82,9 @@ export function StatementTab({ project, piece = "statement" }: {
     },
   };
 
-  const total = words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`);
-
   return (
     <>
-      <SectionBar label="Statement" meta={`${total} ${total === 1 ? "word" : "words"}`} />
+      <SectionBar label="Statement" meta={counted(wordsOf(project), "word")} />
 
       {phone ? (
         <div className="lab-jumps" role="group" aria-label="Statement fields">
@@ -115,22 +114,22 @@ export function StatementTab({ project, piece = "statement" }: {
           {PIECES.map((p) => {
             const room = roomIn(doc[p.field], LAB_LIMITS.prose);
             return (
-            <section id={`doc-${p.field}`} key={p.field} className="mdw" aria-label={p.label} hidden={phone && p.field !== open}>
-              <header className="mdw__head">
-                <span className="mono mdw__name">{p.label}</span>
-                {p.hint && <span className="mono dim plain mdw__hint">{p.hint}</span>}
-                {room.note && <span className={cx("mono plain mdw__room", room.over ? "acc" : "dim")}>{room.note}</span>}
-              </header>
-              <MarkdownEditor
-                label={p.label}
-                variant={p.long ? "entry" : "comment"}
-                value={doc[p.field]}
-                onChange={(v) => set({ [p.field]: v })}
-                placeholder={p.placeholder}
-                resolve={resolve}
-                pictures={pictures}
-              />
-            </section>
+              <section id={`doc-${p.field}`} key={p.field} className="mdw" aria-label={p.label} hidden={phone && p.field !== open}>
+                <header className="mdw__head">
+                  <span className="mono mdw__name">{p.label}</span>
+                  {p.hint && <span className="mono dim plain">{p.hint}</span>}
+                  {room.note && <span className={cx("mono plain mdw__room", room.over ? "acc" : "dim")}>{room.note}</span>}
+                </header>
+                <MarkdownEditor
+                  label={p.label}
+                  variant={p.long ? "entry" : "comment"}
+                  value={doc[p.field]}
+                  onChange={(v) => set({ [p.field]: v })}
+                  placeholder={p.placeholder}
+                  resolve={resolve}
+                  pictures={pictures}
+                />
+              </section>
             );
           })}
         </div>

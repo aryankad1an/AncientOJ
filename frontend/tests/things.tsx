@@ -1,7 +1,6 @@
 /** The things the tests pass around, and how they stand up a page. */
-import { act } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
 import type { Comment, Post, PostHead, PostPage, Profile } from "@/lib/content";
 import { setMe } from "@/lib/session";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -71,6 +70,18 @@ export const pageOf = (items: Post[], over: Partial<PostPage> = {}): PostPage =>
 
 /** Who the browser thinks is reading: somebody, or nobody. */
 export const reader = (who: Profile | null) => act(() => setMe(who));
+
+/** What the window answers to a media query; a test that does not say has a wide one, with a mouse. */
+export const media = (answers: (query: string) => boolean) =>
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: answers(q), addEventListener() {}, removeEventListener() {} }));
+
+/** A window as narrow as a phone's. */
+export const phone = () => media((q) => !q.includes("min-width"));
+
+/** Lets so much time go by, once a test has stopped the clock. */
+export const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+export const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 /** A promise to be settled by hand, for looking at what happens meanwhile. */
 export function later<T>() {

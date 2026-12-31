@@ -2,6 +2,9 @@
 import { countBy } from "./count";
 import type { Problem } from "./model";
 
+/** What a filter calls belonging to no organisation, i.e. published in the open. */
+export const NO_ORG = "none";
+
 /** What the problemset's filters offer, and how many problems each choice has. */
 export function problemFacets(problems: Problem[]) {
   const set = (xs: string[]) => Array.from(new Set(xs)).sort();
@@ -9,14 +12,13 @@ export function problemFacets(problems: Problem[]) {
     orgs: set(problems.flatMap((p) => (p.org ? [p.org] : []))),
     authors: set(problems.map((p) => p.author)),
     perAuthor: countBy(problems, (p) => p.author),
-    perOrg: countBy(problems, (p) => p.org ?? ""),
+    perOrg: countBy(problems, (p) => p.org ?? NO_ORG),
   };
 }
 
-/** URL segment for a problem: `AOJ-P001` → `p001`. One function both ways. */
-export const problemSlug = (code: string) =>
-  code.replace(/^AOJ-/, "").toLowerCase();
+/** `AOJ-P001` as a reader sees it, `P001`; an address spells it `p001`. */
+export const problemNo = (code: string) => code.replace("AOJ-", "");
 
-export const problemHref = (code: string) => `/problemset/${problemSlug(code)}`;
+export const problemHref = (code: string) => `/problemset/${problemNo(code).toLowerCase()}`;
 /** The version of a problem that waits for approval, for those who may see it. */
 export const waitingHref = (code: string) => `${problemHref(code)}?version=waiting`;

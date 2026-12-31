@@ -7,12 +7,12 @@ import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
 import { WindowGuard } from "@/components/WindowGuard";
-import { ThemeProvider, THEME_BOOT } from "@/components/ThemeProvider";
 import { SiteTips } from "@/components/ui/SiteTips";
 import { Tips } from "@/components/ui/Tip";
 import { Toaster } from "@/components/ui/Toast";
 import { QueryProvider } from "@/lib/query";
 import { SITE } from "@/lib/content";
+import { THEME_BOOT } from "@/lib/theme";
 
 /** one variable file serves every weight the styles ask for, 600 included */
 const sans = Archivo({
@@ -75,20 +75,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>
-        <ThemeProvider>
-          <QueryProvider>
-            <WindowGuard>
-              <div className="wrap">
-                <Masthead />
-                {children}
-                <Footer />
-              </div>
-              <Toaster />
-              <Tips />
-              <SiteTips />
-            </WindowGuard>
-          </QueryProvider>
-        </ThemeProvider>
+        <QueryProvider>
+          <WindowGuard>
+            <div className="wrap">
+              <Masthead />
+              {children}
+              <Footer />
+            </div>
+            <Toaster />
+            <Tips />
+            <SiteTips />
+          </WindowGuard>
+        </QueryProvider>
       </body>
     </html>
   );

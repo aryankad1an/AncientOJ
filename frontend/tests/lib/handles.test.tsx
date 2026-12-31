@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { KEPT_MS, PAUSE_MS, remember, useHandleCheck } from "@/lib/handles";
+import { wait } from "../things";
 
 let asked: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -50,18 +51,14 @@ describe("the handle check", () => {
 
   it("waits for typing to pause", async () => {
     vi.useFakeTimers();
-    try {
-      const { rerender } = check("b");
-      for (const h of ["bo", "bob", "bobb", "bobby"]) {
-        rerender({ h });
-        act(() => vi.advanceTimersByTime(PAUSE_MS - 50));
-      }
-      expect(asked).not.toHaveBeenCalled();
-      await act(async () => vi.advanceTimersByTime(50));
-      expect(asked).toHaveBeenCalledExactlyOnceWith("bobby");
-    } finally {
-      vi.useRealTimers();
+    const { rerender } = check("b");
+    for (const h of ["bo", "bob", "bobb", "bobby"]) {
+      rerender({ h });
+      wait(PAUSE_MS - 50);
     }
+    expect(asked).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(50));
+    expect(asked).toHaveBeenCalledExactlyOnceWith("bobby");
   });
 
   it("two fields asking at once share one question", async () => {

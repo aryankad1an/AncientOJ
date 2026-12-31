@@ -4,12 +4,11 @@ import { useState } from "react";
 import { BarButton, ConfirmButton, toast } from "../ui";
 import type { Listed } from "./TestStrip";
 import { zipTests } from "@/lib/projects";
+import { saveFile } from "@/lib/savefile";
 
 /** Names in a sentence, the first few of many. */
 const few = (names: string[], most = 8) =>
   names.length > most ? `${names.slice(0, most).join(", ")} and ${names.length - most} more` : names.join(", ");
-
-const NONE = "select a test first";
 
 /** What can be done with the tests selected in the strip, all at once; the strip stands it beside them. */
 export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
@@ -24,7 +23,7 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
   onDone: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const none = !picks.length && NONE;
+  const none = !picks.length && "select a test first";
   const one = picks.length === 1 && picks[0].name;
   const samples = picks.filter((p) => p.test.sample).length;
 
@@ -33,11 +32,7 @@ export function TestPicks({ project, picks, of, onAll, onDelete, onDone }: {
     try {
       const { zip, short } = await zipTests(project.id, picks);
       if (!zip) return toast("There is nothing to download yet: run these tests first.", { error: true });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(zip);
-      link.download = `${project.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "project"}-tests.zip`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      saveFile(zip, `${project.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "project"}-tests.zip`);
       if (short.length) toast(`Downloaded, without the files not made yet for ${few(short)}. Run the tests to make them.`);
     } catch (e) {
       toast(e instanceof Error && !(e instanceof TypeError) ? e.message : "The tests could not be downloaded. Check your connection.", { error: true });

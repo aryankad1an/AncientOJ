@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { TemplateList, type TemplateProps } from "./Templates";
-import { BarButton, Choices, Confirm, MenuPanel, Popover, Spot, TextButton, Veil, type Choice } from "./ui";
+import { BarButton, Choices, Confirm, MenuCaret, MenuPanel, Popover, Spot, TextButton, Veil, type Choice } from "./ui";
+import { takeFocus } from "@/lib/focus";
 import type { Runner } from "@/lib/runner";
 
 /** Both ways to run code, behind one button. */
@@ -19,7 +20,7 @@ export function RunMenu({ judge, onSamples, onCustom }: {
         trigger={({ open, toggle }) => (
           <BarButton expanded={open} onClick={toggle} busy={judge.busy === "samples" || judge.busy === "custom"}>
             run
-            <span className="menu__caret" data-open={open || undefined} aria-hidden>▾</span>
+            <MenuCaret open={open} />
           </BarButton>
         )}
       >
@@ -58,7 +59,7 @@ export function MoreMenu(props: TemplateProps & MoreProps) {
         trigger={({ open, toggle }) => (
           <BarButton expanded={open} onClick={toggle}>
             more
-            <span className="menu__caret" data-open={open || undefined} aria-hidden>▾</span>
+            <MenuCaret open={open} />
           </BarButton>
         )}
       >
@@ -70,15 +71,14 @@ export function MoreMenu(props: TemplateProps & MoreProps) {
 
 function More({ close, onUpload, onReset, ...templates }: TemplateProps & MoreProps & { close: () => void }) {
   const [at, setAt] = useState<"menu" | "templates" | "reset">("menu");
-  // the menu had the focus, and what takes its place has to be given it
-  const focus = useCallback((el: HTMLElement | null) => el?.focus({ preventScroll: true }), []);
   const reset = () => {
     close();
     onReset();
   };
   if (at !== "menu") {
     return (
-      <div className="wb__listing" tabIndex={-1} ref={focus}>
+      // the menu had the focus, and what takes its place has to be given it
+      <div className="wb__listing" tabIndex={-1} ref={takeFocus}>
         {at === "templates" ? <TemplateList key={templates.language.id} {...templates} close={close} /> : (
           <Confirm
             question="Reset your code?"

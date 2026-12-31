@@ -62,18 +62,21 @@ export function TemplateList({ source, language, dirty, onApply, close, picking 
     setPending(null);
   }
 
+  const asks = pending && (pending.action === "delete" ? {
+    question: "Delete this template?",
+    detail: `“${pending.item.name}” goes from your account.`,
+    confirm: "delete",
+  } : {
+    question: "Replace your code?",
+    detail: `“${pending.item.name}” takes the place of what is written here.`,
+    confirm: "replace",
+  });
+
   return (
     <div className="templates">
       <div className="mono">{language.label} · templates</div>
-      {pending ? (
-        <Confirm
-          question={pending.action === "delete" ? "Delete this template?" : "Replace your code?"}
-          detail={pending.action === "delete"
-            ? `“${pending.item.name}” goes from your account.`
-            : `“${pending.item.name}” takes the place of what is written here.`}
-          confirm={pending.action === "delete" ? "delete" : "replace"}
-          onConfirm={confirm}
-        />
+      {asks ? (
+        <Confirm {...asks} onConfirm={confirm} />
       ) : (
         <>
           <ul>

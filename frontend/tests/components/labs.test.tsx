@@ -10,10 +10,9 @@ import { api } from "@/lib/api";
 import { FRAMES } from "@/lib/labs/vocab";
 import vocabulary from "@/data/labs.json";
 import { LIBRARY, starterOf, test as newTest } from "@/lib/labs";
-import { forgetMentions } from "@/lib/mentions";
 import type { Summary } from "@/lib/projects/api";
 import { MOST_TEMPLATES, templatesApi, type Template } from "@/lib/templates";
-import { slide } from "../things";
+import { phone, slide } from "../things";
 
 /** What the account keeps for Labs. */
 let kept: Template[];
@@ -62,7 +61,7 @@ it("a project in the problemset is unpublished before it is removed", () => {
 });
 
 it("on a phone a row's actions are marks that name the project, and removing still takes a slide", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const onDuplicate = vi.fn(), onRemove = vi.fn();
   render(<ProjectRow project={summary(null)} n={1} href="/labs?project=p1" onDuplicate={onDuplicate} onRemove={onRemove} />);
   await userEvent.click(screen.getByRole("button", { name: "Duplicate Sum of two" }));
@@ -80,7 +79,6 @@ function Credits({ start }: { start: string[] }) {
 }
 
 it("credits a member found by handle, and takes one off with a click", async () => {
-  forgetMentions();
   const members = ["ann", "bob", "cal", "cat"];
   vi.spyOn(api, "users").mockImplementation(async (q) =>
     members.filter((h) => h.startsWith(q)).map((handle) => ({ handle, firstName: "", lastName: "", avatar: null })),
@@ -108,7 +106,6 @@ it("credits a member found by handle, and takes one off with a click", async () 
 });
 
 it("keeps a test's switches in place as its input goes from typed to a script, so their fills can move", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const nothing = () => {};
   // a typed test made before today's starting script carries the one it had then
   const old = FRAMES.generatorOne.cpp20;
@@ -131,8 +128,6 @@ it("keeps a test's switches in place as its input goes from typed to a script, s
 });
 
 it("puts a default template in at once, keeps it across languages, and asks before it replaces written code", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  localStorage.clear();
   const start = { lang: "cpp20", code: starterOf("generator", "cpp20") };
   const changed = vi.fn<(at: typeof start) => void>();
   const now = () => changed.mock.lastCall![0];
@@ -177,7 +172,6 @@ it("puts a default template in at once, keeps it across languages, and asks befo
 });
 
 it("leaves a checker that is what they once started as as it is, since it judges with it", () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const changed = vi.fn();
   render(<CodeField label="Checker" kind="checker" slot="p1:old" lang="cpp20" onChange={changed}
     code={starterOf("checker", "cpp20", vocabulary.frames.checkerWords.cpp20)} />);
@@ -196,8 +190,6 @@ it("highlights what the pointer moves to, and not what scrolls in under it", asy
 });
 
 it("keeps the setter's own code as a template, and asks before one takes the place of a draft in its language", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  localStorage.clear();
   const mine = "def generate(rnd):\n    print(7)";
   const changed = vi.fn<(at: { lang: string; code: string }) => void>();
   const now = () => changed.mock.lastCall![0];
@@ -251,7 +243,6 @@ it("keeps the setter's own code as a template, and asks before one takes the pla
 });
 
 it("offers what was saved in one project in the next, of the editor's own kind, until the account is full", async () => {
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   const user = userEvent.setup();
   kept = Array.from({ length: MOST_TEMPLATES.labs - 1 }, (_, i) =>
     ({ id: `k${i}`, kind: "checker", about: "", language: "python3", name: `C${i}`, source: "x" }));

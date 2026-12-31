@@ -21,6 +21,9 @@ export const lineEnd = (text: string, at: number) => {
   return nl === -1 ? text.length : nl;
 };
 
+/** Which line `at` is on, the first being 0. */
+export const rowOf = (text: string, at: number) => text.slice(0, at).split("\n").length - 1;
+
 const GRAPHEMES = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter() : null;
 
 /** Where a caret can stand in `text`, both ends included: never inside an emoji or an accented letter. */

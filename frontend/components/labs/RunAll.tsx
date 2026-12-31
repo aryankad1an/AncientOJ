@@ -1,10 +1,20 @@
 "use client";
 
 import { BarButton, Spot, StatusAction, StatusBar, TextButton, type Why } from "../ui";
-import { startBuild, useBuild } from "@/lib/projects";
+import { cannotRun, startBuild, useBuild, type Project } from "@/lib/projects";
 import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
 import { buildStep, cameOf } from "./BuildNote";
+
+/** The run of every test, for the keys of a program's editor: why it cannot be started now, and the start, where it can. */
+export function useRunAll(project: Project) {
+  const { running } = useBuild(project.id);
+  const refused = cannotRun(project, running);
+  const run = () => {
+    if (!refused) void startBuild(project.id);
+  };
+  return { refused, run };
+}
 
 /** Runs every test, from the bar of the section its program is written in. A phone has `RunBar` for it. */
 export function RunAll({ id, disabled, title, at = false }: {

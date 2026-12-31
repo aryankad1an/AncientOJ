@@ -1,11 +1,12 @@
 /** The input validator: does a test file match the format? */
+import { counted } from "../counted";
 import type { Field } from "./model";
 import { INT, MIN_INT, MAX_INT, nameList, repeatAt } from "./quantities";
 import { alphabetChars, fieldLabel } from "./vocab";
 
 /* -------------------------------------------------------------- validator */
 
-export type Validation = { ok: true; note: string } | { ok: false; line: number; text: string };
+type Validation = { ok: true; note: string } | { ok: false; line: number; text: string };
 
 const fail = (line: number, text: string): Validation => ({
   ok: false,
@@ -158,8 +159,8 @@ export function validate(input: string, format: Field[]): Validation {
 
   const note =
     start === -1
-      ? `${at} line${at === 1 ? "" : "s"}`
-      : `${cases} test case${cases === 1 ? "" : "s"} over ${at} lines`;
+      ? counted(at, "line")
+      : `${counted(cases, "test case")} over ${at} lines`;
 
   return { ok: true, note };
 }

@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api, type Draft } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
 import { router, visit } from "../navigation";
-import { cached, later, post, profile, reader, slide } from "../things";
+import { button, cached, later, post, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -38,7 +38,6 @@ const opened = async () => {
 
 const title = () => screen.getByLabelText("Entry title");
 const body = () => screen.getByLabelText("Entry body");
-const button = (name: string) => screen.getByRole("button", { name });
 const says = () => document.querySelector("[role=status].mono.dim")?.textContent;
 
 describe("a new entry", () => {

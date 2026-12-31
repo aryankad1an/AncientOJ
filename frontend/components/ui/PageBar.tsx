@@ -7,7 +7,7 @@ type Target = { href: string } | { onClick: () => void };
  * Back up a level. An address where there is one; a button where the level is
  * only state, as a Labs project is. It leans the way it goes on hover.
  */
-export function BackLink({ children, ...to }: Target & { children: ReactNode }) {
+function BackLink({ children, ...to }: Target & { children: ReactNode }) {
   const label = <>← <span className="backlink__to">{children}</span></>;
   return "href" in to ? (
     <Link className="mono dim backlink" href={to.href}>

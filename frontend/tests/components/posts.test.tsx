@@ -11,7 +11,7 @@ import type { PostPage } from "@/lib/content";
 import { makeQueryClient } from "@/lib/query";
 import { wholePage } from "@/lib/refresh";
 import { refreshes, router, visit } from "../navigation";
-import { cached, comment, head, later, pageOf, post, profile, reader, slide } from "../things";
+import { button, cached, comment, head, later, pageOf, post, profile, reader, slide } from "../things";
 
 beforeEach(() => {
   reader(profile());
@@ -19,7 +19,6 @@ beforeEach(() => {
 });
 
 const here = () => window.location.pathname + window.location.search;
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("PostRow", () => {
   it("opens and closes where it is pressed", async () => {

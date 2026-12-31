@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BarButton, MenuPanel, Popover, Spot, StatusAction, StatusBar, TextButton, useReadOnly, type Why } from "../../ui";
+import { BarButton, MenuCaret, MenuPanel, Popover, Spot, StatusAction, StatusBar, TextButton, useReadOnly, type Why } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { TestPanel } from "../TestPanel";
@@ -144,7 +144,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
     <>
       <BuildNote id={project.id} />
       {tests.length === 0 ? (
-        <div className="tst__none">
+        <div>
           <p className="mono dim plain tst__empty">
             {locked && "This project has no tests. "}Each test is an input and the output it should give. Your reference solution works the
             output out, so you only write the input, or a script that prints a large one.
@@ -240,7 +240,7 @@ function AddMenu({ full, onAdd, onSelect }: {
         trigger={({ open, toggle }) => (
           <BarButton expanded={open} onClick={toggle}>
             add
-            <span className="menu__caret" data-open={open || undefined} aria-hidden>▾</span>
+            <MenuCaret open={open} />
           </BarButton>
         )}
       >

@@ -2,10 +2,11 @@
 
 import { useMemo } from "react";
 import { size, startOf } from "@/lib/bytes";
+import { saveFile } from "@/lib/savefile";
 import { CodePane } from "./CodePane";
 
 /** How much of a file a page shows before it is cut short. */
-export const SHOWN = 256;
+const SHOWN = 256;
 
 /**
  * A test's file or what a program printed: one pane for the smallest and the
@@ -32,14 +33,7 @@ export function DataPane({ label, text, bytes, href, limit = SHOWN, empty, inPag
   const { shown, held } = useMemo(() => startOf(text, limit), [text, limit]);
   const total = Math.max(bytes ?? 0, held);
   const cut = total > shown.bytes;
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${label.replace(/\s+/g, "-")}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url));
-  };
+  const save = () => saveFile(new Blob([text], { type: "text/plain" }), `${label.replace(/\s+/g, "-")}.txt`);
   return (
     <CodePane
       label={label}

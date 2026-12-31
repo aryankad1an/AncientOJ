@@ -28,7 +28,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
 uniform highp sampler2D heights;
-uniform vec2 origin; uniform vec3 paper, ink, accent; uniform float dark, top, grain;
+uniform vec2 origin; uniform vec3 paper, ink, accent; uniform float dark, top;
 in vec3 world; in vec2 uv; flat in vec2 span; flat in int face; flat in vec2 info;
 out vec4 o;
 const vec3 L = normalize(vec3(${SUN.join(", ")}));
@@ -72,7 +72,7 @@ void main() {
     float seam = smoothstep(.5 - 2.2 * fw.y, .5, abs(fract(drop * 2.) - .5)) * step(.2, drop);
     vec2 tie = vec2(fract(uv.x) - .5, fract(drop) - .5);
     float hole = 1. - smoothstep(.055, .055 + fw.x * 1.4, length(tie));
-    col = mix(col, face == 1 ? mix(col, paper, .16) : mix(col, ink * (1. - dark), .3), max(seam * .7, hole) * grain);
+    col = mix(col, face == 1 ? mix(col, paper, .16) : mix(col, ink * (1. - dark), .3), max(seam * .7, hole));
   }
   col *= 1. + (hash(floor(world.xz * 14.) + floor(world.y * 14.) * 7.1) - .5) * .035 * up;
 
@@ -117,11 +117,6 @@ export function camera(yaw: number, pitch: number) {
   };
   return {
     R, U, V, seen, floor, room,
-    /** The same for a whole cell, whose corner nearest the words settles it. */
-    rooms(v: Seen & Pick<View, "words">, unit: number, { x0, z0, nx, nz }: Grid) {
-      const wide = nx + 1, at = Float64Array.from({ length: wide * (nz + 1) }, (_, i) => room(v, unit, x0 + (i % wide), z0 + Math.floor(i / wide)));
-      return (x: number, z: number) => { const i = (z - z0) * wide + x - x0; return Math.min(at[i], at[i + 1], at[i + wide], at[i + wide + 1]); };
-    },
     /** The cells in view, with room below for what stands up into it. */
     grid(v: Seen, unit: number, top: number): Grid {
       const more = top * unit * Math.cos(e) + unit;
@@ -133,10 +128,9 @@ export function camera(yaw: number, pitch: number) {
   };
 }
 
-/** `grain` is how plainly the casting shows on the sides. */
-export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camera>, { grain }: { grain: number }) {
+export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camera>) {
   const [program] = build(gl, [VERTEX, FRAGMENT]);
-  const at = Object.fromEntries(["R", "U", "V", "size", "unit", "origin", "paper", "ink", "accent", "dark", "top", "grain"].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const at = Object.fromEntries(["R", "U", "V", "size", "unit", "origin", "paper", "ink", "accent", "dark", "top"].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   gl.bindVertexArray(gl.createVertexArray());
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -174,7 +168,7 @@ export function blocks(gl: WebGL2RenderingContext, look: ReturnType<typeof camer
         for (const [n, value] of Object.entries({ R: look.R, U: look.U, V: look.V, paper: v.paper, ink: v.ink, accent: v.accent })) gl.uniform3fv(at[n], value);
         gl.uniform2f(at.size, v.w, v.h);
         gl.uniform2f(at.origin, g.x0, g.z0);
-        for (const [n, value] of Object.entries({ unit: px, grain, dark: v.dark ? 1 : 0 })) gl.uniform1f(at[n], value);
+        for (const [n, value] of Object.entries({ unit: px, dark: v.dark ? 1 : 0 })) gl.uniform1f(at[n], value);
         gl.clearColor(v.paper[0], v.paper[1], v.paper[2], 1);
       }
       // the way to the light is followed no higher than anything stands

@@ -1,10 +1,8 @@
 /** The zip that several tests are downloaded as. */
 import { crc32 } from "node:zlib";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { test as newTest } from "@/lib/labs";
 import { zipTests, type TestBuild } from "@/lib/projects";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const read = (blob: Blob) =>
   new Promise<Buffer>((done) => {

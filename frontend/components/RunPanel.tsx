@@ -55,7 +55,7 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
           <div className="run-io">
             <CustomInput value={judge.custom} onChange={judge.setCustom}
               sample={problem.samples[0]?.input} onSend={onSend} />
-            <div className="run-io__out">
+            <div>
               {result}
               {!run && !judge.busy && judge.error?.action !== kind &&
                 <p className="res__idle dim">What your code prints shows here.</p>}

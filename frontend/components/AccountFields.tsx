@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { FormRow, PasswordField, TextField, type Problem } from "./ui";
 import type { HandleState } from "@/lib/handles";
 import { SHORTEST, type Strength } from "@/lib/strength";
@@ -34,21 +33,12 @@ export function HandleRow({
   /** refused for a reason of the form's own, such as being left empty */
   bad?: boolean;
 }) {
-  const said: Record<HandleState["state"], ReactNode> = {
-    empty: hint,
-    yours: hint,
-    unknown: hint,
-    checking: "checking…",
-    free: `${value.trim()} is free`,
-    invalid: hint,
-    taken: hint,
-  };
-
+  const { state } = check;
   return (
     <FormRow
       label="Handle"
-      hint={said[check.state]}
-      bad={bad || check.state === "invalid" || check.state === "taken"}
+      hint={state === "checking" ? "checking…" : state === "free" ? `${value.trim()} is free` : hint}
+      bad={bad || !!handleProblem(check)}
       live
     >
       <TextField
@@ -83,18 +73,14 @@ export function NewPasswordRow({
   /** refused for a reason of the form's own, such as being the password you have */
   bad?: boolean;
 }) {
-  const rule = `${SHORTEST} characters or more; a few uncommon words work well`;
-  const said: Record<Strength["state"], ReactNode> = {
-    empty: rule,
-    unknown: rule,
-    short: `${SHORTEST} characters or more`,
-    checking: "checking…",
-    strong: "strong enough",
-    weak: rule,
-  };
+  const { state } = strength;
+  const rule = `${SHORTEST} characters or more`;
+  const hint = state === "checking" ? "checking…"
+    : state === "strong" ? "strong enough"
+      : state === "short" ? rule : `${rule}; a few uncommon words work well`;
 
   return (
-    <FormRow label={label} hint={said[strength.state]} bad={bad || strength.state === "weak"} live>
+    <FormRow label={label} hint={hint} bad={bad || !!passwordProblem(strength)} live>
       <PasswordField
         value={value}
         onChange={onChange}

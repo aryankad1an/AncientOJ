@@ -8,16 +8,14 @@ import { Masthead } from "@/components/Masthead";
 import { PersonView, ProfileView } from "@/components/ProfileView";
 import { SignInForm, SignUpForm } from "@/components/SignForm";
 import { SignInFirst } from "@/components/SignInFirst";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { Unreachable } from "@/components/Unreachable";
 import { mismatch } from "@/components/ChangePassword";
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
 import { useMe } from "@/lib/session";
 import { refreshes, router, visit } from "../navigation";
-import { cached, later, pageOf, post, profile, reader } from "../things";
+import { button, cached, later, pageOf, post, profile, reader } from "../things";
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const field = (name: string) => screen.getByRole("textbox", { name: new RegExp(`^${name}`) });
 const password = () => document.querySelector<HTMLInputElement>('input[type="password"]')!;
 const me = () => renderHook(() => useMe()).result.current;
@@ -436,11 +434,7 @@ describe("a profile", () => {
 
 describe("Masthead", () => {
   const show = () => {
-    render(
-      <ThemeProvider>
-        <Masthead />
-      </ThemeProvider>,
-    );
+    render(<Masthead />);
     return [...document.querySelectorAll<HTMLAnchorElement>("header nav.nav a")];
   };
 
@@ -523,21 +517,16 @@ describe("Masthead", () => {
       const seen = Object.assign(new EventTarget(), { height: 800, scale: 1 });
       vi.stubGlobal("visualViewport", seen);
       vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
-      try {
-        show();
-        const at = (height: number, scale = 1) => {
-          act(() => void Object.assign(seen, { height, scale }).dispatchEvent(new Event("resize")));
-          return bar().hasAttribute("data-away");
-        };
-        expect(at(700)).toBe(false);
-        expect(at(480)).toBe(true);
-        expect(at(800)).toBe(false);
-        // zoomed in, less of the page is seen, with no keyboard over it
-        expect(at(400, 2)).toBe(false);
-      } finally {
-        vi.unstubAllGlobals();
-        vi.restoreAllMocks();
-      }
+      show();
+      const at = (height: number, scale = 1) => {
+        act(() => void Object.assign(seen, { height, scale }).dispatchEvent(new Event("resize")));
+        return bar().hasAttribute("data-away");
+      };
+      expect(at(700)).toBe(false);
+      expect(at(480)).toBe(true);
+      expect(at(800)).toBe(false);
+      // zoomed in, less of the page is seen, with no keyboard over it
+      expect(at(400, 2)).toBe(false);
     });
   });
 });

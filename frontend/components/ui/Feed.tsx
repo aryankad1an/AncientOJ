@@ -111,6 +111,23 @@ export function FeedEmpty({ children, action }: { children: ReactNode; action?: 
   );
 }
 
+/** What stands where something could not be fetched, and the way to ask for it again. */
+export function FeedFailed({
+  onRetry,
+  retry = "try again",
+  busy,
+  children,
+}: {
+  /** hands back a promise, or `busy` says it, while it is asked for again */
+  onRetry: () => unknown;
+  /** the button's word, where those around it begin with a capital */
+  retry?: string;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  return <FeedEmpty action={<BarButton onClick={onRetry} busy={busy}>{retry}</BarButton>}>{children}</FeedEmpty>;
+}
+
 /**
  * The way to the rest of a list that pages by "before", under it or above it:
  * one button, and why it did not work if it did not.

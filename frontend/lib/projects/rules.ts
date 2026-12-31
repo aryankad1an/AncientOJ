@@ -6,20 +6,14 @@
 import { byteLength, longerThan } from "../bytes";
 import { FILES } from "../files";
 import { firstLine } from "../firstline";
-import { parseMarkdown, spans } from "../markdown";
-import {
-  type Block,
-  type Checker,
-  type FullProblem,
-  type Resolve,
-  type Sample,
-  JUDGE,
-  verdictLabel,
-  type VerdictCode,
-} from "../content";
+import { parseMarkdown, spans, words } from "../markdown";
+import { JUDGE, verdictLabel, type Checker, type FullProblem, type Resolve, type Sample, type VerdictCode } from "../content";
 import { builtinById, isStarter, testNames, type Test } from "../labs";
 import { DOC_FIELDS, ORIGINAL, type Project } from "./model";
 import type { Build, Stored, TestBuild } from "./api";
+
+/** How many words the problem is told in, over its four pieces. */
+export const wordsOf = ({ doc }: Pick<Project, "doc">) => words(DOC_FIELDS.map((f) => doc[f]).join(" "));
 
 /* ------------------------------------------------------------------ files */
 
@@ -35,15 +29,12 @@ export const resolver = (p: Pick<Project, "files">): Resolve => (name) => {
   return found ? { src: found.url, w: found.w, h: found.h } : null;
 };
 
-/** Every picture the statement places, in the order the reader meets them. */
-const docBlocks = (p: Project): Block[] => {
-  const resolve = resolver(p);
-  return DOC_FIELDS.flatMap((f) => parseMarkdown(p.doc[f], resolve));
-};
-
 /** The names of the pictures kept with the project that the statement places. */
-export const placedFiles = (p: Project): Set<string> =>
-  new Set(docBlocks(p).flatMap((b) => (b.k === "img" && b.src ? [b.name] : [])));
+export function placedFiles(p: Project): Set<string> {
+  const resolve = resolver(p);
+  const blocks = DOC_FIELDS.flatMap((f) => parseMarkdown(p.doc[f], resolve));
+  return new Set(blocks.flatMap((b) => (b.k === "img" && b.src ? [b.name] : [])));
+}
 
 /* ------------------------------------------------------------------ tests */
 
@@ -58,7 +49,7 @@ export function readOnlyWhy(p: Project & Partial<Pick<Stored, "role" | "owner">>
 
 /** Why the tests cannot be run now, or nothing if they can. */
 export const cannotRun = (p: Project, running: boolean) =>
-  readOnlyWhy(p) ? readOnlyWhy(p) : running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first";
+  readOnlyWhy(p) || (running ? "wait for the run under way to finish" : p.tests.length === 0 && "add a test first");
 
 /** Are the tests checked with a validator? As `Validator::runs` in labs has it. */
 export const validates = ({ validator: v }: Pick<Project, "validator">) => v.reads === "stdin" && (v.on ?? !isStarter("validator", v.code));
@@ -67,22 +58,25 @@ export const validates = ({ validator: v }: Pick<Project, "validator">) => v.rea
 export type Builds = Record<string, TestBuild>;
 
 /** A test's file: typed out, or what its script printed at the last build. */
-export const testInput = (t: Test, builds: Builds) =>
+const testInput = (t: Test, builds: Builds) =>
   t.origin === "script" ? (builds[t.id]?.input ?? "") : t.input;
 
 /** A test's answer: typed out, or what the reference solution printed at the last build. */
-export const testAnswer = (t: Test, builds: Builds) =>
+const testAnswer = (t: Test, builds: Builds) =>
   t.answer === "custom" ? t.expected : (builds[t.id]?.answer ?? "");
 
 /**
  * Is a file of this test too long for the statement to print? Samples are shown
  * whole, so one that would be cut short is not one.
  */
-export const tooLongForSample = (t: Test, b: TestBuild | undefined) => {
-  if (b?.stale) b = undefined;
-  return (t.origin === "script" ? (b?.inputBytes ?? 0) > JUDGE.sampleBytes : longerThan(t.input, JUDGE.sampleBytes)) ||
-  (t.answer === "custom" ? longerThan(t.expected, JUDGE.sampleBytes) : (b?.answerBytes ?? 0) > JUDGE.sampleBytes);
-};
+export function tooLongForSample(t: Test, b: TestBuild | undefined): boolean {
+  const most = JUDGE.sampleBytes;
+  const { inputBytes = 0, answerBytes = 0 }: Partial<TestBuild> = b && !b.stale ? b : {};
+  return (
+    (t.origin === "script" ? inputBytes > most : longerThan(t.input, most)) ||
+    (t.answer === "custom" ? longerThan(t.expected, most) : answerBytes > most)
+  );
+}
 
 /**
  * Where a test stands: `waiting` to be run, for the first time or again since
@@ -128,8 +122,9 @@ export const refused = (b: TestBuild | undefined) => !!b?.fault?.startsWith("the
 /**
  * What went wrong with a test, by where it shows: in place of what the script
  * would have printed, in place of what the solution would have, or, where it is
- * neither's crash, under them, the validator's word in a box of its own. `stopped` is why the build ended before it had a
- * result. A crash is told until the next run, a verdict only while it stands.
+ * neither's crash, under them, the validator's word in a box of its own.
+ * `stopped` is why the build ended before it had a result. A crash is told until
+ * the next run, a verdict only while it stands.
  */
 export function failureOf(t: Test, b: TestBuild | undefined, stopped: string): { script?: string; validator?: string; solution?: string; rest?: string } {
   if (stopped) return { [solutionStopped(stopped) ? "solution" : "rest"]: stopped.trim() };
@@ -191,8 +186,8 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
   const resolve = resolver(p);
   const samples: Sample[] = filledSamples(p, builds).map((t, i) => ({
     id: String(i + 1),
-    input: testInput(t, builds).replace(/\s+$/, ""),
-    output: testAnswer(t, builds).replace(/\s+$/, ""),
+    input: testInput(t, builds).trimEnd(),
+    output: testAnswer(t, builds).trimEnd(),
     note: t.note.trim() || undefined,
   }));
 
@@ -214,9 +209,6 @@ export function toProblem(p: Project, code: string, author: string, builds: Buil
     input: parseMarkdown(p.doc.input, resolve),
     output: parseMarkdown(p.doc.output, resolve),
     samples,
-    notes: p.doc.notes.trim()
-      ? parseMarkdown(p.doc.notes, resolve)
-      : undefined,
+    notes: p.doc.notes.trim() ? parseMarkdown(p.doc.notes, resolve) : undefined,
   };
 }
-

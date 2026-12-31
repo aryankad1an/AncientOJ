@@ -22,7 +22,7 @@ export type Project = {
     title: string;
     /** where the problem is from: this archive, unless it was set elsewhere first */
     origin: string;
-    /** handles in `data/people.json`, credited beside you */
+    /** the handles of the members credited beside the owner */
     coauthors: string[];
     timeMs: number;
     memoryMb: number;
@@ -38,8 +38,11 @@ export type Project = {
   files: ProjectFile[];
   /** optional — an empty format declares nothing and validates everything */
   format: Field[];
-  /** the program that enforces what the format cannot say, run on the judge rather than here */
-  /** optional. `reads` is empty on one from before there was a step to run it, which counts as none, and `on` is absent on one from before there was a switch */
+  /**
+   * The program that says whether a test is a valid one, run on the judge. It is
+   * optional. `reads` is empty on one from before there was a step to run it,
+   * which counts as none, and `on` is absent on one from before there was a switch.
+   */
   validator: { lang: string; code: string; reads: string; on?: boolean };
   /** the reference solution: what a correct answer is, in code */
   solution: { lang: string; code: string };

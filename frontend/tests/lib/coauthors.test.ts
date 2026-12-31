@@ -57,7 +57,6 @@ beforeEach(async () => {
 afterEach(() => {
   resetProjects();
   resetBuilds();
-  vi.useRealTimers();
 });
 
 const project = () => renderHook(() => useProject("p")).result;

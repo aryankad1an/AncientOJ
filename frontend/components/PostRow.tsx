@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRefresh, wholePage } from "@/lib/refresh";
-import { useHold } from "@/lib/hold";
 import {
   BarButton,
   BarLink,
   ConfirmButton,
   Disclosure,
   PinMark,
-  FeedEmpty,
+  FeedFailed,
   FeedRowExpandable,
   FeedRowPanel,
   Loading,
@@ -25,14 +23,14 @@ import {
 } from "./ui";
 import { api, postPath } from "@/lib/api";
 import { entryNo, entrySlug, type Post, type PostHead } from "@/lib/content";
+import { useHold } from "@/lib/hold";
 import { excerpt, parseMarkdown } from "@/lib/markdown";
+import { useRefresh, wholePage } from "@/lib/refresh";
 import { useMe, useSend } from "@/lib/session";
+import { useEver, useUnfolded } from "@/lib/unfold";
 
 /** The anchor an entry's row carries, so `?read=` can bring it into view. */
 export const entryAnchor = (slug: string) => `entry-${slug}`;
-
-/** How long an opening row waits for its entry before it opens on the spinner instead. */
-const PATIENCE = 200;
 
 type Got = { as: string | null; post: Post | null };
 
@@ -63,27 +61,6 @@ function useWhole(post: Post | PostHead, wanted: boolean) {
     failed: !whole && mine !== null,
     retry: () => setGot(null),
   };
-}
-
-/**
- * Whether an open row has unfolded yet. It waits for what it opens onto to be
- * there and laid out: content landing part-way through moves the rest of the
- * way in one frame.
- */
-export function useUnfolded(open: boolean, ready: boolean) {
-  const [done, setDone] = useState(open && ready);
-
-  useEffect(() => {
-    if (!open || done) return;
-    if (ready) {
-      const frame = requestAnimationFrame(() => setDone(true));
-      return () => cancelAnimationFrame(frame);
-    }
-    const timer = setTimeout(() => setDone(true), PATIENCE);
-    return () => clearTimeout(timer);
-  }, [open, ready, done]);
-
-  return open && done;
 }
 
 /**
@@ -119,8 +96,7 @@ export function PostRow({
   const place = placed ?? post;
   const shown = !collapsible || open;
   // once opened it stays, so a draft under it survives the fold
-  const [seen, setSeen] = useState(shown);
-  if (shown && !seen) setSeen(true);
+  const seen = useEver(shown);
 
   const { whole, failed, retry } = useWhole(post, seen);
   const unfolded = useUnfolded(open, seen && (whole !== null || failed));
@@ -173,9 +149,7 @@ export function PostRow({
       }
     />
   ) : failed ? (
-    <FeedEmpty action={<BarButton onClick={retry}>try again</BarButton>}>
-      The entry could not be fetched.
-    </FeedEmpty>
+    <FeedFailed onRetry={retry}>The entry could not be fetched.</FeedFailed>
   ) : (
     <Loading label="Opening" />
   );

@@ -1,8 +1,9 @@
 /** The primitives the inbox brought: a count, paging by "before", a conversation. */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm, SplitPane } from "@/components/ui";
+import { media, wait } from "../things";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -66,22 +67,17 @@ describe("a conversation", () => {
 describe("a split that switches panes on a narrow screen", () => {
   /** opened with its side this far under where it is pinned to */
   const open = (left: number) => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockClear();
+    media(() => true);
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 67 + left, 375, 600));
     const style = window.getComputedStyle;
     vi.spyOn(window, "getComputedStyle").mockImplementation((el) => Object.assign(style(el), { scrollMarginTop: "67px" }));
-    try {
-      const { container, rerender } = render(<SplitPane open={false} main="statement" side="code" />);
-      rerender(<SplitPane open main="statement" side="code" />);
-      const under = () => container.querySelector(".sp")!.hasAttribute("data-under");
-      const was = { scrolled: scrolled.mock.calls.length, under: under() };
-      rerender(<SplitPane open={false} main="statement" side="code" />);
-      return { ...was, after: under() };
-    } finally {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    }
+    const { container, rerender } = render(<SplitPane open={false} main="statement" side="code" />);
+    rerender(<SplitPane open main="statement" side="code" />);
+    const under = () => container.querySelector(".sp")!.hasAttribute("data-under");
+    const was = { scrolled: scrolled.mock.calls.length, under: under() };
+    rerender(<SplitPane open={false} main="statement" side="code" />);
+    return { ...was, after: under() };
   };
 
   it("leaves the page where it is while the masthead is in view, and fits the side under it", () => {
@@ -151,7 +147,7 @@ describe("SlideToConfirm", () => {
       fireEvent.pointerMove(handle, { clientX: to });
       const reached = handle.getAttribute("aria-valuenow");
       fireEvent.pointerUp(handle, { clientX: to });
-      act(() => void vi.advanceTimersByTime(1000));
+      wait(1000);
       return reached;
     };
     expect(drag(210)).toBe("80");
@@ -159,7 +155,6 @@ describe("SlideToConfirm", () => {
     expect(yes).not.toHaveBeenCalled();
     expect(drag(400)).toBe("100");
     expect(yes).toHaveBeenCalledOnce();
-    vi.useRealTimers();
   });
 
   it("takes the focus when pressed, and leaves the page's text unselected", () => {

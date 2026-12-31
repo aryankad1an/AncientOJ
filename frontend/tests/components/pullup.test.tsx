@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { HARD, PullUp, REST_MS } from "@/components/ui/PullUp";
 import { visit } from "../navigation";
+import { wait } from "../things";
 
 const FULL = 63;
 /** how far the page is from its end */
@@ -9,13 +10,10 @@ let left = 0;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   left = 0;
   vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(() => window.innerHeight + left);
 });
-afterEach(() => vi.useRealTimers());
 
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const wheel = (deltaY: number, at: Element = document.body) => fireEvent.wheel(at, { deltaY });
 function show() {
   render(<><textarea aria-label="code" /><PullUp className="foot"><div><a href="/status">Status</a></div></PullUp></>);

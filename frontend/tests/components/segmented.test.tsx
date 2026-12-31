@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Segmented } from "@/components/ui";
+import { media } from "../things";
 
 type Ran = { from: string; cancel: () => void; onfinish?: () => void };
 let ran: Ran[];
@@ -12,7 +13,6 @@ const AT: Record<string, DOMRect> = {
 
 beforeEach(() => {
   ran = [];
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   Element.prototype.animate = function (frames: Keyframe[]) {
     const made: Ran = { from: String(frames[0].transform), cancel: vi.fn() };
     ran.push(made);
@@ -22,11 +22,7 @@ beforeEach(() => {
     return this.matches(".seg__bar") ? bar : (AT[this.textContent!] ?? new DOMRect());
   });
 });
-afterEach(() => {
-  Reflect.deleteProperty(Element.prototype, "animate");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+afterEach(() => void Reflect.deleteProperty(Element.prototype, "animate"));
 
 const view = (value: string) => <Segmented options={["off", "on", "auto"]} value={value} onChange={() => {}} />;
 const sliding = () => document.querySelector(".seg")!.hasAttribute("data-sliding");
@@ -53,7 +49,7 @@ it("slides its bar from the choice that was to the one that is, and from where i
 });
 
 it("only changes over for a reader who wants less motion", () => {
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  media(() => true);
   const { rerender } = render(view("off"));
   rerender(view("on"));
   expect(ran).toEqual([]);

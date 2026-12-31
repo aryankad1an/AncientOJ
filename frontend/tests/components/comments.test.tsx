@@ -5,7 +5,7 @@ import { Comments } from "@/components/ui/Comments";
 import { Toaster } from "@/components/ui/Toast";
 import { ApiError, api } from "@/lib/api";
 import type { Comment } from "@/lib/content";
-import { comment, later, profile, reader, slide } from "../things";
+import { button, comment, later, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -17,7 +17,6 @@ beforeEach(() => {
   reader(profile());
 });
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 /** what the toasts say, newest last */
 const toasts = () => [...document.querySelectorAll(".toast__text")].map((t) => t.textContent);

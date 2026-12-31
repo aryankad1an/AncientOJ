@@ -4,23 +4,23 @@ import { useEffect, useRef } from "react";
 import { StepMeter, Spot, TextButton, spot, tip } from "../ui";
 import { SectionMark, SectionPicker, type Section } from "./SectionPicker";
 import { languageById } from "@/lib/content";
+import { counted } from "@/lib/counted";
 import { TABS, checkerLabel, isStarter } from "@/lib/labs";
-import { words } from "@/lib/markdown";
 import { usePhone } from "@/lib/media";
-import { toChecker, validates, type Checks, type Level, type Project, type SaveState } from "@/lib/projects";
+import { toChecker, validates, wordsOf, type Checks, type Level, type Project, type SaveState } from "@/lib/projects";
 import { revealChosen } from "@/lib/strip";
 
 /** The page of checks: opened beside the sections, and not one of them. */
 export const CHECKS = "checks";
 
-const several = (n: number, what: string) => (n ? `${n} ${what}${n === 1 ? "" : "s"}` : "none yet");
+const several = (n: number, what: string) => (n ? counted(n, what) : "none yet");
 
 /** What is in a section, in a few words. */
 function gistOf(project: Project, id: string): string {
-  const { doc, solution, tests, files } = project;
+  const { solution, tests, files } = project;
   switch (id) {
     case "overview": return "title, limits, authors";
-    case "statement": return several(words(`${doc.statement} ${doc.input} ${doc.output} ${doc.notes}`), "word");
+    case "statement": return several(wordsOf(project), "word");
     case "solution": return isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label;
     case "tests": return several(tests.length, "test");
     case "validator": return validates(project) ? "on" : "off";

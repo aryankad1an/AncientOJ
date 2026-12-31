@@ -1,10 +1,9 @@
 "use client";
 
 import { IconButton, Popover, Spot } from "../ui";
+import { counted } from "@/lib/counted";
 import { firstLine } from "@/lib/firstline";
 import type { Found, Level, Stored } from "@/lib/projects";
-
-export const counted = (n: number, level: Level) => `${n} ${level}${n === 1 ? "" : "s"}`;
 
 /**
  * What the checks found of one kind, from every section, in one list behind one

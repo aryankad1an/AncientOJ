@@ -6,8 +6,8 @@ import { Pagination } from "@/components/ui/Pagination";
 import { RichText } from "@/components/ui/RichText";
 import { When } from "@/components/ui/When";
 import { parseMarkdown } from "@/lib/markdown";
+import { button } from "../things";
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("RichText", () => {
   const show = (src: string, known?: string[]) =>

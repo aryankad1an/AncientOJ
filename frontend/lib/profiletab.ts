@@ -16,5 +16,6 @@ export async function profileTab(query: Query, handle: string) {
 /** The same section of your own page. */
 export function ownTab(query: Query) {
   if (query.tab === "blog" || query.tab === "problems") return `/profile?tab=${query.tab}`;
-  return queryPage(query) > 1 ? `/profile?page=${queryPage(query)}` : "/profile";
+  const page = queryPage(query);
+  return page > 1 ? `/profile?page=${page}` : "/profile";
 }

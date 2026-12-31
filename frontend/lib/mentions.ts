@@ -5,6 +5,9 @@
  */
 import { api, type Who } from "./api";
 
+/** How long typing has to pause before anybody is asked for. */
+export const ASK_AFTER = 120;
+
 const TYPING = /(?<![\w@])@([A-Za-z0-9_.-]{0,24})$/;
 
 /** Where the mention being typed starts, and what of it is typed, or null if the caret is not in one. */

@@ -17,7 +17,7 @@ export function LabelledSection({
     <section className="lsec">
       <h2 className="lsec__label mono">
         {label}
-        {meta != null && <span className="lsec__meta">{meta}</span>}
+        {meta != null && <span>{meta}</span>}
       </h2>
       <div className="lsec__body">{children}</div>
     </section>

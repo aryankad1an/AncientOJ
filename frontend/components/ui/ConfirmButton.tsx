@@ -116,8 +116,8 @@ export function Confirm({
 }) {
   return (
     <div className="cfm">
-      <p className="mono cfm__q">{question}</p>
-      {detail && <p className="mono dim plain cfm__what">{detail}</p>}
+      <p className="mono">{question}</p>
+      {detail && <p className="mono dim plain">{detail}</p>}
       {/* it takes the focus: a stray Enter or Space on it does nothing */}
       <SlideToConfirm focus onConfirm={onConfirm}>{confirm}</SlideToConfirm>
     </div>

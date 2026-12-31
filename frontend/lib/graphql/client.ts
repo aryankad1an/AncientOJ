@@ -17,6 +17,9 @@ export class ApiError extends Error {
   }
 }
 
+/** What the API answered a failed call with: 0 where it was not reached, and nothing where it was no call that failed. */
+export const statusOf = (e: unknown) => (e instanceof ApiError ? e.status : undefined);
+
 /** Bind the schema to the narrower domain types consumed by the UI. */
 export type Result = {
   me: Profile | null;

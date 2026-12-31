@@ -14,7 +14,7 @@ import {
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
-import { RunAll, RunBar } from "../RunAll";
+import { RunAll, RunBar, useRunAll } from "../RunAll";
 import {
   BUILTINS,
   builtinById,
@@ -26,7 +26,7 @@ import {
 } from "@/lib/labs";
 import { usePhone } from "@/lib/media";
 import { languageById } from "@/lib/content";
-import { cannotRun, patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
+import { patchProject, toChecker, type Project } from "@/lib/projects";
 
 /** The last of the choices: a program the setter writes. */
 const OWN = "custom";
@@ -42,8 +42,10 @@ export function CheckerTab({ project }: { project: Project }) {
 
   const builtin = builtinById(c.builtin);
   const shown = toChecker(project);
-  const { running } = useBuild(project.id);
+  const { refused, run } = useRunAll(project);
   const locked = useReadOnly();
+  // a problem kept without its solution has nothing to run
+  const runs = !locked || !isStarter("solution", project.solution.code);
   const phone = usePhone();
   /* a checker of your own, just chosen, is there to be written */
   const [asked, setAsked] = useState(false);
@@ -56,12 +58,12 @@ export function CheckerTab({ project }: { project: Project }) {
         actions={
           <RunAll
             id={project.id}
-            disabled={cannotRun(project, running)}
+            disabled={refused}
             title="runs the reference solution on every test and judges it with this checker"
           />
         }
       />
-      {!(locked && isStarter("solution", project.solution.code)) && <BuildNote id={project.id} of="verdict" />}
+      {runs && <BuildNote id={project.id} of="verdict" />}
       <Block>
         <FormGrid>
           <FormRow
@@ -143,15 +145,13 @@ export function CheckerTab({ project }: { project: Project }) {
               code={c.code}
               start={(lang) => starterOf("checker", lang, checkerFrame(c.reads, lang))}
               autoFocus={asked}
-              onRun={() => {
-                if (!cannotRun(project, running)) void startBuild(project.id);
-              }}
+              onRun={run}
               onChange={set}
             />
           </Block>
         </>
       )}
-      {!(locked && isStarter("solution", project.solution.code)) && <RunBar id={project.id} of="verdict" disabled={cannotRun(project, running)} />}
+      {runs && <RunBar id={project.id} of="verdict" disabled={refused} />}
     </>
   );
 }

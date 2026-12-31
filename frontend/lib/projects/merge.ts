@@ -10,7 +10,7 @@ import type { Patch, Stored } from "./api";
 type Test = Project["tests"][number];
 
 /** Part of a project that stands on its own: a whole key of it, or in one a field, a test, or the order of the tests. */
-export type Part = {
+type Part = {
   key: keyof Patch;
   /** the field, or the test's id */
   at?: string;

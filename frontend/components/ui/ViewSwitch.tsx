@@ -3,7 +3,7 @@
 import { Segmented } from "./BarButton";
 import { Field } from "./FilterBar";
 
-export const WRITE_VIEWS = ["write", "preview"] as const;
+const WRITE_VIEWS = ["write", "preview"] as const;
 
 export type WriteView = (typeof WRITE_VIEWS)[number];
 

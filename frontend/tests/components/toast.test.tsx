@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_MS, TOAST_MS, Toaster, toast } from "@/components/ui/Toast";
+import { wait } from "../things";
 
 const say = (text: string) => act(() => toast(text));
-const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const shown = () => screen.queryAllByText(/./, { selector: ".toast__text" }).map((t) => t.textContent);
 
 describe("a toast", () => {
@@ -11,7 +11,6 @@ describe("a toast", () => {
     vi.useFakeTimers();
     render(<Toaster />);
   });
-  afterEach(() => vi.useRealTimers());
 
   it("says it politely, where a screen reader hears it", () => {
     say("Profile saved");
@@ -22,46 +21,46 @@ describe("a toast", () => {
 
   it("goes by itself, after a while, fading first", () => {
     say("Profile saved");
-    pass(TOAST_MS - 1);
+    wait(TOAST_MS - 1);
     expect(shown()).toEqual(["Profile saved"]);
-    pass(1);
+    wait(1);
     expect(document.querySelector(".toast")).toHaveAttribute("data-leaving");
-    pass(200);
+    wait(200);
     expect(shown()).toEqual([]);
   });
 
   it("leaves an error up for longer", () => {
     act(() => toast("Test 1: it crashed", { error: true }));
-    pass(TOAST_MS + 200);
+    wait(TOAST_MS + 200);
     expect(shown()).toEqual(["Test 1: it crashed"]);
-    pass(ERROR_MS - TOAST_MS);
+    wait(ERROR_MS - TOAST_MS);
     expect(shown()).toEqual([]);
   });
 
   it("can be dismissed", () => {
     say("Entry deleted");
     fireEvent.click(screen.getByRole("button", { name: "dismiss" }));
-    pass(200);
+    wait(200);
     expect(shown()).toEqual([]);
   });
 
   it("waits while the pointer is on it, and goes on from where it was", () => {
     say("Comment posted");
-    pass(TOAST_MS - 500);
+    wait(TOAST_MS - 500);
     fireEvent.pointerEnter(screen.getByRole("status"));
-    pass(10_000);
+    wait(10_000);
     expect(shown()).toEqual(["Comment posted"]);
     fireEvent.pointerLeave(screen.getByRole("status"));
-    pass(499);
+    wait(499);
     expect(shown()).toEqual(["Comment posted"]);
-    pass(1 + 200);
+    wait(1 + 200);
     expect(shown()).toEqual([]);
   });
 
   it("waits while a keyboard is on it", () => {
     say("Comment posted");
     fireEvent.focus(screen.getByRole("button", { name: "dismiss" }));
-    pass(TOAST_MS * 3);
+    wait(TOAST_MS * 3);
     expect(shown()).toEqual(["Comment posted"]);
   });
 
@@ -72,10 +71,10 @@ describe("a toast", () => {
 
   it("says the same thing twice once, timed afresh", () => {
     say("Comment saved");
-    pass(TOAST_MS - 100);
+    wait(TOAST_MS - 100);
     say("Comment saved");
     expect(shown()).toEqual(["Comment saved"]);
-    pass(200);
+    wait(200);
     expect(shown()).toEqual(["Comment saved"]);
   });
 
@@ -85,7 +84,7 @@ describe("a toast", () => {
     const x = screen.getAllByRole("button", { name: "dismiss" })[0];
     fireEvent.click(x);
     fireEvent.click(x);
-    pass(200);
+    wait(200);
     expect(shown()).toEqual(["y"]);
   });
 });

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRefresh } from "@/lib/refresh";
 import {
   Avatar,
   BarButton,
@@ -16,10 +15,12 @@ import {
 } from "./ui";
 import { HandleRow, handleProblem } from "./AccountFields";
 import { api } from "@/lib/api";
+import { tooLarge } from "@/lib/bytes";
 import { initialsOf, type Profile } from "@/lib/content";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { LIMITS } from "@/lib/limits";
 import { renameDrafts } from "@/lib/projects/drafts";
+import { useRefresh } from "@/lib/refresh";
 import { setMe, useSend } from "@/lib/session";
 import { LARGEST, shrink, type Fit } from "@/lib/shrink";
 
@@ -44,14 +45,10 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
   const check = useHandleCheck(username, p.username);
   /** what is wrong, said once in the box; a field it names is edged. Emptying a
    *  field that had something in it is a mistake to say, not a form unfinished. */
-  const problems = [
-    check.state === "empty" ? { on: "Handle", text: "a handle is required" } : handleProblem(check),
-    firstName.trim() === "" && { on: "First name", text: "a first name is required" },
-    bad && { on: "Picture", text: bad },
-    error && { text: error },
-  ];
-  const blocked = check.state === "empty" ? "a handle is required"
-    : handleProblem(check)?.text ?? (firstName.trim() === "" && "a first name is required");
+  const badHandle = check.state === "empty" ? { on: "Handle", text: "a handle is required" } : handleProblem(check);
+  const badName = firstName.trim() === "" ? { on: "First name", text: "a first name is required" } : null;
+  const problems = [badHandle, badName, bad && { on: "Picture", text: bad }, error && { text: error }];
+  const blocked = (badHandle ?? badName)?.text;
 
   const pick = async (chosen: File | undefined) => {
     if (!chosen) return;
@@ -61,9 +58,7 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
     }
     const f = chosen.size > LARGEST ? chosen : await shrink(chosen, AVATAR);
     if (f.size > LIMITS.avatarBytes) {
-      setBad(
-        `${f.name} is ${Math.ceil(f.size / 1024)} kB — the limit is ${LIMITS.avatarBytes / 1024} kB`,
-      );
+      setBad(tooLarge(f, LIMITS.avatarBytes));
       return;
     }
     setBad(null);
@@ -133,10 +128,10 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
           onChange={setUsername}
           check={check}
           hint="what you sign in with"
-          bad={check.state === "empty"}
+          bad={!!badHandle}
         />
         <FormGrid cols>
-          <FormRow label="First name" bad={firstName.trim() === ""}>
+          <FormRow label="First name" bad={!!badName}>
             <TextField value={firstName} onChange={setFirstName} maxLength={40} />
           </FormRow>
           <FormRow label="Last name">

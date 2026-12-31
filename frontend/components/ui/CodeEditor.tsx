@@ -7,10 +7,13 @@ import { FindBar, useFind } from "./FindBar";
 import { useReadOnly } from "./ReadOnly";
 import { spot } from "./Spot";
 import { tip } from "./Tip";
+import { byteLength } from "@/lib/bytes";
 import type { Language } from "@/lib/content";
+import { counted } from "@/lib/counted";
 import { bracketAt, highlighter, lineOf, lineStarts, spanRows, visualWidth, type Block } from "@/lib/editor";
 import { canScrollInside } from "@/lib/scroll";
 import { CodeSurface } from "@/lib/surface/code";
+import { lineStart } from "@/lib/surface/text";
 
 /** must match --edpad, --edpx and .ed__gut's width in globals.css */
 const PAD = { x: 14, y: 12 };
@@ -239,8 +242,7 @@ export function CodeEditor({
     return false;
   };
 
-  // plain ASCII, the usual case, is one byte a character; only other text needs encoding
-  const bytes = useMemo(() => (/^[\x00-\x7f]*$/.test(value) ? value.length : new TextEncoder().encode(value).length), [value]);
+  const bytes = useMemo(() => byteLength(value), [value]);
 
   /* more lines than fit */
   const tall = view.h > 0 && lines.length * cell.h + 2 * PAD.y > view.h;
@@ -327,7 +329,7 @@ export function CodeEditor({
             menu={completion.menu}
             pick={completion.pick}
             scroller={scroll}
-            x={GUTTER + PAD.x + visualWidth(value.slice(value.lastIndexOf("\n", completion.menu.start - 1) + 1, completion.menu.start), TAB) * cell.w}
+            x={GUTTER + PAD.x + visualWidth(value.slice(lineStart(value, completion.menu.start), completion.menu.start), TAB) * cell.w}
             y={PAD.y + lineOf(starts, completion.menu.pos) * cell.h}
             lineHeight={cell.h}
             onAccept={completion.accept}
@@ -342,7 +344,7 @@ export function CodeEditor({
         </span>
         {inPage && tall && <span className="ed__cue">click to scroll</span>}
         <span>
-          {lines.length} {lines.length === 1 ? "line" : "lines"} · {bytes} B
+          {counted(lines.length, "line")} · {bytes} B
         </span>
       </div>
     </div>

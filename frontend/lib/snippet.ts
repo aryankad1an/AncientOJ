@@ -7,8 +7,8 @@
 import { LANGUAGES, type Language } from "./content";
 
 /** keyword, a type or a name the language comes with, a call, a string, a number or a constant, a comment */
-export type Tint = "k" | "t" | "f" | "s" | "n" | "c";
-export type Piece = { t: string; k?: Tint };
+type Tint = "k" | "t" | "f" | "s" | "n" | "c";
+type Piece = { t: string; k?: Tint };
 
 /** what is written after the fence, for the languages whose own id it is not */
 const NAMED: Record<string, string> = {

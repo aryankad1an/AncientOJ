@@ -6,8 +6,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, api, reason } from "./api";
+import { api, reason, statusOf } from "./api";
 import type { Profile } from "./content";
+import { listeners } from "./listeners";
 import { forgetDrafts } from "./query";
 import { resetProjects } from "./projects/store";
 import { resetBuilds } from "./projects/build";
@@ -22,7 +23,7 @@ let session = 0;
 /** Invalidates deferred work even if a member signs out and back in under the same handle. */
 export const sessionId = () => session;
 let asked = false;
-const listeners = new Set<() => void>();
+const { on, tell } = listeners();
 
 export function setMe(next: Me) {
   const changed = me && me.username !== next?.username;
@@ -37,7 +38,7 @@ export function setMe(next: Me) {
     resetBuilds();
     resetTemplates();
   }
-  listeners.forEach((l) => l());
+  tell();
 }
 
 /** Another tab may have signed out or switched accounts while this one slept. */
@@ -64,18 +65,9 @@ function ask() {
   );
 }
 
-function subscribe(fn: () => void) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
 export function useMe(): Me {
   useEffect(ask, []);
-  return useSyncExternalStore(
-    subscribe,
-    () => me,
-    () => undefined,
-  );
+  return useSyncExternalStore(on, () => me, () => undefined);
 }
 
 /**
@@ -123,7 +115,7 @@ export function useSend(atDoor = false) {
     try {
       await work();
     } catch (e) {
-      if (!atDoor && e instanceof ApiError && e.status === 401) signIn();
+      if (!atDoor && statusOf(e) === 401) signIn();
       else setError(reason(e));
     } finally {
       sending.current = false;

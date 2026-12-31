@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Backdrop } from "@/components/ui";
 import { STROKES } from "@/lib/backdrop/stage";
+import { media, wait } from "../things";
 
 /** A drawing surface that takes every call; how many times something was drawn on it, and whether it was given back. */
 function surface() {
@@ -16,14 +17,25 @@ function surface() {
   return said;
 }
 
-const motion = (less: boolean) =>
-  vi.stubGlobal("matchMedia", () => ({ matches: less, addEventListener() {}, removeEventListener() {} }));
+const motion = (less: boolean) => media(() => less);
 
 let grown: () => void;
 let seen: (now: boolean) => void;
 let size: { width: number; height: number };
 let frames: FrameRequestCallback[];
+let now: number;
+/** Lets a scene go on until it asks for no more; how often it drew. */
+const settle = (said: { drawn: number }) => {
+  const before = said.drawn, from = now;
+  while (frames.length && now - from < 20000) frames.shift()!((now += 16));
+  expect(frames).toEqual([]);
+  return said.drawn - before;
+};
+const point = (clientX: number, clientY: number) =>
+  window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX, clientY }), { pointerType: "mouse" }));
+
 beforeEach(() => {
+  now = 0;
   size = { width: 900, height: 600 };
   frames = [];
   vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { grown = f; } observe() {} disconnect() {} });
@@ -93,70 +105,53 @@ it("is made to fit once a changing size has settled, unseen until then", () => {
   for (const height of [500, 420]) {
     size = { width: 900, height };
     act(() => grown());
-    act(() => vi.advanceTimersByTime(100));
+    wait(100);
     expect(looks()).toEqual(["600px", true, 0]);
   }
-  act(() => vi.advanceTimersByTime(200));
+  wait(200);
   expect(looks()).toEqual(["420px", false, 1]);
-  vi.useRealTimers();
 });
 
 it.each(["squares", "swell", "rules"] as const)("%s asks for frames only while the pointer has something moving", (scene) => {
   motion(false);
   const said = surface();
   render(<main><Backdrop scene={scene} /></main>);
-  let now = 0;
-  /** Lets it go on until it asks for no more; how often it drew. */
-  const settle = () => {
-    const before = said.drawn, from = now;
-    while (frames.length && now - from < 20000) frames.shift()!((now += 16));
-    expect(frames).toEqual([]);
-    return said.drawn - before;
-  };
-  const point = (clientX: number, clientY: number) =>
-    window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX, clientY }), { pointerType: "mouse" }));
-  settle();
+  settle(said);
   point(400, 900);
-  expect(settle()).toBe(0);
+  expect(settle(said)).toBe(0);
   point(400, 300);
-  expect(settle()).toBeGreaterThan(10);
+  expect(settle(said)).toBeGreaterThan(10);
   point(400, 900);
-  expect(settle()).toBeGreaterThan(10);
+  expect(settle(said)).toBeGreaterThan(10);
 });
 
 it.each([["is crossed by itself again and again on a touch screen", false], ["is left alone there for somebody who asked for no motion", true]])("%s", (_, less) => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse") || less, addEventListener() {}, removeEventListener() {} }));
+  media((q) => q.includes("coarse") || less);
   const said = surface();
   const { unmount } = render(<main><Backdrop scene="rules" /></main>);
-  let now = 0;
-  const settle = () => {
-    const before = said.drawn, from = now;
-    while (frames.length && now - from < 20000) frames.shift()!((now += 16));
-    expect(frames).toEqual([]);
-    return said.drawn - before;
+  const crossed = () => {
+    if (less) expect(settle(said)).toBe(0);
+    else expect(settle(said)).toBeGreaterThan(10);
   };
-  settle();
-  for (const wait of [STROKES.first, STROKES.most, STROKES.most]) {
-    vi.advanceTimersByTime(wait);
-    if (less) expect(settle()).toBe(0);
-    else expect(settle()).toBeGreaterThan(10);
+  settle(said);
+  for (const ms of [STROKES.first, STROKES.most, STROKES.most]) {
+    wait(ms);
+    crossed();
   }
   // a mouse there has it to itself while it moves, and then it goes on
-  window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX: 400, clientY: 900 }), { pointerType: "mouse" }));
-  settle();
-  vi.advanceTimersByTime(STROKES.most - 1);
-  expect(settle()).toBe(0);
-  vi.advanceTimersByTime(1);
-  if (less) expect(settle()).toBe(0);
-  else expect(settle()).toBeGreaterThan(10);
+  point(400, 900);
+  settle(said);
+  wait(STROKES.most - 1);
+  expect(settle(said)).toBe(0);
+  wait(1);
+  crossed();
   // nor does one come once it is out of sight, or gone
   act(() => seen(false));
-  vi.advanceTimersByTime(STROKES.most);
+  wait(STROKES.most);
   expect(frames).toEqual([]);
   act(() => seen(true));
   unmount();
-  vi.advanceTimersByTime(STROKES.most);
+  wait(STROKES.most);
   expect(frames).toEqual([]);
-  vi.useRealTimers();
 });

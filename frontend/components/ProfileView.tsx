@@ -3,11 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { History } from "./JudgeResults";
-import { useProfileHistory } from "@/lib/submissions";
-import { profileHref } from "@/lib/content";
 import { ChangePassword } from "./ChangePassword";
 import { EditProfile } from "./EditProfile";
-import { chatHref } from "./Inbox";
 import { PostRow } from "./PostRow";
 import { ProblemList } from "./ProblemTable";
 import {
@@ -16,6 +13,7 @@ import {
   Block,
   Feed,
   FeedEmpty,
+  FeedFailed,
   Field,
   FilterBar,
   Segmented,
@@ -24,8 +22,10 @@ import {
   Spot,
 } from "./ui";
 import { api } from "@/lib/api";
-import type { Post, PostHead, PostPage, Problem, Profile } from "@/lib/content";
+import { chatHref, profileHref, type Post, type PostHead, type PostPage, type Problem, type Profile } from "@/lib/content";
+import { counted } from "@/lib/counted";
 import { setMe, useMe, useSend } from "@/lib/session";
+import { useProfileHistory } from "@/lib/submissions";
 
 type Props = {
   profile: Profile;
@@ -113,18 +113,18 @@ function ProfileSections({ profile: p, writing, authored, page = 1, own = false 
   const router = useRouter();
   const [asking, ask] = useTransition();
   const failed = (what: string) => (
-    <FeedEmpty action={<BarButton onClick={() => ask(router.refresh)} busy={asking}>Try again</BarButton>}>
+    <FeedFailed retry="Try again" onRetry={() => ask(router.refresh)} busy={asking}>
       Couldn’t load {what}.
-    </FeedEmpty>
+    </FeedFailed>
   );
   return (
     <>
       <FilterBar
         end={authored?.length ? (
-          <span className="mono dim">{authored.length} {authored.length === 1 ? "problem" : "problems"}</span>
+          <span className="mono dim">{counted(authored.length, "problem")}</span>
         ) : writing && writing.total > 0 && (
           <>
-            <span className="mono dim">{writing.total} {writing.total === 1 ? "entry" : "entries"}</span>
+            <span className="mono dim">{counted(writing.total, "entry", "entries")}</span>
             {writing.total > writing.items.length && (
               <BarLink href={`/blog?author=${encodeURIComponent(handle)}`}>all of them</BarLink>
             )}

@@ -2,25 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFilePicker } from "./FilePicker";
+import { tooLarge } from "@/lib/bytes";
 
 /** What should happen once the file is read. */
 type Intent = "load" | "submit";
 
 type LoadedFile = { name: string; text: string; intent: Intent };
 
-const hasFiles = (dt: DataTransfer | null) =>
-  dt ? Array.from(dt.types).includes("Files") : false;
-
-/** `File.text()` is recent; FileReader is not, and every browser has it. */
-function readText(file: File): Promise<string> {
-  if (typeof file.text === "function") return file.text();
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result ?? ""));
-    r.onerror = () => reject(r.error);
-    r.readAsText(file);
-  });
-}
+/** Whether what is being dragged is files, and not text or a link. */
+export const hasFiles = (dt: DataTransfer | null) => !!dt && Array.from(dt.types).includes("Files");
 
 /**
  * Reading a source file off disk, by button or by drop. Text only. With
@@ -54,13 +44,11 @@ export function useFileSource({
       setDragging(false);
       setError(null);
       if (file.size > maxBytes) {
-        setError(
-          `${file.name} is ${Math.ceil(file.size / 1024)} kB — the limit is ${Math.floor(maxBytes / 1024)} kB`,
-        );
+        setError(tooLarge(file, maxBytes));
         return;
       }
       try {
-        const text = await readText(file);
+        const text = await file.text();
         if (request !== selection.current) return;
         if (text.includes("\u0000")) {
           setError(`${file.name} is not a text file`);

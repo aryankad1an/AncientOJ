@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { ApiError, reason } from "../api";
+import { reason, statusOf } from "../api";
+import { listeners } from "../listeners";
 import { labs, type Build, type TestBuild } from "./api";
 import { concluded, forgetKept, indexedTerms, keep, keptOf, like, same, type Terms } from "./kept";
 import type { Project } from "./model";
@@ -24,36 +25,25 @@ const held = new Map<string, Held>();
 const requests = new Map<string, symbol>();
 const refresh = new Set<string>();
 const polls = new Map<string, ReturnType<typeof setTimeout>>();
-const listeners = new Set<() => void>();
 /** builds started from this page, which is told how they end */
 const asked = new Set<string>();
 type Ended = Held & { id: string };
-const waiting = new Set<(e: Ended) => void>();
 const NONE: Held = { build: null, error: "", only: null, terms: new Map() };
 
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-};
+const { on: subscribe, tell: emit } = listeners();
+const ends = listeners<Ended>();
 
 function hold(id: string, next: Partial<Held>) {
   held.set(id, { ...(held.get(id) ?? NONE), ...next });
   emit();
 }
 
-/** Calls `fn` when a build started from this page ends, however it does. */
-export function onBuildEnd(fn: (e: Ended) => void) {
-  waiting.add(fn);
-  return () => {
-    waiting.delete(fn);
-  };
-}
+/** Calls back when a build started from this page ends, however it does. */
+export const onBuildEnd = ends.on;
 
 function ended(id: string) {
   if (!asked.delete(id)) return;
-  const h = held.get(id) ?? NONE;
-  waiting.forEach((fn) => fn({ ...h, id }));
+  ends.tell({ ...(held.get(id) ?? NONE), id });
 }
 
 /** While a build runs, each test keeps what the last one made of it, so nothing on the page is emptied and filled again. */
@@ -143,7 +133,8 @@ export async function readBuild(id: string) {
   } catch (e) {
     if (requests.get(id) !== request) return;
     const build = held.get(id)?.build ?? null;
-    const retry = !(e instanceof ApiError) || !e.status || e.status >= 500;
+    const status = statusOf(e);
+    const retry = !status || status >= 500;
     hold(id, { build: retry ? build : null, error: reason(e) });
     if (retry && build) follow(id, build);
     else ended(id);
@@ -182,7 +173,7 @@ export async function startBuild(id: string, tests?: string[]) {
     hold(id, { build: previous, error: reason(e) });
     requests.delete(id);
     // somebody else may have set them running, which this page then follows as its own
-    if (e instanceof ApiError && e.status === 409) {
+    if (statusOf(e) === 409) {
       asked.delete(id);
       await readBuild(id);
       asked.add(id);
@@ -251,7 +242,7 @@ export function useBuild(id: string, revision?: number, built?: string | null) {
 
 /** The build's tests, by id; stable for the same build. */
 const maps = new WeakMap<Build, Record<string, TestBuild>>();
-export function byTest(build: Build): Record<string, TestBuild> {
+function byTest(build: Build): Record<string, TestBuild> {
   let m = maps.get(build);
   if (!m) {
     m = Object.fromEntries(build.tests.map((t) => [t.id, t]));

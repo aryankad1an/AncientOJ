@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
-import { findMatches, matchNear, type FindOptions, type Match } from "@/lib/editor";
+import { useMemo, useRef, useState, type RefObject } from "react";
+import { findMatches, matchNear, type FindOptions } from "@/lib/editor";
 import type { Surface } from "@/lib/surface/surface";
+import { Chevron } from "./Glyph";
 import { useReadOnly } from "./ReadOnly";
 import { tip } from "./Tip";
 
@@ -34,48 +35,30 @@ export function useFind({
   const optionsNow = useRef(options);
   const currentNow = useRef(0);
 
-  const setCurrentBoth = useCallback((i: number) => {
+  const goTo = (i: number) => {
     currentNow.current = i;
     setCurrent(i);
-  }, []);
+  };
 
-  const search = useMemo(
-    () => (state.open ? findMatches(value, state.query, options) : { matches: [], error: null }),
+  const { matches, error } = useMemo(
+    (): ReturnType<typeof findMatches> => (state.open ? findMatches(value, state.query, options) : { matches: [], error: null }),
     [state.open, state.query, value, options],
   );
-
-  const matches: Match[] = search.matches;
   const index = matches.length === 0 ? 0 : Math.min(current, matches.length - 1);
 
-  const select = useCallback(
-    (m: Match) => {
-      target.current?.select(m.from, m.to);
-      target.current?.reveal();
-    },
-    [target],
-  );
-
-  const step = useCallback(
-    (by: number) => {
-      if (matches.length === 0) return;
-      const from = Math.min(currentNow.current, matches.length - 1);
-      const next = (from + by + matches.length) % matches.length;
-      setCurrentBoth(next);
-      select(matches[next]);
-    },
-    [matches, select, setCurrentBoth],
-  );
+  const step = (by: number) => {
+    if (matches.length === 0) return;
+    const from = Math.min(currentNow.current, matches.length - 1);
+    const next = (from + by + matches.length) % matches.length;
+    goTo(next);
+    target.current?.select(matches[next].from, matches[next].to);
+    target.current?.reveal();
+  };
 
   /** A new search starts from the match nearest the caret. */
-  const startNear = useCallback(
-    (query: string, o: FindOptions) => {
-      const found = findMatches(value, query, o).matches;
-      setCurrentBoth(Math.max(matchNear(found, caret), 0));
-    },
-    [value, caret, setCurrentBoth],
-  );
+  const startNear = (query: string, o: FindOptions) => goTo(Math.max(matchNear(findMatches(value, query, o).matches, caret), 0));
 
-  const open = useCallback(() => {
+  const open = () => {
     const el = target.current;
     const picked = el ? el.text.slice(el.from, el.to) : "";
     setState((f) => {
@@ -88,25 +71,25 @@ export function useFind({
       queryRef.current?.focus();
       queryRef.current?.select();
     });
-  }, [target, startNear]);
+  };
 
-  const close = useCallback(() => {
+  const close = () => {
     setState((f) => ({ ...f, open: false }));
     target.current?.focus();
-  }, [target]);
+  };
 
-  const replaceOne = useCallback(() => {
+  const replaceOne = () => {
     const el = target.current;
     if (!el || matches.length === 0) return;
     const m = matches[index];
     const end = m.from + state.replacement.length;
     el.edit({ from: m.from, to: m.to, text: state.replacement, select: [end, end] });
     // the list is rebuilt from the new text; stay on the same ordinal
-    setCurrentBoth(index);
+    goTo(index);
     queryRef.current?.focus();
-  }, [target, matches, index, state.replacement, setCurrentBoth]);
+  };
 
-  const replaceAll = useCallback(() => {
+  const replaceAll = () => {
     const el = target.current;
     if (!el || matches.length === 0) return;
     let out = "";
@@ -118,9 +101,9 @@ export function useFind({
     out += el.text.slice(i);
     // one change, so the whole replacement is a single undo
     el.edit({ from: 0, to: el.text.length, text: out, select: [out.length, out.length] });
-    setCurrentBoth(0);
+    goTo(0);
     queryRef.current?.focus();
-  }, [target, matches, state.replacement, setCurrentBoth]);
+  };
 
   /** Everything `FindBar` needs, ready to spread. */
   const bar = {
@@ -143,7 +126,7 @@ export function useFind({
     },
     count: matches.length,
     index,
-    error: search.error,
+    error,
     onNext: () => step(1),
     onPrev: () => step(-1),
     onReplaceOne: replaceOne,
@@ -169,6 +152,12 @@ export function useFind({
   return { isOpen: state.open, matches, index, open, close, bar, onKeyDown };
 }
 
+const OPTIONS: { key: keyof FindOptions; face: string; name: string }[] = [
+  { key: "caseSensitive", face: "Aa", name: "Match case" },
+  { key: "wholeWord", face: "ab", name: "Whole word" },
+  { key: "regex", face: ".*", name: "Regular expression" },
+];
+
 /** Find and replace, as a strip above the code rather than a panel over it. */
 export function FindBar({
   queryRef,
@@ -188,25 +177,7 @@ export function FindBar({
   onReplaceOne,
   onReplaceAll,
   onClose,
-}: {
-  queryRef: RefObject<HTMLInputElement | null>;
-  query: string;
-  onQuery: (v: string) => void;
-  replacement: string;
-  onReplacement: (v: string) => void;
-  replacing: boolean;
-  onReplacing: (v: boolean) => void;
-  options: FindOptions;
-  onOption: (o: Partial<FindOptions>) => void;
-  count: number;
-  index: number;
-  error: string | null;
-  onNext: () => void;
-  onPrev: () => void;
-  onReplaceOne: () => void;
-  onReplaceAll: () => void;
-  onClose: () => void;
-}) {
+}: ReturnType<typeof useFind>["bar"]) {
   const tally = error
     ? "bad pattern"
     : query === ""
@@ -230,9 +201,7 @@ export function FindBar({
           {...tip(replacing ? "Hide replace" : "Show replace", true)}
           onClick={() => onReplacing(!replacing)}
         >
-          <svg viewBox="0 0 12 12" aria-hidden>
-            <path d="M3 4.5 L6 7.5 L9 4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
+          <Chevron />
         </button>
 
         <input
@@ -251,33 +220,11 @@ export function FindBar({
         </span>
 
         <div className="seg find__opts">
-          <button
-            type="button"
-            data-on={options.caseSensitive}
-            {...tip("Match case")}
-            aria-pressed={options.caseSensitive}
-            onClick={() => onOption({ caseSensitive: !options.caseSensitive })}
-          >
-            Aa
-          </button>
-          <button
-            type="button"
-            data-on={options.wholeWord}
-            {...tip("Whole word")}
-            aria-pressed={options.wholeWord}
-            onClick={() => onOption({ wholeWord: !options.wholeWord })}
-          >
-            ab
-          </button>
-          <button
-            type="button"
-            data-on={options.regex}
-            {...tip("Regular expression")}
-            aria-pressed={options.regex}
-            onClick={() => onOption({ regex: !options.regex })}
-          >
-            .*
-          </button>
+          {OPTIONS.map(({ key, face, name }) => (
+            <button key={key} type="button" data-on={options[key]} aria-pressed={options[key]} {...tip(name)} onClick={() => onOption({ [key]: !options[key] })}>
+              {face}
+            </button>
+          ))}
         </div>
 
         <div className="seg">

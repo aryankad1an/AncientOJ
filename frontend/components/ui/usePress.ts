@@ -8,8 +8,9 @@ const LEAST_MS = 450;
 /**
  * What every button does with a press. Work that takes time is handed back as
  * a promise, and the button shows it is under way until that settles; a second
- * press meanwhile does nothing. Its word stays as it is, and so does its size. `busy` is for work that is known elsewhere,
- * such as a form's, and shows the same.
+ * press meanwhile does nothing. Its word stays as it is, and so does its size.
+ * `busy` is for work that is known elsewhere, such as a form's, and shows the
+ * same.
  */
 export function usePress(act?: () => unknown, busy = false) {
   const [going, setGoing] = useState(false);

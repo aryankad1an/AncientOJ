@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shrink, squeeze } from "@/lib/shrink";
 
 /** An encoder whose files weigh so many bytes a pixel, and the tries it was asked for. */
@@ -34,8 +34,6 @@ describe("squeeze", () => {
 });
 
 describe("shrink", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it("leaves a picture that moves, and one that already fits, as it came", async () => {
     const decode = vi.fn(async () => ({ width: 10, height: 10, close: () => {} }));
     vi.stubGlobal("createImageBitmap", decode);

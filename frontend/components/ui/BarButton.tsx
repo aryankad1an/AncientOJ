@@ -73,7 +73,7 @@ export function BarButton({
   );
 }
 
-/** The same control as an anchor, for when the action is "go somewhere", or, with `download`, "save this file". */
+/** The same control as an anchor, for when the action is "go somewhere". */
 export function BarLink({
   href,
   children,

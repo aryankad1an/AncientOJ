@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { PeopleList } from "./PeopleList";
 import type { Who } from "@/lib/api";
-import { mentionAt, whoCouldBe } from "@/lib/mentions";
+import { ASK_AFTER, mentionAt, whoCouldBe } from "@/lib/mentions";
+import type { Hooks, Surface } from "@/lib/surface/surface";
 
 type Open = { from: number; typed: string; people: Who[] };
-
-/** How long typing has to pause before anybody is asked for. */
-const PAUSE = 120;
 
 /** Room between the caret's line and the menu, and between the menu and the window's edge. */
 const GAP = 4;
@@ -111,7 +110,7 @@ export function useMentions(put: (from: number, to: number, text: string) => voi
       if (!people.length || !caretBox()) return setOpen(null);
       setPick(0);
       setOpen({ ...m, people });
-    }, PAUSE);
+    }, ASK_AFTER);
   };
 
   const choose = (w: Who) => {
@@ -141,24 +140,22 @@ export function useMentions(put: (from: number, to: number, text: string) => voi
   const menu =
     open &&
     createPortal(
-      <ul ref={list} className="ed__ac" role="listbox" aria-label="People to mention">
-        {open.people.map((w, i) => (
-          <li key={w.handle} role="option" aria-selected={i === pick} data-on={i === pick}>
-            <button
-              type="button"
-              tabIndex={-1}
-              // the editor keeps the focus, so the caret is still where the mention is
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(w)}
-            >
-              <span className="ed__ac-l">@{w.handle}</span>
-              <span className="ed__ac-d dim">{`${w.firstName} ${w.lastName}`.trim()}</span>
-            </button>
-          </li>
-        ))}
-      </ul>,
+      <PeopleList ref={list} aria-label="People to mention" people={open.people} at={pick} onChoose={choose} />,
       document.body,
     );
 
-  return { look, key, close, menu, open: shown };
+  return { look, key, close, menu };
+}
+
+/** The same for an editor of the site's own: `typed` is told of every change to its text. */
+export function useMentionsIn(surface: RefObject<Surface | null>) {
+  // a handle chosen from the menu replaces what was typed of it
+  const mentions = useMentions((from, to, text) =>
+    surface.current?.edit({ from, to, text, select: [from + text.length, from + text.length] }));
+  const typed = (text: string, how: Parameters<Hooks["changed"]>[1]) => {
+    const s = surface.current;
+    if (s && (how === "type" || how === "erase")) mentions.look(text, s.sel.head);
+    else mentions.close();
+  };
+  return { ...mentions, typed };
 }

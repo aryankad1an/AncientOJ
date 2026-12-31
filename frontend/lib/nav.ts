@@ -8,6 +8,11 @@ export const safeNext = (next: string | undefined) =>
 export const signInHref = (next: string) => `/signin?next=${encodeURIComponent(next)}`;
 export const signUpHref = (next: string) => `/signup?next=${encodeURIComponent(next)}`;
 
+/** What a page of one member's is handed, `/…/[handle]`: the handle as an address spells it. */
+export type HandleParams = { params: Promise<{ handle: string }> };
+
+export const handleOf = async ({ params }: HandleParams) => decodeURIComponent((await params).handle);
+
 /** A query string as Next hands it over, where any key may be repeated. */
 export type Query = Record<string, string | string[] | undefined>;
 

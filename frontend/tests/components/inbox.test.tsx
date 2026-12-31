@@ -1,19 +1,18 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApprovalsView } from "@/components/Approvals";
 import { AlertsView, ChatsView, InboxBar, THREAD_POLL, ThreadView } from "@/components/Inbox";
 import { Masthead, UNREAD_POLL } from "@/components/Masthead";
 import { PersonView } from "@/components/ProfileView";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { useMentions } from "@/components/ui/MentionMenu";
 import { ApiError, api, type Alert, type Chat, type Message, type Waiting, type Who } from "@/lib/api";
 import { refreshUnread } from "@/lib/inbox";
 import type { FullProblem } from "@/lib/content";
 import { graphFetch } from "../graph";
 import { router, visit } from "../navigation";
-import { cached, comment, later, pageOf, post, profile, reader, slide } from "../things";
+import { button, cached, comment, later, pageOf, post, profile, reader, slide } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
 
@@ -45,7 +44,6 @@ const line = (id: string, body: string, mine = false): Message => ({
   date: "2026-12-01T10:00:00Z",
 });
 
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   reader(profile({ username: "ann" }));
@@ -85,8 +83,6 @@ describe("the mention menu", () => {
       getRangeAt: () => ({ getBoundingClientRect: () => ({ left: 40, bottom: 100 }) }),
     } as unknown as Selection);
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   it("opens on the @ itself, narrows as letters follow, and puts the one chosen in", async () => {
     const ask = vi.spyOn(api, "users").mockImplementation(async (q) =>
@@ -372,7 +368,6 @@ describe("the problems waiting for approval", () => {
   const row = (title: string) => screen.queryByText(title)?.closest<HTMLElement>(".row") ?? null;
 
   beforeEach(() => reader(profile({ username: "ann", operator: true })));
-  afterEach(() => vi.unstubAllGlobals());
 
   it("are approved from the list, which each then leaves", async () => {
     const approve = vi.spyOn(api, "approveProblem").mockRejectedValueOnce(new ApiError(409, "the problem changed"));
@@ -482,41 +477,33 @@ describe("a conversation", () => {
 
   it.each([true, false])("merges overlapping sends and polls, poll first = %s", async (pollFirst) => {
     vi.useFakeTimers();
-    try {
-      const ack = later<Message>();
-      const sent = line("9007199254740993", "third", true);
-      vi.spyOn(api, "send").mockReturnValue(ack.promise);
-      vi.spyOn(api, "chat").mockResolvedValue(page([line("9007199254740992", "second"), sent]));
-      render(<ThreadView page={page([line("1", "first")])} />);
-      const box = screen.getByLabelText("Message to bob");
-      fireEvent.change(box, { target: { value: "third" } });
-      fireEvent.click(button("send"));
-      fireEvent.change(box, { target: { value: "unsent" } });
-      if (pollFirst) await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
-      await act(async () => ack.answer(sent));
-      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
-      expect(box).toHaveValue("unsent");
-      expect([...document.querySelectorAll(".chat__body")].map((m) => m.textContent))
-        .toEqual(["first", "second", "third"]);
-    } finally {
-      vi.useRealTimers();
-    }
+    const ack = later<Message>();
+    const sent = line("9007199254740993", "third", true);
+    vi.spyOn(api, "send").mockReturnValue(ack.promise);
+    vi.spyOn(api, "chat").mockResolvedValue(page([line("9007199254740992", "second"), sent]));
+    render(<ThreadView page={page([line("1", "first")])} />);
+    const box = screen.getByLabelText("Message to bob");
+    fireEvent.change(box, { target: { value: "third" } });
+    fireEvent.click(button("send"));
+    fireEvent.change(box, { target: { value: "unsent" } });
+    if (pollFirst) await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+    await act(async () => ack.answer(sent));
+    await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+    expect(box).toHaveValue("unsent");
+    expect([...document.querySelectorAll(".chat__body")].map((m) => m.textContent))
+      .toEqual(["first", "second", "third"]);
   });
 
   it("fills a gap when more than a page arrives between polls", async () => {
     vi.useFakeTimers();
-    try {
-      const ask = vi.spyOn(api, "chat")
-        .mockResolvedValueOnce(page([line("4", "four")], true))
-        .mockResolvedValueOnce(page([line("2", "two"), line("3", "three")], true))
-        .mockResolvedValueOnce(page([line("1", "one")]));
-      render(<ThreadView page={page([line("1", "one")])} />);
-      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
-      expect(ask).toHaveBeenLastCalledWith("bob", "2");
-      expect(document.querySelectorAll(".chat__line")).toHaveLength(4);
-    } finally {
-      vi.useRealTimers();
-    }
+    const ask = vi.spyOn(api, "chat")
+      .mockResolvedValueOnce(page([line("4", "four")], true))
+      .mockResolvedValueOnce(page([line("2", "two"), line("3", "three")], true))
+      .mockResolvedValueOnce(page([line("1", "one")]));
+    render(<ThreadView page={page([line("1", "one")])} />);
+    await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+    expect(ask).toHaveBeenLastCalledWith("bob", "2");
+    expect(document.querySelectorAll(".chat__line")).toHaveLength(4);
   });
 
   it("shows its lines on their writers' sides, set as Markdown", () => {
@@ -560,29 +547,20 @@ describe("a conversation", () => {
 
   it("looks for new lines while it is open, and adds only those", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const look = vi.spyOn(api, "chat").mockResolvedValue(page([line("1", "hi"), line("2", "still there?")]));
-      render(<ThreadView page={page([line("1", "hi")])} />);
-      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
-      expect(look).toHaveBeenCalledWith("bob");
-      await waitFor(() => expect(document.querySelectorAll(".chat__line")).toHaveLength(2));
-      await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
-      expect(document.querySelectorAll(".chat__line")).toHaveLength(2);
-    } finally {
-      vi.useRealTimers();
-    }
+    const look = vi.spyOn(api, "chat").mockResolvedValue(page([line("1", "hi"), line("2", "still there?")]));
+    render(<ThreadView page={page([line("1", "hi")])} />);
+    await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+    expect(look).toHaveBeenCalledWith("bob");
+    await waitFor(() => expect(document.querySelectorAll(".chat__line")).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(THREAD_POLL));
+    expect(document.querySelectorAll(".chat__line")).toHaveLength(2);
   });
 });
 
 /* ---------------------------------------------------------- around the site */
 
 describe("the inbox in the masthead", () => {
-  const show = () =>
-    render(
-      <ThemeProvider>
-        <Masthead />
-      </ThemeProvider>,
-    );
+  const show = () => render(<Masthead />);
   const inbox = () => document.querySelector<HTMLAnchorElement>('header nav.nav a[href="/inbox"]');
 
   it("says how much is unread, and waits for approval, together", async () => {
@@ -596,17 +574,13 @@ describe("the inbox in the masthead", () => {
 
   it("asks again each minute, and stops for nobody", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      show();
-      await waitFor(() => expect(api.unread).toHaveBeenCalledTimes(1));
-      await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL));
-      expect(api.unread).toHaveBeenCalledTimes(2);
-      reader(null);
-      await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL * 3));
-      expect(api.unread).toHaveBeenCalledTimes(2);
-    } finally {
-      vi.useRealTimers();
-    }
+    show();
+    await waitFor(() => expect(api.unread).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL));
+    expect(api.unread).toHaveBeenCalledTimes(2);
+    reader(null);
+    await act(() => vi.advanceTimersByTimeAsync(UNREAD_POLL * 3));
+    expect(api.unread).toHaveBeenCalledTimes(2);
   });
 });
 

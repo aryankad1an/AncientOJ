@@ -3,20 +3,14 @@ import { graph } from "./graphql/client";
 import { type Sample, type VerdictCode } from "./content";
 
 /** Case id reserved for a run against the reader's own input. */
-export const CUSTOM = "custom";
+const CUSTOM = "custom";
 
 /** The languages the judge runs; the rest are offered once it runs them. */
 export const JUDGED = ["cpp20", "python3", "java17", "rust"];
 
 /* --------------------------------------------------------------- payloads */
 
-export type RunRequest = {
-  problem: string;
-  language: string;
-  source: string;
-  /** present for a run against the samples, absent for a full submission */
-  cases?: { id: string; input: string; expected: string }[];
-};
+type RunRequest = { problem: string; language: string; source: string };
 
 export type CaseResult = {
   id: string;
@@ -83,7 +77,7 @@ export type SubmissionReport = {
 
 /* ------------------------------------------------------------------ calls */
 
-export function runSamples(req: Omit<RunRequest, "cases">, samples: Sample[]) {
+export function runSamples(req: RunRequest, samples: Sample[]) {
   // The API uses its published samples. Sending their text back can exceed
   // the request limit on large examples.
   const cases = samples.map((s) => ({ id: s.id, input: "", expected: "" }));
@@ -91,11 +85,10 @@ export function runSamples(req: Omit<RunRequest, "cases">, samples: Sample[]) {
 }
 
 /** One run against input the reader typed themselves; nothing to compare to. */
-export function runCustom(req: Omit<RunRequest, "cases">, input: string) {
+export function runCustom(req: RunRequest, input: string) {
   return graph("run", { input: { ...req, cases: [{ id: CUSTOM, input, expected: "" }] } });
 }
 
 export function submitSolution(req: RunRequest, requestId: string) {
-  const { problem, language, source } = req;
-  return graph("submit", { input: { problem, language, source, requestId } });
+  return graph("submit", { input: { ...req, requestId } });
 }

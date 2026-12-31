@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { BarButton } from "./ui";
+import { never } from "@/lib/listeners";
 import { USABLE, fitted, isSafe, setSafe, tooSmall, useWindowSize, type Size } from "@/lib/window";
-
-const never = () => () => {};
 
 /**
  * Stands between the site and a window too small to use it in. The page stays

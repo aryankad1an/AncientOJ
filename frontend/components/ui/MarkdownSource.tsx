@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { EditorSurface } from "./EditorSurface";
-import { useMentions } from "./MentionMenu";
+import { useMentionsIn } from "./MentionMenu";
 import { MarkdownSurface } from "@/lib/surface/markdown";
 
 /**
@@ -24,8 +24,7 @@ export function MarkdownSource({
   placeholder?: string;
 }) {
   const surface = useRef<MarkdownSurface>(null);
-  const mentions = useMentions((from, to, text) =>
-    surface.current?.edit({ from, to, text, select: [from + text.length, from + text.length] }));
+  const mentions = useMentionsIn(surface);
 
   return (
     <>
@@ -35,9 +34,7 @@ export function MarkdownSource({
         value={value}
         onChange={(text, how) => {
           onChange(text);
-          const s = surface.current;
-          if (s && (how === "type" || how === "erase")) mentions.look(text, s.sel.head);
-          else mentions.close();
+          mentions.typed(text, how);
           return text;
         }}
         // the sample put back is a step undo can come back from

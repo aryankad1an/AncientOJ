@@ -2,11 +2,11 @@
 
 import { CodeField } from "../CodeField";
 import { BuildNote } from "../BuildNote";
-import { RunAll, RunBar } from "../RunAll";
+import { RunAll, RunBar, useRunAll } from "../RunAll";
 import { Block, SectionBar, useReadOnly } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
-import { cannotRun, patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
+import { patchProject, type Project } from "@/lib/projects";
 
 /**
  * The reference solution: what a correct answer is, written out.
@@ -18,19 +18,21 @@ export function SolutionTab({ project }: { project: Project }) {
   const { solution } = project;
   const set = (patch: Partial<Project["solution"]>) =>
     patchProject(project.id, { solution: { ...solution, ...patch } });
-  const { running } = useBuild(project.id);
+  const { refused, run } = useRunAll(project);
   const locked = useReadOnly();
   const written = !isStarter("solution", solution.code);
-  const refused = locked || written ? cannotRun(project, running) : "write the solution first";
+  // a problem kept without its solution has nothing to run
+  const runs = written || !locked;
+  const why = locked || written ? refused : "write the solution first";
 
   return (
     <>
       <SectionBar
         label="Solution"
-        actions={<RunAll id={project.id} at="solution-run" disabled={refused} title="runs the solution on every test" />}
-        meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
+        actions={<RunAll id={project.id} at="solution-run" disabled={why} title="runs the solution on every test" />}
+        meta={written ? languageById(solution.lang).label : "not written"}
       />
-      {(written || !locked) && <BuildNote id={project.id} of="verdict" />}
+      {runs && <BuildNote id={project.id} of="verdict" />}
       <Block>
         <CodeField
           label="Reference solution"
@@ -40,7 +42,7 @@ export function SolutionTab({ project }: { project: Project }) {
               : "Your solution generates expected answers unless a test supplies its own."
           }
           onRun={() => {
-            if (written && !cannotRun(project, running)) void startBuild(project.id);
+            if (written) run();
           }}
           kind="solution"
           slot={`${project.id}:solution`}
@@ -49,7 +51,7 @@ export function SolutionTab({ project }: { project: Project }) {
           onChange={set}
         />
       </Block>
-      {(written || !locked) && <RunBar id={project.id} of="verdict" at="solution-run" disabled={refused} />}
+      {runs && <RunBar id={project.id} of="verdict" at="solution-run" disabled={why} />}
     </>
   );
 }

@@ -1,8 +1,9 @@
 /** Browser operations. Query documents and variables are shared with server rendering. */
 "use client";
 
+import { readDataUrl } from "./bytes";
 import { SITE, type Vote } from "./content";
-import { ApiError, command, graph } from "./graphql/client";
+import { ApiError, command, graph, statusOf } from "./graphql/client";
 import type {
   PasswordInput,
   PlacementInput,
@@ -12,7 +13,7 @@ import type {
   SignUpInput,
 } from "./graphql/documents";
 
-export { ApiError };
+export { ApiError, statusOf };
 
 /** What to tell somebody about a failed call. */
 export const reason = (e: unknown) => (e instanceof ApiError ? e.message : "something went wrong; try again");
@@ -55,13 +56,11 @@ export type ChatPage = { peer: Who; items: Message[]; more: boolean };
 /** Whether a handle can be had; `reason` says why not. */
 export type HandleCheck = { handle: string; available: boolean; reason: string | null };
 
-function avatarData(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1]);
-    reader.onerror = () => reject(new ApiError(0, "could not read that image"));
-    reader.readAsDataURL(file);
+async function avatarData(file: File) {
+  const url = await readDataUrl(file).catch(() => {
+    throw new ApiError(0, "could not read that image");
   });
+  return url.split(",")[1];
 }
 
 export const api = {

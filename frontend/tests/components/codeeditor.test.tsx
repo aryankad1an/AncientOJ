@@ -1,21 +1,11 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CodeEditor, ReadOnly } from "@/components/ui";
 import { languageById } from "@/lib/content";
 import { caret, fill, put, textIn, type } from "../typing";
 
 const source = () => screen.getByLabelText("Solution source");
-
-beforeEach(() =>
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  ),
-);
 
 const editor = (value = "int main() {}\n") => {
   const { container } = render(

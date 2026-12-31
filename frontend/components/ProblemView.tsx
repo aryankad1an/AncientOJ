@@ -12,7 +12,7 @@ import { useMedia, usePhone } from "@/lib/media";
 import { useSolutionDraft } from "@/lib/solution";
 import { useMe, refreshSession } from "@/lib/session";
 import { BarButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, spot } from "./ui";
-import { problemHref, waitingHref, type FullProblem, type PostLink } from "@/lib/content";
+import { problemHref, problemNo, waitingHref, type FullProblem, type PostLink } from "@/lib/content";
 
 /** The versions of a problem that its setters and operators have beside one another. */
 const VERSIONS = ["approved", "waiting"] as const;
@@ -40,7 +40,6 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
   const [choice, setChoice] = useState<boolean | null>(null);
   const statementY = useRef<number | null>(null);
   const solving = choice ?? desktop;
-  const short = problem.code.replace("AOJ-", "");
   const solution = useSolutionDraft(problem.code);
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState(48);
@@ -145,7 +144,7 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
           </>
         }
       >
-        <span className="mono dim">{short}</span>
+        <span className="mono dim">{problemNo(problem.code)}</span>
       </PageBar>
 
       <SplitPane

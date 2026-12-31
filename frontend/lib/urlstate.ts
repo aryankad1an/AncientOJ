@@ -7,6 +7,12 @@
 import { startTransition, useCallback, useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+/** `path` with a query string, where there is one. */
+function at(path: string, query: URLSearchParams) {
+  const q = query.toString();
+  return q ? `${path}?${q}` : path;
+}
+
 export function useUrlState() {
   const router = useRouter();
   const path = usePathname();
@@ -18,9 +24,8 @@ export function useUrlState() {
     (next: URLSearchParams) =>
       startTransition(() => {
         ask(next);
-        const q = next.toString();
         // replace, not push: filtering a list should not fill the back button
-        router.replace(q ? `${path}?${q}` : path, { scroll: false });
+        router.replace(at(path, next), { scroll: false });
       }),
     [ask, path, router],
   );
@@ -53,8 +58,7 @@ export function useUrlState() {
       next.delete(key);
       values.forEach((v) => next.append(key, v));
       if (!shallow) return go(next);
-      const q = next.toString();
-      window.history.replaceState(null, "", q ? `${path}?${q}` : path);
+      window.history.replaceState(null, "", at(path, next));
     },
     [params, path, go],
   );

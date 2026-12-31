@@ -68,7 +68,7 @@ export abstract class Surface {
   /** rows the browser has written in, which no longer hold what was drawn */
   private spoilt = new Set<Node>();
   private stop = new AbortController();
-  private sizes?: ResizeObserver;
+  private sizes = new ResizeObserver(() => this.paint());
 
   constructor(
     /** the editable element, whose children are all this surface's */
@@ -95,16 +95,13 @@ export abstract class Surface {
     root.addEventListener("focusin", () => this.enter(), { signal: this.stop.signal });
     root.addEventListener("focusout", (e) => this.leave(e), { signal: this.stop.signal });
     document.addEventListener("selectionchange", () => this.follow(), { signal: this.stop.signal });
-    if (typeof ResizeObserver !== "undefined") {
-      this.sizes = new ResizeObserver(() => this.paint());
-      this.sizes.observe(root);
-    }
+    this.sizes.observe(root);
     void document.fonts?.ready.then(() => this.paint());
   }
 
   destroy() {
     this.stop.abort();
-    this.sizes?.disconnect();
+    this.sizes.disconnect();
   }
 
   /* ------------------------------------------------- what an editor says */

@@ -126,7 +126,7 @@ function chunk(rows: Line[], from: number, to: number, ids: number[], out: Block
 }
 
 /** The tokenised source. Offsets across the whole text are worked out only when asked for. */
-export class Highlighted {
+class Highlighted {
   #names?: Name[];
   #ignored?: Span[];
 

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /** More than a browser's own bars take as they come and go, and less than any keyboard. */
-export const KEYBOARD = 150;
+const KEYBOARD = 150;
 
 /** What is left of the page's window, however far it is zoomed: a keyboard is laid over the rest. */
 const up = () => {

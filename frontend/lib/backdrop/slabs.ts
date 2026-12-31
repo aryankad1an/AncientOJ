@@ -21,7 +21,7 @@ const matters = (v: View, unit: number, x: number, z: number, w: number, d: numb
 };
 
 export const slabs: MakeScene = (gl) => {
-  const floor = blocks(gl, look, { grain: 1 });
+  const floor = blocks(gl, look);
   let unit = 40, all: Slab[] = [], boxes = new Float32Array(0), fresh = true;
 
   return {

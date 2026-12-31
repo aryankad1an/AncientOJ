@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useUnfolded } from "./PostRow";
 import {
-  BarButton,
   BarLink,
   Block,
   ChatLine,
@@ -15,6 +13,7 @@ import {
   Disclosure,
   Feed,
   FeedEmpty,
+  FeedFailed,
   FeedMore,
   FeedRow,
   FeedRowExpandable,
@@ -32,15 +31,14 @@ import {
 } from "./ui";
 import { api, type Alert, type AlertPage, type Chat, type ChatPage, type Message } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
-import { entryHref, type Comment, type Post } from "@/lib/content";
+import { chatHref, entryHref, fullName, type Comment, type Post } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
 import { useMe, useSend } from "@/lib/session";
+import { useEver, useUnfolded } from "@/lib/unfold";
 
 /** How often an open conversation looks for new lines. */
 export const THREAD_POLL = 20_000;
-
-export const chatHref = (handle: string) => `/inbox/messages/${encodeURIComponent(handle)}`;
 
 /** What the inbox holds; what waits for approval is an operator's alone. */
 const PARTS = ["alerts", "messages", "approvals"] as const;
@@ -122,11 +120,7 @@ function Opened({ alert: a, said, retry }: { alert: Alert; said: Said | null | u
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   if (said === undefined) return <Loading label="Opening" />;
   if (said === null)
-    return (
-      <FeedEmpty action={<BarButton onClick={retry}>try again</BarButton>}>
-        It could not be fetched. It may have been deleted.
-      </FeedEmpty>
-    );
+    return <FeedFailed onRetry={retry}>It could not be fetched. It may have been deleted.</FeedFailed>;
   if ("post" in said) return <PostBody post={said.post} blocks={blocks} />;
   return (
     <div className="post">
@@ -145,8 +139,7 @@ function Opened({ alert: a, said, retry }: { alert: Alert; said: Said | null | u
 function AlertRow({ alert: a, fresh }: { alert: Alert; fresh: boolean }) {
   const [open, setOpen] = useState(false);
   // once opened it stays, so what was fetched, or written under it, survives the fold
-  const [seen, setSeen] = useState(false);
-  if (open && !seen) setSeen(true);
+  const seen = useEver(open);
   const { said, retry } = useSaid(a, seen);
   const unfolded = useUnfolded(open, seen && said !== undefined);
 
@@ -223,7 +216,7 @@ export function AlertsView({ page }: { page: AlertPage }) {
 }
 
 /** Whose name a conversation goes by: their full name, or their handle. */
-const nameOf = (w: Chat["peer"]) => `${w.firstName} ${w.lastName}`.trim() || w.handle;
+const nameOf = (w: Chat["peer"]) => fullName(w) || w.handle;
 
 const CHATS_PER_PAGE = 50;
 

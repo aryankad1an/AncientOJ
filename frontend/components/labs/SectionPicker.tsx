@@ -1,6 +1,6 @@
 "use client";
 
-import { Popover, spot } from "../ui";
+import { MenuCaret, Popover, spot } from "../ui";
 
 export type Section = {
   id: string;
@@ -40,7 +40,7 @@ export function SectionPicker({ sections, at, caption, onPick }: {
         trigger={({ open, toggle }) => (
           <button type="button" className="secs__now" aria-expanded={open} onClick={toggle} {...spot(!open && "sections")}>
             <span className="secs__title">{sections.find((s) => s.id === at)?.label}</span>
-            <span className="menu__caret secs__caret" data-open={open || undefined} aria-hidden>▾</span>
+            <MenuCaret open={open} className="secs__caret" />
             <span className="mono secs__cap">{caption}</span>
           </button>
         )}

@@ -1,6 +1,6 @@
 import buildEdits from "@/data/build-edits.json";
 import { graphFetch } from "../graph";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { test as newTest, starterOf, isWritten } from "@/lib/labs";
 import type { Stored, TestBuild } from "@/lib/projects/api";
 import {
@@ -66,7 +66,6 @@ beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
 });
-afterEach(() => vi.useRealTimers());
 
 async function opened() {
   server(() => json(stored()));

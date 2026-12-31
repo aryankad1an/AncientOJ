@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useCopy } from "@/lib/clipboard";
+import { Glyph } from "./Glyph";
 import { spot } from "./Spot";
 import { tip } from "./Tip";
 
@@ -61,11 +62,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   );
 }
 
-const SAVE = (
-  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
-    <path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11" />
-  </svg>
-);
+const SAVE = <Glyph size={14} weight={1.4}><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11" /></Glyph>;
 
 /** One span per line, so CSS can count them. A final newline ends the last line; it does not start one. */
 function Numbered({ text }: { text: string }) {

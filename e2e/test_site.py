@@ -94,6 +94,7 @@ def test_every_service_answers(anon):
     ("/status", "Judge"),
     ("/info", "Licence"),
     ("/signin", "Sign in"),
+    ("/inbox/messages/ann", "Sign in to see your messages."),
 ])
 def test_a_page_comes_whole(anon, path, says):
     html = anon.page(path)

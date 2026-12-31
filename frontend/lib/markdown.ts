@@ -51,7 +51,7 @@ export function spans(text: string): Span[] {
   for (const m of text.matchAll(INLINE)) {
     const token = m[0];
     push({ t: text.slice(at, m.index) });
-    at = (m.index ?? 0) + token.length;
+    at = m.index + token.length;
 
     if (token.startsWith("`")) push({ t: codeText(token), c: true });
     else if (token.startsWith("**") || token.startsWith("__"))
@@ -98,8 +98,8 @@ export const DEEPEST = 6;
 /**
  * Reads how deep each item of a run of list lines is, from its indent: two
  * columns or more past the item above, or past the margin for the first, is a
- * level in, and coming back out ends the levels it passes. The page's parser and the live editor both count with
- * this. A new reader is made for each run.
+ * level in, and coming back out ends the levels it passes. The page's parser
+ * and the live editor both count with this. A new reader is made for each run.
  */
 export function listDepth() {
   let at = [0];
@@ -149,7 +149,7 @@ export const resizePicture = (src: string, { w, h }: Size) =>
     `![${alt}](${name}${cap === undefined ? "" : ` "${cap}"`}${w || h ? ` =${w ?? ""}x${h ?? ""}` : ""})`);
 
 /** Builds the figure a line names; a missing file is reported in its place. */
-export function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve, want: Size = {}): Block {
+function imageBlock(name: string, alt: string, cap: string | undefined, resolve?: Resolve, want: Size = {}): Block {
   const found = resolve?.(name) ?? null;
   const given = Boolean(want.w || want.h);
   const { w, h } = given ? sized(want, found) : (found ?? {});

@@ -2,7 +2,7 @@
 "use client";
 
 import labsJson from "@/data/labs.json";
-import { kb } from "./bytes";
+import { kb, readDataUrl } from "./bytes";
 import { LARGEST, shrink, type Fit } from "./shrink";
 import type { Upload } from "./projects/api";
 
@@ -24,16 +24,6 @@ export const FILES = (labsJson as { files: { maxFiles: number; maxBytes: number;
 
 /** What a statement's picture is made to fit: twice as wide as the column it is read in, and quick to load. */
 const FIT: Fit = { aim: 200_000, side: 1600 };
-
-/** The picture as a data URL: sent as text, and shown before it is kept. */
-function readDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result ?? ""));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(file);
-  });
-}
 
 /** What the browser makes of the picture, once it has decoded it. */
 function measure(data: string): Promise<{ w: number; h: number }> {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ReviewMark, SolveMark } from "./ui";
-import { fmt, problemHref, waitingHref, type Problem } from "@/lib/content";
+import { fmt, problemHref, problemNo, waitingHref, type Problem } from "@/lib/content";
 
 /** One line of the problemset. Cell order matches the header exactly. */
 export function ProblemRow({ problem, solved, toReview }: {
@@ -12,7 +12,7 @@ export function ProblemRow({ problem, solved, toReview }: {
 }) {
   return (
     <Link className="ptab__row" href={toReview && problem.waiting ? waitingHref(problem.code) : problemHref(problem.code)}>
-      <span className="mono dim">{problem.code.replace("AOJ-", "")}</span>
+      <span className="mono dim">{problemNo(problem.code)}</span>
 
       <span className="ptab__title">
         <span className="ptab__name">{problem.title}</span>

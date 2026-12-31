@@ -137,6 +137,12 @@ export function SiteTips() {
     };
   }, [tip, close]);
 
+  /** It has been read, and another may take its place. */
+  const read = (next?: () => SiteTip | null) => {
+    if (tip) markSeen(tip.id);
+    show(next?.() ?? null);
+  };
+
   const says = tip?.text.replaceAll("{mod}", mod);
   return (
     <>
@@ -149,14 +155,13 @@ export function SiteTips() {
           <div className="stip__box" ref={box} role="dialog" aria-label="Tip" style={at ? { left: at.left, top: at.top } : undefined}>
             <p>
               {says}
-              {tip.more && <> <span onClick={() => { markSeen(tip.id); show(null); }}><TextLink href={tip.more.href}>{tip.more.label}</TextLink></span></>}
+              {tip.more && <> <span onClick={() => read()}><TextLink href={tip.more.href}>{tip.more.label}</TextLink></span></>}
             </p>
             <div className="stip__acts">
-              <TextButton onClick={() => { markSeen(tip.id); show(null); }}>got it</TextButton>
-              {more && <TextButton onClick={() => { markSeen(tip.id); show(dueTip()); }}>next tip</TextButton>}
+              <TextButton onClick={() => read()}>got it</TextButton>
+              {more && <TextButton onClick={() => read(dueTip)}>next tip</TextButton>}
               <TextButton onClick={() => {
-                markSeen(tip.id);
-                show(null);
+                read();
                 keepTips({ off: true });
                 toast("Tips are off. Help has the switch to bring them back");
               }}>no more tips</TextButton>

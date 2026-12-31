@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { excerpt, minutesFor, parseMarkdown, pictureIn, resizePicture, safeHref, spans, words } from "@/lib/markdown";
-import { latexToText, parseMath } from "@/lib/math";
+import { latexToText } from "@/lib/math";
 import pictures from "@/data/picture-examples.json";
 
 const kinds = (src: string) => parseMarkdown(src).map((b) => b.k);
@@ -200,23 +200,20 @@ describe("text written to break it", () => {
     excerpt(blocks);
     words(src);
     for (const b of blocks) {
-      if (b.k === "math") parseMath(b.t);
-      if (b.k === "p") for (const s of b.s) if (s.x) parseMath(s.t);
+      if (b.k === "math") latexToText(b.t);
+      if (b.k === "p") for (const s of b.s) if (s.x) latexToText(s.t);
     }
     expect(performance.now() - start).toBeLessThan(1500);
   });
 
   it.each(["\\constructor", "\\toString", "\\__proto__", "\\hasOwnProperty{x}", "\\left\\constructor x"])(
     "a macro called %s",
-    (src) => {
-      expect(typeof latexToText(src)).toBe("string");
-      expect(JSON.stringify(parseMath(src))).not.toMatch(/function|native/);
-    },
+    (src) => expect(latexToText(src)).not.toMatch(/function|native/),
   );
 
   it.each(["\\", "^", "_", "{", "}", "\\frac{1}", "\\sqrt", "x^", "\\left(", "\\right)", "&", "~"])(
     "half-written maths, %s",
-    (src) => expect(() => [parseMath(src), latexToText(src)]).not.toThrow(),
+    (src) => expect(() => latexToText(src)).not.toThrow(),
   );
 });
 

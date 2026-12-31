@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { Glyph } from "./Glyph";
 import { tip } from "./Tip";
 
 /** The key that marks what only an operator has. */
 export function StaffKey() {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+    <Glyph size={14} weight={1.5}>
       <circle cx="5.25" cy="8" r="3" />
       <path d="M8.25 8H14v2.75M11.25 8v2" />
-    </svg>
+    </Glyph>
   );
 }
 

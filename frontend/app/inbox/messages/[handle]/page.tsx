@@ -1,19 +1,17 @@
 import { notFound, redirect } from "next/navigation";
-import { ThreadView, chatHref } from "@/components/Inbox";
+import { ThreadView } from "@/components/Inbox";
 import { SignInFirst } from "@/components/SignInFirst";
 import { Unreachable } from "@/components/Unreachable";
+import { chatHref } from "@/lib/content";
+import { handleOf, type HandleParams } from "@/lib/nav";
 import { read, readViewer } from "@/lib/server";
 
-type Params = { params: Promise<{ handle: string }> };
-
-const handleOf = async ({ params }: Params) => decodeURIComponent((await params).handle);
-
-export async function generateMetadata(props: Params) {
+export async function generateMetadata(props: HandleParams) {
   return { title: `Messages with ${await handleOf(props)} — AncientOJ` };
 }
 
 /** A conversation with somebody, by their handle. Opening it reads it. */
-export default async function ThreadPage(props: Params) {
+export default async function ThreadPage(props: HandleParams) {
   const handle = await handleOf(props);
   const me = await readViewer();
   if (me === null) return <SignInFirst next={chatHref(handle)}>Sign in to see your messages.</SignInFirst>;

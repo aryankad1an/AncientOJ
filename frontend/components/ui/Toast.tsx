@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TextButton } from "./TextButton";
+import { listeners } from "@/lib/listeners";
 
 /**
  * A line in the bottom right saying something was saved. Anything may call
@@ -22,11 +23,11 @@ const MOST = 3;
 let notes: Note[] = [];
 let next = 1;
 const NONE: Note[] = [];
-const listeners = new Set<() => void>();
+const { on, tell } = listeners();
 
 function change(to: Note[]) {
   notes = to;
-  listeners.forEach((l) => l());
+  tell();
 }
 
 function remove(id: number) {
@@ -34,7 +35,7 @@ function remove(id: number) {
 }
 
 /** Starts it fading, then takes it away. */
-export function dismiss(id: number) {
+function dismiss(id: number) {
   if (!notes.some((n) => n.id === id && !n.leaving)) return;
   change(notes.map((n) => (n.id === id ? { ...n, leaving: true } : n)));
   setTimeout(() => remove(id), LEAVE_MS);
@@ -74,20 +75,9 @@ function sayLeftOver() {
   }
 }
 
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
-};
-
 /** Every toast; the layout holds the only one. */
 export function Toaster() {
-  const shown = useSyncExternalStore(
-    subscribe,
-    () => notes,
-    () => NONE,
-  );
+  const shown = useSyncExternalStore(on, () => notes, () => NONE);
   const [held, setHeld] = useState(false);
   useEffect(sayLeftOver, []);
 

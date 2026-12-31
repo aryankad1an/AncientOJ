@@ -23,9 +23,14 @@ Element.prototype.scrollIntoView = () => {};
 window.scrollTo = (() => {}) as typeof window.scrollTo;
 window.scrollBy = (() => {}) as typeof window.scrollBy;
 URL.createObjectURL = () => "blob:picture";
-Object.assign(globalThis, { CSS: { supports: () => true } });
+Object.assign(globalThis, {
+  CSS: { supports: () => true },
+  ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+});
 
+// what a test spied on or stubbed is put back by vitest.config.mts, and the rest here
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   visit("/");
   localStorage.clear();

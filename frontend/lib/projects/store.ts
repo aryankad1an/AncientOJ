@@ -10,8 +10,9 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { ApiError, reason } from "../api";
+import { ApiError, reason, statusOf } from "../api";
 import type { ProjectFile } from "../files";
+import { listeners } from "../listeners";
 import { draftsOf, dropDraft, hasDraft, projectDraftKey, readDraft, unfold, writeDraft, type Draft } from "./drafts";
 import { changed, mergeEdits, partOf, pick, same, withPart, type Clash, type Side } from "./merge";
 import type { ProjectKind } from "./model";
@@ -22,7 +23,7 @@ export const KEEP_AFTER = 400;
 /** How often an open project is asked after, while somebody looks at it. */
 export const LOOK_EVERY = 30_000;
 
-export type Loading = "loading" | "ready" | "failed";
+type Loading = "loading" | "ready" | "failed";
 export type SaveState = "saved" | "unsaved" | "saving" | { failed: string };
 
 type Open = {
@@ -52,7 +53,8 @@ type Open = {
 export type OnShelf = Summary & { unsaved?: boolean };
 type Shelf = { items: OnShelf[]; state: Loading; reason: string };
 
-let shelf: Shelf = { items: [], state: "loading", reason: "" };
+const EMPTY: Shelf = { items: [], state: "loading", reason: "" };
+let shelf = EMPTY;
 let shelfAsked = false;
 // A response sent under a previous login must never refill the new shelf.
 let generation = 0;
@@ -60,13 +62,7 @@ function checkSession(start: number) {
   if (start !== generation) throw new ApiError(401, "the signed-in account changed");
 }
 const open = new Map<string, Open>();
-const listeners = new Set<() => void>();
-
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-};
+const { on: subscribe, tell: emit } = listeners();
 
 /** The test left open in each project, so that coming back to its tests finds it. */
 export const openTest = new Map<string, string>();
@@ -78,7 +74,7 @@ export function resetProjects(handle?: string) {
   draftsOf(handle);
   open.clear();
   openTest.clear();
-  shelf = { items: [], state: "loading", reason: "" };
+  shelf = EMPTY;
   shelfAsked = false;
   emit();
 }
@@ -135,6 +131,7 @@ function toShelf(p: Stored) {
   const at = shelf.items.findIndex((x) => x.id === p.id);
   const items = at === -1 ? [row, ...shelf.items] : shelf.items.map((x, i) => (i === at ? row : x));
   shelf = { ...shelf, items };
+  emit();
 }
 
 /* ---------------------------------------------------------------- project */
@@ -170,18 +167,13 @@ function put(id: string, next: Partial<Open>) {
 /* ------------------------------------------------------- somebody else's */
 
 type Newer = { id: string; by: string | null; mine: boolean; clash: boolean };
-const waiting = new Set<(e: Newer) => void>();
+const newer = listeners<Newer>();
 
-/** Calls `fn` once somebody's save has come in under this page: whose, and whether there are edits here on top of it. */
-export function onNewer(fn: (e: Newer) => void) {
-  waiting.add(fn);
-  return () => {
-    waiting.delete(fn);
-  };
-}
+/** Calls back once somebody's save has come in under this page: whose, and whether there are edits here on top of it. */
+export const onNewer = newer.on;
 
-export const GONE = "The project was deleted, or you no longer write it.";
-const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
+const GONE = "The project was deleted, or you no longer write it.";
+const isGone = (e: unknown) => statusOf(e) === 404;
 
 /** Takes the project as the service has it now, with the edits made here carried over to it. */
 function adopt(id: string, latest: Stored, from: Pick<Open, "base" | "pending" | "clashes"> = entry(id)) {
@@ -199,7 +191,7 @@ function adopt(id: string, latest: Stored, from: Pick<Open, "base" | "pending" |
   });
   keep(id);
   if (base && latest.revision > base.revision)
-    waiting.forEach((fn) => fn({ id, by: latest.savedBy ?? null, mine: !!pending, clash: clashes.length > 0 }));
+    newer.tell({ id, by: latest.savedBy ?? null, mine: !!pending, clash: clashes.length > 0 });
 }
 
 /** Reads the project again, under whatever has been typed. */
@@ -462,7 +454,7 @@ export async function flush(id: string) {
         checkSession(start);
         if (e instanceof Unpicked) throw e;
         try {
-          if (!(e instanceof ApiError) || e.status !== 409 || tries === 3) throw e;
+          if (statusOf(e) !== 409 || tries === 3) throw e;
           await reread(id, start);
         } catch (e) {
           checkSession(start);
@@ -475,14 +467,18 @@ export async function flush(id: string) {
   });
 }
 
+/** One just made is open here, and on the shelf. */
+function made(project: Stored) {
+  put(project.id, { base: project, project, state: "ready" });
+  toShelf(project);
+  return project;
+}
+
 export async function createProject(name: string, kind: ProjectKind = "problem") {
   const start = generation;
   const project = await labs.create(name, kind);
   checkSession(start);
-  put(project.id, { base: project, project, state: "ready" });
-  toShelf(project);
-  emit();
-  return project;
+  return made(project);
 }
 
 export async function duplicateProject(id: string) {
@@ -493,10 +489,7 @@ export async function duplicateProject(id: string) {
   checkSession(start);
   const copy = await labs.duplicate(id);
   checkSession(start);
-  put(copy.id, { base: copy, project: copy, state: "ready" });
-  toShelf(copy);
-  emit();
-  return copy;
+  return made(copy);
 }
 
 export async function removeProject(id: string) {
@@ -550,5 +543,4 @@ export function markPublished(id: string, published: Summary["published"]) {
   const base = { ...o.base, published };
   put(id, { base, project: { ...o.project, published } });
   toShelf(base);
-  emit();
 }

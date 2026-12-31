@@ -1,15 +1,13 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MarkdownEditor, type Pictures } from "@/components/ui/MarkdownEditor";
 import { ask, caret, put, type as write } from "../typing";
 
-afterEach(() => vi.restoreAllMocks());
-
-/** The real editor, open at the end of `start`, and the source it hands back. */
 const file = { src: "/tree-1.png", w: 800, h: 400 };
 const found = () => file;
 
+/** The real editor, open at the end of `start`, and the source it hands back. */
 function open(start: string, pictures?: Pictures) {
   let kept = start;
   function Host() {

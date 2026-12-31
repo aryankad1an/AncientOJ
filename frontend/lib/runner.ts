@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { graph } from "./graphql/client";
-import { ApiError, reason } from "./api";
+import { reason, statusOf } from "./api";
+import { byteLength } from "./bytes";
 import { JUDGE, type FullProblem } from "./content";
 import { runCustom, runSamples, submitSolution, type RunResult } from "./judge";
 import { setMe } from "./session";
@@ -44,9 +45,9 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
       setCompleted("submit");
       setUncertain(undefined);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setMe(null);
+      if (statusOf(e) === 401) setMe(null);
       const refreshed = await history.query.refetch();
-      const missing = e instanceof ApiError && e.status === 404 && refreshed.isSuccess;
+      const missing = statusOf(e) === 404 && refreshed.isSuccess;
       if (missing) setUncertain(undefined);
       setError({ action: "submit", message: missing
         ? "Submission hasn’t been saved. Check history before submitting again."
@@ -61,7 +62,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
     show(action);
     setError(undefined);
     if (!handle) return;
-    const bytes = new TextEncoder().encode(source).length;
+    const bytes = byteLength(source);
     if (bytes > JUDGE.maxSourceBytes) {
       setError({ action, message: `source is ${bytes} B — the limit is ${JUDGE.maxSourceBytes} B` });
       return;
@@ -84,8 +85,9 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
       }
       setCompleted(action);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setMe(null);
-      else if (id && e instanceof ApiError && [0, 500, 502, 504].includes(e.status)) await confirm(id);
+      const status = statusOf(e);
+      if (status === 401) setMe(null);
+      else if (id && status !== undefined && [0, 500, 502, 504].includes(status)) await confirm(id);
       else setError({ action, message: reason(e) });
     } finally {
       inFlight.current = false;

@@ -3,15 +3,12 @@
 import { useState } from "react";
 import { NewPasswordRow, passwordProblem } from "./AccountFields";
 import { BarButton, ErrorBox, FormFoot, FormGrid, FormRow, PasswordField, toast } from "./ui";
-import { ApiError, api } from "@/lib/api";
+import { api, statusOf } from "@/lib/api";
 import type { Profile } from "@/lib/content";
 import { useSend } from "@/lib/session";
 import { SHORTEST, useStrength } from "@/lib/strength";
 
-/**
- * A new password for your own account, given the one you have. Every other
- * browser signed in as you is signed out; this one stays in.
- */
+/** The fields by name, as what is wrong names them. */
 const CURRENT = "Current password";
 const NEW = "New password";
 const AGAIN = "Confirm new password";
@@ -21,6 +18,10 @@ type Field = typeof CURRENT | typeof NEW;
 export const mismatch = (chosen: string, again: string) =>
   again !== "" && (again.length >= chosen.length ? again !== chosen : !chosen.startsWith(again));
 
+/**
+ * A new password for your own account, given the one you have. Every other
+ * browser signed in as you is signed out; this one stays in.
+ */
 export function ChangePassword({ profile: p, onDone }: { profile: Profile; onDone: () => void }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -51,7 +52,7 @@ export function ChangePassword({ profile: p, onDone }: { profile: Profile; onDon
       try {
         await api.changePassword({ current, new: next });
       } catch (e) {
-        const status = e instanceof ApiError ? e.status : 0;
+        const status = statusOf(e);
         setRefused(status === 403 ? CURRENT : status === 422 ? NEW : null);
         throw e;
       }

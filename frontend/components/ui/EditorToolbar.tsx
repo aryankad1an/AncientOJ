@@ -10,8 +10,7 @@ import { useReadOnly } from "./ReadOnly";
 import { spot } from "./Spot";
 
 /** The tools, with the picture among the inserts where there is somewhere to keep one. */
-const PLAIN: ToolDef[][] = TOOL_GROUPS;
-const WITH_PICTURE: ToolDef[][] = [...TOOL_GROUPS.slice(0, -1), [PICTURE, ...TOOL_GROUPS[TOOL_GROUPS.length - 1]]];
+const WITH_PICTURE: ToolDef[][] = [...TOOL_GROUPS.slice(0, -1), [PICTURE, ...TOOL_GROUPS.at(-1)!]];
 
 /** the tools a tip is about, by the names of their places */
 const TOOL_SPOTS: Partial<Record<ToolDef["tool"], string>> = { bold: "tool-bold", bullets: "tool-bullets", block: "tool-block", maths: "tool-maths", picture: "tool-picture", mention: "tool-mention" };
@@ -37,7 +36,7 @@ export function EditorToolbar({
   /** a picture is on its way up */
   adding?: boolean;
 }) {
-  const groups = onPicture ? WITH_PICTURE : PLAIN;
+  const groups = onPicture ? WITH_PICTURE : TOOL_GROUPS;
   const tools = groups.flat();
   const [cur, setCur] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
@@ -61,6 +60,7 @@ export function EditorToolbar({
           <span className="mde__grp" key={g}>
             {group.map((t) => {
               const i = tools.indexOf(t);
+              const why = locked || (t.tool === "picture" && adding && "wait for the picture being added");
               return (
                 <button
                   key={t.tool}
@@ -75,14 +75,14 @@ export function EditorToolbar({
                   // the caret stays in the text; a click that took focus would lose the selection
                   onMouseDown={(e) => e.preventDefault()}
                   onFocus={() => setCur(i)}
-                  disabled={!!locked || (t.tool === "picture" && adding)}
+                  disabled={!!why}
                   onClick={() => (t.tool === "picture" ? onPicture?.() : onTool(t.tool))}
                 >
                   <ToolIcon tool={t.tool} />
                   {/* what the tool is, on hover or keyboard focus; the button's label already says it aloud */}
                   <span className="mde__tip" aria-hidden>
                     <span className="mde__tip-name">
-                      {locked || (t.tool === "picture" && adding) ? locked || "wait for the picture being added" : t.label}
+                      {why || t.label}
                       {t.key && <Keys keys={["mod", t.key]} />}
                     </span>
                     <code className="mde__tip-md">{t.writes}</code>

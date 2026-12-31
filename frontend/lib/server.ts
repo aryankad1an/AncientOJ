@@ -1,7 +1,7 @@
 /** GraphQL for server-rendered pages. Only forward the viewer's session cookie. */
 import { cookies } from "next/headers";
 import { API_ORIGIN } from "./origin";
-import { ApiError, graph, type Result } from "./graphql/client";
+import { graph, statusOf, type Result } from "./graphql/client";
 import type { Variables } from "./graphql/documents";
 
 const COOKIE = "aoj_session";
@@ -19,7 +19,7 @@ export async function read<K extends keyof Variables>(
     });
   } catch (e) {
     const absent = name === "alerts" || name === "chats" ? 401 : 404;
-    return e instanceof ApiError && e.status === absent ? null : undefined;
+    return statusOf(e) === absent ? null : undefined;
   }
 }
 

@@ -17,25 +17,16 @@ export function ProblemStatement({
   posts?: PostLink[];
   onEdit?: (section: string, piece?: Piece) => void;
 }) {
-  const edit = (section: string, piece?: Piece) =>
+  const edit = (section: string, piece?: Piece, said: string = piece ?? section) =>
     onEdit && (
       <TextButton onClick={() => onEdit(section, piece)}>
-        edit <span className="sr-only">{piece ?? section}</span>
+        edit <span className="sr-only">{said}</span>
       </TextButton>
     );
   return (
     <article className="pst">
       <Block>
-        <ProblemHead
-          problem={problem}
-          edit={
-            onEdit && (
-              <TextButton onClick={() => onEdit("overview")}>
-                edit <span className="sr-only">limits</span>
-              </TextButton>
-            )
-          }
-        />
+        <ProblemHead problem={problem} edit={edit("overview", undefined, "limits")} />
       </Block>
 
       <LabelledSection label="Statement" meta={edit("statement", "statement")}>
@@ -101,7 +92,7 @@ export function ProblemStatement({
 
       {/* an archive that does not say where a problem came from is not an archive */}
       <LabelledSection label="Source" meta={edit("overview")}>
-        <p className="psrc">
+        <p>
           <RichLine spans={problem.origin} />
         </p>
       </LabelledSection>

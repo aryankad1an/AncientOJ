@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { BarButton } from "@/components/ui/BarButton";
 import { Composer } from "@/components/ui/Composer";
@@ -14,7 +14,6 @@ import { graphFetch } from "../graph";
 import { cached, later, pageOf, post } from "../things";
 
 vi.mock("@/components/ui/MarkdownEditor", () => import("../things"));
-afterEach(() => { vi.useRealTimers(); });
 
 it("does not execute a confirmation disabled during its delay", async () => {
   vi.useFakeTimers();

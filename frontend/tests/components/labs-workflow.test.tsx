@@ -8,10 +8,10 @@ import { labs, patchProject, resetBuilds, resetProjects, useProject, type Readin
 import { starterOf, test as newTest, type Test } from "@/lib/labs";
 import { ApiError } from "@/lib/api";
 import { writeStored } from "@/lib/drafts";
-import { Toaster, forgetToasts } from "@/components/ui/Toast";
+import { Toaster } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
-import { blankProject, profile, reader, slide } from "../things";
+import { blankProject, phone, profile, reader, slide } from "../things";
 
 function draft(): Stored {
   return {
@@ -37,7 +37,6 @@ const opened = () => document.querySelector(".tsq[aria-current]")?.firstChild?.t
 
 beforeEach(() => {
   visit("/labs");
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(labs, "readBuild").mockResolvedValue({
     state: "idle",
     done: 0,
@@ -54,7 +53,6 @@ beforeEach(() => {
 afterEach(() => {
   resetProjects();
   resetBuilds();
-  forgetToasts();
 });
 
 it("keeps the filtered shelf in project links and recovers from empty results", async () => {
@@ -303,7 +301,7 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
 });
 
 it("on a phone says how the project stands on the bar's first line, and has what can be done on the second", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const user = userEvent.setup();
   const published = { code: "AOJ-P003", approved: true, waiting: false, withdrawn: false, edited: false };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
@@ -319,7 +317,7 @@ it("on a phone says how the project stands on the bar's first line, and has what
 });
 
 it("on a phone has the sections behind the open one's title, each with what is in it", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const user = userEvent.setup();
   vi.spyOn(labs, "read").mockResolvedValue(draft());
   render(<LiveProject />);
@@ -342,7 +340,7 @@ it("on a phone has the sections behind the open one's title, each with what is i
 });
 
 it("on a phone shows one piece of the statement at a time, and opens the one that was asked for", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const user = userEvent.setup();
   const doc = { statement: "Print it.", input: "", output: "The number.", notes: "" };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), doc, validator: { ...draft().validator, on: true, reads: "stdin" } });
@@ -360,7 +358,7 @@ it("on a phone shows one piece of the statement at a time, and opens the one tha
 });
 
 it("on a phone runs a section's program from the foot of the window, beside what came of it", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const user = userEvent.setup();
   const solution = { ...draft().solution, code: "int main() { return 0; }" };
   vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), solution });
@@ -381,7 +379,7 @@ it("on a phone runs a section's program from the foot of the window, beside what
 });
 
 it("on a phone adds and selects tests from one menu, and has a script over what it prints", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   const user = userEvent.setup();
   visit("/labs?project=h&tab=tests");
   vi.spyOn(labs, "read").mockResolvedValue(draft());

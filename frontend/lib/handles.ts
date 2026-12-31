@@ -11,7 +11,7 @@ import { api, type HandleCheck } from "./api";
 
 /** the API's own rule, so nothing it would refuse is ever sent */
 const HANDLE = /^[A-Za-z0-9_](?:[A-Za-z0-9_.-]{0,22}[A-Za-z0-9_])$/;
-export const HANDLE_RULE =
+const HANDLE_RULE =
   "2 to 24 letters, digits, dots, dashes or underscores, not ending in a dot or dash";
 
 /** how long typing pauses before the API is asked */

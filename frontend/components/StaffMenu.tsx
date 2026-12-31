@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useApproval } from "./Approvals";
-import { BarButton, Confirm, MenuPanel, Popover, Spot, StaffKey, type MenuOption } from "./ui";
+import { BarButton, Confirm, MenuCaret, MenuPanel, Popover, Spot, StaffKey, type MenuOption } from "./ui";
 import { problemHref, waitingHref, type FullProblem } from "@/lib/content";
+import { takeFocus } from "@/lib/focus";
 import { graph } from "@/lib/graphql/client";
 import { useMe } from "@/lib/session";
 
@@ -27,8 +28,6 @@ export function StaffMenu({ problem }: { problem: FullProblem }) {
   const approval = useApproval(problem);
   const router = useRouter();
   const [asking, setAsking] = useState(false);
-  // the menu had the focus, and the question that takes its place has to be given it
-  const focus = useCallback((el: HTMLElement | null) => el?.focus({ preventScroll: true }), []);
 
   const later = problem.approved === false;
   const options: MenuOption[] = [
@@ -57,12 +56,13 @@ export function StaffMenu({ problem }: { problem: FullProblem }) {
               toggle();
             }}>
               {operator ? <StaffKey /> : "version"}
-              <span className="menu__caret" data-open={open || undefined} aria-hidden>▾</span>
+              <MenuCaret open={open} />
             </BarButton>
           )}
         >
           {(close) => asking ? (
-            <div className="pv__asking" tabIndex={-1} ref={focus}>
+            // the menu had the focus, and the question that takes its place has to be given it
+            <div className="pv__asking" tabIndex={-1} ref={takeFocus}>
               <Confirm {...approval.ask} onConfirm={() => {
                 close();
                 return approval.turn();

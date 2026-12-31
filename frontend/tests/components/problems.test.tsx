@@ -1,7 +1,7 @@
 import { graphFetch, type Request } from "../graph";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunView } from "@/components/JudgeResults";
 import { ProblemStatement } from "@/components/ProblemStatement";
 import { ProblemView } from "@/components/ProblemView";
@@ -10,9 +10,8 @@ import { visit } from "../navigation";
 import { languageById, type FullProblem } from "@/lib/content";
 import type { CaseData, RunResult, Submission } from "@/lib/judge";
 import { api } from "@/lib/api";
-import { setMe } from "@/lib/session";
 import type { Template } from "@/lib/templates";
-import { cached, later, profile, reader, slide } from "../things";
+import { button, cached, later, media, phone, profile, reader, slide } from "../things";
 import { fill, textIn } from "../typing";
 
 /** The account's templates, as the API keeps them: `kept` is what it holds now. */
@@ -46,28 +45,10 @@ const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
   ...over,
 });
 
-// the editor measures itself; jsdom has nothing to measure with
-beforeEach(() =>
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  ),
-);
-
-afterEach(() => {
-  localStorage.clear();
-  setMe(undefined);
-});
-
 const show = (data = problem()) => render(<ProblemView problem={data} />, { wrapper: cached() });
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  media(() => true);
   reader(null);
 });
 
@@ -138,7 +119,7 @@ it("finds a problem by any words of its title or its code, and keeps the search 
 });
 
 it("on a phone has the reset left of the filters, in reach while they are folded", async () => {
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  phone();
   visit("/problemset?q=piles");
   render(<ProblemTable problems={[problem({ title: "Three Piles" })]} />, { wrapper: cached() });
   const filters = screen.getByRole("button", { name: /^filters/ });
@@ -198,7 +179,6 @@ describe("the workbench", () => {
   it("keeps templates in the account and asks before replacing a draft or deleting one", async () => {
     const server = templateServer();
     reader(profile());
-    const button = (name: string) => screen.getByRole("button", { name });
     const first = show();
     fill(screen.getByLabelText("Solution to Sum"), "int n;");
     await userEvent.click(button("templates"));
@@ -678,9 +658,7 @@ it("submits by a slide, from the button or the editor's keys, and Escape gives t
 });
 
 describe("the bar on a phone", () => {
-  beforeEach(() => vi.stubGlobal("matchMedia", (q: string) => ({
-    matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {},
-  })));
+  beforeEach(phone);
   const answer = () => vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
     Response.json(name === "problemProject" ? "42" : { items: [], next: null })));
 
@@ -715,9 +693,7 @@ describe("the bar on a phone", () => {
 });
 
 describe("the editor on a phone", () => {
-  beforeEach(() => vi.stubGlobal("matchMedia", (q: string) => ({
-    matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {},
-  })));
+  beforeEach(phone);
   const open = () => userEvent.click(button("open editor"));
   const covered = () => !!screen.getByLabelText("Solution to Sum").closest("[inert]");
 

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
-import { BarButton } from "./BarButton";
 import { CollapseButton } from "./CollapseButton";
 import { Composer } from "./Composer";
 import { ConfirmButton } from "./ConfirmButton";
 import { Disclosure } from "./Disclosure";
-import { FeedEmpty } from "./Feed";
+import { FeedFailed } from "./Feed";
 import { Loading } from "./Loading";
 import { RichText } from "./RichText";
 import { TextButton } from "./TextButton";
@@ -17,9 +16,11 @@ import { Votes, useVote } from "./Votes";
 import { api, commentPath } from "@/lib/api";
 import { useCommentBox, useCommentDraft, withComment, without } from "@/lib/comments";
 import { countComments, type Comment } from "@/lib/content";
+import { counted } from "@/lib/counted";
 import { LIMITS } from "@/lib/limits";
 import { parseMarkdown } from "@/lib/markdown";
 import { useGate, useMe, useSend } from "@/lib/session";
+import { useEver } from "@/lib/unfold";
 
 /** What can be done to the comments of a thread. Each settles once the API has agreed. */
 type Acts = {
@@ -151,9 +152,7 @@ function Thread({ comment, entry, acts }: { comment: Comment; entry: string; act
           {comment.edited && " · edited"}
         </span>
         {!open && hidden > 0 && (
-          <span className="mono dim">
-            {hidden} {hidden === 1 ? "reply" : "replies"} hidden
-          </span>
+          <span className="mono dim">{counted(hidden, "reply", "replies")} hidden</span>
         )}
       </div>
 
@@ -199,8 +198,7 @@ export function Comments({
 
   // asked for once it is open; folding it again does not call the
   // request off, so reopening does not start the wait over
-  const [asked, setAsked] = useState(false);
-  if (open && told > 0 && !asked) setAsked(true);
+  const asked = useEver(open && told > 0);
   const wanted = asked && list === null && !failed;
   useEffect(() => {
     if (!wanted) return;
@@ -268,7 +266,7 @@ export function Comments({
         {/* the count is the thread's name, so it opens and closes it like the chevron */}
         {count > 0 ? (
           <TextButton onClick={() => setOpen((o) => !o)} expanded={open} controls={id}>
-            {count} {count === 1 ? "comment" : "comments"}
+            {counted(count, "comment")}
           </TextButton>
         ) : (
           <span className="mono dim">0 comments</span>
@@ -319,9 +317,7 @@ export function Comments({
               ))}
             </ul>
           ) : failed ? (
-            <FeedEmpty action={<BarButton onClick={() => setFailed(false)}>try again</BarButton>}>
-              The comments could not be fetched.
-            </FeedEmpty>
+            <FeedFailed onRetry={() => setFailed(false)}>The comments could not be fetched.</FeedFailed>
           ) : (
             wanted && <Loading label="Fetching comments" />
           )}

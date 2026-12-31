@@ -5,7 +5,7 @@
  * surface makes it as one change, and undo takes it back as one.
  */
 
-import { lineStart as startOf, type Edit } from "./surface/text";
+import { lineEnd, lineStart, type Edit } from "./surface/text";
 
 /**
  * The whole lines a selection touches, as `[start, end)` without the last
@@ -13,9 +13,7 @@ import { lineStart as startOf, type Edit } from "./surface/text";
  * that line: dragging down to the next line's edge selects only the ones above.
  */
 export function lineSpan(v: string, s: number, t: number): [number, number] {
-  const last = t > s && v[t - 1] === "\n" ? t - 1 : t;
-  const nl = v.indexOf("\n", last);
-  return [startOf(v, s), nl === -1 ? v.length : nl];
+  return [lineStart(v, s), lineEnd(v, t > s && v[t - 1] === "\n" ? t - 1 : t)];
 }
 
 /** The text of the line the caret is on, with its newline: what Ctrl+C copies with nothing selected. */
@@ -30,14 +28,13 @@ export function moveLines(v: string, s: number, t: number, dir: -1 | 1): Edit | 
   const block = v.slice(a, b);
   if (dir < 0) {
     if (a === 0) return null;
-    const pa = startOf(v, a - 1);
+    const pa = lineStart(v, a - 1);
     const prev = v.slice(pa, a - 1);
     const d = prev.length + 1;
     return { from: pa, to: b, text: `${block}\n${prev}`, select: [s - d, t - d] };
   }
   if (b === v.length) return null;
-  const nl = v.indexOf("\n", b + 1);
-  const ne = nl === -1 ? v.length : nl;
+  const ne = lineEnd(v, b + 1);
   const next = v.slice(b + 1, ne);
   const d = next.length + 1;
   // a selection reaching the next line's edge has nowhere to reach once the block is last
@@ -59,7 +56,7 @@ export function deleteLines(v: string, s: number, t: number): Edit {
   if (b < v.length) return { from: a, to: b + 1, text: "", select: [a, a] };
   if (a === 0) return { from: 0, to: v.length, text: "", select: [0, 0] };
   // the last line takes the newline before it instead
-  const pa = startOf(v, a - 1);
+  const pa = lineStart(v, a - 1);
   return { from: a - 1, to: b, text: "", select: [pa, pa] };
 }
 
@@ -116,16 +113,13 @@ export function shiftLines(v: string, s: number, t: number, indent: string, dir:
 export function selectLines(v: string, s: number, t: number): [number, number] {
   const [a, b] = lineSpan(v, s, t);
   // whole lines already: reach on to the end of the next one
-  if (s === a && t === b + 1 && t < v.length) {
-    const nl = v.indexOf("\n", t);
-    return [a, nl === -1 ? v.length : nl + 1];
-  }
-  return [a, Math.min(b + 1, v.length)];
+  const end = s === a && t === b + 1 && t < v.length ? lineEnd(v, t) : b;
+  return [a, Math.min(end + 1, v.length)];
 }
 
 /** Home: to the line's first character that is not a space, and on a second press to its start. */
 export function smartHome(v: string, at: number) {
-  const a = startOf(v, at);
+  const a = lineStart(v, at);
   const first = a + padOf(v.slice(a)).length;
   return at === first ? a : first;
 }

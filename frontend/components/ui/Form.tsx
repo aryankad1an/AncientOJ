@@ -200,7 +200,7 @@ export function NumberField({
     <span className="frm__num">
       <input
         readOnly={!!locked}
-      {...tip(locked)}
+        {...tip(locked)}
         className="frm__in frm__in--mono"
         inputMode="numeric"
         value={Number.isFinite(value) ? String(value) : ""}

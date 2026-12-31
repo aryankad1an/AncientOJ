@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { firstLine } from "@/lib/firstline";
 import {
   BarButton,
@@ -129,7 +129,7 @@ export function TestPanel(props: Props) {
         open={beside}
         stack
         main={
-          <div className="tst__main" key={test.id} role="group" aria-label={title} onKeyDown={onKeyDown}>
+          <div key={test.id} role="group" aria-label={title} onKeyDown={onKeyDown}>
             <div className="tst__head">
               <h2 className="tst__name">{title}</h2>
               <span className="mono tst__status">
@@ -184,6 +184,7 @@ export function TestPanel(props: Props) {
 
 /** What a solution will read: typed here, or what the script printed. */
 function Input({ test, build, failed, files, onChange, onScript, script }: Props & { script: ReactNode }) {
+  const readOnly = useReadOnly();
   const crash = failureOf(test, build, failed).script;
   return (
     <div className="tst__col">
@@ -192,7 +193,7 @@ function Input({ test, build, failed, files, onChange, onScript, script }: Props
         <Segmented
           options={ORIGINS}
           value={test.origin}
-          disabled={useReadOnly()}
+          disabled={readOnly}
           label={originLabel}
           onChange={(origin: Origin) => {
             onChange(
@@ -351,8 +352,8 @@ function Result({ test, build, failed, files, checker, onValidator, onChecker }:
   if (rest === undefined || (test.origin !== "script" && !test.input.trim())) return null;
   const why = failed ? "" : whyFailed(test, build!);
   return (
-    <div className="tst__report" role="status">
-      {why && <p className="tst__why">{why}</p>}
+    <div role="status">
+      {why && <p>{why}</p>}
       {rest && <pre className="mono acc strip__pre" aria-label="Run report">{rest}</pre>}
     </div>
   );

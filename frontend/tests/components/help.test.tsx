@@ -1,15 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Masthead } from "@/components/Masthead";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { HelpPages } from "@/components/help/HelpPages";
 import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
 import { HELP, helpTopic } from "@/lib/help";
 import { LIBRARY, TABS } from "@/lib/labs";
-import { forgetMentions } from "@/lib/mentions";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
 import { put } from "../typing";
@@ -75,7 +73,6 @@ describe("the writing help", () => {
   });
 
   it("offers handles on an @, as the editor does, and puts the one chosen in", async () => {
-    forgetMentions();
     vi.spyOn(api, "users").mockResolvedValue([{ handle: "ann", firstName: "Ann", lastName: "", avatar: null }]);
     // jsdom lays nothing out: a caret on screen for the menu to hang under
     Range.prototype.getBoundingClientRect ??= () => new DOMRect(40, 90, 0, 10);
@@ -112,8 +109,6 @@ describe("the writing help", () => {
 });
 
 describe("the editor's tools", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   const tools = () => render(<EditorToolbar label="Body" onTool={() => {}} />);
   /** What a tool's label says: its name, its keys, and the Markdown it writes. */
   const tip = (name: string) => {
@@ -147,7 +142,6 @@ describe("the editor's tools", () => {
 describe("the guides", () => {
   it("sets every example in the language the address asks for, toolkit and all", async () => {
     visit("/help/scripts?lang=python3");
-    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     render(<HelpView topic={helpTopic("scripts")!} />);
     expect(screen.getAllByText(/def generate\(rnd\):/).length).toBeGreaterThan(LIBRARY.generator.length);
     expect(screen.getByText("rnd.randint(lo, hi)")).toBeVisible();
@@ -211,7 +205,7 @@ describe("the guides", () => {
 it("is opened by the masthead at what the section of a project is about", () => {
   const place = (tab: string) => {
     visit(`/labs?project=h&tab=${tab}`);
-    const { unmount } = render(<ThemeProvider><Masthead /></ThemeProvider>);
+    const { unmount } = render(<Masthead />);
     const href = screen.getAllByRole("link", { name: "Help" })[0].getAttribute("href")!;
     unmount();
     return href;

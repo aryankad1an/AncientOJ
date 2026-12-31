@@ -8,7 +8,6 @@ let ran: Ran[];
 /* the pane opens at the right of the rest, 400 of its 1000 wide; "low" is where the part that changes its line stands */
 beforeEach(() => {
   ran = [];
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   Element.prototype.animate = function (this: Element, frames: Keyframe[], { duration }: { duration: number }) {
     const made: Ran = { el: this, frames, ms: duration, cancel: () => made.oncancel?.() };
     ran.push(made);
@@ -22,11 +21,7 @@ beforeEach(() => {
     return new DOMRect(0, 0, 1000, 500);
   });
 });
-afterEach(() => {
-  Reflect.deleteProperty(Element.prototype, "animate");
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+afterEach(() => void Reflect.deleteProperty(Element.prototype, "animate"));
 
 const view = (open: boolean) => (
   <Glide open={open}>

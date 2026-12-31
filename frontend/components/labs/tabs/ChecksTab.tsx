@@ -2,9 +2,9 @@
 
 import { BarButton, Block, DefList, Loading, SectionBar, TextButton } from "../../ui";
 import { PublishButton } from "../PublishButton";
-import { counted } from "../Findings";
+import { counted } from "@/lib/counted";
 import { TABS, checkerLabel } from "@/lib/labs";
-import { foundIn, toChecker, useBuild, useSaving, type Checks, type Level, type Publishing, type Stored } from "@/lib/projects";
+import { LEVELS, foundIn, toChecker, useBuild, useSaving, type Checks, type Level, type Publishing, type Stored } from "@/lib/projects";
 
 /**
  * Which sections are ready, what publishing will do, and the button that does
@@ -40,7 +40,7 @@ export function ChecksTab({
   const found = foundIn(report, project.tests, builds);
   /** how many of each kind there are, of a section or of them all, where there are any */
   const tally = (section?: string) =>
-    (["error", "warning"] as const).flatMap((level) => {
+    LEVELS.flatMap((level) => {
       const n = found.filter((f) => f.level === level && (!section || f.section === section)).length;
       return n ? [{ level, said: counted(n, level) }] : [];
     });
@@ -58,9 +58,9 @@ export function ChecksTab({
               ? undefined
               : save !== "saved" && save !== "saving"
                 ? "as last saved"
-              : !fresh
-                ? "checking…"
-                : tally().map((t) => t.said).join(" · ") || "all passed"
+                : !fresh
+                  ? "checking…"
+                  : tally().map((t) => t.said).join(" · ") || "all passed"
         }
         actions={
           project.role === "owner" && (
@@ -88,11 +88,11 @@ export function ChecksTab({
                     ? "Every edit is published."
                     : project.role === "viewer"
                       ? "Its writers have edits that are not published yet."
-                    : !live
-                      ? "The problem is in the problemset once an admin approves it."
-                      : published.approved
-                        ? "The problemset keeps the version it has until an admin approves your edits."
-                        : "Your edits take the place of the version that waits for approval."}
+                      : !live
+                        ? "The problem is in the problemset once an admin approves it."
+                        : published.approved
+                          ? "The problemset keeps the version it has until an admin approves your edits."
+                          : "Your edits take the place of the version that waits for approval."}
                   {left && project.role !== "viewer" && " Tests that have changed are run first."}
                 </p>
                 <DefList

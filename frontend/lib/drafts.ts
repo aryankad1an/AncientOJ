@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { listeners, never } from "./listeners";
 
 /**
  * Where an unsent solution lives between visits. Every access is guarded: a
@@ -59,18 +60,11 @@ export function subscribeStored(onChange: () => void) {
 }
 
 /** True once the browser has taken over: whether what is shown is the stored value yet. */
-const noSubscribe = () => () => {};
-
-export const useHydrated = () =>
-  useSyncExternalStore(
-    noSubscribe,
-    () => true,
-    () => false,
-  );
+export const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 
 /* ------------------------------------------------------------ form drafts */
 
-type Entry = { value: unknown; saved: boolean; listeners: Set<() => void> };
+type Entry = { value: unknown; saved: boolean } & ReturnType<typeof listeners<void>>;
 
 /**
  * One store per key, module-level so a snapshot keeps its identity between
@@ -82,7 +76,7 @@ const entries = new Map<string, Entry>();
 function slot(key: string): Entry {
   let entry = entries.get(key);
   if (!entry) {
-    entry = { value: null, saved: false, listeners: new Set() };
+    entry = { value: null, saved: false, ...listeners() };
     entries.set(key, entry);
   }
   return entry;
@@ -111,19 +105,13 @@ function entryFor<T extends object>(key: string, empty: T): Entry {
  * before it ever reads (it renders the server's `empty`), and a listener
  * dropped then would leave the box deaf to every change after.
  */
-function listen(key: string, fn: () => void) {
-  const entry = slot(key);
-  entry.listeners.add(fn);
-  return () => {
-    entry.listeners.delete(fn);
-  };
-}
+const listen = (key: string, fn: () => void) => slot(key).on(fn);
 
 function commit<T extends object>(key: string, empty: T, next: T) {
   const entry = entryFor(key, empty);
   entry.value = next;
   entry.saved = writeStored(key, JSON.stringify(next));
-  entry.listeners.forEach((l) => l());
+  entry.tell();
 }
 
 /** A form whose contents survive a reload. The component never touches storage. */

@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { BarButton } from "./BarButton";
 import { Popover } from "./Popover";
 import type { Why } from "./Tip";
+import { cx } from "@/lib/cx";
+import { takeFocus } from "@/lib/focus";
 
 export type MenuOption = {
   value: string;
@@ -24,7 +26,11 @@ export const toOptions = (
   labels?: Record<string, string>,
 ): MenuOption[] => options.map((v) => ({ value: v, label: labels?.[v] ?? v }));
 
-/** The one dropdown. A native `select` cannot hold a search field or match the bar. */
+/** The mark on a button that opens a menu, turned over while it is open. */
+export const MenuCaret = ({ open, className }: { open: boolean; className?: string }) => (
+  <span className={cx("menu__caret", className)} data-open={open || undefined} aria-hidden>▾</span>
+);
+
 export type MenuProps = {
   value: string;
   options: readonly MenuOption[];
@@ -40,6 +46,7 @@ export type MenuProps = {
   disabled?: Why;
 };
 
+/** The one dropdown. A native `select` cannot hold a search field or match the bar. */
 export function Menu({
   value,
   options,
@@ -64,12 +71,8 @@ export function Menu({
         <BarButton on={value !== ""} expanded={open} disabled={disabled} onClick={toggle}>
           {/* the mark is its own element so a menu used as a form field can
               hold it at the right edge rather than trailing the label */}
-          <span className="menu__now">
-            {current?.label ?? noneLabel}
-          </span>
-          <span className="menu__caret" data-open={open || undefined} aria-hidden>
-            ▾
-          </span>
+          <span className="menu__now">{current?.label ?? noneLabel}</span>
+          <MenuCaret open={open} />
         </BarButton>
       )}
     >
@@ -115,15 +118,6 @@ export function MenuPanel({
     setActive(i);
   };
   const listId = useId();
-
-  /* the panel takes focus when there is no search field to take it */
-  const grabFocus = useCallback(
-    // `preventScroll`, or opening a menu near the foot of the page scrolled the
-    // page under it to bring the panel into view — the whole document lurching
-    // as the answer to a click on a field
-    (el: HTMLDivElement | null) => el?.focus({ preventScroll: true }),
-    [],
-  );
 
   const shown = useMemo(() => {
     // each word on its own, in whatever order they come to mind
@@ -172,16 +166,17 @@ export function MenuPanel({
     <div
       className="menu"
       /* the panel is the keyboard's home while it is open, whether or not
-         it holds a field — the handler is here so both paths share it */
+         it holds a field: the handler is here so both paths share it, and the
+         panel takes the focus where there is no field to take it */
       tabIndex={-1}
-      ref={withSearch ? undefined : grabFocus}
+      ref={withSearch ? undefined : takeFocus}
       /* whichever of the two holds focus owns the pointer into the list,
          so the highlighted option is announced and not merely painted */
       aria-controls={withSearch ? undefined : listId}
       aria-activedescendant={
         withSearch || !shown[active] ? undefined : `${listId}-${active}`
       }
-      onKeyDown={(e) => onKeyDown(e)}
+      onKeyDown={onKeyDown}
     >
       {withSearch && (
         <input

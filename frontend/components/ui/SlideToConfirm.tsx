@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { Glyph } from "./Glyph";
 import { Lap } from "./Lap";
 import { tip, type Why } from "./Tip";
 import { usePress } from "./usePress";
@@ -116,9 +117,9 @@ export function SlideToConfirm({ children, onConfirm, disabled, focus = false }:
           onKeyDown={key}
           onBlur={() => !done && !grab.current && setAt(0)}
         >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <Glyph size={14} weight={1.75} round>
             <path d={done ? "M3 8.5 6.5 12 13 4.5" : "M3.5 4 7.5 8l-4 4M8.5 4l4 4-4 4"} />
-          </svg>
+          </Glyph>
         </span>
       </span>
       {shown && <Lap />}
