@@ -1,5 +1,5 @@
-import { Block } from "../ui";
 import { Guide } from "./Guide";
+import { HelpHead } from "./HelpHead";
 import { NextGuide } from "./NextGuide";
 import { Reference } from "./Reference";
 import { HELP, type HelpTopic } from "@/lib/help";
@@ -11,14 +11,7 @@ export function HelpView({ topic }: { topic: HelpTopic }) {
   const beside = (t: HelpTopic | undefined) => t && { id: t.id, label: t.label };
   return (
     <article>
-      <Block>
-        <header className="phead">
-          <span className="mono dim">help</span>
-          <h1 className="h2 phead__title">{topic.label}</h1>
-          <p className="hlp__blurb">{topic.blurb}</p>
-        </header>
-      </Block>
-
+      <HelpHead title={topic.label}>{topic.blurb}</HelpHead>
       {topic.sections ? <Guide sections={topic.sections} /> : <Reference rows={SYNTAX[topic.syntax ?? ""] ?? []} />}
       <NextGuide prev={beside(HELP[at - 1])} next={beside(HELP[at + 1])} />
     </article>

@@ -334,13 +334,13 @@ button {
 .tries__out { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; }
 
 /* a place in the help: a row that is a link all over */
-.row.row--help { grid-template-columns: minmax(0, 1fr); }
+.row.row--help { grid-template-columns: minmax(0, 1fr); padding-inline: 10px; }
 .row--help .row__link::after { content: ""; position: absolute; inset: 0; }
 .row--help:hover .row__link { color: var(--accent); }
 .row--help .row__body { margin-top: 4px; max-width: 78ch; }
 .row--help .row__sub { margin-top: 6px; }
-.asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 40px; padding: 10px var(--gut) 14px; }
-.asked a { display: block; padding-block: 9px; transition: color var(--t-1) var(--ease); }
+.asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 40px; }
+.asked a { display: block; padding: 9px 10px; transition: color var(--t-1) var(--ease); }
 .asked a:hover { color: var(--accent); }
 
 /* ---------- ONWARD: the pages before and after ---------- */

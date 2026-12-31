@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { CodePane, DataPane, DefList, FeedEmpty, Field, FilterBar, RichLine, RichText, SearchField, Segmented, TextButton, TextLink, VerdictMark, spot } from "../ui";
 import { Example } from "./Example";
 import { Library } from "./Library";
+import { Parts } from "./Parts";
 import { Tries } from "./Tries";
 import { useCopy } from "@/lib/clipboard";
 import { LANGUAGES, languageById } from "@/lib/content";
@@ -11,7 +12,7 @@ import { finder, type HelpSection } from "@/lib/help";
 import { inLang } from "@/lib/helplinks";
 import { LIBRARY, toolkitOf, type Ready } from "@/lib/labs";
 import { parseMarkdown, spans } from "@/lib/markdown";
-import { useNamedPart, useReading } from "@/lib/reading";
+import { useNamedPart } from "@/lib/reading";
 import { useUrlState } from "@/lib/urlstate";
 
 const LANGS = LANGUAGES.map((l) => l.id);
@@ -94,8 +95,6 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
   // what can be used at once goes before what has to be read
   if (asked) shown.sort((a, b) => Number(!!b.s.library) - Number(!!a.s.library));
 
-  const reading = useReading(shown.map(({ s }) => s.id));
-
   return (
     <>
       <FilterBar end={<SearchField value={q} onChange={setQ} label="Find on this page" placeholder="find on this page" />}>
@@ -105,50 +104,43 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
           </Field>
         )}
       </FilterBar>
-      <div className="guide">
-        <nav className="guide__nav mono" aria-label="On this page">
-          {shown.map(({ s }) => (
-            <a key={s.id} href={`#${s.id}`} aria-current={s.id === reading ? "location" : undefined}>{s.title}</a>
-          ))}
-        </nav>
-        <div className="guide__body">
-          {shown.map(({ s, list }) => {
-            const beside = picture(s);
-            return (
-              <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
-                <Heading of={s} />
-                <div className="guide__pair" data-lone={!beside || undefined}>
-                  <div className="guide__words">
-                    {words(s.body)}
-                    {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
-                    {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
-                    {s.stdin && pairs([["the test", STDIN[lang]]])}
-                    {s.after && words(s.after)}
-                  </div>
-                  {beside && <div className="guide__pic">{beside}</div>}
+      <Parts of={shown.map(({ s }) => s)}>
+        {shown.map(({ s, list }) => {
+          const beside = picture(s);
+          return (
+            <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
+              <Heading of={s} />
+              <div className="guide__pair" data-lone={!beside || undefined}>
+                <div className="guide__words">
+                  {words(s.body)}
+                  {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
+                  {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
+                  {s.stdin && pairs([["the test", STDIN[lang]]])}
+                  {s.after && words(s.after)}
                 </div>
-                {s.code && <CodePane label={languageById(lang).label} text={s.code[lang]} numbered />}
-                {s.example && (
-                  <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
-                )}
-                {s.library && <Library list={list} found={asked} lang={lang} named={named} />}
-              </section>
-            );
-          })}
-          {!shown.length && (
-            <FeedEmpty
-              action={
-                <>
-                  <TextButton onClick={() => setQ("")}>show everything</TextButton>
-                  <TextLink href={`/help?q=${encodeURIComponent(q)}`}>search all the help</TextLink>
-                </>
-              }
-            >
-              nothing on this page is about that
-            </FeedEmpty>
-          )}
-        </div>
-      </div>
+                {beside && <div className="guide__pic">{beside}</div>}
+              </div>
+              {s.code && <CodePane label={languageById(lang).label} text={s.code[lang]} numbered />}
+              {s.example && (
+                <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
+              )}
+              {s.library && <Library list={list} found={asked} lang={lang} named={named} />}
+            </section>
+          );
+        })}
+        {!shown.length && (
+          <FeedEmpty
+            action={
+              <>
+                <TextButton onClick={() => setQ("")}>show everything</TextButton>
+                <TextLink href={`/help?q=${encodeURIComponent(q)}`}>search all the help</TextLink>
+              </>
+            }
+          >
+            nothing on this page is about that
+          </FeedEmpty>
+        )}
+      </Parts>
     </>
   );
 }

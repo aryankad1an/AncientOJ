@@ -2,11 +2,19 @@
 
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Feed, FeedEmpty, FeedRow, FilterBar, PageHead, SearchField, SectionBar, Spot, SubBar, TextButton } from "../ui";
-import { TipsSwitch } from "./TipsSwitch";
-import { ASKED, HELP_GROUPS, searchHelp } from "@/lib/help";
-import { helpHref } from "@/lib/helplinks";
+import { Feed, FeedEmpty, FeedRow, FilterBar, SearchField, Spot, TextButton } from "../ui";
+import { HelpHead } from "./HelpHead";
+import { Parts } from "./Parts";
+import { ASKED, HELP_GROUPS, HOME_PARTS, searchHelp } from "@/lib/help";
+import { helpHref, hrefIn } from "@/lib/helplinks";
 import { useUrlState } from "@/lib/urlstate";
+
+const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
+  <section id={id} className="guide__part" aria-label={title}>
+    <header className="guide__head"><h2>{title}</h2></header>
+    {children}
+  </section>
+);
 
 /** A place in the help. The whole row is its link. */
 const Row = ({ href, title, body, sub }: { href: string; title: ReactNode; body?: ReactNode; sub?: ReactNode }) => (
@@ -14,73 +22,81 @@ const Row = ({ href, title, body, sub }: { href: string; title: ReactNode; body?
 );
 
 /** Every guide, and what is asked most. */
-function Contents() {
+function Contents({ lang }: { lang: string }) {
+  const [asked] = HOME_PARTS;
   return (
-    <>
-      <section aria-label="Common questions">
-        <SectionBar label="Common questions" />
+    <Parts of={HOME_PARTS}>
+      <Part {...asked}>
         <ul className="asked">
-          {ASKED.map((a) => <li key={a.href}><Link href={a.href}>{a.q}</Link></li>)}
+          {ASKED.map((a) => <li key={a.href}><Link href={hrefIn(a.href, lang)}>{a.q}</Link></li>)}
         </ul>
-      </section>
+      </Part>
       {HELP_GROUPS.map((g) => (
-        <section key={g.id} aria-label={g.label}>
-          <SectionBar label={g.label} />
+        <Part key={g.id} id={g.id} title={g.label}>
           <Feed>
-            {g.topics.map((t) => <Row key={t.id} href={helpHref(t.id)} title={t.label} body={t.blurb} />)}
+            {g.topics.map((t) => <Row key={t.id} href={helpHref(t.id, lang)} title={t.label} body={t.blurb} />)}
           </Feed>
-        </section>
+        </Part>
       ))}
-    </>
+    </Parts>
   );
 }
 
 /** What the guides say about a question. */
-function Answers({ q, onClear }: { q: string; onClear: () => void }) {
+function Answers({ q, lang, onClear }: { q: string; lang: string; onClear: () => void }) {
   const { hits, close } = searchHelp(q);
   if (!hits.length)
-    return <FeedEmpty action={<TextButton onClick={onClear}>show every guide</TextButton>}>Nothing in the help is about that.</FeedEmpty>;
+    return (
+      <Parts of={[]}>
+        <FeedEmpty action={<TextButton onClick={onClear}>show every guide</TextButton>}>nothing in the help is about that</FeedEmpty>
+      </Parts>
+    );
+  const found = { id: "found", title: close ? "Closest results" : `${hits.length} found` };
   return (
-    <section aria-label="What was found">
-      <SectionBar label={close ? "Nothing has all of those words. The closest" : `${hits.length} found`} />
-      <Feed>
-        {hits.map((h) => <Row key={`${h.href} ${h.title}`} href={h.href} title={h.title} body={h.line} sub={h.on} />)}
-      </Feed>
-    </section>
+    <Parts of={[found]}>
+      <Part {...found}>
+        {close && <p>Nothing has all of those words.</p>}
+        <Feed>
+          {hits.map((h) => <Row key={`${h.href} ${h.title}`} href={hrefIn(h.href, lang)} title={h.title} body={h.line} sub={h.on} />)}
+        </Feed>
+      </Part>
+    </Parts>
   );
 }
 
-function Page({ q, onQ }: { q: string; onQ: (v: string) => void }) {
+function Page({ q, lang, onQ }: { q: string; lang: string; onQ: (v: string) => void }) {
   return (
-    <main className="shelf">
-      <PageHead scene="slabs" title="Help" />
-      <SubBar>
-        <FilterBar
-          lead={
-            <Spot name="help-search">
-              <SearchField value={q} onChange={onQ} label="Search the help" placeholder="search the help" />
-            </Spot>
-          }
-          end={<TipsSwitch />}
-        >
-          {null}
-        </FilterBar>
-      </SubBar>
-      {q.trim() ? <Answers q={q} onClear={() => onQ("")} /> : <Contents />}
-    </main>
+    <>
+      <FilterBar
+        end={
+          <Spot name="help-search">
+            <SearchField value={q} onChange={onQ} label="Search the help" placeholder="search the help" />
+          </Spot>
+        }
+      >
+        {null}
+      </FilterBar>
+      {q.trim() ? <Answers q={q} lang={lang} onClear={() => onQ("")} /> : <Contents lang={lang} />}
+    </>
   );
 }
 
 function FromUrl() {
   const { get, setAll } = useUrlState();
-  return <Page q={get("q")} onQ={(v) => setAll("q", v ? [v] : [], true)} />;
+  return <Page q={get("q")} lang={get("lang")} onQ={(v) => setAll("q", v ? [v] : [], true)} />;
 }
 
-/** The way into the help: a search over all of it, and every guide. What is searched for is in the address. */
+/**
+ * The way into the help, laid out as a guide is: a search over all of it, and
+ * every guide. What is searched for is in the address.
+ */
 export function HelpHome() {
   return (
-    <Suspense fallback={<Page q="" onQ={() => {}} />}>
-      <FromUrl />
-    </Suspense>
+    <article>
+      <HelpHead title="All guides">Search every guide at once, or pick one to read.</HelpHead>
+      <Suspense fallback={<Page q="" lang="" onQ={() => {}} />}>
+        <FromUrl />
+      </Suspense>
+    </article>
   );
 }

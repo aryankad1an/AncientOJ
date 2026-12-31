@@ -71,6 +71,12 @@ export const ASKED = file.asked;
 /** The pages, under the headings they are listed by. */
 export const HELP_GROUPS = file.groups.map((g) => ({ ...g, topics: HELP.filter((t) => t.group === g.id) }));
 
+/** The parts of the page that lists them. */
+export const HOME_PARTS = [
+  { id: "asked", title: "Common questions" },
+  ...HELP_GROUPS.map((g) => ({ id: g.id, title: g.label })),
+];
+
 export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 
 /** Words of a question that say nothing of what it is about. */

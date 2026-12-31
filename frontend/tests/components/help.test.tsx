@@ -257,7 +257,7 @@ describe("the guides", () => {
       visit(`/help/${topic.id}`);
       const page = render(<><HelpPages /><HelpView topic={topic} /></>);
       const nav = within(screen.getByRole("navigation", { name: "Help pages" }));
-      expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(HELP.map((t) => `/help/${t.id}`));
+      expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help", ...HELP.map((t) => `/help/${t.id}`)]);
       expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);
       const inside = [...page.container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!.slice(6));
       expect(inside.filter((id) => !helpTopic(id.split(/[?#]/)[0]))).toEqual([]);
@@ -270,13 +270,19 @@ describe("the way into the help", () => {
   const found = () => screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 
   it("searches every guide, the templates and the Markdown, and keeps the question in the address", async () => {
+    visit("/help?lang=python3");
+    const { unmount } = render(<><HelpPages /><HelpHome /></>);
+    // the same bar as a guide has, with this page chosen, and the language goes along
+    expect(within(screen.getByRole("navigation", { name: "Help pages" })).getByRole("link", { current: "page" })).toHaveTextContent("all");
+    expect(found().filter((href) => href?.startsWith("/help") && !href.includes("lang=python3"))).toEqual([]);
+    unmount();
     visit("/help");
     render(<HelpHome />);
     expect(found()).toEqual(expect.arrayContaining(HELP.map((t) => `/help/${t.id}`)));
     const box = screen.getByRole("searchbox", { name: "Search the help" });
     await userEvent.type(box, "random tree");
     expect(location.search).toBe("?q=random+tree");
-    expect(found()[0]).toBe("/help/scripts#tree");
+    expect(found().find((href) => href?.startsWith("/help"))).toBe("/help/scripts#tree");
 
     await userEvent.clear(box);
     await userEvent.type(box, "hippopotamus");

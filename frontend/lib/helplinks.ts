@@ -3,8 +3,15 @@
 /** What an address asks of its page. */
 type Query = { get: (key: string) => string | null };
 
-/** `lang` is the language the code of a guide is shown in, where it is not the first. */
-export const helpHref = (topic: string, lang?: string | null) => `/help/${topic}${lang ? `?lang=${lang}` : ""}`;
+/** No topic is the page that lists them. `lang` is the language the code of a guide is shown in, where it is not the first. */
+export const helpHref = (topic: string, lang?: string | null) => hrefIn(topic ? `/help/${topic}` : "/help", lang);
+
+/** An address in the help, in this language. */
+export function hrefIn(href: string, lang?: string | null): string {
+  if (!lang) return href;
+  const [page, at] = href.split("#");
+  return `${page}${page.includes("?") ? "&" : "?"}lang=${lang}${at ? `#${at}` : ""}`;
+}
 
 /** The help on each section of a project: the guide to its program, or its part of the guide to a problem. */
 const LAB_HELP: Record<string, string> = {
@@ -48,7 +55,4 @@ export const verdictHelp = (code: string) => (FAILED.includes(code) ? helpHref(`
 
 /** Markdown whose links to other guides open them in the same language. */
 export const inLang = (text: string, lang?: string | null) =>
-  lang
-    ? text.replace(/\]\(\/help\/(\w+)(\?[\w=&]+)?(#\w+)?\)/g, (_, topic, query, at) =>
-        `](/help/${topic}${query ? `${query}&` : "?"}lang=${lang}${at ?? ""})`)
-    : text;
+  text.replace(/\]\((\/help\/[^)\s]+)\)/g, (_, href) => `](${hrefIn(href, lang)})`);
