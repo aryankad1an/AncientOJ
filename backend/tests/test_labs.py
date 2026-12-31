@@ -275,6 +275,28 @@ def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, f
     assert ("PUT", "/projects/p1/published") not in service.calls
 
 
+@pytest.mark.parametrize(("answer", "doc", "status", "said"), [
+    ((409, '{"detail": "the tests have not been run"}'), {}, 409, "the tests have not been run"),
+    ((500, "<h1>panic at build.rs</h1>"), {}, 503, labs.DOWN),
+    ({"tests": []}, {}, 422, "a problem needs at least one test"),
+    ({}, {"origin": "Labs"}, 422, "origin is not a list of spans"),
+    ({}, {"notes": [{"k": "code", "t": "x" * publishing.MAX_DOC}]}, 413, "the statement is over 2 MB"),
+])
+def test_what_cannot_be_published_leaves_nothing_behind(ann, fake, db, answer, doc, status, said):
+    service = FakeProject(*ids(db, "ann"))
+    service.install(db)
+    pack = service.package()
+    if isinstance(answer, dict):
+        service.package = lambda: {**pack, **answer}
+        fake(service)
+    else:
+        fake(lambda req: httpx.Response(answer[0], text=answer[1]))
+    r = ann.post(PUBLISH, json={"revision": 1, "doc": {**page(), **doc}})
+    assert (r.status_code, r.json()["detail"]) == (status, said)
+    assert db.scalar(select(Problem)) is None
+    assert db.scalar(text("SELECT published_code FROM labs.projects")) is None
+
+
 def test_save_during_package_assembly_rolls_back_publication(ann, fake, db):
     fake(FakeProject(*ids(db, "ann")))
     db.execute(text("UPDATE labs.projects SET revision = 2"))
@@ -424,13 +446,14 @@ def test_the_seed_neither_takes_nor_removes_a_labs_problem(ann, fake, db, tmp_pa
     {"k": "p"}, {"k": "list", "items": [None]},
     {"k": "img", "name": []}, {"k": "img", "name": "tree.png", "sized": True, "h": 10**9}, {"k": "table", "rows": [[{}]], "align": ["c"]},
     {"k": "p", "s": [{"t": {"bad": 1}}]}, {"k": "math", "t": "bad\x00text"},
+    None, {"k": "script", "t": "alert(1)"}, {"k": "code", "t": "half \ud83d"},
 ])
 def test_malformed_blocks_cannot_break_a_published_page(ann, fake, db, block):
     fake(FakeProject(*ids(db, "ann")))
     path = "/labs/projects/p1/publish"
     assert ann.post(path, json={"revision": 1, "doc": page()}).status_code == 200
-    bad = {**page(), "statement": [block]}
-    assert ann.post(path, json={"revision": 1, "doc": bad}).status_code == 422
+    bad = json.dumps({"revision": 1, "doc": {**page(), "statement": [block]}})
+    assert ann.post(path, content=bad, headers={"content-type": "application/json"}).status_code == 422
     assert ann.get("/problems/p001").json()["statement"] == page()["statement"]
 
 

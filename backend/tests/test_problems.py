@@ -1,16 +1,20 @@
 """The problemset: problems kept and served, and solutions judged through the API."""
 
 import json
+import threading
 import time
 from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
+from app import cli
 from app.core.config import settings
 from app.core.errors import Refusal
+from app.main import app
 from app.models.tables import ProblemTest, Submission, User
 from app.services import judging, problems, seeded, setters, submissions, testgen
 
@@ -494,6 +498,11 @@ def test_a_compile_error_says_what_the_compiler_said(seed, ann, fake):
     fake(FakeJudge([], "CE", message="main.cpp:1: error"))
     got = ann.post("/submissions", json=submission("x")).json()
     assert (got["verdict"], got["message"], got["cases"]) == ("CE", "main.cpp:1: error", [])
+    # a template's pages of them are cut at the end of a line
+    line = "main.cpp:1: error: no match for operator<<\n"
+    fake(FakeJudge([], "CE", message=line * 5000))
+    said = ann.post("/submissions", json=submission("y")).json()["message"]
+    assert said == line * (judging.MESSAGE // len(line)) + "…"
 
 
 @pytest.mark.parametrize(
@@ -679,6 +688,81 @@ def test_one_that_gets_no_verdict_is_put_off_and_does_not_hold_up_the_rest(seed,
     monkeypatch.setattr(judging.queue, "_due", {})
     judging.judge_waiting(db)
     assert submissions.waiting(db) == []
+
+
+def test_the_api_finishes_what_waits_even_after_the_database_was_away(seed, ann, db, fake, monkeypatch):
+    judge = fake(FakeJudge([], "CE"))
+    judge.refuse = (503, "the queue is full")
+    ann.post("/submissions", json=submission())
+    judge.refuse = None
+    keep_up, connect, asked, ended = judging.keep_up, judging.SessionLocal, [], threading.Event()
+
+    def away_at_first():
+        asked.append(1)
+        if len(asked) == 1:
+            raise OperationalError("select", {}, Exception("the database is starting"))
+        return connect()
+
+    def often(stop):
+        keep_up(stop, every_s=0.01)
+        ended.set()
+
+    monkeypatch.setattr(judging, "SessionLocal", away_at_first)
+    monkeypatch.setattr(judging, "keep_up", often)
+    until = time.monotonic() + 30
+    with TestClient(app):
+        while submissions.waiting(db) and time.monotonic() < until:
+            db.commit()
+            time.sleep(0.01)
+    assert submissions.waiting(db) == []
+    assert ended.wait(30), "it went on after the API had stopped"
+
+
+def test_one_that_breaks_the_judging_waits_its_turn_and_its_code_is_not_logged(seed, ann, db, fake, monkeypatch, caplog):
+    judge = fake(FakeJudge([], "CE"))
+    judge.refuse = (503, "the queue is full")
+    broken, after = (int(ann.post("/submissions", json=submission()).json()["id"]) for _ in range(2))
+    judge.refuse = None
+    rejudge, tried = judging.rejudge, []
+
+    def fails(session, sid):
+        tried.append(sid)
+        if sid == broken:
+            raise RuntimeError(SRC)
+        return rejudge(session, sid)
+
+    monkeypatch.setattr(judging, "rejudge", fails)
+    judging.judge_waiting(db)
+    judging.judge_waiting(db)
+    assert submissions.waiting(db) == [broken]
+    assert sorted(tried) == [broken, after]
+    assert f"submission {broken} was not judged: RuntimeError" in caplog.text and SRC not in caplog.text
+
+
+def test_an_operator_has_a_submission_judged_again_and_is_told_what_changed(seed, ann, fake, monkeypatch, capsys):
+    fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    fake(FakeJudge([{"verdict": "AC"}, {"verdict": "WA"}], "WA"))
+
+    def again(sid):
+        monkeypatch.setattr("sys.argv", ["app.cli", "rejudge", sid])
+        return cli.main(), capsys.readouterr()
+
+    code, said = again(sid)
+    assert code == 0 and f"{sid}: AC → WA" in said.out
+    assert ann.get(f"/submissions/{sid}").json()["verdict"] == "WA"
+    code, said = again("999")
+    assert code == 1 and "there is no such submission" in said.err
+
+
+def test_an_output_past_the_day_s_room_is_not_kept_and_its_download_says_so(seed, ann, anon, fake, monkeypatch):
+    monkeypatch.setitem(submissions.LIMITS, "outputBytesADay", 100)
+    judge = fake(FakeJudge([{"verdict": "WA", "output": "7" * 1024 + "\n…", "outputBytes": 3000}, {"verdict": "AC"}], "WA"))
+    judge.outputs = ["7" * 3000, ""]
+    sid = ann.post("/submissions", json=submission()).json()["id"]
+    r = anon.get(f"/submissions/{sid}/cases/1/output")
+    assert (r.status_code, r.json()["detail"]) == (409, "only the start of this output was kept")
+    assert anon.get(f"/submissions/{sid}/cases/3/output").status_code == 404
 
 
 def test_failed_commit_never_confirms_a_save(seed, ann, fake, monkeypatch):

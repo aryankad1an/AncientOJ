@@ -292,6 +292,15 @@ def test_the_list_of_conversations(ann, bob, join):
     assert [c["peer"]["handle"] for c in ann.get("/messages").json()] == ["bob", "cy"]
 
 
+def test_conversations_come_a_page_at_a_time(ann, bob, join, gql, monkeypatch):
+    monkeypatch.setattr(inbox, "CHATS_PER", 2)
+    for who in (bob, join("cat"), join("dan")):
+        gql(who, "sendMessage", handle="ann", body="hi")
+    first = gql(ann, "chats")
+    second = gql(ann, "chats", before=first[-1]["last"]["id"])
+    assert [[c["peer"]["handle"] for c in page] for page in (first, second)] == [["dan", "cat"], ["bob"]]
+
+
 def test_unread_messages_count_until_opened(ann, bob):
     for body in ("a", "b", "c"):
         ann.post("/messages/bob", json={"body": body})

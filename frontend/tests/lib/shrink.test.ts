@@ -46,5 +46,34 @@ describe("shrink", () => {
     const small = new File(["x"], "b.png", { type: "image/png" });
     expect(await shrink(small, fit)).toBe(small);
     expect(decode).toHaveBeenCalledOnce();
+    // an animated WebP says so in the flags of its header
+    const webp = (flags: number) => new File([new Uint8Array([...new TextEncoder().encode("RIFF....WEBPVP8X...."), flags, ...Array(200).fill(0)])],
+      "a.webp", { type: "image/webp" });
+    const animated = webp(2);
+    expect(await shrink(animated, fit)).toBe(animated);
+    expect(decode).toHaveBeenCalledOnce();
+    await shrink(webp(0), fit);
+    expect(decode).toHaveBeenCalledTimes(2);
   });
+
+  it("lets one the browser cannot read go as it came, to be refused with a reason", async () => {
+    vi.stubGlobal("createImageBitmap", async () => { throw new Error("not a picture"); });
+    const broken = new File(["x".repeat(200)], "a.png", { type: "image/png" });
+    expect(await shrink(broken, { aim: 1, side: 100 })).toBe(broken);
+  });
+
+  it.each([[255, "a.b.jpg", "image/jpeg"], [254, "a.b.png", "image/png"]])(
+    "keeps what is see-through where the browser writes no WebP: alpha %i", async (alpha, name, type) => {
+      const close = vi.fn();
+      vi.stubGlobal("createImageBitmap", async () => ({ width: 2, height: 1, close }));
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        drawImage() {}, getImageData: () => ({ data: [0, 0, 0, 255, 0, 0, 0, alpha] }),
+      } as unknown as RenderingContext);
+      // Safari answers a PNG when asked for a WebP
+      vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done, asked) =>
+        done(new Blob(["x"], { type: asked === "image/webp" ? "image/png" : asked })));
+      const made = await shrink(new File(["x".repeat(200)], "a.b.webp", { type: "image/png" }), { aim: 10, side: 100 });
+      expect([made.name, made.type]).toEqual([name, type]);
+      expect(close).toHaveBeenCalledOnce();
+    });
 });

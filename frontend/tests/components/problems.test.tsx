@@ -1,5 +1,5 @@
 import { graphFetch, type Request } from "../graph";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunView } from "@/components/JudgeResults";
@@ -7,7 +7,9 @@ import { ProblemStatement } from "@/components/ProblemStatement";
 import { ProblemView } from "@/components/ProblemView";
 import { ProblemTable } from "@/components/ProblemTable";
 import { visit } from "../navigation";
-import { languageById, type FullProblem } from "@/lib/content";
+import { JUDGE, languageById, type FullProblem } from "@/lib/content";
+import { useJudgeRunner } from "@/lib/runner";
+import { useMe } from "@/lib/session";
 import type { CaseData, RunResult, Submission } from "@/lib/judge";
 import { api } from "@/lib/api";
 import type { Template } from "@/lib/templates";
@@ -525,6 +527,46 @@ it("recovers a lost submit response by checking the same request without resubmi
   expect(await screen.findByText(saved.source)).toBeVisible();
   expect(button("submit")).toBeEnabled();
   expect(posted).toHaveLength(1);
+});
+
+it("lets the reader submit again once the history says the first was never saved", async () => {
+  reader(profile());
+  let submits = 0;
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
+    if (name === "submit") {
+      if (!submits++) throw new TypeError("connection closed");
+      return Response.json(sub("8"));
+    }
+    if (name === "submissionByRequest") return Response.json({ detail: "there is no such submission" }, { status: 404 });
+    if (name === "submissionReport") return Response.json(sub("8"));
+    return Response.json({ items: [], next: null });
+  }));
+  show();
+  await userEvent.click(button("submit"));
+  await slide("submit");
+  expect(await screen.findByText(/Submission hasn’t been saved/)).toBeVisible();
+  await userEvent.click(button("submit"));
+  await slide("submit");
+  await waitFor(() => expect(submits).toBe(2));
+});
+
+it("does not send code over the judge's limit, and signs out a reader whose session has run out", async () => {
+  reader(profile());
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", graphFetch(({ operationName: name }) => {
+    asked.push(name);
+    return name === "run" ? Response.json({ detail: "sign in first" }, { status: 401 })
+      : Response.json({ items: [], next: null });
+  }));
+  const { result } = renderHook(() => [useJudgeRunner(problem(), "ann", () => {}), useMe()] as const, { wrapper: cached() });
+  // counted in bytes, as the judge counts: each of these is two
+  const long = "é".repeat(JUDGE.maxSourceBytes / 2);
+  await act(() => result.current[0].send("samples", `${long}x`, "cpp20"));
+  expect(result.current[0].error?.message).toBe(`source is ${JUDGE.maxSourceBytes + 1} B — the limit is ${JUDGE.maxSourceBytes} B`);
+  expect(asked).not.toContain("run");
+  await act(() => result.current[0].send("samples", long, "cpp20"));
+  expect(asked).toContain("run");
+  expect(result.current[1]).toBeNull();
 });
 
 it("keeps results collapsed when a pending submission finishes and restores the chosen height", async () => {

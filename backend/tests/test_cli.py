@@ -44,8 +44,10 @@ def test_a_password_for_an_account_nobody_has(run, sample):
 
 
 def test_an_operator_cannot_set_a_weak_password_either(run, ann, anon):
-    code, said = run("password", "ann", secret=["12345678", "another horse", "another horse"])
-    assert code == 0 and "too easy to guess" in said
+    code, said = run("password", "ann", secret=[
+        "short", "12345678", "another horse", "another house", "another horse", "another horse",
+    ])
+    assert code == 0 and "8 to 128 characters" in said and "too easy to guess" in said and "those differ" in said
     assert anon.post("/auth/login", json={"handle": "ann", "password": "another horse"}).status_code == 200
 
 

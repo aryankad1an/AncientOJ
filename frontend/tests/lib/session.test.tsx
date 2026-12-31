@@ -61,6 +61,36 @@ describe("useMe", () => {
   });
 });
 
+describe("refreshSession", () => {
+  it("notices that another tab signed out, or in as somebody else", async () => {
+    s.setMe(profile());
+    const { result } = renderHook(() => s.useMe());
+    const me = vi.spyOn(s.api, "me").mockResolvedValue(profile({ username: "bob" }));
+    await act(s.refreshSession);
+    expect(result.current?.username).toBe("bob");
+    me.mockResolvedValue(null);
+    await act(s.refreshSession);
+    expect(result.current).toBeNull();
+  });
+
+  it("keeps the member when it fails, and whoever signed in while it was on its way", async () => {
+    s.setMe(profile());
+    const { result } = renderHook(() => s.useMe());
+    const me = vi.spyOn(s.api, "me").mockRejectedValueOnce(new Error("down"));
+    await act(s.refreshSession);
+    expect(result.current?.username).toBe("ann");
+    const asking = later<null>();
+    me.mockReturnValue(asking.promise);
+    const refreshing = s.refreshSession();
+    act(() => s.setMe(profile({ username: "bob" })));
+    await act(async () => {
+      asking.answer(null);
+      await refreshing;
+    });
+    expect(result.current?.username).toBe("bob");
+  });
+});
+
 describe("useGate", () => {
   it("lets a member through", () => {
     s.setMe(profile());
