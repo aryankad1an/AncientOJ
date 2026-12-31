@@ -258,7 +258,7 @@
           "id": "join",
           "title": "Create an account",
           "also": "sign up register join handle username password email login sign in",
-          "body": "[Sign up](/signup) with a handle, your first name and a password. The last name is optional.\n\n**Your handle** is the name you sign in with.\n\n- It has 2 to 24 characters.\n- They can be letters, digits, dots, dashes and underscores.\n\n**Your password** needs at least 8 characters.\n\n- A few uncommon words are hard to guess and easy to remember.\n- Keep it somewhere safe.\n\n**Your email** is optional. It is only for a link if you forget your password, and nobody else sees it. Open the link we mail you to confirm it."
+          "body": "[Sign up](/signup) with a handle, your first name and a password. The last name is optional.\n\n**Your handle** is the name you sign in with.\n\n- It has 2 to 24 characters.\n- They can be letters, digits, dots, dashes and underscores.\n\n**Your password** needs at least 8 characters.\n\n- A few uncommon words are hard to guess and easy to remember.\n- Keep it somewhere safe.\n\n**Your email** is optional, and nobody else sees it. Once you open the link we mail you to confirm it:\n\n- You can sign in with it in place of your handle.\n- It gets you a link if you forget your password."
         },
         {
           "id": "forgot",

@@ -57,7 +57,7 @@ export function ChangeEmail({ profile: p, onDone }: { profile: Profile; onDone: 
 
   const hint = p.newEmail ? `not confirmed yet: open the link mailed to ${p.newEmail}`
     : p.email ? "confirmed; leave it empty to take it off"
-      : "only for a link if you forget your password; nobody else sees it";
+      : "to sign in with, and for a link if you forget your password; nobody else sees it";
 
   return (
     <form

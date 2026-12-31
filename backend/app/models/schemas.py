@@ -103,6 +103,7 @@ class SignUp(Wire):
 
 class SignIn(Wire):
     # not `Handle` and `Password`: wrong ones should read as wrong, not as badly formed
+    # or a confirmed email
     handle: text(1, 254)
     password: Annotated[str, StringConstraints(max_length=1024), AfterValidator(storable)]
 

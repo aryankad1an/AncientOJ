@@ -1,10 +1,10 @@
-"""An account's email, which is there for a forgotten password and nothing else: confirming one, and
-the links that are mailed to it."""
+"""An account's email, which is there to sign in with and for a forgotten password: confirming one,
+and the links that are mailed to it."""
 
 import logging
 from datetime import timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -69,7 +69,7 @@ def send_confirmation(db: Session, user: User, address: str | None) -> None:
     _take_all(counts)
     mail.outbox.submit(
         mail.send, email, "Confirm your email for AncientOJ",
-        f"{user.handle} on AncientOJ gave this address, for a link if the password is ever forgotten. "
+        f"{user.handle} on AncientOJ gave this address, to sign in with and for a link if the password is ever forgotten. "
         "To confirm it, open this within a day:",
         _link(db, user, CONFIRM, email),
         "If that was not you, do nothing. The address is not used until it is confirmed.",
@@ -148,8 +148,7 @@ def ask_reset(who: str, address: str | None) -> None:
 def _mail_reset(who: str) -> None:
     try:
         with SessionLocal() as db:
-            user = (db.scalar(select(User).where(func.lower(User.email) == who.lower())) if "@" in who
-                    else accounts.by_handle(db, who))
+            user = accounts.by_login(db, who)
             if not user or user.banned_at or not user.email or not user.password_hash or not letters.take(f"{RESET} {user.id}"):
                 return
             mail.send(

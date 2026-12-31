@@ -261,7 +261,7 @@
     {
       "id": "email",
       "at": "email",
-      "text": "Add your email here, and a forgotten password is one link away. Nobody else sees it."
+      "text": "Add your email here to sign in with it, and to get a link if you forget your password. Nobody else sees it."
     },
     {
       "id": "password",

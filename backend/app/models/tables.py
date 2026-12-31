@@ -30,7 +30,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     handle: Mapped[str] = mapped_column(String(24))
-    # confirmed, and only for a forgotten password: accounts go by their handle
+    # confirmed: to sign in with, and for a forgotten password. Others know the account by its handle
     email: Mapped[str | None] = mapped_column(String(254))
     # given, and not confirmed yet
     new_email: Mapped[str | None] = mapped_column(String(254))

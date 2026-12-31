@@ -16,7 +16,8 @@ under construction, and says so.
 
 ### Accounts
 - A1. Sign up with a handle nobody has yet, a name and a password; sign in with the
-  handle and password. An email is optional, and used once a link mailed to it is opened.
+  handle, or the confirmed email, and the password. An email is optional, and used once a
+  link mailed to it is opened.
 - A2. Stay signed in across visits until signing out or 30 days pass.
 - A3. Handles are unique whatever their case, and those of sample people count as had.
 - A4. Repeated wrong passwords for one account are slowed down.

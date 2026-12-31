@@ -39,14 +39,14 @@ export function SignInForm({ next }: { next: string }) {
         <>
           <BarLink href={signUpHref(next)}>create an account</BarLink>
           <BarButton on submit busy={busy} disabled={busy ? "signing you in"
-            : handle.trim() === "" ? "enter your handle"
+            : handle.trim() === "" ? "enter your handle or email"
               : password === "" && "enter your password"}>
             sign in
           </BarButton>
         </>
       }
     >
-      <FormRow label="Handle">
+      <FormRow label="Handle or email">
         <TextField
           value={handle}
           onChange={setHandle}
@@ -141,7 +141,7 @@ export function SignUpForm({ next }: { next: string }) {
       <EmailRow
         value={form.email}
         onChange={field("email").onChange}
-        hint="optional; only for a link if you forget your password"
+        hint="optional; to sign in with, and for a link if you forget your password"
       />
     </Door>
   );

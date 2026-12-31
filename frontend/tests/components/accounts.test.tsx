@@ -58,7 +58,7 @@ describe("signing in", () => {
   it("needs both", async () => {
     render(<SignInForm next="/" />);
     expect(button("sign in")).toBeDisabled();
-    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(field("Handle or email"), "ann");
     expect(button("sign in")).toBeDisabled();
     await userEvent.type(password(), "secret");
     expect(button("sign in")).toBeEnabled();
@@ -67,7 +67,7 @@ describe("signing in", () => {
   it("goes back to where it was asked for", async () => {
     const signIn = vi.spyOn(api, "signIn").mockResolvedValue(profile());
     render(<SignInForm next="/blog?read=b029" />);
-    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(field("Handle or email"), "ann");
     await userEvent.type(password(), "a secret {Enter}");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/blog?read=b029"));
     // a space in a password is part of it
@@ -77,20 +77,20 @@ describe("signing in", () => {
   });
 
   it("says a wrong password is wrong, and stays", async () => {
-    vi.spyOn(api, "signIn").mockRejectedValue(new ApiError(401, "wrong handle or password"));
+    vi.spyOn(api, "signIn").mockRejectedValue(new ApiError(401, "wrong handle, email or password"));
     render(<SignInForm next="/blog" />);
-    await userEvent.type(field("Handle"), "ann");
+    await userEvent.type(field("Handle or email"), "ann");
     await userEvent.type(password(), "guess{Enter}");
-    await screen.findByText("wrong handle or password");
-    expect(said()).toEqual(["wrong handle or password"]);
+    await screen.findByText("wrong handle, email or password");
+    expect(said()).toEqual(["wrong handle, email or password"]);
     expect(window.location.pathname).toBe("/signin");
-    expect(field("Handle")).toHaveValue("ann");
+    expect(field("Handle or email")).toHaveValue("ann");
     expect(me()).toBeNull();
   });
 
   it("helps a password manager, and hides what is typed", () => {
     render(<SignInForm next="/" />);
-    expect(field("Handle")).toHaveAttribute("autocomplete", "username");
+    expect(field("Handle or email")).toHaveAttribute("autocomplete", "username");
     expect(password()).toHaveAttribute("autocomplete", "current-password");
   });
 

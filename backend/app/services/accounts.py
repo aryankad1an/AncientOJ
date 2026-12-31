@@ -52,6 +52,13 @@ def by_handle(db: Session, handle: str) -> User | None:
     return db.scalar(select(User).where(func.lower(User.handle) == handle.lower()))
 
 
+def by_login(db: Session, who: str) -> User | None:
+    """The account somebody means by its handle or its confirmed email. No handle has an @."""
+    if "@" not in who or "\x00" in who:
+        return by_handle(db, who)
+    return db.scalar(select(User).where(func.lower(User.email) == who.lower()))
+
+
 TAKEN = "that handle is taken"
 
 
@@ -131,12 +138,14 @@ def _at_home(user: User) -> str:
 def sign_in(db: Session, form: SignIn, address: str | None = None, device: str | None = None) -> User:
     """`device` is what the browser was given the last time it signed in. One that knows the account
     is counted by itself: whoever else is guessing cannot lock its owner out."""
-    handle = form.handle.lower()
-    user = by_handle(db, handle)
+    # guesses count under what was typed: a handle and an email locked out together would say whose
+    # the email is
+    login = form.handle.lower()
+    user = by_login(db, login)
     if user and knows_device(user.password_hash, device):
         counts = [(logins, _at_home(user), GUESSING)]
     else:
-        counts = [(logins, f"{handle} {address or ''}", GUESSING), (hunted, handle, GUESSING)]
+        counts = [(logins, f"{login} {address or ''}", GUESSING), (hunted, login, GUESSING)]
         if address:
             counts.append((networks, address,
                            "a lot of wrong passwords came from your network; try again in a few minutes"))
@@ -155,7 +164,7 @@ def sign_in(db: Session, form: SignIn, address: str | None = None, device: str |
             throttle.undo(key)
         raise
     if not right or user is None:
-        raise NotSignedIn("wrong handle or password")
+        raise NotSignedIn("wrong handle, email or password")
     logins.clear(taken[0][1])
     for throttle, key in taken[1:]:
         throttle.undo(key)

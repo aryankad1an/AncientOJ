@@ -59,7 +59,8 @@ Not signed in on a write: 401. Somebody else's writing: 403, but an operator may
 - A deleted comment is left out unless something living hangs under it; then it
   is sent with no author, body or votes. A reply to a deleted comment is refused.
 - Login always runs one Argon2 check, account or none, so timing says nothing.
-  Ten failures on one login inside 15 minutes answer 429.
+  Ten failures on one login inside 15 minutes answer 429. A login is a handle or a confirmed
+  email, and each is counted by itself: locked out together, they would say whose the email is.
 - `last_seen_at` is written at most once every five minutes, by one conditional
   `UPDATE … WHERE last_seen_at < now() - 5 min`, so two requests at once write once.
 - Passwords: zxcvbn score ≥ 3 of 4, with the handle and names as known words; only

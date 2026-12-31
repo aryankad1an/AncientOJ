@@ -42,11 +42,19 @@ def test_the_handle_of_a_sample_account_is_taken(anon, db):
     assert anon.post("/auth/signup", json={**FORM, "handle": "Sample"}).status_code == 409
 
 
-def test_an_email_does_not_sign_in(ann, anon, db):
-    db.scalar(select(User)).email = "ann@x.test"
+def test_an_email_signs_in_once_it_is_confirmed(ann, anon, db):
+    enter = lambda who, password=FORM["password"]: anon.post(  # noqa: E731
+        "/auth/login", json={"handle": who, "password": password})
+    user = db.scalar(select(User))
+    user.new_email = "Ann@x.test"
     db.commit()
-    r = anon.post("/auth/login", json={"handle": "ann@x.test", "password": FORM["password"]})
-    assert r.status_code == 401
+    unconfirmed = enter("ann@x.test")
+    user.email, user.new_email = user.new_email, None
+    db.commit()
+    assert enter(" ann@X.test ").json()["username"] == "ann"
+    # a wrong password says nothing of whether anybody has the email
+    wrong = enter("ann@x.test", "wrong")
+    assert unconfirmed.status_code == wrong.status_code == 401 and unconfirmed.json() == wrong.json()
 
 
 @pytest.mark.parametrize(
@@ -98,6 +106,17 @@ def test_guessing_is_slowed_down_where_it_comes_from_and_not_for_anybody_else(an
     assert from_address(ann, "1.1.1.1") == 200
     # which gets no more guesses than others do
     assert [from_address(ann, "3.3.3.3", "wrong") for _ in range(11)] == [401] * 10 + [429]
+
+
+def test_being_locked_out_does_not_say_whose_an_email_is(ann, stranger, db):
+    db.scalar(select(User)).email = "ann@x.test"
+    db.commit()
+    for _ in range(11):
+        from_address(stranger, "1.1.1.1", "wrong")
+    assert from_address(stranger, "1.1.1.1") == 429
+    assert from_address(stranger, "1.1.1.1", "wrong", "ann@x.test") == 401
+    # guesses by email are slowed down as well
+    assert [from_address(stranger, "1.1.1.1", "wrong", "ann@x.test") for _ in range(10)] == [401] * 9 + [429]
 
 
 def test_guesses_from_many_addresses_add_up_except_where_the_account_is_known(ann, stranger, monkeypatch):
