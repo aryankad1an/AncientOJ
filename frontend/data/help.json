@@ -110,13 +110,13 @@
           "id": "run",
           "title": "Try it before you submit",
           "also": "run samples custom input test debug output differs own",
-          "body": "- **run samples** runs your code on every sample and shows which ones passed.\n  - Where it says **Output differs**, open the row to compare your output with the expected one.\n- **custom input** runs your code on anything you type.\n  - Press **use sample 1** to start from a sample and change it.\n  - Nothing checks the output here, so work out the right answer yourself.\n\nA run is not a submission. Only you see it, and it is gone once you leave the page."
+          "body": "- **run samples** runs your code on every sample and shows which ones passed.\n  - Where it says **Output differs**, open the row to compare your output with the expected one.\n- **custom input** runs your code on anything you type.\n  - Press **use sample 1** to start from a sample and change it.\n  - Nothing checks the output here, so work out the right answer yourself.\n\nA run is not a submission. Only you see it, and it is gone once you leave the page.\n\nWhen a lot of people run code at once, everybody takes turns, and the page says how many runs go before yours."
         },
         {
           "id": "submit",
           "title": "Submit",
           "also": "send judge slide confirm how many times limit public code penalty",
-          "body": "Press **submit**, then slide the handle all the way across.\n\n- Your code runs on every test of the problem, including the ones that are not in the statement.\n- Submissions are public. Anyone can open yours from your profile and read the code.\n- You can submit up to {{limits.pace.submissions.minute}} times a minute and {{limits.pace.submissions.day}} times a day.\n- A file may be up to {{judge.maxSourceBytes|size}}."
+          "body": "Press **submit**, then slide the handle all the way across.\n\n- Your code runs on every test of the problem, including the ones that are not in the statement.\n- It is saved as soon as it is sent. You can close the page while it is judged, and the verdict will be there when you come back.\n- Submissions are public. Anyone can open yours from your profile and read the code.\n- You can submit up to {{limits.pace.submissions.minute}} times a minute and {{limits.pace.submissions.day}} times a day.\n- A file may be up to {{judge.maxSourceBytes|size}}."
         },
         {
           "id": "results",
@@ -300,7 +300,7 @@
           "id": "limits",
           "title": "Limits",
           "also": "maximum how many most size length characters per day too many wait",
-          "body": "| What | At most |\n| :-- | :-- |\n| Submissions | {{limits.pace.submissions.minute}} a minute, {{limits.pace.submissions.day}} a day |\n| Blog entries | {{limits.pace.entries.day}} a day |\n| An entry | {{limits.entry.title}} characters in the title, {{limits.entry.body}} in the body |\n| Comments | {{limits.pace.comments.minute}} a minute, {{limits.pace.comments.day}} a day |\n| A comment | {{limits.comment}} characters |\n| Messages | {{limits.pace.messages.minute}} a minute, {{limits.pace.messages.day}} a day |\n| A message | {{limits.message}} characters |\n| People mentioned in one text | {{limits.mentions}} |\n| Templates for solving | {{limits.template.most}} |\n| Templates for Labs | {{limits.template.mostForLabs}} |"
+          "body": "| What | At most |\n| :-- | :-- |\n| Submissions | {{limits.pace.submissions.minute}} a minute, {{limits.pace.submissions.day}} a day |\n| Runs waiting or running at once | {{limits.runs.each}} |\n| Blog entries | {{limits.pace.entries.day}} a day |\n| An entry | {{limits.entry.title}} characters in the title, {{limits.entry.body}} in the body |\n| Comments | {{limits.pace.comments.minute}} a minute, {{limits.pace.comments.day}} a day |\n| A comment | {{limits.comment}} characters |\n| Messages | {{limits.pace.messages.minute}} a minute, {{limits.pace.messages.day}} a day |\n| A message | {{limits.message}} characters |\n| People mentioned in one text | {{limits.mentions}} |\n| Templates for solving | {{limits.template.most}} |\n| Templates for Labs | {{limits.template.mostForLabs}} |"
         }
       ]
     },
@@ -417,7 +417,7 @@
           "id": "limits",
           "title": "Limits",
           "also": "size maximum file too large big mb kb how many tests seconds",
-          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | {{labs.limits.projects}} |\n| Co-authors on a project | {{labs.limits.coauthors}} |\n| The title | {{labs.limits.title}} characters |\n| The source | {{labs.limits.origin}} characters |\n| Each part of the statement | {{labs.limits.prose}} characters |\n| Pictures in a project | {{labs.files.maxFiles}}, at {{labs.files.maxBytes|size}} each and {{labs.files.totalBytes|size}} together |\n| Tests in a project | {{labs.defaults.maxTests}} |\n| An input or answer you type | {{labs.limits.typedBytes|size}} |\n| A sample's input or output | {{judge.sampleBytes|size}} |\n| A script, validator, checker or solution | {{labs.limits.codeBytes|size}} |\n| What a script or your solution prints for one test | 30 MB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | {{labs.limits.builtBytes|size}} |\n| New problems you publish | {{limits.pace.problems.day}} a day |"
+          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | {{labs.limits.projects}} |\n| Projects running their tests at once | {{labs.limits.builds}} |\n| Co-authors on a project | {{labs.limits.coauthors}} |\n| The title | {{labs.limits.title}} characters |\n| The source | {{labs.limits.origin}} characters |\n| Each part of the statement | {{labs.limits.prose}} characters |\n| Pictures in a project | {{labs.files.maxFiles}}, at {{labs.files.maxBytes|size}} each and {{labs.files.totalBytes|size}} together |\n| Tests in a project | {{labs.defaults.maxTests}} |\n| An input or answer you type | {{labs.limits.typedBytes|size}} |\n| A sample's input or output | {{judge.sampleBytes|size}} |\n| A script, validator, checker or solution | {{labs.limits.codeBytes|size}} |\n| What a script or your solution prints for one test | 30 MB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | {{labs.limits.builtBytes|size}} |\n| New problems you publish | {{limits.pace.problems.day}} a day |"
         },
         {
           "id": "walkthrough",

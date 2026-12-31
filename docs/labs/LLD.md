@@ -195,7 +195,9 @@ edit marks its tests stale before it is saved; once it is, Labs' answer stands.
 4. **judge**: one `submit` of the solution with every test that has an
    answer and the project's `judgedBy`. Verdicts and messages land per test.
 At most four builds run at once, and the rest wait: each holds its tests' files
-in memory. A build always ends, even one that panics. A file with a zero byte
+in memory. An account can have two of its projects building; a third is refused
+with 429. Labs sends the judge one program at a time, whichever build it is for,
+so a long build leaves the judge room for the site's runs and submissions. A build always ends, even one that panics. A file with a zero byte
 is refused, as the database's text cannot hold one.
 
 The rows of the tests being built are deleted as it starts, so one that breaks

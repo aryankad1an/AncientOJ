@@ -18,6 +18,8 @@ from app.core.db import Base, SessionLocal, engine
 from app.main import app
 from app.models import tables  # noqa: F401
 from app.services import accounts, blog, judging, problems, setters, testgen
+from app.services.runs import runs
+from app.services.turns import turns
 from tests import piles
 
 assert (engine.url.database or "").endswith("_test"), "tests wipe the database they run on"
@@ -42,6 +44,9 @@ def clean(schema):
     accounts.changes._failures.clear()
     blog.forget_authors()
     judging.queue.__init__()
+    judging.queue.AWAY_S = 0
+    turns.__init__()
+    runs.__init__()
     names = ", ".join(t.name for t in Base.metadata.sorted_tables)
     with engine.begin() as c:
         c.execute(text(f"truncate {names} restart identity cascade"))
@@ -53,9 +58,23 @@ def db():
         yield session
 
 
+class Page(TestClient):
+    """A browser's page: having asked for something to be judged, it waits for what comes of it."""
+
+    waits = True
+
+    def request(self, method, url, **kwargs):
+        r = super().request(method, url, **kwargs)
+        if not self.waits or method != "POST":
+            return r
+        turns.drain()
+        again = {"/run": "/runs/", "/submissions": "/submissions/"}.get(url)
+        return self.get(again + r.json()["id"]) if again and r.status_code == 200 else r
+
+
 @pytest.fixture
 def anon():
-    return TestClient(app)
+    return Page(app)
 
 
 @pytest.fixture
@@ -63,7 +82,7 @@ def join():
     """Signs somebody up and returns a client that is signed in as them."""
 
     def make(handle: str) -> TestClient:
-        client = TestClient(app)
+        client = Page(app)
         r = client.post(
             "/auth/signup",
             json={
@@ -126,6 +145,7 @@ def gql():
             assert first["extensions"]["status"] == error, body
             return first["message"]
         assert "errors" not in body, body
-        return body["data"][name]
+        again = {"run": "runResult", "submit": "submission"}.get(name) if client.waits else None
+        return call(client, again, id=body["data"][name]["id"]) if again else body["data"][name]
 
     return call

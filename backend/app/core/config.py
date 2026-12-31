@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     judge_url: str = "http://127.0.0.1:8090"
     # how long a run or a submission is waited for before it is given up on
     judge_wait_s: float = 600
+    # how many runs and submissions the judge is given at once, each a different member's: enough
+    # to keep its workers busy
+    judge_at_once: int = 4
     # Labs (docs/labs), and the key it takes calls from the API with; in
     # compose it is http://labs:8081
     labs_url: str = "http://127.0.0.1:8091"

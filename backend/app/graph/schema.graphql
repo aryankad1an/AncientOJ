@@ -33,6 +33,8 @@ type Query {
   submissionReport(id: ID!): Report!
   submissionSource(id: ID!): String!
   submissionCase(id: ID!, n: Int!): CaseData!
+  """What came of a run: its verdict is RUN until it is done."""
+  runResult(id: ID!): Run!
   projects: [ProjectSummary!]!
   project(id: ID!): Project!
   projectBuild(id: ID!): Build!
@@ -167,7 +169,7 @@ type CaseData {
   input: String, inputBytes: Int, expected: String, expectedBytes: Int, output: String, outputBytes: Int
   message: String, changed: Boolean!
 }
-type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String }
+type Run { id: ID!, verdict: String!, cases: [Case!]!, message: String, ahead: Int }
 type SubmissionSummary {
   title: String!, at: String!, id: ID!, problem: String!, language: String!, verdict: String!
 }

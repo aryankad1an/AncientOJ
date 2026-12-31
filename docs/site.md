@@ -62,6 +62,17 @@ submission on every test its problem has, and the submission keeps what the code
 printed on each. When you open a case, the API reads that test from the problem.
 A test can be downloaded only while the original is available.
 
+Runs and submissions wait in a queue the API keeps (`services/turns.py`). Each
+member has a line of their own, and the members take turns with one job at a time
+each, so nobody can hold up the rest. A member's runs go before their own waiting
+submissions. The API gives the judge up to four jobs at once (`judge_at_once` in `config.py`), and
+Labs gives it one, whoever's it is.
+
+`run` and `submit` answer at once, and the page asks again until the verdict is in,
+showing how many runs go before yours. A submission is saved first, so you can
+leave the page. A run lives only in the API's memory, for two minutes after it
+finishes, and is lost if the API restarts.
+
 The problem list marks the problems you solved and the ones you tried, and finds
 one by its title or code. A problem's page lists the blog entries that link to
 it. Its tags stay hidden until you ask for them, since they can give the idea

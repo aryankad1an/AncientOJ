@@ -108,7 +108,7 @@ function runSummary(run: Practice) {
 
 /** Where the member's submissions stand: the one going in, or else the latest. */
 export function submitStatus({ busy, uncertain, error, history }: Runner) {
-  if (busy === "submit") return uncertain ? "Checking whether your submission was saved…" : "Judging all tests…";
+  if (busy === "submit") return uncertain ? "Checking whether your submission was saved…" : "Sending your solution…";
   if (error?.action === "submit") return "Submission failed";
   const latest = history.items[0];
   return latest ? verdictLabel(latest.verdict) : "";
@@ -116,8 +116,9 @@ export function submitStatus({ busy, uncertain, error, history }: Runner) {
 
 /** What just happened, as a screen reader is told it; an error speaks for itself. */
 export function judgeStatus(judge: Runner) {
-  const { busy, completed, error, runs } = judge;
+  const { busy, ahead, completed, error, runs } = judge;
   if (error) return "";
+  if (ahead) return `Waiting for ${counted(ahead, "run")} before yours…`;
   if (busy && busy !== "submit") return busy === "custom" ? "Running your input…" : "Running samples…";
   if (busy || completed === "submit") return submitStatus(judge);
   const run = completed && runs[completed];

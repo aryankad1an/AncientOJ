@@ -48,6 +48,7 @@ export type Variables = {
   submissionReport: { id: string };
   submissionSource: { id: string };
   submissionCase: { id: string; n: number };
+  runResult: { id: string };
   projects: Record<string, never>;
   project: { id: string };
   projectBuild: { id: string };
@@ -120,6 +121,7 @@ export const documents = {
   submissionReport: "query submissionReport($id: ID!) { submissionReport(id: $id) { failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message } }",
   submissionSource: "query submissionSource($id: ID!) { submissionSource(id: $id) }",
   submissionCase: "query submissionCase($id: ID!, $n: Int!) { submissionCase(id: $id, n: $n) { downloads { input answer output } input inputBytes expected expectedBytes output outputBytes message changed } }",
+  runResult: "query runResult($id: ID!) { runResult(id: $id) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message ahead } }",
   projects: "query projects { projects { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } } }",
   project: "query project($id: ID!) { project(id: $id) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   projectBuild: "query projectBuild($id: ID!) { projectBuild(id: $id) { state step done of message tests { id stale staleValid staleVerdict input inputBytes answer answerBytes output outputBytes valid fault verdict message ms memoryKb } } }",
@@ -150,7 +152,7 @@ export const documents = {
   approveProblem: "mutation approveProblem($code: String!, $approved: Boolean!, $edition: Int!) { approveProblem(code: $code, approved: $approved, edition: $edition) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   addTemplate: "mutation addTemplate($input: TemplateInput!) { addTemplate(input: $input) { id kind about name language source made } }",
   removeTemplate: "mutation removeTemplate($id: ID!) { removeTemplate(id: $id) }",
-  run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message } }",
+  run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message ahead } }",
   submit: "mutation submit($input: SubmitInput!) { submit(input: $input) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
   createProject: "mutation createProject($name: String!, $kind: String) { createProject(name: $name, kind: $kind) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   patchProject: "mutation patchProject($id: ID!, $revision: Int!, $patch: ProjectPatch!) { patchProject(id: $id, revision: $revision, patch: $patch) { revision updated } }",

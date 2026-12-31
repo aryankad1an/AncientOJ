@@ -10,6 +10,7 @@ from app.models.schemas import (
 )
 from app.models.tables import Submission
 from app.services import blog, judging, problems, profiles, submissions
+from app.services.runs import runs
 
 Before = Annotated[int | None, Query(gt=0, lt=2**63)]
 SubmissionId = Annotated[int, Path(gt=0, lt=2**63)]
@@ -76,6 +77,12 @@ def picture(code: str, name: str, db: Db, reader: Reader, version: Version = Non
 def run(form: RunIn, db: Db, me: Member, response: Response) -> RunOut:
     response.headers["Cache-Control"] = "no-store"
     return judging.run(db, me, form)
+
+
+@router.get("/runs/{id}")
+def ran(id: str, me: Member, response: Response) -> RunOut:
+    response.headers["Cache-Control"] = "no-store"
+    return runs.read(me.id, id)
 
 
 @router.post("/submissions")

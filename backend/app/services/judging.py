@@ -8,9 +8,9 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
+from functools import partial
 
 import httpx
-from sqlalchemy import delete
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
@@ -19,6 +19,8 @@ from app.core.errors import NotFound, Refusal, Unavailable, Unprocessable
 from app.models.schemas import CaseOut, RunIn, RunOut, SubmissionOut, SubmitIn
 from app.models.tables import Problem, Submission, User
 from app.services import problems, submissions
+from app.services.runs import runs
+from app.services.turns import turns
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CUSTOM = "custom"
@@ -251,9 +253,16 @@ def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tu
         if (output := _storable(c.get("output"))) and submissions.start(output) != output}
 
 
+def _sized(form) -> None:
+    if len(form.source.encode()) > 65536:
+        raise Unprocessable("source: at most 65536 bytes")
+
+
 def run(db, member: User, form: RunIn) -> RunOut:
-    """Use the published samples or just the supplied custom input."""
+    """Lines up a run on the published samples, or on just the supplied custom input. It comes
+    back waiting; `runs.read` says what came of it."""
     problem, terms = _terms(db, member, form.problem, form.language)
+    _sized(form)
     if not form.cases:
         raise Unprocessable("there is nothing to run it on")
     sent = {c.id: c for c in form.cases}
@@ -271,9 +280,15 @@ def run(db, member: User, form: RunIn) -> RunOut:
         if not tests:
             raise Unprocessable("this problem has no samples")
     db.commit()
-    got = judge({**terms, "source": form.source, "keepOutput": RUN_OUTPUT, "tests": tests})
+    body = {**terms, "source": form.source, "keepOutput": RUN_OUTPUT, "tests": tests}
+    return runs.start(member.id, partial(_ran, body))
+
+
+def _ran(body: dict, id: str) -> RunOut:
+    """What the judge makes of a run, as the page shows it."""
+    got = judge(body)
     cases = []
-    for c, test in zip(got["cases"], tests):
+    for c, test in zip(got["cases"], body["tests"]):
         case = _case(c, input=test["input"], expected=None if c["id"] == CUSTOM else test["answer"],
                      output=c.get("output"), output_bytes=c.get("outputBytes"), message=c.get("message"))
         if c["id"] == CUSTOM and case.verdict in ("AC", "WA"):
@@ -283,51 +298,34 @@ def run(db, member: User, form: RunIn) -> RunOut:
     verdict = got["verdict"]
     if verdict in ("AC", "WA") and all(c.verdict in ("AC", "EX") for c in cases):
         verdict = "EX" if any(c.verdict == "EX" for c in cases) else "AC"
-    return RunOut(id=got["id"], verdict=verdict, cases=cases, message=got.get("message"))
+    return RunOut(id=id, verdict=verdict, cases=cases, message=got.get("message"))
 
 
 def submit(db, member: User, form: SubmitIn) -> SubmissionOut:
-    """The source on every test the problem has, the samples first. It is saved before it is judged,
-    so nothing that stops the judging loses it: it is given back waiting, and `keep_up` finishes it."""
+    """The source, to be judged on every test the problem has, the samples first. It is saved and
+    given back waiting for its turn, so nothing that stops the judging loses it: `keep_up` lines it
+    up again."""
     at = datetime.now(timezone.utc)
     user_id = member.id
-    p, terms = _terms(db, member, form.problem, form.language)
-    if len(form.source.encode()) > 65536:
-        raise Unprocessable("source: at most 65536 bytes")
+    p, _ = _terms(db, member, form.problem, form.language)
+    _sized(form)
     if form.request_id is not None:
         old = submissions.previous(db, member, form, p)
         if old is not None:
             return old
-    tests = problems.tests_of(db, p)
-    if not tests:
+    if not problems.has_tests(db, p):
         raise Unprocessable("this problem has no tests yet")
     if form.request_id is None:
         raise Unprocessable("Reload the page before submitting public code.")
     try:
         sid = submissions.receive(db, user_id, form, p, at)
-        if sid is not None:
-            # before others can see it, so that `keep_up` leaves it to this request
-            queue.hold(sid)
         db.commit()
     except SQLAlchemyError:
         db.rollback()
         raise Unavailable("Submission wasn’t saved.") from None
     if sid is None:
         return submissions.previous(db, member, form, p)
-    try:
-        _settle(db, db.get(Submission, sid), terms, tests)
-    except JudgeRefused:
-        # never judged, and never will be: the reason goes back in its place
-        db.execute(delete(Submission).where(Submission.id == sid))
-        db.commit()
-        raise
-    except (NoVerdict, SQLAlchemyError):
-        db.rollback()
-        queue.put_off(sid)
-    except Unavailable:
-        pass
-    finally:
-        queue.release(sid)
+    line_up(sid, user_id)
     return submissions.detail(db, member, Submission.id == sid)
 
 
@@ -348,15 +346,19 @@ def _settle(db, s: Submission, terms: dict, tests: list) -> None:
 
 
 class Queue:
-    """Who is judging which waiting submission, and when one that got no verdict is due again."""
+    """Which waiting submissions are lined up or being judged, and when one that got no verdict is
+    due again."""
 
     FIRST_S, MOST_S = 5, 600
+    # seconds a judge that was down or full is left alone
+    AWAY_S = 3
 
     def __init__(self):
         self._lock = threading.Lock()
         self._held: set[int] = set()
         self._tries: dict[int, int] = {}
         self._due: dict[int, float] = {}
+        self._away_until = 0.0
 
     def hold(self, sid: int) -> bool:
         with self._lock:
@@ -380,43 +382,66 @@ class Queue:
             self._tries.pop(sid, None)
             self._due.pop(sid, None)
 
+    def away(self) -> None:
+        self._away_until = time.monotonic() + self.AWAY_S
+
+    def is_away(self) -> bool:
+        return time.monotonic() < self._away_until
+
 
 queue = Queue()
 log = logging.getLogger(__name__)
 
 
+def line_up(sid: int, member: int) -> None:
+    """Has a saved submission judged once it is its member's turn, unless it is lined up already."""
+    if queue.hold(sid):
+        turns.add(member, partial(_judge_saved, sid))
+
+
+def _judge_saved(sid: int) -> None:
+    try:
+        # the judge was down or full a moment ago: `keep_up` lines it up again
+        if not queue.is_away():
+            with SessionLocal() as db:
+                _finish(db, sid)
+    finally:
+        queue.release(sid)
+
+
+def _finish(db, sid: int) -> None:
+    try:
+        # it may have been judged since it was lined up
+        if submissions.is_waiting(db, sid):
+            rejudge(db, sid)
+        queue.forget(sid)
+    except JudgeRefused as error:
+        saved = db.get(Submission, sid)
+        saved.verdict = "RJ"
+        saved.report = {**submissions.UNJUDGED, "message": _said(str(error))}
+        saved.judge_job = None
+        db.commit()
+        queue.forget(sid)
+    except NoVerdict:
+        queue.put_off(sid)
+    except Unavailable:
+        queue.away()
+    except Exception as e:
+        db.rollback()
+        queue.put_off(sid)
+        # not what it says, which can quote somebody's code
+        log.error("submission %s was not judged: %s", sid, type(e).__name__)
+
+
 def judge_waiting(db) -> None:
-    """Judges the saved submissions nobody is judging: ones the judge was not there for, or was
+    """Lines up the saved submissions nobody is judging: ones the judge was not there for, or was
     stopped in the middle of, or that the API itself was."""
-    ids = submissions.waiting(db)
+    if queue.is_away():
+        return
+    waiting = submissions.waiting(db)
     db.commit()
-    for sid in ids:
-        if not queue.hold(sid):
-            continue
-        try:
-            # it may have been judged since the list was read
-            if submissions.is_waiting(db, sid):
-                rejudge(db, sid)
-            queue.forget(sid)
-        except JudgeRefused as error:
-            saved = db.get(Submission, sid)
-            saved.verdict = "RJ"
-            saved.report = {**submissions.UNJUDGED, "message": _said(str(error))}
-            saved.judge_job = None
-            db.commit()
-            queue.forget(sid)
-        except NoVerdict:
-            queue.put_off(sid)
-        except Unavailable:
-            # the judge is down or full: so it is for the rest
-            return
-        except Exception as e:
-            db.rollback()
-            queue.put_off(sid)
-            # not what it says, which can quote somebody's code
-            log.error("submission %s was not judged: %s", sid, type(e).__name__)
-        finally:
-            queue.release(sid)
+    for sid, member in waiting.items():
+        line_up(sid, member)
 
 
 def keep_up(stop: threading.Event, every_s: float = 3) -> None:
@@ -428,6 +453,13 @@ def keep_up(stop: threading.Event, every_s: float = 3) -> None:
         except Exception as e:
             log.error("waiting submissions were not read: %s", type(e).__name__)
         stop.wait(every_s)
+
+
+def start(stop: threading.Event) -> None:
+    """The threads that keep the judge busy for as long as the API runs."""
+    for i in range(settings.judge_at_once):
+        threading.Thread(target=turns.work, args=(stop,), daemon=True, name=f"judging-{i}").start()
+    threading.Thread(target=keep_up, args=(stop,), daemon=True, name="keep-up").start()
 
 
 def rejudge(db, sid: int) -> tuple[str, str]:

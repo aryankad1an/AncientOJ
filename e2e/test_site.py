@@ -78,8 +78,14 @@ def wait_for(what, seconds=60):
     return got
 
 
-def submit(who, code, source):
+def send(who, code, source):
     return who.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
+
+
+def submit(who, code, source):
+    """The submission once it is judged."""
+    sent = send(who, code, source)
+    return wait_for(lambda: (s := who.ask("submission", id=sent["id"]))["verdict"] != "RUN" and s)
 
 
 def publish(who, project, title, text, solution, tests):
@@ -275,8 +281,8 @@ def test_a_submission_outlives_the_judge_going_down(bob, anon, problem):
     try:
         wait_for(lambda: anon.ask("status") == {"judge": False, "labs": True})
         assert problem in anon.page(f"/problemset/{problem.removeprefix('AOJ-').lower()}")
-        held = submit(bob, problem, "print(0)")
-        assert held["verdict"] not in ("AC", "WA")
+        held = send(bob, problem, "print(0)")
+        assert held["verdict"] == "RUN"
     finally:
         compose("up", "-d", "--no-build", "--wait", "judge")
 

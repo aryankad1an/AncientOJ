@@ -62,7 +62,8 @@ them alongside a fresh batch can increase the total. New imports reserve names
 like `g1-01`. The limit per problem is 100 tests and 128 MiB of input and answer
 data combined, including samples.
 
-The retry worker resumes accepted jobs by ID. A permanent judge refusal records
+Runs and submissions wait in one queue (`app/services/turns.py`), where members take
+turns. The retry worker lines up saved submissions again and resumes accepted jobs by ID. A permanent judge refusal records
 `RJ` and a reason. After correcting the cause, use `rejudge ID` to try again.
 
 ## Tests

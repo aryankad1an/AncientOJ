@@ -249,7 +249,8 @@ def is_waiting(db: Session, sid: int) -> bool:
     return db.scalar(select(Submission.verdict).where(Submission.id == sid)) == WAITING
 
 
-def waiting(db: Session) -> list[int]:
-    """Submissions with no verdict yet, the longest waiting first."""
-    return list(db.scalars(select(Submission.id).where(Submission.verdict == WAITING)
-                           .order_by(Submission.at, Submission.id)))
+def waiting(db: Session) -> dict[int, int]:
+    """Submissions with no verdict yet, the longest waiting first, and whose each is."""
+    rows = db.execute(select(Submission.id, Submission.user_id).where(Submission.verdict == WAITING)
+                      .order_by(Submission.at, Submission.id))
+    return {sid: member for sid, member in rows}

@@ -17,6 +17,8 @@ from app.core.errors import Refusal
 from app.main import app
 from app.models.tables import ProblemTest, Submission, User
 from app.services import judging, problems, seeded, setters, submissions, testgen
+from app.services.runs import runs
+from app.services.turns import Turns, turns
 
 PEOPLE = {
     "items": [
@@ -266,6 +268,12 @@ def fake(monkeypatch):
 SRC = "print(sum(map(int, input().split())))"
 
 
+def catch_up(db):
+    """What `keep_up` and the judging threads do for submissions left waiting."""
+    judging.judge_waiting(db)
+    turns.drain()
+
+
 def run_body(*cases, problem="p001", language="python3"):
     return {"problem": problem, "language": language, "source": SRC,
             "cases": [{"id": i, "input": a, "expected": b} for i, a, b in cases]}
@@ -288,7 +296,7 @@ def test_a_run_uses_the_stored_samples_even_if_the_client_changes_an_answer(seed
     }
     assert judge.polls == 3
     assert got == {
-        "id": "J1", "verdict": "WA",
+        "id": got["id"], "verdict": "WA",
         "cases": [
             {"id": "1", "verdict": "AC", "ms": 5, "memoryKb": 900, "input": "1 2", "expected": "3", "output": "out"},
             {"id": "2", "verdict": "WA", "ms": 5, "memoryKb": 900, "input": "2 2", "expected": "4", "output": "out"},
@@ -531,6 +539,94 @@ def test_a_float_checker_goes_to_the_judge_with_its_eps_as_a_number(seed, ann, f
     assert judge.sent["checker"] == {"kind": "float", "eps": 1e-6}
 
 
+def test_members_take_turns_with_one_job_each_and_their_own_runs_first():
+    line, done, seen = Turns(), [], []
+    job = lambda name: lambda: done.append(name)  # noqa: E731
+
+    def first():
+        # while one of ann's is at work the next in line is bob's
+        done.append("a1")
+        member, _ = line._next()
+        seen.append(member)
+
+    line.add(1, first)
+    for n in (2, 3):
+        line.add(1, job(f"a{n}"))
+    line.add(1, job("run 1"), first=True)
+    line.add(1, job("run 2"), first=True)
+    line.add(2, job("b1"))
+    line.add(3, job("c1"))
+    line.add(3, job("c2"))
+    line.drain()
+    assert done == ["run 1", "b1", "c1", "run 2", "c2", "a1", "a2", "a3"] and seen == []
+
+
+def test_a_job_that_fails_does_not_end_the_judging_and_its_words_are_not_logged(caplog):
+    line, stop, done = Turns(), threading.Event(), threading.Event()
+
+    def fails():
+        raise RuntimeError(SRC)
+
+    line.add(1, fails)
+    line.add(1, done.set)
+    worker = threading.Thread(target=line.work, args=(stop,))
+    worker.start()
+    assert done.wait(10)
+    stop.set()
+    line.wake()
+    worker.join(10)
+    assert not worker.is_alive()
+    assert "RuntimeError" in caplog.text and SRC not in caplog.text
+
+
+def test_a_run_waits_its_turn_and_only_its_member_may_ask_after_it(seed, ann, bob, fake, monkeypatch):
+    fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    ann.waits = bob.waits = False
+    body = run_body(("1", "1 2", "3"))
+    mine = [ann.post("/run", json=body).json() for _ in range(3)]
+    assert [(r["verdict"], r["cases"], r["ahead"]) for r in mine] == [("RUN", [], n) for n in range(3)]
+    r = ann.post("/run", json=body)
+    assert (r.status_code, r.json()["detail"]) == (429, "you have 3 runs going already; wait for one to finish")
+    # nobody else is kept from theirs
+    monkeypatch.setitem(submissions.LIMITS["runs"], "all", 4)
+    other = bob.post("/run", json=body)
+    assert other.status_code == 200
+    assert bob.post("/run", json=body).status_code == 503
+
+    turns.drain()
+    path = "/runs/" + mine[0]["id"]
+    assert (ann.get(path).json()["verdict"], ann.get(path).json()["cases"][0]["expected"]) == ("AC", "3")
+    assert bob.get(path).status_code == 404
+    assert ann.post("/run", json=body).status_code == 200
+    # what is done is forgotten in a while
+    monkeypatch.setattr("app.services.runs.KEPT_S", -1)
+    r = ann.get(path)
+    assert (r.status_code, r.json()["detail"]) == (404, "that run is gone; run it again")
+    assert len(runs._runs) == 1
+
+
+def test_a_submission_is_saved_and_given_back_before_it_is_judged(seed, ann, fake):
+    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+    ann.waits = False
+    saved = ann.post("/submissions", json=submission()).json()
+    assert saved["verdict"] == "RUN" and judge.sent is None
+    turns.drain()
+    assert ann.get("/submissions/" + saved["id"]).json()["verdict"] == "AC"
+
+
+def test_a_judge_that_is_down_is_left_alone_for_a_moment(seed, ann, db, fake, monkeypatch):
+    judge = fake(FakeJudge([], "CE"))
+    judge.refuse = (503, "the queue is full")
+    monkeypatch.setattr(judging.queue, "AWAY_S", 60)
+    ann.post("/submissions", json=submission())
+    judge.refuse = None
+    catch_up(db)
+    assert submissions.waiting(db) and judge.sent is None
+    judging.queue._away_until = 0
+    catch_up(db)
+    assert not submissions.waiting(db)
+
+
 def test_the_judges_own_refusal_is_passed_on(seed, ann, fake):
     judge = fake(FakeJudge([], "AC"))
     judge.refuse = (422, "source: at most 65536 bytes")
@@ -615,12 +711,13 @@ def test_a_profile_pages_its_submissions_by_number_the_latest_first(seed, ann, a
     assert anon.get(path, params={"page": 0}).status_code == 422
 
 
-def test_practice_and_refused_code_are_never_saved(seed, ann, fake):
-    judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
+def test_practice_and_code_too_long_to_judge_are_never_saved(seed, ann, fake):
+    fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     assert ann.post("/run", json=run_body(("1", "", ""))).status_code == 200
-    judge.refuse = (422, "source: at most 65536 bytes")
-    r = ann.post("/submissions", json=submission())
-    assert (r.status_code, r.json()["detail"]) == (422, "source: at most 65536 bytes")
+    long = "é" * 32769
+    for path, body in (("/submissions", submission(long)), ("/run", {**run_body(("1", "", "")), "source": long})):
+        r = ann.post(path, json=body)
+        assert (r.status_code, r.json()["detail"]) == (422, "source: at most 65536 bytes")
     assert ann.get("/profiles/ann/submissions").json()["items"] == []
 
 
@@ -633,15 +730,15 @@ def test_a_submission_outlives_a_judge_that_is_down_and_is_judged_once_it_is_bac
     assert (saved["verdict"], saved["cases"], saved["source"]) == ("RUN", [], body["source"])
     assert anon.get("/profiles/ann/submissions").json()["items"][0]["verdict"] == "RUN"
     # still down, it goes on waiting, and asking again does not make another
-    judging.judge_waiting(db)
+    catch_up(db)
     assert ann.post("/submissions", json=body).json() == saved
 
     judge.refuse = None
-    judging.judge_waiting(db)
+    catch_up(db)
     now = anon.get("/submissions/" + saved["id"]).json()
     assert (now["verdict"], now["failedOn"], now["at"]) == ("WA", 2, saved["at"])
     assert anon.get(f"/submissions/{saved['id']}/cases/2/output").text == "7" * 3000
-    assert submissions.waiting(db) == []
+    assert not submissions.waiting(db)
 
 
 def test_one_still_waiting_does_not_count_against_acceptance(seed, ann, anon, db, fake):
@@ -661,8 +758,9 @@ def test_a_submission_left_by_a_stopped_api_is_judged_but_one_in_hand_is_left_al
 
     def stopped(body, **kwargs):
         with judging.SessionLocal() as other:
-            # what `keep_up` would do while the request is still at it
+            # what `keep_up` would do while it is still being judged
             judging.judge_waiting(other)
+            assert not turns._lines, "lined up a second time"
             during.extend(submissions.waiting(other))
         raise KeyboardInterrupt
 
@@ -672,7 +770,7 @@ def test_a_submission_left_by_a_stopped_api_is_judged_but_one_in_hand_is_left_al
         ann.post("/submissions", json=submission())
     assert len(during) == 1
     monkeypatch.setattr(judging, "judge", real)
-    judging.judge_waiting(db)
+    catch_up(db)
     assert [r["verdict"] for r in ann.get("/profiles/ann/submissions").json()["items"]] == ["CE"]
 
 
@@ -682,12 +780,12 @@ def test_one_that_gets_no_verdict_is_put_off_and_does_not_hold_up_the_rest(seed,
     judge.refuse = (503, "the queue is full")
     after = ann.post("/submissions", json=submission()).json()["id"]
     judge.refuse, judge.more = None, {}
-    judging.judge_waiting(db)
-    assert submissions.waiting(db) == [int(stuck)]
+    catch_up(db)
+    assert list(submissions.waiting(db)) == [int(stuck)]
     assert ann.get("/submissions/" + after).json()["verdict"] == "AC"
     monkeypatch.setattr(judging.queue, "_due", {})
-    judging.judge_waiting(db)
-    assert submissions.waiting(db) == []
+    catch_up(db)
+    assert not submissions.waiting(db)
 
 
 def test_the_api_finishes_what_waits_even_after_the_database_was_away(seed, ann, db, fake, monkeypatch):
@@ -714,7 +812,7 @@ def test_the_api_finishes_what_waits_even_after_the_database_was_away(seed, ann,
         while submissions.waiting(db) and time.monotonic() < until:
             db.commit()
             time.sleep(0.01)
-    assert submissions.waiting(db) == []
+    assert not submissions.waiting(db)
     assert ended.wait(30), "it went on after the API had stopped"
 
 
@@ -732,9 +830,9 @@ def test_one_that_breaks_the_judging_waits_its_turn_and_its_code_is_not_logged(s
         return rejudge(session, sid)
 
     monkeypatch.setattr(judging, "rejudge", fails)
-    judging.judge_waiting(db)
-    judging.judge_waiting(db)
-    assert submissions.waiting(db) == [broken]
+    catch_up(db)
+    catch_up(db)
+    assert list(submissions.waiting(db)) == [broken]
     assert sorted(tried) == [broken, after]
     assert f"submission {broken} was not judged: RuntimeError" in caplog.text and SRC not in caplog.text
 
@@ -894,22 +992,20 @@ def test_resume_accepted_job_after_timeout_uses_original_test_snapshot(seed, ann
     db.execute(update(ProblemTest).values(input="updated"))
     db.commit()
     judging.queue.__init__()  # simulate a fresh worker
-    judging.judge_waiting(db)
+    catch_up(db)
     assert calls.count("POST") == 1
     saved = db.get(Submission, int(sid))
     assert saved.verdict == "AC" and saved.judge_job is None
     assert saved.report["cases"][0]["digest"] == submissions.digest("1 2", "3")
 
 
-def test_permanent_refusal_stops_recovery_and_utf8_limit_is_local(seed, ann, db, fake):
+def test_permanent_refusal_stops_recovery(seed, ann, db, fake):
     judge = fake(FakeJudge([], "AC"))
-    assert ann.post("/submissions", json=submission("é" * 32769)).status_code == 422
-    assert not submissions.waiting(db)
     judge.refuse = (503, "busy")
     sid = ann.post("/submissions", json=submission()).json()["id"]
     judge.refuse = (422, "invalid tests")
-    judging.judge_waiting(db)
-    assert submissions.waiting(db) == []
+    catch_up(db)
+    assert not submissions.waiting(db)
     saved = ann.get(f"/submissions/{sid}").json()
     assert saved["verdict"] == "RJ" and "invalid tests" in saved["message"]
 
@@ -995,7 +1091,7 @@ def test_lost_job_is_replaced_only_after_confirmation(seed, ann, db, fake, monke
     monkeypatch.setattr(judging.queue, "FIRST_S", 0)
     sid = int(ann.post("/submissions", json=submission()).json()["id"])
     assert calls == ["POST", "GET"]
-    judging.judge_waiting(db)
+    catch_up(db)
     assert db.get(Submission, sid).verdict == "CE"
     assert calls.count("POST") == 2
 

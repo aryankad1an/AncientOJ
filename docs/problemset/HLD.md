@@ -19,11 +19,11 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   1. builds the judge's request from the problem: its limits, its checker,
      and either the cases sent with a run or every stored test for a
      submission;
-  2. queues it;
+  2. queues it, the members taking turns ([Judging](../site.md#judging));
   3. polls the judge until it is done.
 
-  It answers in the site's existing `RunResult` and `Submission` shapes, so
-  the browser's call stays one request and one answer.
+  It answers at once in the site's existing `RunResult` and `Submission` shapes,
+  with the verdict `RUN`. The browser asks again until there is another.
 - **Judge address.** `JUDGE_URL` is `http://127.0.0.1:8090` for local
   development and `http://judge:8080` in compose. When nothing answers there,
   the API returns 503 for a run, and keeps a submission to judge later.
@@ -32,10 +32,9 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   components; only their source of data changes.
 
 ## Decisions
-- **Wait inside the API rather than poll from the browser.** It is one
-  request, the shapes already exist, and runs take seconds. Polling from the
-  browser can come with a live per-test view later, without changing the
-  judge.
+- **Poll from the browser.** The API first held each request until its verdict.
+  One member's slow runs could then take all of its threads, and nobody else got
+  a page. Now a request only lines its work up.
 - **Submissions are stored** in Postgres before they are judged, with their
   code, report and long outputs (docs/submission-workspace).
 - **The checker is mapped, not emulated.** `exact` and `tokens` go to the

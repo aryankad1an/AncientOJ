@@ -173,6 +173,7 @@ QUERIES = {
     "submissionReport": lambda c, id: problems.report(positive(id), c.db, c.reader),
     "submissionSource": lambda c, id: problems.source(positive(id), c.db, c.reader),
     "submissionCase": case,
+    "runResult": lambda c, id: problems.ran(id, c.member, c.response),
     "projects": lambda c: project(c, "GET"),
     "project": lambda c, id: (
         seeded.project(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id)

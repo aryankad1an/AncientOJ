@@ -6,6 +6,7 @@
   },
   "limits": {
     "projects": 50,
+    "builds": 2,
     "builtBytes": 536870912,
     "title": 80,
     "origin": 120,

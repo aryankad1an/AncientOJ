@@ -10,13 +10,14 @@
 >   latest run of each is kept.
 > - The notice that code and verdicts are public is gone from the page.
 > - A submission is saved as it arrives, before it is judged, with the verdict
->   `RUN` and an empty report. The request still waits for the verdict. If the
->   judge is down, full or gives none, it returns the submission as it stands,
->   and `judging.keep_up`, a thread of the API, judges what is left waiting:
->   every 3 seconds, one at a time, and one the judge took without giving a
->   verdict again after 5 seconds, then twice as long each time, up to 10
->   minutes. That also picks up what a restart of the API or the judge cut off.
->   The page reads its lists again every 3 seconds while one in them is `RUN`.
+>   `RUN` and an empty report, and the request returns it at once. It then waits
+>   for its member's turn in the [queue](../site.md#judging).
+>   `judging.keep_up`, a thread of the API, looks every 3 seconds for a saved one
+>   that is not lined up, which is what a restart of the API or the judge leaves
+>   behind. One the judge took without giving a verdict is tried again after 5
+>   seconds, then twice as long each time, up to 10 minutes. While a submission in
+>   its lists is `RUN`, the page reads them again every second for the first 30
+>   seconds, then every 3.
 
 The [PRD](PRD.md) makes full submissions public and durable. A practice run
 belongs to one member's visit to a problem. Only a committed submission can

@@ -14,14 +14,16 @@ from app.core.config import settings
 from app.core.errors import Refusal, first_wrong
 from app.graph import endpoint
 from app.services import judging
+from app.services.turns import turns
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     stop = threading.Event()
-    threading.Thread(target=judging.keep_up, args=(stop,), daemon=True, name="keep-up").start()
+    judging.start(stop)
     yield
     stop.set()
+    turns.wake()
 
 
 app = FastAPI(title="AncientOJ API", version="0.1.0", lifespan=lifespan)

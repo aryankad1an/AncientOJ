@@ -480,7 +480,20 @@ it("puts a run in place of the submissions, and drops its answer when the accoun
   expect(screen.queryByText("private")).toBeNull();
 });
 
-it("gives a submission being judged the sheet, with the ones before it below", async () => {
+it("says how many runs go before one that waits its turn", async () => {
+  reader(profile());
+  const answer = later<Response>();
+  vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    name === "run" ? Response.json({ id: "r", verdict: "RUN", cases: [], ahead: 2 })
+      : name === "runResult" ? answer.promise : Response.json({ items: [], next: null })));
+  show();
+  await userEvent.click(button("run samples"));
+  expect(await screen.findByRole("status")).toHaveTextContent("Waiting for 2 runs before yours…");
+  answer.answer(Response.json({ id: "r", verdict: "AC", cases: [sub("1").cases[0]] }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 of 1 sample passed"));
+});
+
+it("gives a submission being sent the sheet, with the ones before it below", async () => {
   reader(profile());
   const pending = later<Response>();
   let items = [sub("1", { verdict: "RE" })];
@@ -491,7 +504,7 @@ it("gives a submission being judged the sheet, with the ones before it below", a
   await userEvent.click(button("submit"));
   await slide("submit");
   const current = () => screen.getByRole("region", { name: "Current submission" });
-  expect(current()).toHaveTextContent("Judging all tests…");
+  expect(current()).toHaveTextContent("Sending your solution…");
   expect(current()).not.toHaveTextContent("Runtime error");
   const past = screen.getByRole("region", { name: "Past submissions" });
   expect(past).toHaveTextContent("Runtime error");

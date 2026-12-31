@@ -50,6 +50,7 @@ export type Result = {
   submissionReport: SubmissionReport;
   submissionSource: string;
   submissionCase: CaseData;
+  runResult: RunResult;
   projects: Summary[];
   project: Stored;
   projectBuild: Build;

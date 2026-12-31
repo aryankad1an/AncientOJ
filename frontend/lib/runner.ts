@@ -20,6 +20,8 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const [runs, setRuns] = useState<Partial<Record<RunKind, Practice>>>({});
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState<Action | null>(null);
+  /** how many runs go before the one waiting */
+  const [ahead, setAhead] = useState(0);
   const [completed, setCompleted] = useState<Action>();
   const [error, setError] = useState<{ action: Action; message: string }>();
   const [uncertain, setUncertain] = useState<string>();
@@ -31,7 +33,7 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
   const noSamples = !problem.samples.length;
   /** why an action cannot be taken now, or nothing if it can */
   const refusal = (action: Action) => unjudged
-    || (busy && (busy === "submit" ? "wait for your submission to be judged" : "wait for the run to finish"))
+    || (busy && (busy === "submit" ? "wait for your submission to be saved" : "wait for the run to finish"))
     || (action === "samples" && noSamples && "this problem has no samples")
     || (action === "submit" && !!uncertain && "your last submission may have been saved: check history first");
 
@@ -78,8 +80,9 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
         await history.publish(saved);
       } else {
         const at = new Date().toISOString();
+        const waiting = (run: RunResult) => setAhead(run.ahead ?? 0);
         const result = action === "custom"
-          ? await runCustom(request, custom) : await runSamples(request, problem.samples);
+          ? await runCustom(request, custom, waiting) : await runSamples(request, problem.samples, waiting);
         const stdin = action === "custom" ? custom : undefined;
         setRuns(previous => ({ ...previous, [action]: { ...result, at, language, stdin } }));
       }
@@ -92,12 +95,13 @@ export function useJudgeRunner(problem: FullProblem, handle: string | undefined,
     } finally {
       inFlight.current = false;
       setBusy(null);
+      setAhead(0);
     }
   };
 
   return {
     history, runs, custom, setCustom, send, unjudged, refusal, noSamples,
-    busy, completed, error, clearError: () => setError(undefined), uncertain,
+    busy, ahead, completed, error, clearError: () => setError(undefined), uncertain,
     check: () => uncertain && confirm(uncertain),
   };
 }

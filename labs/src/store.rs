@@ -625,6 +625,18 @@ pub async fn built_elsewhere(db: &Db, project: &str) -> Result<i64, sqlx::Error>
     .await
 }
 
+/// How many projects of the account that has this one are building, but for itself.
+pub async fn building_elsewhere(db: &Db, project: &str) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM labs.runs r JOIN labs.projects p ON p.id = r.project_id
+         WHERE r.state = 'running' AND p.id <> $1
+           AND p.owner_id = (SELECT owner_id FROM labs.projects WHERE id = $1)",
+    )
+    .bind(project)
+    .fetch_one(db)
+    .await
+}
+
 pub async fn start_run(db: &Db, project: &str, of: i32) -> Result<bool, sqlx::Error> {
     let started = sqlx::query(
         r#"INSERT INTO labs.runs (project_id, state, step, done, "of", message, started_at, finished_at)

@@ -68,11 +68,13 @@ and the API both read, and in `limits` and `files` of
 | Bio, profile picture | 400 characters, 512 kB |
 | Code template | 64,000 characters; 10 for solutions, and 30 for Labs' scripts, validators and checkers together |
 | Submission | 64 kB; 10 a minute, 300 a day; 128 MB of long outputs kept a day |
+| Runs | 3 a member waiting or running at once, 200 for everybody |
 | Problem | 5 new ones published a day |
 | Alerts sent | 50 people by one text, 500 a day |
 | Changes of any kind | 240 a minute |
 | New accounts | 30 an hour from one address |
 | Labs project | 50 an account; 20,000 characters in each statement field; 60 tests of 2 MB typed input or answer; 64 kB a program; 30 pictures; 10 co-authors; 8 MB in all |
+| Builds | 2 projects of an account at once |
 | Built tests | 128 MB a project, 512 MB an account |
 
 - A length is refused with 422 and a rate with 429, in words a form can show.

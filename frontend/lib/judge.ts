@@ -1,5 +1,5 @@
 /** Runs and submissions use separate inputs so hidden tests stay on the judge. */
-import { graph } from "./graphql/client";
+import { graph, statusOf } from "./graphql/client";
 import { type Sample, type VerdictCode } from "./content";
 
 /** Case id reserved for a run against the reader's own input. */
@@ -49,9 +49,12 @@ export type RunResult = {
   language?: string;
   /** distinct per run, so the results panel can tell one from the next */
   id: string;
+  /** `RUN` until it is done */
   verdict: VerdictCode;
   cases: CaseResult[];
   message?: string | null;
+  /** while it waits for its turn: how many asked for before it have not started */
+  ahead?: number | null;
 };
 
 export type SubmissionSummary = {
@@ -77,16 +80,39 @@ export type SubmissionReport = {
 
 /* ------------------------------------------------------------------ calls */
 
-export function runSamples(req: RunRequest, samples: Sample[]) {
+/** How soon a run is asked after, and at most how far apart: most are done in a moment. */
+const ASK_MS = 150, ASK_MOST_MS = 1500;
+/** Failures on the way to the site or back, or for asking too often, which say nothing of the run. */
+const PASSING = [0, 429, 502, 504];
+/** How many of those in a row are put up with. */
+const TRIES = 5;
+
+/** The run once it is done. `waiting` hears of each time it is not. */
+async function finished(run: RunResult, waiting: (run: RunResult) => void): Promise<RunResult> {
+  let failed = 0;
+  for (let ms = ASK_MS; run.verdict === "RUN"; ms = Math.min(ms * 1.4, ASK_MOST_MS)) {
+    waiting(run);
+    await new Promise(r => setTimeout(r, ms));
+    try {
+      run = await graph("runResult", { id: run.id });
+      failed = 0;
+    } catch (e) {
+      if (!PASSING.includes(statusOf(e) ?? -1) || ++failed === TRIES) throw e;
+    }
+  }
+  return run;
+}
+
+export async function runSamples(req: RunRequest, samples: Sample[], waiting: (run: RunResult) => void) {
   // The API uses its published samples. Sending their text back can exceed
   // the request limit on large examples.
   const cases = samples.map((s) => ({ id: s.id, input: "", expected: "" }));
-  return graph("run", { input: { ...req, cases } });
+  return finished(await graph("run", { input: { ...req, cases } }), waiting);
 }
 
 /** One run against input the reader typed themselves; nothing to compare to. */
-export function runCustom(req: RunRequest, input: string) {
-  return graph("run", { input: { ...req, cases: [{ id: CUSTOM, input, expected: "" }] } });
+export async function runCustom(req: RunRequest, input: string, waiting: (run: RunResult) => void) {
+  return finished(await graph("run", { input: { ...req, cases: [{ id: CUSTOM, input, expected: "" }] } }), waiting);
 }
 
 export function submitSolution(req: RunRequest, requestId: string) {

@@ -96,8 +96,9 @@ The [backend README](backend/README.md) covers the rest of `app.cli`.
 
 The browser sends GraphQL to the website at `/api/graphql`, and Next.js forwards
 it to the API. Server-rendered pages call the API directly, with the same client
-and session cookie. The API sends every run and submission to the judge, and
-project requests to Labs. Labs runs setters' programs on the same judge.
+and session cookie. The API queues every run and submission and sends them to the
+judge in turn, one at a time for each member. Project requests go to Labs, which
+runs setters' programs on the same judge.
 
 [`compose.yaml`](compose.yaml) runs these as separate services:
 

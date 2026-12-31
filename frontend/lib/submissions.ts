@@ -8,9 +8,13 @@ type Page = Result["mySubmissions"];
 
 /** Saved, and still to be judged. */
 export const isWaiting = (s: Pick<SubmissionSummary, "verdict">) => s.verdict === "RUN";
-/** How soon a list is read again while something in it waits for its verdict. */
-const WAIT_MS = 3000;
-const whileWaiting = (items: SubmissionSummary[] | undefined) => items?.some(isWaiting) ? WAIT_MS : false;
+/** How soon a list is read again while something in it waits for its verdict: sooner while that is new. */
+const WAIT_MS = 3000, NEW_WAIT_MS = 1000, NEW_MS = 30_000;
+const whileWaiting = (items: SubmissionSummary[] | undefined) => {
+  const waiting = items?.filter(isWaiting) ?? [];
+  if (!waiting.length) return false;
+  return waiting.some(s => Date.now() - Date.parse(s.at) < NEW_MS) ? NEW_WAIT_MS : WAIT_MS;
+};
 
 type Part = { source: string; report: SubmissionReport };
 const detailKey = (id: string, part: keyof Part) => ["submission", id, part] as const;

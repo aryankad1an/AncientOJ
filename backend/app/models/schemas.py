@@ -442,9 +442,12 @@ class CaseOut(Sparse):
 
 class RunOut(Sparse):
     id: str
+    # RUN until it is done
     verdict: str
     cases: list[CaseOut]
     message: str | None = None
+    # while it waits: how many asked for before it have not started
+    ahead: int | None = None
 
 
 class SubmissionSummary(Wire):

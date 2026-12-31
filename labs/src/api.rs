@@ -557,6 +557,8 @@ struct BuildAsk {
     tests: Option<Vec<String>>,
 }
 
+static STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<String>, body: Option<Json<BuildAsk>>) -> Answer<(StatusCode, Json<Value>)> {
     let (row, _) = access(&app, &id, &who).await?;
     let doc = Doc::from_value(&row.doc);
@@ -574,6 +576,14 @@ async fn start_build(State(app): State<Shared>, who: Caller, Path(id): Path<Stri
         return Err(refuse(StatusCode::CONFLICT, format!(
             "the tests of {} other projects take {} MB, as much as an account keeps. Delete a project to make room",
             if row.owner_id == who.user { "your" } else { "the owner’s" }, most >> 20)));
+    }
+    // counted and started in one go, so that many asked for at once cannot all be under the limit
+    let _one = STARTING.lock().await;
+    let most = vocab::limits().builds;
+    if store::building_elsewhere(&app.db, &id).await? >= most as i64 {
+        return Err(refuse(StatusCode::TOO_MANY_REQUESTS, format!(
+            "{most} of {} other projects are running their tests; wait for one to finish",
+            if row.owner_id == who.user { "your" } else { "the owner’s" })));
     }
     if !store::start_run(&app.db, &id, of as i32).await? {
         return Err(refuse(StatusCode::CONFLICT, "the tests are already running"));

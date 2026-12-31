@@ -24,6 +24,8 @@ pub struct Defaults {
 #[serde(rename_all = "camelCase")]
 pub struct Limits {
     pub projects: usize,
+    /// of one account's projects, how many may be building at once
+    pub builds: usize,
     pub built_bytes: usize,
     pub title: usize,
     pub origin: usize,

@@ -85,6 +85,10 @@ def tests_of(db: Session, problem: Problem, *, samples: bool = False) -> list[Pr
     return list(db.scalars(query.order_by(ProblemTest.sample.desc(), ProblemTest.position)))
 
 
+def has_tests(db: Session, problem: Problem) -> bool:
+    return bool(db.scalar(select(select(ProblemTest).where(ProblemTest.problem_id == problem.id).exists())))
+
+
 def _coauthors(db: Session, ids: list[int]) -> dict[int, list[str]]:
     """Each problem's coauthors, by their handles as they are now, in the order named."""
     named = defaultdict(list)

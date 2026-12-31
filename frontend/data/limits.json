@@ -38,6 +38,10 @@
       "day": 500
     }
   },
+  "runs": {
+    "each": 3,
+    "all": 200
+  },
   "outputBytesADay": 134217728,
   "changesAMinute": 240,
   "signUpsAnHour": 30

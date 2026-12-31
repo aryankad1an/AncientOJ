@@ -120,6 +120,8 @@ async fn created(app: &Router, owner: i64, name: &str) -> String {
 struct FakeJudge {
     asked: Arc<Mutex<Vec<Value>>>,
     down: Arc<AtomicBool>,
+    /// while set, what it is asked for goes on running
+    slow: Arc<AtomicBool>,
 }
 
 impl FakeJudge {
@@ -133,6 +135,9 @@ impl FakeJudge {
             (StatusCode::ACCEPTED, Json(json!({"id": (asked.len() - 1).to_string()})))
         };
         let ran = |State(j): State<FakeJudge>, Path(n): Path<usize>| async move {
+            if j.slow.load(Ordering::SeqCst) {
+                return Json(json!({"status": "running", "compile": null, "runs": []}));
+            }
             let asked = j.asked.lock().unwrap();
             let source = asked[n]["source"].as_str().unwrap();
             let sevens = source.lines().find_map(|l| l.trim().strip_suffix(" of 7")?.parse::<usize>().ok());
@@ -278,6 +283,39 @@ async fn a_build_that_stops_short_leaves_no_earlier_pass_to_publish() {
     // it got as far as the test's input, which is kept
     assert_eq!((&got["tests"][0]["input"], &got["tests"][0]["verdict"]), (&json!("5\n"), &Value::Null));
     assert_eq!(ann.go("GET", &ready, None).await.1["ready"], json!(false));
+}
+
+#[tokio::test]
+async fn an_account_builds_two_projects_at_once_and_they_take_turns_on_the_judge() {
+    let judge = FakeJudge::default();
+    let Some(app) = service_with(&judge.start().await).await else { return };
+    let (bob, cat) = (Ask::new(&app, BOB), Ask::new(&app, CAT));
+    let script = json!([{"id": "a", "origin": "script", "lang": "python3", "code": "1 of 7"}]);
+    judge.slow.store(true, Ordering::SeqCst);
+    let mut ids = Vec::new();
+    for name in ["one", "two", "three"] {
+        ids.push(finished(&bob, name, script.clone()).await);
+    }
+    let paths: Vec<String> = ids.iter().map(|id| format!("/projects/{id}/build")).collect();
+    // all asked for in the same moment
+    let (a, b, c) = tokio::join!(
+        bob.go("POST", &paths[0], None), bob.go("POST", &paths[1], None), bob.go("POST", &paths[2], None));
+    let mut said = [a.0, b.0, c.0];
+    said.sort();
+    assert_eq!(said, [StatusCode::ACCEPTED, StatusCode::ACCEPTED, StatusCode::TOO_MANY_REQUESTS]);
+    // it is each account's own
+    let other = finished(&cat, "another's", script).await;
+    assert_eq!(cat.go("POST", &format!("/projects/{other}/build"), None).await.0, StatusCode::ACCEPTED);
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(judge.asked.lock().unwrap().len(), 1, "one program at a time");
+    judge.slow.store(false, Ordering::SeqCst);
+    for path in paths.iter().chain([&format!("/projects/{other}/build")]) {
+        let started = std::time::Instant::now();
+        while bob.go("GET", &format!("{path}?progress=true"), None).await.1["state"] == "running" {
+            assert!(started.elapsed().as_secs() < 60, "the build never ended");
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    }
 }
 
 #[tokio::test]

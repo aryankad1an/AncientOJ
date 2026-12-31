@@ -18,8 +18,9 @@
 | --- | --- |
 | `GET /problems` | `Problem[]`, ordered by code |
 | `GET /problems/{code}` | `FullProblem`, where `code` is `p001` or `AOJ-P001`; 404 when there is none |
-| `POST /run` `RunIn{problem, language, source, cases[{id,input,expected}]}` | `RunResult`. Member only. A case with id `custom` comes back as EX, with its output |
-| `POST /submissions` `SubmitIn{problem, language, source}` | `Submission`, judged on every stored test. Member only |
+| `POST /run` `RunIn{problem, language, source, cases[{id,input,expected}]}` | `RunResult` with the verdict RUN, its `id` and how many runs are `ahead`. Member only |
+| `GET /runs/{id}` | `RunResult`, for the member who ran it. A case with id `custom` comes back as EX, with its output |
+| `POST /submissions` `SubmitIn{problem, language, source}` | `Submission` with the verdict RUN, saved and waiting to be judged on every stored test. Member only |
 
 Refusals:
 - 401 when not signed in;

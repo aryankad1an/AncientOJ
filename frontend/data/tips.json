@@ -52,6 +52,11 @@
       "keys": true
     },
     {
+      "id": "submit-leave",
+      "at": "submit",
+      "text": "Your code is saved as soon as you submit it. You can close the page while it is judged, and the verdict will be here when you come back."
+    },
+    {
       "id": "language-drafts",
       "at": "language",
       "text": "Each language keeps its own draft of a problem, so you lose nothing by switching."

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::sync::Semaphore;
 
 pub const JUDGE_DOWN: &str = "the judge is not running; try again shortly";
 
@@ -165,6 +166,10 @@ pub struct Failed(pub String);
 const POLL: (Duration, Duration) = (Duration::from_millis(15), Duration::from_millis(200));
 const PATIENCE: Duration = Duration::from_secs(600);
 
+/// One program of Labs' at a time, whoever's it is: a long build then never has all of the
+/// judge's workers, and what members run and submit goes on being judged.
+static TURN: Semaphore = Semaphore::const_new(1);
+
 impl Judge {
     pub fn new(url: &str) -> Judge {
         Judge {
@@ -234,6 +239,7 @@ impl Judge {
             output_bytes: room.output_mb << 20,
             runs,
         };
+        let _turn = TURN.acquire().await;
         let id = self.post("/executions", &body).await?;
         let done = self.wait(&format!("/executions/{id}"), |e: &Execution| e.status == "done").await?;
         match done.broken {
@@ -244,6 +250,7 @@ impl Judge {
 
     pub async fn submit(&self, language: &str, source: &str, time_ms: i64, memory_mb: i64, checker: &Value, tests: &[TestCase<'_>]) -> Result<Solution, Failed> {
         let body = Submit { program: Program { language, source, time_ms, memory_mb }, checker, tests };
+        let _turn = TURN.acquire().await;
         let id = self.post("/submissions", &body).await?;
         self.wait(&format!("/submissions/{id}"), |s: &Solution| s.status == "done").await
     }
