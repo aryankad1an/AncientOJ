@@ -581,7 +581,7 @@ it("does not wait for good on a submission it cannot ask after while offline", a
     show();
     await userEvent.click(button("submit"));
     await slide("submit");
-    expect(await screen.findByText("Couldn’t confirm this submission.", undefined, { timeout: 4000 })).toBeVisible();
+    expect(await screen.findByText("Couldn’t confirm this submission.")).toBeVisible();
     expect(button("Check history")).toBeEnabled();
   } finally {
     onlineManager.setOnline(true);
