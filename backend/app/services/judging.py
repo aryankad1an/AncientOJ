@@ -24,6 +24,8 @@ from app.services.turns import turns
 
 LANGUAGES = {"cpp20", "python3", "java17", "rust"}
 CUSTOM = "custom"
+# a test the judge left out, as one before it had failed
+SKIPPED = "SK"
 POLL_S = 0.15
 # how much of what a program printed the judge sends with its verdict; the rest is asked for
 EXCERPT = 1024
@@ -157,13 +159,17 @@ def _validate(result: dict, tests: list[dict]) -> None:
         raise error
     if result.get("verdict") == "CE" and not cases:
         return
-    severity = ["AC", "WA", "TLE", "MLE", "RE"]
+    severity = [SKIPPED, "AC", "WA", "TLE", "MLE", "RE"]
     if not cases or len(cases) != len(tests):
         raise error
     for case, test in zip(cases, tests):
         if not valid_fields(case) or case.get("id") != test["id"] or case.get("verdict") not in severity:
             raise error
     if max((c["verdict"] for c in cases), key=severity.index) != result.get("verdict"):
+        raise error
+    # a test is only left out after one that failed
+    skipped = [c["verdict"] == SKIPPED for c in cases]
+    if any(skipped) and (skipped != sorted(skipped) or cases[skipped.index(True) - 1]["verdict"] == "AC"):
         raise error
 
 
@@ -240,7 +246,7 @@ def _judged(db, s: Submission, terms: dict, tests: list, job: dict | None) -> tu
             db.commit()
 
         got = judge(
-            {**terms, "source": s.source, "keepOutput": SUBMITTED_OUTPUT,
+            {**terms, "source": s.source, "keepOutput": SUBMITTED_OUTPUT, "stopAtFailure": True,
              "tests": [{"id": str(t.position), "input": t.input, "answer": t.answer} for t in tests]},
             accepted=accepted,
         )
@@ -302,7 +308,7 @@ def _ran(body: dict, id: str) -> RunOut:
 
 
 def submit(db, member: User, form: SubmitIn) -> SubmissionOut:
-    """The source, to be judged on every test the problem has, the samples first. It is saved and
+    """The source, to be judged on the problem's tests, the samples first, up to one it fails. It is saved and
     given back waiting for its turn, so nothing that stops the judging loses it: `keep_up` lines it
     up again."""
     at = datetime.now(timezone.utc)

@@ -143,6 +143,7 @@
     "CE": "Compilation error",
     "EX": "Executed",
     "RJ": "Judge refused submission",
-    "RUN": "Judging"
+    "RUN": "Judging",
+    "SK": "Skipped"
   }
 }

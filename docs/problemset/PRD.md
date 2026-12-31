@@ -33,8 +33,9 @@ test. That is also how the judge gets tried out.
 - J1. **Run** judges the solution against the samples, or against input the
   solver typed. For typed input, it shows what the program printed, with
   verdict EX, since there is nothing to compare it with.
-- J2. **Submit** judges the solution against every test the problem has, the
-  samples included. It shows the verdict, the test it first failed on, the
+- J2. **Submit** judges the solution against the problem's tests, the samples
+  first, up to the first it fails. The rest are skipped. It shows the
+  verdict, the test it first failed on, the
   time and memory used, and a line per test.
 - J3. Both need you to be signed in. A visitor who tries is told to sign in.
 - J4. A problem whose checker the judge does not have yet (real numbers, or a
@@ -53,8 +54,8 @@ test. That is also how the judge gets tried out.
   themselves, their problems show the new name.
 
 ## Not now
-Keeping submissions across a reload, "my submissions", solved marks, stopping
-a submission at its first failure, problems written in Labs, and rate limits.
+Keeping submissions across a reload, "my submissions", solved marks,
+problems written in Labs, and rate limits.
 
 ## Done when
 L1–T1 each have tests. In a browser, a signed-in member opens a problem, runs

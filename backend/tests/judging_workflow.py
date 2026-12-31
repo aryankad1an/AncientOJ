@@ -325,6 +325,7 @@ def test_labs_to_public_history(ann, anon, bob, gql, db):
     assert gql(anon, "profileSubmissions", handle="bob")["items"] == []
     failure = submit(gql, bob, code, "print(2)")
     assert (failure["verdict"], failure["failedOn"]) == ("WA", 2)
+    assert [t["verdict"] for t in failure["cases"]] == ["AC", "WA", *["SK"] * 58]
     # a report carries no test data: a case's input and answer are read when it is opened
     for t in failure["cases"][1:]:
         assert not t["sample"] and t["input"] is None and t["expected"] is None and t["output"] is None

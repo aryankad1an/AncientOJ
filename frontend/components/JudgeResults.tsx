@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Loading, Spot, Sweep, TextButton, TextLink, ToggleChip, VerdictMark, When, spot } from "./ui";
-import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
+import { languageById, ms, problemHref, verdictLabel, type VerdictCode } from "@/lib/content";
 import { counted } from "@/lib/counted";
 import { verdictHelp } from "@/lib/helplinks";
 import type { CaseData, CaseResult, SubmissionReport, SubmissionSummary } from "@/lib/judge";
@@ -11,7 +11,8 @@ import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useEver } from "@/lib/unfold";
 
 const memory = (kb: number) => kb < 1024 ? `${kb} KB` : `${(kb / 1024).toFixed(1)} MB`;
-const passed = (cases: CaseResult[]) => cases.filter((c) => c.verdict === "AC").length;
+const count = (cases: CaseResult[], verdict: VerdictCode) => cases.filter((c) => c.verdict === verdict).length;
+const passed = (cases: CaseResult[]) => count(cases, "AC");
 
 function Chevron() {
   return (
@@ -74,6 +75,16 @@ function CaseRow({ c, name, practice = false, open: shown, onToggle, children }:
       </button>
       <Details open={open}><div className="case__detail">{children}</div></Details>
     </>
+  );
+}
+
+/** A test left out after one that failed: there is nothing to open. */
+function SkippedRow({ name }: { name: string }) {
+  return (
+    <div className="case__line">
+      <span className="case__name mono">{name}</span>
+      <VerdictMark code="SK" full />
+    </div>
   );
 }
 
@@ -257,8 +268,9 @@ function SubmissionCases({ row, s, profile }: {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const n = s.cases.length;
   const ok = passed(s.cases);
+  const skipped = count(s.cases, "SK");
   const names = caseNames(s.cases);
-  const shown = s.cases.flatMap((c, i) => failedOnly && c.verdict === "AC" ? [] : [i]);
+  const shown = s.cases.flatMap((c, i) => failedOnly && (c.verdict === "AC" || c.verdict === "SK") ? [] : [i]);
   const toggle = (i: number) => setOpen((was) => {
     const next = new Set(was);
     if (!next.delete(i)) next.add(i);
@@ -272,10 +284,11 @@ function SubmissionCases({ row, s, profile }: {
             <div className="sub__counts">
               <strong>{ok} of {n} passed</strong>
               {s.failedOn && <span>First failure · {names[s.failedOn - 1]}</span>}
-              {ok > 0 && ok < n && (
+              {skipped > 0 && <Spot name="skipped"><span>{skipped} skipped</span></Spot>}
+              {(ok > 0 || skipped > 0) && ok < n && (
                 <Spot name={!failedOnly && "failed-only"}>
                   <ToggleChip on={failedOnly} onChange={setFailedOnly}>
-                    {failedOnly ? "Show all tests" : `Show failed (${n - ok})`}
+                    {failedOnly ? "Show all tests" : `Show failed (${n - ok - skipped})`}
                   </ToggleChip>
                 </Spot>
               )}
@@ -288,7 +301,7 @@ function SubmissionCases({ row, s, profile }: {
       {n > 0 && (
         <>
           <Columns />
-          {shown.map((i) => (
+          {shown.map((i) => s.cases[i].verdict === "SK" ? <SkippedRow key={s.cases[i].id} name={names[i]} /> : (
             <SavedCase key={s.cases[i].id} id={row.id} n={i + 1} c={s.cases[i]} name={names[i]}
               open={open.has(i)} onToggle={() => toggle(i)} />
           ))}

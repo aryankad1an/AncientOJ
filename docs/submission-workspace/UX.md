@@ -73,7 +73,8 @@ Statement                      │  1   t = int(input())
 - Keep the language menu, Upload and Templates first. Align **Run samples**
   and **Submit** at the end. Change Run to **Run custom input** when selected,
   even with Results collapsed. Submit stays the sole filled primary action
-  and always checks all tests. Keep judging controls out of the code area.
+  and checks the tests in order, up to the first that fails. Keep
+  judging controls out of the code area.
 - Show the publication notice in the toolbar, wrapping as needed. Associate
   it with Submit and the keyboard shortcut. Repeat it beside the custom input
   shortcuts and on the **Load and submit** drop target before release.
@@ -159,6 +160,8 @@ runs and custom input.
   then **Submitted code** with Copy, then test results. Preserve whitespace
   when copying. Opening or copying never replaces a draft. Compilation
   errors retain the code and compiler feedback without an empty test table.
+- A test skipped after a failure is a row with its name and “Skipped”, which
+  does not open. The summary says how many there are.
 - Number tests continuously in the submitted order. “First failure · Test 2”
   matches “Test 2 · Hidden” even when filtered to failures. Samples expand
   for comparison. Hidden rows have only their position, Hidden label,

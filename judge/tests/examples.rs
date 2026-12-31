@@ -56,7 +56,7 @@ fn misjudged(problem: &serde_json::Value, file: &Path) -> Option<String> {
             (failed?.memory_kb != sub.memory_mb * 1024).then_some("memory is not the limit")
         }
         Verdict::RE => failed?.message.is_none().then_some("no reason given"),
-        Verdict::WA => None,
+        Verdict::WA | Verdict::SK => None,
     };
     wrong.map(|w| format!("{name}: {w}: {s:?}"))
 }

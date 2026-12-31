@@ -186,8 +186,8 @@ export type Language = {
   snippets: Snippet[];
 };
 
-/** `RUN` is a submission that is saved and has no verdict yet. */
-export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RJ" | "RUN";
+/** `RUN` is a submission that is saved and has no verdict yet; `SK` a test left out after one that failed. */
+export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RJ" | "RUN" | "SK";
 
 export type Profile = {
   username: string;

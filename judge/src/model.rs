@@ -15,16 +15,19 @@ pub enum Verdict {
     MLE,
     RE,
     CE,
+    /// not run: one before it had failed, and that was to be the end of it
+    SK,
 }
 
 /// Worst first: the overall verdict is the first of these any test got.
-const SEVERITY: [Verdict; 6] = [
+const SEVERITY: [Verdict; 7] = [
     Verdict::CE,
     Verdict::RE,
     Verdict::MLE,
     Verdict::TLE,
     Verdict::WA,
     Verdict::AC,
+    Verdict::SK,
 ];
 
 pub fn worst(vs: &[Verdict]) -> Verdict {
@@ -85,6 +88,9 @@ pub struct Submit {
     /// it is asked for, since nobody else would take them away again
     #[serde(default)]
     pub keep_output: usize,
+    /// leave out the tests after the first that fails
+    #[serde(default)]
+    pub stop_at_failure: bool,
 }
 
 impl Submit {
@@ -241,6 +247,21 @@ impl Execution {
             compile: None,
             broken: None,
             runs: Vec::new(),
+        }
+    }
+}
+
+impl CaseResult {
+    /// A test the solution was not run on.
+    pub fn not_run(id: String, verdict: Verdict, message: Option<String>) -> CaseResult {
+        CaseResult {
+            id,
+            verdict,
+            ms: 0,
+            memory_kb: 0,
+            message,
+            output: None,
+            output_bytes: 0,
         }
     }
 }

@@ -60,8 +60,8 @@ between `$` signs. `frontend/lib/markdown.ts` parses all of them.
 ## Judging
 
 The judge runs only as a container, because it needs Linux cgroups. It runs a
-submission on every test its problem has, and the submission keeps what the code
-printed on each. When you open a case, the API reads that test from the problem.
+submission on its problem's tests in order, up to the first it fails, and skips
+the rest. The submission keeps what the code printed on each test that ran. When you open a case, the API reads that test from the problem.
 A test can be downloaded only while the original is available.
 
 Runs and submissions wait in a queue the API keeps (`services/turns.py`). Each

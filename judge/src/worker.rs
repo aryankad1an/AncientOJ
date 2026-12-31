@@ -168,19 +168,19 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
     let lim = Limits::for_test(sub.time_ms, sub.memory_mb);
     let mut room = MAX_OUTPUTS;
     let mut overrun = 0;
+    let mut failed = false;
     for (id, test) in sub.test_ids().into_iter().zip(&sub.tests) {
-        if overrun >= env.overrun_ms {
+        let left_out = if failed && sub.stop_at_failure {
+            Some((Verdict::SK, None))
+        } else if overrun >= env.overrun_ms {
             // it is turned down whatever these would have come to
+            Some((Verdict::TLE, Some("not run: the solution had already spent too long past its limits".into())))
+        } else {
+            None
+        };
+        if let Some((verdict, message)) = left_out {
             publish(Event::Printed("".into()));
-            publish(Event::Case(CaseResult {
-                id,
-                verdict: Verdict::TLE,
-                ms: 0,
-                memory_kb: 0,
-                message: Some("not run: the solution had already spent too long past its limits".into()),
-                output: Some(String::new()),
-                output_bytes: 0,
-            }));
+            publish(Event::Case(CaseResult::not_run(id, verdict, message)));
             continue;
         }
         let out = sandbox::run(
@@ -202,6 +202,7 @@ fn judge_in(env: &Env, dir: &Path, sub: &Submit, publish: &mut dyn FnMut(Event))
         if out.cpu_out || out.wall_out || out.oom || out.output_out {
             overrun += out.wall_ms;
         }
+        failed |= case.verdict != Verdict::AC;
         let kept = whole_chars(&out.stdout, sub.keep_output.min(room));
         room -= kept.len();
         // told first, so a case that is there has its output there too

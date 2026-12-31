@@ -111,6 +111,7 @@ mod tests {
             checker: CheckerSpec::default(),
             tests: vec![test(None, "1 2")],
             keep_output: 0,
+            stop_at_failure: false,
         }
     }
 

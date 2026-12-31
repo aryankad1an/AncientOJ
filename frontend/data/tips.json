@@ -48,7 +48,7 @@
     {
       "id": "submit-key",
       "at": "submit",
-      "text": "Press {mod} Shift Enter in the editor, then hold the right arrow to submit. Your code is judged on every test, not only the samples.",
+      "text": "Press {mod} Shift Enter in the editor, then hold the right arrow to submit. Your code is judged on hidden tests too, not only the samples.",
       "keys": true
     },
     {
@@ -118,6 +118,11 @@
       "id": "failed-only",
       "at": "failed-only",
       "text": "Click here to see only the tests that failed."
+    },
+    {
+      "id": "skipped",
+      "at": "skipped",
+      "text": "Judging stops at the first test you fail, so the ones after it were not run."
     },
     {
       "id": "verdict-help",

@@ -39,8 +39,9 @@ by test, whether it is right, within that problem's time and memory.
 - J1. A solution is written in C++20 or Python 3. Other languages come later.
 - J2. A C++ solution that does not compile gets **CE**, with the compiler's
   message, and no test is run. So does a Python solution with a syntax error.
-- J3. A solution that compiles is run against every test, in order, and each
-  test gets exactly one verdict:
+- J3. A solution that compiles is run against the tests in order. A submission
+  stops at the first it fails, and those after it are **SK**, skipped. Each test
+  that is run gets exactly one verdict:
   - **AC** the answer is right;
   - **WA** it ran within the limits, and the answer is wrong;
   - **TLE** it used more processor time than the limit, or it waited long

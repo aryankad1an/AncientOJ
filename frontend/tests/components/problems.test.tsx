@@ -433,6 +433,17 @@ describe("submissions", () => {
     expect(screen.queryByRole("link", { name: /download/ })).toBeNull();
   });
 
+  it("lists the tests after a failure as skipped, with nothing to open", async () => {
+    const left = (id: string) => ({ id, verdict: "SK" as const, ms: 0, memoryKb: 0, sample: false });
+    const { container } = await openHistory([sub("1", { cases: [...sub("1").cases, left("3"), left("4")] })]);
+    expect(screen.getByText("1 of 4 passed")).toBeVisible();
+    expect(screen.getByText("2 skipped")).toBeVisible();
+    expect(container.querySelectorAll(".case__line")[3]).toHaveTextContent(/^Test 3.*Skipped$/);
+    expect(screen.queryByRole("button", { name: /^Test 3/ })).toBeNull();
+    await userEvent.click(button("Show failed (1)"));
+    expect(container.querySelectorAll(".case__line")).toHaveLength(1);
+  });
+
   it("says when a case's test has changed since it was judged", async () => {
     caseData["2"] = { output: "15", downloads: {}, changed: true };
     await openHistory([sub("1")]);

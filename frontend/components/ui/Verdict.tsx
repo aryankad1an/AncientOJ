@@ -1,7 +1,7 @@
 import { verdictLabel, type VerdictCode } from "@/lib/content";
 import { tip } from "./Tip";
 
-const QUIET: VerdictCode[] = ["EX", "RUN"];
+const QUIET: VerdictCode[] = ["EX", "RUN", "SK"];
 
 /** A verdict as its short code. Only a checked answer can be accepted. */
 export function VerdictMark({

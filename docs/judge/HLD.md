@@ -90,8 +90,9 @@ tests (id, input, answer). The response reuses the site's existing shapes in
 - **CPU time over wall time for TLE**, so a busy machine does not fail a
   correct solution. The wall-clock limit only stops a run that sleeps or
   blocks.
-- **Run every test (slice 1)**, so a tester sees the whole picture. Stopping a
-  full submission at its first failure is a slice 4 option.
+- **Stop a submission at its first failure.** The tests after it are skipped, so
+  a wrong solution leaves the judge to the next one sooner. A run on the samples
+  and a Labs build run every test, so a solver or setter sees the whole picture.
 - **Polling over push.** The API polls the judge. Slice 4 may add a callback;
   the shapes stay the same.
 

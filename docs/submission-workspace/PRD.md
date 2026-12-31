@@ -64,7 +64,7 @@ This applies to every way of submitting, including file submissions.
 | --- | --- | --- | --- |
 | Run samples | Published examples only | How many samples passed, with expected and actual output for comparisons | None |
 | Run custom input | Input supplied by the solver | What the program printed or why it failed, without a correctness claim | None |
-| Submit | The full test set, regardless of the selected run input | Official verdict, first failing test when applicable, and available time, memory and test results | One entry per completed submission |
+| Submit | The tests in order up to the first that fails, regardless of the selected run input | Official verdict, first failing test when applicable, and available time, memory and test results | One entry per completed submission |
 
 - **J1.** Reserve Accepted and AC for successful full submissions. A passing
   sample run reports samples passed everywhere, including individual results.

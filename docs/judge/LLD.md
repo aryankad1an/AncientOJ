@@ -16,9 +16,11 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
 
 - `Submit = {language: "cpp20"|"python3", source, timeMs, memoryMb,
   checker?: {kind: "exact"|"tokens"}, tests: [{id?, input, answer}],
-  keepOutput?}`.
+  keepOutput?, stopAtFailure?}`.
   The checker defaults to `tokens`. A missing test `id` becomes its 1-based
-  position.
+  position. With `stopAtFailure`, the tests after the first that fails are not
+  run, and each is a case with the verdict `SK`. The API asks for it for
+  submissions, and neither for runs on the samples nor for Labs.
 - `Solution = {id, status: "queued"|"running"|"done", language, tests,
   verdict?, message?, failedOn?, ms, memoryKb, cases: [CaseResult]}`.
   `cases` grows while the solution is running. `message` carries the
@@ -46,9 +48,9 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
   | `JUDGE_RUNNER_UID` | 10002 |
 
 - `model.rs`:
-  - `Verdict {AC, WA, TLE, MLE, RE, CE}`.
+  - `Verdict {AC, WA, TLE, MLE, RE, CE, SK}`.
   - `fn worst(&[Verdict]) -> Verdict`, in the order CE > RE > MLE > TLE > WA
-    > AC; `AC` when the list is empty.
+    > AC > SK; `AC` when the list is empty.
   - `Submit`, `TestCase`, `CheckerSpec`, `Solution`, `CaseResult`.
   - `Solution::finish(&mut self)` fills in `verdict`, `failedOn`, `ms` and
     `memoryKb` from `cases`, and sets `status = done`.
@@ -132,7 +134,8 @@ JSON fields are camelCase, like `frontend/lib/judge.ts`.
        stderr, or `compilation took too long` / `used too much memory`.
     3. Recursively `chown` `work/<id>` to root, with directories at 0755 and
        files at 0644; the `main` binary keeps 0755.
-    4. For each test, in order (once those past a limit have taken a minute
+    4. For each test, in order (with `stopAtFailure`, those after a failure
+       are SK; once those past a limit have taken a minute
        between them, the rest are TLE with "not run: …"):
        1. Run `run()` with the input as stdin.
        2. Classify the result with `classify(&Outcome, &test, &Limits,

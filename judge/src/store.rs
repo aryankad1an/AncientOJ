@@ -231,6 +231,7 @@ mod tests {
                 checker: CheckerSpec::default(),
                 tests: vec![],
                 keep_output: 0,
+                stop_at_failure: false,
             }),
         }
     }

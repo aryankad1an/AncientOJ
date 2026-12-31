@@ -890,9 +890,21 @@ def test_retiring_a_seed_with_history_keeps_only_the_submission(seed, ann, anon,
     assert anon.get("/problems/p001").json()["judgeable"] is True
 
 
+def test_a_submission_stops_at_its_first_failure_and_a_run_does_not(seed, ann, fake):
+    judge = fake(FakeJudge([{"verdict": "WA"}, {"verdict": "SK", "ms": 0, "memoryKb": 0, "output": None}], "WA"))
+    got = ann.post("/submissions", json=submission()).json()
+    assert judge.sent["stopAtFailure"] is True
+    assert (got["verdict"], got["failedOn"], [c["verdict"] for c in got["cases"]]) == ("WA", 1, ["WA", "SK"])
+    judge = fake(FakeJudge([{"verdict": "WA"}] * 2, "WA"))
+    ann.post("/run", json=run_body(("s1", "", "")))
+    assert "stopAtFailure" not in judge.sent
+
+
 @pytest.mark.parametrize("bad", [
     {"id": "wrong-job"}, {"ms": -1}, {"memoryKb": None}, {"message": {}},
     {"cases": [{}]}, {"cases": [None, None]}, {"verdict": "WA"},
+    # nothing is left out but after a failure
+    {"cases": [{"id": "1", "verdict": "AC", "ms": 1, "memoryKb": 1}, {"id": "2", "verdict": "SK", "ms": 0, "memoryKb": 0}]},
 ])
 def test_a_malformed_judgement_is_no_verdict(seed, ann, fake, bad):
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))

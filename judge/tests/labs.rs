@@ -65,6 +65,30 @@ fn a_program_that_never_ends_is_not_run_on_every_input() {
 }
 
 #[test]
+fn tests_after_a_failure_are_left_out_only_when_asked() {
+    let judged = |stop: bool| {
+        let sub: Submit = serde_json::from_value(json!({
+            "language": "python3", "source": "print(input())", "timeMs": 2000, "memoryMb": 64, "stopAtFailure": stop,
+            "tests": (["a", "x", "a", "x"].map(|input| json!({"input": input, "answer": "a"}))),
+        }))
+        .unwrap();
+        let mut s = Solution::new(new_id(), sub.language, sub.tests.len());
+        let mut printed = 0;
+        evaluate(&env(), &s.id.clone(), &sub, &mut |ev| {
+            printed += matches!(ev, Event::Printed(_)) as usize;
+            s.apply(ev)
+        });
+        s.finish();
+        // an output for every case, as they are asked for by number
+        assert_eq!((printed, s.verdict, s.failed_on), (4, Some(Verdict::WA), Some(2)));
+        s.cases.iter().map(|c| c.verdict).collect::<Vec<_>>()
+    };
+    use Verdict::{AC, SK, WA};
+    assert_eq!(judged(true), [AC, WA, SK, SK]);
+    assert_eq!(judged(false), [AC, WA, AC, WA]);
+}
+
+#[test]
 fn an_execution_runs_every_input_and_keeps_all_it_printed() {
     let ex = Execute {
         language: judge::lang::Lang::Python3,
