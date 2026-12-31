@@ -76,14 +76,7 @@
       "joined": "2026-02-09",
       "blurb": "1200 -> 1900 in 8 months. Wrote a long blog about it, sorry in advance.",
       "lastVisit": "2026-09-27",
-      "recent": [
-        {
-          "date": "2026-09-18",
-          "code": "AOJ-P002",
-          "verdict": "TLE",
-          "ms": 1000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "__kaede__",
@@ -91,20 +84,7 @@
       "joined": "2026-02-11",
       "blurb": "Kyoto. AtCoder yellow, CF orange on a good day.",
       "lastVisit": "2026-09-28",
-      "recent": [
-        {
-          "date": "2026-09-15",
-          "code": "AOJ-P002",
-          "verdict": "AC",
-          "ms": 15
-        },
-        {
-          "date": "2026-09-15",
-          "code": "AOJ-P002",
-          "verdict": "WA",
-          "ms": 249
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "pepe_the_pointer",
@@ -200,26 +180,7 @@
       "joined": "2026-03-29",
       "blurb": "",
       "lastVisit": "2026-09-26",
-      "recent": [
-        {
-          "date": "2026-08-31",
-          "code": "AOJ-P002",
-          "verdict": "AC",
-          "ms": 608
-        },
-        {
-          "date": "2026-08-31",
-          "code": "AOJ-P002",
-          "verdict": "WA",
-          "ms": 46
-        },
-        {
-          "date": "2026-08-31",
-          "code": "AOJ-P002",
-          "verdict": "TLE",
-          "ms": 3000
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "cyan_forever",
@@ -243,32 +204,7 @@
       "joined": "2026-02-10",
       "blurb": "Wroclaw. ICPC coach. Please read the output format.",
       "lastVisit": "2026-09-28",
-      "recent": [
-        {
-          "date": "2026-09-28",
-          "code": "AOJ-P002",
-          "verdict": "AC",
-          "ms": 31
-        },
-        {
-          "date": "2026-09-28",
-          "code": "AOJ-P002",
-          "verdict": "MLE",
-          "ms": 873
-        },
-        {
-          "date": "2026-09-24",
-          "code": "AOJ-P002",
-          "verdict": "AC",
-          "ms": 93
-        },
-        {
-          "date": "2026-09-24",
-          "code": "AOJ-P002",
-          "verdict": "CE",
-          "ms": 0
-        }
-      ]
+      "recent": []
     },
     {
       "handle": "ahmed_elsayed",

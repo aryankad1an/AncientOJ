@@ -80,6 +80,6 @@ changing the schema or a named query, run the following from `backend/`.
     ./test-workflow.sh
 
 The workflow exercises the same operations the site uses against a real judge
-and Labs. It judges AOJ-P002, builds and publishes a Labs project, checks public
+and Labs. It judges a problem of its own, builds and publishes a Labs project, checks public
 submission history and downloads a judged answer. Docker removes the services
 and their test database after the run.

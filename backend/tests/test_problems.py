@@ -374,8 +374,8 @@ def test_an_operator_looks_over_a_seeded_problem_as_the_project_it_never_had(see
     assert bob.get(f"/labs/projects/{code}/build/t0/input").status_code == 404
 
 
-def test_three_piles_is_shown_with_the_solution_and_the_scripts_its_tests_were_made_by():
-    code = "AOJ-P002"
+def test_three_piles_is_shown_with_the_solution_and_the_scripts_its_tests_were_made_by(came_with_the_site):
+    code = came_with_the_site
     made = testgen.tests(code)
     written = setters.tests(code)
     assert len(made) == len(written) and "int main()" in setters.solution(code)

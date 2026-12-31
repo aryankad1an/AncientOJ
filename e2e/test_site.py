@@ -78,6 +78,44 @@ def wait_for(what, seconds=60):
     return got
 
 
+def submit(who, code, source):
+    return who.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
+
+
+def publish(who, project, title, text, solution, tests):
+    """The project written, built and published. Its code, the statement it went out with and its revision."""
+    pid = project["id"]
+    revision = who.ask("patchProject", id=pid, revision=project["revision"], patch={
+        "meta": {**project["meta"], "title": title}, "doc": {**project["doc"], **text},
+        "solution": solution, "tests": tests})["revision"]
+    who.ask("buildProject", id=pid)
+    build = wait_for(lambda: (b := who.ask("buildProgress", id=pid))["state"] != "running" and b)
+    assert build["state"] == "done", build
+    assert [(t["verdict"], t["fault"]) for t in who.ask("projectBuild", id=pid)["tests"]] == [("AC", None)] * len(tests)
+    doc = {**{k: [{"k": "p", "s": [{"t": v}]}] for k, v in text.items()}, "origin": [], "notes": []}
+    return who.ask("publishProject", id=pid, revision=revision, doc=doc)["code"], doc, revision
+
+
+def approve(who, code):
+    compose("exec", "-T", "api", "python", "-m", "app.cli", "operator", who.ask("viewer")["username"])
+    who.ask("approveProblem", code=code, approved=True, edition=who.ask("problem", code=code)["edition"])
+
+
+@pytest.fixture(scope="module")
+def problem(ann):
+    """The code of a problem in the problemset, which a new site has none in."""
+    project = ann.ask("createProject", name="Same again")
+    code, _, _ = publish(ann, project, "Same again", {"statement": "Print n.", "input": "One number, n.", "output": "n."},
+                         {"lang": "python3", "code": "print(input())"}, [{**project["tests"][0], "sample": True, "input": "3"}])
+    approve(ann, code)
+    return code
+
+
+def test_a_new_site_opens_with_an_empty_problemset(anon):
+    assert anon.ask("problems") == []
+    assert "<h1" in anon.page("/problemset")
+
+
 def test_every_service_answers(anon):
     assert anon.ask("status") == {"judge": True, "labs": True}
 
@@ -96,11 +134,9 @@ def test_every_service_answers(anon):
     ("/signin", "Sign in"),
     ("/inbox/messages/ann", "Sign in to see your messages."),
 ])
-def test_a_page_comes_whole(anon, path, says):
-    # a problem that is in the problemset now: any of them can be taken out
-    code = anon.ask("problems")[0]["code"]
-    html = anon.page(path.format(code=code))
-    assert says.format(code=code) in html
+def test_a_page_comes_whole(anon, problem, path, says):
+    html = anon.page(path.format(code=problem))
+    assert says.format(code=problem) in html
     # its styles and its code are there too
     parts = set(re.findall(r'(?:href|src)="(/_next/static/[^"]+\.(?:css|js))"', html))
     assert any(p.endswith(".css") for p in parts) and any(p.endswith(".js") for p in parts)
@@ -168,10 +204,6 @@ def test_two_members_meet_in_the_inbox():
     assert [a["kind"] for a in dee.ask("alerts")["items"]] == ["reply"]
 
 
-def submit(who, code, source):
-    return who.ask("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()), "source": source})
-
-
 def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon):
     """Every service has a part in this one: the web app, the API, Labs, the judge and the database."""
     project = ann.ask("createProject", name="Double")
@@ -180,21 +212,9 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     made = {**project["tests"][0], "id": "t", "sample": False, "origin": "script", "lang": "python3",
             "code": "def generate(rnd):\n    print(rnd.randint(10, 99))"}
     text = {"statement": "Double n.", "input": "One number, n.", "output": "Twice n."}
-    revision = ann.ask("patchProject", id=pid, revision=project["revision"], patch={
-        "meta": {**project["meta"], "title": "Twice as much"},
-        "doc": {**project["doc"], **text},
-        "solution": {"lang": "cpp20", "code": "#include <iostream>\nint main() { long long n; std::cin >> n; std::cout << 2 * n; }"},
-        "tests": [typed, made],
-    })["revision"]
-    ann.ask("buildProject", id=pid)
-    build = wait_for(lambda: (b := ann.ask("buildProgress", id=pid))["state"] != "running" and b)
-    assert build["state"] == "done", build
-    assert [(t["verdict"], t["fault"]) for t in ann.ask("projectBuild", id=pid)["tests"]] == [("AC", None)] * 2
-    doc = {k: [{"k": "p", "s": [{"t": v}]}] for k, v in text.items()}
-    code = ann.ask("publishProject", id=pid, revision=revision, doc={**doc, "origin": [], "notes": []})["code"]
-
-    compose("exec", "-T", "api", "python", "-m", "app.cli", "operator", "ann")
-    ann.ask("approveProblem", code=code, approved=True, edition=ann.ask("problem", code=code)["edition"])
+    solution = {"lang": "cpp20", "code": "#include <iostream>\nint main() { long long n; std::cin >> n; std::cout << 2 * n; }"}
+    code, doc, revision = publish(ann, project, "Twice as much", text, solution, [typed, made])
+    approve(ann, code)
     short = code.removeprefix("AOJ-")
     assert "Twice as much" in anon.page("/problemset")
     assert "Double n." in anon.page(f"/problemset/{short.lower()}")
@@ -214,7 +234,7 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     ann.ask("buildProject", id=pid)
     wait_for(lambda: ann.ask("buildProgress", id=pid)["state"] == "done")
     ann.ask("publishProject", id=pid, revision=revision,
-            doc={**doc, "statement": [{"k": "p", "s": [{"t": "Add n to n."}]}], "origin": [], "notes": []})
+            doc={**doc, "statement": [{"k": "p", "s": [{"t": "Add n to n."}]}]})
     place = f"/problemset/{short.lower()}"
     assert "Double n." in anon.page(place) and "Double n." in anon.page(f"{place}?version=waiting")
     assert "Two times" not in anon.page("/problemset")
@@ -250,18 +270,18 @@ def test_two_authors_of_one_project_never_undo_each_others_saves(ann, bob):
     assert bob.ask("projects") == []
 
 
-def test_a_submission_outlives_the_judge_going_down(bob, anon):
+def test_a_submission_outlives_the_judge_going_down(bob, anon, problem):
     compose("stop", "--timeout", "2", "judge")
     try:
         wait_for(lambda: anon.ask("status") == {"judge": False, "labs": True})
-        assert "AOJ-P002" in anon.page("/problemset/p002")
-        held = submit(bob, "AOJ-P002", "print(0)")
+        assert problem in anon.page(f"/problemset/{problem.removeprefix('AOJ-').lower()}")
+        held = submit(bob, problem, "print(0)")
         assert held["verdict"] not in ("AC", "WA")
     finally:
         compose("up", "-d", "--no-build", "--wait", "judge")
 
     def judged():
-        mine = bob.ask("mySubmissions", code="AOJ-P002")["items"]
+        mine = bob.ask("mySubmissions", code=problem)["items"]
         assert [s["id"] for s in mine] == [held["id"]]
         return mine[0]["verdict"] == "WA"
 

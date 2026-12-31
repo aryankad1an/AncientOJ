@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from app.core.errors import Conflict
 from app.models.tables import User
 from app.services import problems, seeded, setters
+from tests import piles
 
 DATA = Path(__file__).parents[2] / "frontend/data"
 FRAMES = json.loads((DATA / "labs.json").read_text())["frames"]
@@ -201,10 +202,9 @@ def test_a_crash_is_not_taken_for_a_no(ann, gql, lang, code):
     assert test["valid"] is False and re.match("the validator (exited|crashed)", test["fault"]), test
 
 
-def test_piles_on_all_generated_cases(db, ann, anon, gql):
-    problems.load_seed(db)
+def test_piles_on_all_generated_cases(came_with_the_site, ann, anon, gql):
     problem = gql(anon, "problem", code="p002")
-    assert problem["code"] == "AOJ-P002"
+    assert problem["code"] == came_with_the_site
     # Independently compute the minimum via half the total absolute deviation.
     source = """for _ in range(int(input())):
     piles = list(map(int, input().split()))
@@ -218,9 +218,8 @@ def test_piles_on_all_generated_cases(db, ann, anon, gql):
     assert (sample_only["verdict"], sample_only["failedOn"]) == ("WA", 2)
 
 
-def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, ann, gql):
-    problems.load_seed(db)
-    code = "AOJ-P002"
+def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(came_with_the_site, db, ann, gql):
+    code = came_with_the_site
     result = submit(gql, ann, code, setters.solution(code), "cpp20")
     assert result["verdict"] == "AC", result
 
@@ -239,9 +238,8 @@ def test_what_is_shown_of_a_seeded_problem_makes_its_tests_and_solves_them(db, a
             assert whole[0] == whole[1], (t["id"], part)
 
 
-def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann, gql):
-    problems.load_seed(db)
-    code = "AOJ-P002"
+def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(came_with_the_site, db, ann, gql):
+    code = came_with_the_site
     before = gql(ann, "problem", code=code)
     # its author, who signs in as ann here
     problem = problems.find(db, code, None)
@@ -259,7 +257,7 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     page = {k: before[k] for k in ("origin", "statement", "input", "output", "notes")}
     gql(ann, "publishProject", id=pid, revision=gql(ann, "project", id=pid)["revision"], doc=page)
     db.expire_all()
-    problems.load_seed(db)
+    problems.load_seed(db, piles.FOLDER)
     # the problemset has it as it was, and its new version waits
     assert gql(ann, "problem", code=code)["title"] == before["title"]
     standing = gql(ann, "projectStanding", id=pid)["published"]
@@ -272,9 +270,8 @@ def test_a_seeded_problem_becomes_its_author_s_project_and_stays_theirs(db, ann,
     assert submit(gql, ann, code, setters.solution(code), "cpp20")["verdict"] == "AC"
 
 
-def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(db, ann, gql):
-    problems.load_seed(db)
-    code = "AOJ-P002"
+def test_a_seeded_problem_labs_makes_other_tests_of_is_left_as_it_was(came_with_the_site, db, ann, gql):
+    code = came_with_the_site
     problem = problems.find(db, code, None)
     problem.author_id = db.scalar(select(User.id).where(User.handle == "ann"))
     problems.tests_of(db, problem)[0].answer = "not what the solution prints"

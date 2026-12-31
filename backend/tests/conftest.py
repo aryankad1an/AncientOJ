@@ -17,7 +17,8 @@ from app.core.config import BACKEND
 from app.core.db import Base, SessionLocal, engine
 from app.main import app
 from app.models import tables  # noqa: F401
-from app.services import accounts, blog, judging
+from app.services import accounts, blog, judging, problems, setters, testgen
+from tests import piles
 
 assert (engine.url.database or "").endswith("_test"), "tests wipe the database they run on"
 
@@ -90,6 +91,20 @@ def bob(join):
 @pytest.fixture
 def entry(ann):
     return ann.post("/posts", json={"title": "Hello", "body": "First **entry**."}).json()
+
+
+@pytest.fixture
+def came_with_the_site(db, monkeypatch):
+    """The code of a problem loaded as one the site comes with, its solution and its makers beside it."""
+    monkeypatch.setattr(setters, "ROOT", piles.FOLDER)
+    monkeypatch.setitem(testgen.MAKERS, piles.CODE, piles.make)
+    kept = setters.solution, setters.tests
+    for read in kept:
+        read.cache_clear()
+    problems.load_seed(db, piles.FOLDER)
+    yield piles.CODE
+    for read in kept:
+        read.cache_clear()
 
 
 @pytest.fixture(scope="session")

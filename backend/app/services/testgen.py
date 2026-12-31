@@ -1,16 +1,13 @@
 """The sample problems' tests, made rather than stored: each problem's edge cases,
 random cases of growing size, and full-size cases that a slow or overflowing
 solution fails. Drawn from a fixed seed, so every run makes the same files, and
-answered by a reference solution written out here beside its generator. A problem
-with a setter's own files (`setters`) has its tests made from those.
+answered by a reference solution written out here beside its generator.
 
 Bump `VERSION` whenever a generator or a reference changes: the loader keys the
 stored tests on it, and makes them again when it moves."""
 
 import random
 from collections.abc import Callable, Iterator
-
-from app.services import setters
 
 VERSION = 2
 
@@ -65,22 +62,6 @@ def p001(rng: random.Random) -> Iterator[Test]:
         near.append((l, min(LIMIT, l + rng.randint(0, 100))))
     yield _p001(near)
     yield _p001([tuple(sorted((rng.randint(1, LIMIT), rng.randint(1, LIMIT)))) for _ in range(200_000)])
-
-
-# -------------------------------------------------------- P002: three piles
-
-def _piles(a: int, b: int, c: int) -> int:
-    s = a + b + c
-    if s % 3:
-        return -1
-    m = s // 3
-    return sum(x - m for x in (a, b, c) if x > m)
-
-
-def p002(_: random.Random) -> Iterator[Test]:
-    for test in setters.tests("AOJ-P002"):
-        given = test.input()
-        yield given, _lines(*(_piles(*map(int, row.split())) for row in given.splitlines()[1:]))
 
 
 # ------------------------------------------------------------- P003: tiles
@@ -188,7 +169,6 @@ def p005(rng: random.Random) -> Iterator[Test]:
 
 MAKERS: dict[str, Callable[[random.Random], Iterator[Test]]] = {
     "AOJ-P001": p001,
-    "AOJ-P002": p002,
     "AOJ-P003": p003,
     "AOJ-P004": p004,
     "AOJ-P005": p005,
