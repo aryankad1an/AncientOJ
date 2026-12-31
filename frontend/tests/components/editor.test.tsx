@@ -80,7 +80,7 @@ describe("a new entry", () => {
     await userEvent.type(title(), "Two");
     expect(says()).toBe("saving draft…");
     expect(saveDraft).not.toHaveBeenCalled();
-    await waitFor(() => expect(says()).toBe("draft saved"), { timeout: 2000 });
+    await waitFor(() => expect(says()).toBe("draft saved"));
     // one save for the whole word, not one a letter
     expect(saveDraft).toHaveBeenCalledExactlyOnceWith({ title: "Two", body: "" });
   });
@@ -89,7 +89,7 @@ describe("a new entry", () => {
     saveDraft.mockRejectedValue(new ApiError(0, "could not reach the server; try again"));
     await opened();
     await userEvent.type(title(), "T");
-    await waitFor(() => expect(says()).toBe("draft not saved"), { timeout: 2000 });
+    await waitFor(() => expect(says()).toBe("draft not saved"));
   });
 
   it("saves the draft at once when asked", async () => {

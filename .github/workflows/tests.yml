@@ -34,6 +34,8 @@ jobs:
       - run: npm run lint
       - run: npm run data:check
       - run: npm test
+      # once more in another order, with React's work late: a test that passes by luck fails here
+      - run: npm run test:late
 
   # each builds what it needs in Docker, against a database of its own: one service with what it
   # leans on, then the services together (backend/test-workflow.sh), then the whole site (e2e/test.sh)

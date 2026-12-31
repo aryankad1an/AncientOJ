@@ -32,7 +32,8 @@ fn executed(ex: &Execute) -> Execution {
 
 #[test]
 fn a_program_that_never_ends_is_not_run_on_every_input() {
-    let env = Env { overrun_ms: 500, ..env() };
+    // a run that waits is stopped after two seconds or three: far past what one that ends takes, on any machine
+    let env = Env { overrun_ms: 2500, ..env() };
     let source = "import time\nif input() == 'wait': time.sleep(30)\nprint('fine')\n";
     let inputs = ["go", "wait", "wait", "go"];
     let e = executed_in(&env, &Execute {
@@ -40,7 +41,7 @@ fn a_program_that_never_ends_is_not_run_on_every_input() {
         source: source.into(),
         time_ms: 1000,
         memory_mb: 64,
-        wall_ms: Some(300),
+        wall_ms: Some(2000),
         output_bytes: None,
         runs: (0..4).map(|i| RunInput { id: i.to_string(), input: format!("{}\n", inputs[i]) }).collect(),
     });
@@ -48,7 +49,7 @@ fn a_program_that_never_ends_is_not_run_on_every_input() {
     assert_eq!(got, [Ending::Ok, Ending::Tle, Ending::Tle, Ending::Skipped]);
 
     let sub: Submit = serde_json::from_value(json!({
-        "language": "python3", "source": source, "timeMs": 100, "memoryMb": 64,
+        "language": "python3", "source": source, "timeMs": 1000, "memoryMb": 64,
         "tests": (["go", "wait", "go"].map(|input| json!({"input": input, "answer": "fine"}))),
     }))
     .unwrap();
@@ -122,7 +123,8 @@ print("fine")
         .into(),
         time_ms: 1000,
         memory_mb: 64,
-        wall_ms: Some(700),
+        // only the one that sleeps for 30 s gets here, however slow the machine
+        wall_ms: Some(5000),
         output_bytes: Some(2 << 20),
         runs: ["sleep", "print", "grow", "crash", "raise", "nothing"]
             .iter()

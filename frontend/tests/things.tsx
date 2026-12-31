@@ -133,8 +133,6 @@ export async function slide(to: string) {
   const handle = screen.getByRole("slider", { name: `slide to ${to}` });
   fireEvent.keyDown(handle, { key: "End" });
   await waitFor(() => expect(handle).not.toBeInTheDocument());
-  // the handle goes before React runs the effects of what the slide did, and a test may read what those say
-  await act(async () => {});
 }
 
 /** A project as Labs starts one. */

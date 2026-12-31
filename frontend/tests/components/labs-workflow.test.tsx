@@ -491,7 +491,7 @@ it("opens somebody's project to an operator in the same view, where nothing type
   // long enough for an edit to have been saved, had one been made
   await new Promise((r) => setTimeout(r, 500));
   writes.forEach((w) => expect(w).not.toHaveBeenCalled());
-}, 20_000);
+});
 
 it("folds the section list and leaves it folded for the next visit", async () => {
   const first = render(<ProjectView project={draft()} />);
@@ -596,7 +596,7 @@ it("keeps a test's last output in place while it is built again, and says on tha
   await waitFor(() => expect(labs.progress).toHaveBeenCalled());
   expect(output()).toHaveTextContent("41");
 
-  await waitFor(() => expect(busy()).toEqual([false, false]), { timeout: 3000 });
+  await waitFor(() => expect(busy()).toEqual([false, false]));
   expect(container.querySelector(".tst__status")).toHaveTextContent("the judge went away");
   await user.click(square("T1")!);
   expect(screen.queryByText(/the judge went away/, { selector: ".tst *" })).toBeNull();
@@ -798,7 +798,7 @@ it("says in a toast what went wrong with the tests it ran, and nothing about a b
   expect(said()).toEqual([]);
 
   await run("run all");
-  await waitFor(() => expect(said()).toEqual(["2 tests failed. The test script ran past its time limit of 10 s"]), { timeout: 3000 });
+  await waitFor(() => expect(said()).toEqual(["2 tests failed. The test script ran past its time limit of 10 s"]));
 
   // one test run alone speaks for itself only, whatever became of the others
   read.mockResolvedValue({
@@ -806,11 +806,11 @@ it("says in a toast what went wrong with the tests it ran, and nothing about a b
     tests: [{ ...madeOf("a", ""), answer: null, verdict: null, message: "the reference solution crashed with SIGSEGV\nmore" }, bad("b", over)],
   });
   await run("run");
-  await waitFor(() => expect(said().at(-1)).toBe("S1: The reference solution crashed with SIGSEGV"), { timeout: 3000 });
+  await waitFor(() => expect(said().at(-1)).toBe("S1: The reference solution crashed with SIGSEGV"));
 
   vi.spyOn(labs, "build").mockRejectedValue(new Error("offline"));
   await run("run all");
-  await waitFor(() => expect(said().at(-1)).toBe("Something went wrong; try again"), { timeout: 3000 });
+  await waitFor(() => expect(said().at(-1)).toBe("Something went wrong; try again"));
 });
 
 it("offers a checker on streams no draft that was written to read lines", async () => {

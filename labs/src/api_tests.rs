@@ -168,7 +168,9 @@ async fn build(ask: &Ask<'_>, id: &str) -> Value {
     let path = format!("/projects/{id}/build");
     let (status, said) = ask.go("POST", &path, None).await;
     assert_eq!(status, StatusCode::ACCEPTED, "{said}");
+    let started = std::time::Instant::now();
     while ask.go("GET", &format!("{path}?progress=true"), None).await.1["state"] == "running" {
+        assert!(started.elapsed().as_secs() < 120, "the build never ended");
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     ask.go("GET", &path, None).await.1

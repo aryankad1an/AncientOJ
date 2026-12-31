@@ -2,11 +2,13 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import "./settled";
 import { visit } from "./navigation";
 import { forgetToasts } from "@/components/ui/Toast";
 import { forgetHandles } from "@/lib/handles";
 import { clearUnread } from "@/lib/inbox";
 import { forgetMentions } from "@/lib/mentions";
+import { setMe } from "@/lib/session";
 import { resetTemplates } from "@/lib/templates";
 
 vi.mock("next/navigation", () => import("./navigation"));
@@ -33,6 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
   visit("/");
+  setMe(undefined);
   localStorage.clear();
   sessionStorage.clear();
   forgetHandles();

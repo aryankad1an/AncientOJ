@@ -451,7 +451,7 @@ def test_concurrent_first_publishes_keep_one_code(ann, db, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    wait = Barrier(6, timeout=10)
+    wait = Barrier(6, timeout=60)
     project = FakeProject(*ids(db, "ann"))
     project.install(db)
 

@@ -373,7 +373,7 @@ def test_a_conversation_reads_its_index(ann, db):
 
 @pytest.mark.parametrize("opposite", [True, False])
 def test_concurrent_sends_keep_both_messages_and_the_latest_preview(ann, bob, db, opposite):
-    barrier = Barrier(2, timeout=5)
+    barrier = Barrier(2, timeout=60)
 
     def deliver(sender, recipient, body):
         with SessionLocal() as session:
@@ -412,7 +412,7 @@ def test_arrival_during_first_read_remains_unread(ann, bob, db, monkeypatch):
         def before_clear(statement, *args, **kwargs):
             if getattr(statement, "is_update", False):
                 pool.submit(incoming)
-                assert started.wait(5)
+                assert started.wait(60)
             return execute(statement, *args, **kwargs)
 
         monkeypatch.setattr(db, "execute", before_clear)

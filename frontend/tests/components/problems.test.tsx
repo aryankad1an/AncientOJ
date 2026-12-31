@@ -327,14 +327,23 @@ describe("the workbench", () => {
   });
 
   it("does not send a problem whose checker the judge does not have, nor offer its keys", () => {
-    const fetch = vi.fn();
-    vi.stubGlobal("fetch", fetch);
+    reader(profile());
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", graphFetch(({ operationName: name }) => {
+      asked.push(name);
+      return Response.json(null);
+    }));
     const { container } = show(problem({ checker: { kind: "special" }, judgeable: false }));
     expect(container.querySelector(".wb__shortcut")).toBeNull();
     expect(screen.getByRole("button", { name: "run samples" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "submit" })).toBeDisabled();
     expect(screen.getByText("this problem's checker is not on the judge yet")).toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalled();
+    // the disabled buttons are not the only way: the editor's own keys send nothing either
+    fireEvent.keyDown(screen.getByLabelText("Solution to Sum"), { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(screen.getByLabelText("Solution to Sum"), { key: "Enter", ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(asked).not.toContain("run");
+    expect(asked).not.toContain("submit");
   });
 });
 
@@ -612,12 +621,12 @@ it("shows a submission whose judging was held up as saved, and its verdict once 
   expect(asked).not.toContain("submissionReport");
 
   row = sub("1");
-  await waitFor(() => expect(current).toHaveTextContent("Wrong answer"), { timeout: 5000 });
+  await waitFor(() => expect(current).toHaveTextContent("Wrong answer"));
   expect(await screen.findByText("1 of 2 passed")).toBeVisible();
   const reads = asked.length;
   await new Promise(r => setTimeout(r, 3300));
   expect(asked).toHaveLength(reads);
-}, 12000);
+});
 
 it("is approved by an operator's slide, and not by a press, and put back when that fails", async () => {
   vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));

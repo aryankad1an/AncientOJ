@@ -37,8 +37,6 @@ const handles = () =>
     reason: handle === "taken" ? "that handle is taken" : null,
   }));
 const STRONG = "plum violin quarry";
-/** the estimator's dictionaries take a moment to load the first time */
-const slow = { timeout: 5000 };
 
 beforeEach(() => {
   reader(null);
@@ -50,7 +48,7 @@ const fill = async () => {
   await userEvent.type(field("Handle"), "ann");
   await userEvent.type(field("First name"), "Ann");
   await userEvent.type(password(), STRONG);
-  await screen.findByText("strong enough", {}, slow);
+  await screen.findByText("strong enough");
   await userEvent.type(password(), "{Enter}");
 };
 
@@ -119,7 +117,7 @@ describe("signing up", () => {
     expect(screen.queryByText(/still needs|^ready$/)).toBeNull();
     await userEvent.clear(password());
     await userEvent.type(password(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     expect(button("create account")).toBeEnabled();
     expect(box()).toBeNull();
   });
@@ -128,7 +126,7 @@ describe("signing up", () => {
     render(<SignUpForm next="/" />);
     await userEvent.type(field("Handle"), "taken");
     await userEvent.type(password(), "12345678");
-    await waitFor(() => expect(said()).toHaveLength(2), slow);
+    await waitFor(() => expect(said()).toHaveLength(2));
     expect(said()[0]).toBe("Handle: that handle is taken");
     expect(said()[1]).toMatch(/^Password: too easy to guess\./);
     expect(screen.getAllByRole("alert")).toHaveLength(1);
@@ -570,12 +568,11 @@ describe("a handle, while it is typed", () => {
       .mockResolvedValue({ handle: "bob", available: true, reason: null });
     render(<SignUpForm next="/" />);
     await userEvent.type(field("Handle"), "taken");
-    await new Promise((r) => setTimeout(r, 350));
+    await waitFor(() => expect(api.handle).toHaveBeenCalledWith("taken"));
     await userEvent.clear(field("Handle"));
     await userEvent.type(field("Handle"), "bob");
     await screen.findByText("bob is free");
-    first.answer({ handle: "taken", available: false, reason: "that handle is taken" });
-    await new Promise((r) => setTimeout(r, 0));
+    await act(async () => first.answer({ handle: "taken", available: false, reason: "that handle is taken" }));
     expect(screen.queryByText("that handle is taken")).toBeNull();
   });
 
@@ -595,7 +592,7 @@ describe("a new password", () => {
     await userEvent.type(field("Handle"), "ann");
     await userEvent.type(field("First name"), "Ann");
     await userEvent.type(password(), "12345678");
-    await screen.findByText(/^too easy to guess\./, {}, slow);
+    await screen.findByText(/^too easy to guess\./);
     expect(said()).toHaveLength(1);
     expect(screen.getAllByText(/too easy to guess/)).toHaveLength(1);
     // the field is edged, and keeps the rule under it
@@ -607,10 +604,10 @@ describe("a new password", () => {
   it("leaves the box once it is made strong", async () => {
     render(<SignUpForm next="/" />);
     await userEvent.type(password(), "12345678");
-    await screen.findByText(/^too easy to guess\./, {}, slow);
+    await screen.findByText(/^too easy to guess\./);
     await userEvent.clear(password());
     await userEvent.type(password(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     expect(box()).toBeNull();
     expect(edged(password())).toBe(false);
   });
@@ -619,7 +616,7 @@ describe("a new password", () => {
     render(<SignUpForm next="/" />);
     await userEvent.type(field("Handle"), "quarrytoad");
     await userEvent.type(password(), "quarrytoad7");
-    expect(await screen.findByText(/^too easy to guess\./, {}, slow)).toBeInTheDocument();
+    expect(await screen.findByText(/^too easy to guess\./)).toBeInTheDocument();
   });
 });
 
@@ -647,14 +644,14 @@ describe("changing your password", () => {
     expect(box()).toBeNull();
     await userEvent.type(current(), "the old one");
     await userEvent.type(next(), "annlee12");
-    expect(await screen.findByText(/^too easy to guess\./, {}, slow)).toBeInTheDocument();
+    expect(await screen.findByText(/^too easy to guess\./)).toBeInTheDocument();
     expect(said()).toEqual([expect.stringMatching(/^New password: too easy to guess\./)]);
     expect(edged(next())).toBe(true);
     expect(screen.getByText("other browsers will be signed out")).toBeInTheDocument();
     expect(button("change password")).toBeDisabled();
     await userEvent.clear(next());
     await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     // not until it is typed again
     expect(button("change password")).toBeDisabled();
     await userEvent.type(again(), `${STRONG}{Enter}`);
@@ -673,7 +670,7 @@ describe("changing your password", () => {
     await open();
     await userEvent.type(current(), "a guess");
     await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     await userEvent.type(again(), STRONG);
     await userEvent.click(button("change password"));
     await screen.findByText("that is not your current password");
@@ -693,7 +690,7 @@ describe("changing your password", () => {
     // the boxes alike say nothing: what is in the current one may be a password manager's
     await userEvent.type(current(), STRONG);
     await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     await userEvent.type(again(), STRONG);
     expect(box()).toBeNull();
     expect(button("change password")).toBeEnabled();
@@ -711,7 +708,7 @@ describe("changing your password", () => {
     await open();
     await userEvent.type(current(), "the old one");
     await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     await userEvent.type(again(), STRONG);
     await userEvent.click(button("change password"));
     await waitFor(() => expect(said()).toEqual(["too many tries; wait a while"]));
@@ -748,7 +745,7 @@ describe("changing your password", () => {
     await open();
     await userEvent.type(current(), "the old one");
     await userEvent.type(next(), STRONG);
-    await screen.findByText("strong enough", {}, slow);
+    await screen.findByText("strong enough");
     // part of the way there is not wrong yet
     await userEvent.type(again(), "plum vio");
     expect(box()).toBeNull();
@@ -843,13 +840,12 @@ it("keeps what sign-up found, over an availability answer that arrives after it"
   vi.spyOn(api, "signUp").mockRejectedValue(new ApiError(409, "that handle is taken"));
   render(<SignUpForm next="/" />);
   await userEvent.type(field("Handle"), "ann");
-  await new Promise((r) => setTimeout(r, 350));
+  await waitFor(() => expect(api.handle).toHaveBeenCalledWith("ann"));
   await userEvent.type(field("First name"), "Ann");
   await userEvent.type(password(), STRONG);
-  await screen.findByText("strong enough", {}, slow);
+  await screen.findByText("strong enough");
   await userEvent.click(button("create account"));
   await waitFor(() => expect(said()).toEqual(["Handle: that handle is taken"]));
-  answer.answer({ handle: "ann", available: true, reason: null });
-  await new Promise((r) => setTimeout(r, 0));
+  await act(async () => answer.answer({ handle: "ann", available: true, reason: null }));
   expect(screen.queryByText("ann is free")).toBeNull();
 });

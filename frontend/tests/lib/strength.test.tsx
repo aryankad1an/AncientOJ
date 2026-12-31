@@ -2,10 +2,9 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { loadChecker, useStrength } from "@/lib/strength";
 
-const slow = { timeout: 5000 };
 const strength = async (password: string, about: string[] = []) => {
   const { result } = renderHook(() => useStrength(password, about));
-  await waitFor(() => expect(result.current.state).not.toBe("checking"), slow);
+  await waitFor(() => expect(result.current.state).not.toBe("checking"));
   return result.current;
 };
 

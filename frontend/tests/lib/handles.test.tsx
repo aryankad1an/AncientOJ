@@ -24,10 +24,11 @@ describe("the handle check", () => {
     ["ends.", "invalid"],
     ["x".repeat(25), "invalid"],
     ["ünï", "invalid"],
-  ])("does not ask about %j", async (handle, state) => {
+  ])("does not ask about %j", (handle, state) => {
+    vi.useFakeTimers();
     const { result } = check(handle);
     expect(result.current.state).toBe(state);
-    await new Promise((r) => setTimeout(r, PAUSE_MS + 50));
+    wait(PAUSE_MS * 2);
     expect(asked).not.toHaveBeenCalled();
   });
 
