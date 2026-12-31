@@ -8,6 +8,8 @@
   </picture>
 </h1>
 
+**[ancientoj.dev](https://ancientoj.dev)**
+
 [![Tests](https://github.com/aryankad1an/AncientOJ/actions/workflows/tests.yml/badge.svg)](https://github.com/aryankad1an/AncientOJ/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
@@ -19,9 +21,10 @@ problems, the editorials that explain them, and the arguments behind both.
 You can solve problems in C++20, Python 3, Java 17 or Rust and get a verdict for
 each test, write about them on the blog, and set problems of your own.
 
-This repository is the source of the live site, which runs what is merged into
-`main`. It is open so the people who use the site can fix and improve it. It is
-not packaged for hosting your own copy.
+This repository is the source of the live site,
+[ancientoj.dev](https://ancientoj.dev), which runs what is merged into `main`.
+It is open so the people who use the site can fix and improve it. It is not
+packaged for hosting your own copy.
 
 ## What is on the site
 
@@ -51,16 +54,17 @@ The site is at <http://localhost:3000>. To use another port, set `WEB_PORT`. The
 defaults are enough to work on the site, and [`.env.example`](.env.example)
 lists every setting.
 
-A new database has the problemset but no accounts. Sign up on the site, then
-make yourself an operator so you can approve problems and feature entries:
+A new database has no accounts and no problems. Sign up on the site, then make
+yourself an operator so you can approve problems and feature entries:
 
 ```bash
 docker compose exec api python -m app.cli operator YOUR_HANDLE
 ```
 
-To check that judging works, open a problem in the problemset, press **solve**,
-then **run samples** or **submit**. You can also send solutions straight to the
-judge:
+Problems are written in Labs. Publish one from there and approve it, and it is in
+the problemset to solve. The site's help has a guide to creating a problem.
+
+To check that judging works without one, send solutions straight to the judge:
 
 ```bash
 python3 judge/try.py                   # every example, test by test
@@ -101,7 +105,7 @@ project requests to Labs. Labs runs setters' programs on the same judge.
 | --------- | --------------------------------------------------------------- | -------------------------- |
 | `web`     | Serves the website and forwards `/api` to `api`                 | `WEB_PORT` (3000)          |
 | `api`     | Runs FastAPI once `migrate` has finished                        | 8000, between containers only |
-| `migrate` | Updates the schema, loads the problemset from `backend/seed/`, then exits | none             |
+| `migrate` | Updates the schema, loads any problems in `backend/seed/`, then exits | none                 |
 | `db`      | Runs Postgres 17, the site's only database, in the `db` volume  | 5432, between containers only |
 | `judge`   | Runs solutions and setters' programs                            | `JUDGE_PORT` (8090)        |
 | `labs`    | Keeps and builds Labs projects, in a schema of the same database | `LABS_PORT` (8091)        |
@@ -152,9 +156,8 @@ To change the code:
 4. Add a test for any new behaviour that no existing test covers.
 5. Open a pull request against `main` and name the issue it closes.
 
-GitHub runs every suite on each pull request. A maintainer reviews it, merges it
-and deploys `main` to the site. Deploys are done by hand for now; we plan to
-make them automatic.
+GitHub runs every suite on each pull request. A maintainer reviews it and merges
+it. Once the suites pass on `main` too, the site updates itself.
 
 The code follows two conventions:
 
