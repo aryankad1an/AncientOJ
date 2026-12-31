@@ -30,7 +30,7 @@ export function PublishState({ project, behind }: {
   const takeOut = usePress(() =>
     unpublish(project.id, published).then(
       () => toast(`${code} is out of the problemset`),
-      (e) => toast(reason(e)),
+      (e) => toast(reason(e), { error: true }),
     ));
   return (
     <Spot name={(own || operator) && !withdrawn && "status"}>

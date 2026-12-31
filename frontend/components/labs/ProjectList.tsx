@@ -72,7 +72,7 @@ export function ProjectList() {
     try {
       await act();
     } catch (e) {
-      toast(why(e));
+      toast(why(e), { error: true });
     } finally {
       setBusy(false);
     }

@@ -50,7 +50,7 @@ export function useApproval(problem: Judged, onApproved?: () => void) {
       } catch (e) {
         setApproved(!on);
         if (statusOf(e) === 409) refresh();
-        toast(e instanceof Error ? e.message : "That did not go through");
+        toast(e instanceof Error ? e.message : "That did not go through", { error: true });
         throw e;
       }
     });

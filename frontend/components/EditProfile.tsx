@@ -14,7 +14,7 @@ import {
   useFilePicker,
 } from "./ui";
 import { HandleRow, handleProblem } from "./AccountFields";
-import { api } from "@/lib/api";
+import { api, reason, statusOf } from "@/lib/api";
 import { tooLarge } from "@/lib/bytes";
 import { initialsOf, type Profile } from "@/lib/content";
 import { remember, useHandleCheck } from "@/lib/handles";
@@ -27,6 +27,8 @@ import { LARGEST, shrink, type Fit } from "@/lib/shrink";
 /** Shown at 92 pixels, and at three to one on a phone. */
 const AVATAR: Fit = { aim: 80_000, side: 400 };
 const PICTURES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+/** What the API answers when it is the picture itself that will not do: sending it again changes nothing. */
+const REFUSED = [413, 415, 422];
 
 /** Editing your own account. */
 export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: () => void }) {
@@ -35,6 +37,8 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
   const [firstName, setFirstName] = useState(p.firstName);
   const [lastName, setLastName] = useState(p.lastName);
   const [bio, setBio] = useState(p.bio);
+  /** the picture the account has, which may be newer than the page */
+  const [kept, setKept] = useState(p.avatar);
   const [avatar, setAvatar] = useState(p.avatar);
   /** a picture chosen but not sent yet */
   const [picked, setPicked] = useState<File | null>(null);
@@ -69,35 +73,51 @@ export function EditProfile({ profile: p, onDone }: { profile: Profile; onDone: 
 
   const save = () => {
     if (blocked) return;
+    setBad(null);
     send(async () => {
-      let saved = await api.saveProfile({
-        username: username.trim(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        bio: bio.trim(),
-      });
+      // the picture first: it is what may be refused, and then nothing has been saved
+      let changed = "";
+      if (picked || (kept && !avatar)) {
+        let pictured: Profile;
+        try {
+          pictured = picked ? await api.setAvatar(picked) : await api.dropAvatar();
+        } catch (e) {
+          if (!picked || !REFUSED.includes(statusOf(e) ?? 0)) throw e;
+          setBad(reason(e));
+          setPicked(null);
+          setAvatar(kept);
+          return;
+        }
+        changed = picked ? "Picture saved" : "Picture removed";
+        // it has changed already, whatever becomes of the rest
+        setMe(pictured);
+        setKept(pictured.avatar);
+        setAvatar(pictured.avatar);
+        setPicked(null);
+      }
+      let saved: Profile;
+      try {
+        saved = await api.saveProfile({
+          username: username.trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          bio: bio.trim(),
+        });
+      } catch (e) {
+        if (changed) {
+          toast(changed);
+          refresh();
+        }
+        throw e;
+      }
       renameDrafts(p.username, saved.username);
-      // the name has changed already, whatever becomes of the picture
       setMe(saved);
       if (saved.username !== p.username) {
         remember({ handle: p.username, available: true, reason: null });
         remember({ handle: saved.username, available: false, reason: "that handle is taken" });
       }
-      // one line for one press, saying as much as was saved
-      let said = "Profile saved";
-      try {
-        if (picked) {
-          saved = await api.setAvatar(picked);
-          said = "Profile and picture saved";
-        } else if (p.avatar && !avatar) {
-          saved = await api.dropAvatar();
-          said = "Profile saved, picture removed";
-        }
-        setMe(saved);
-      } finally {
-        toast(said);
-        refresh();
-      }
+      toast(changed === "" ? "Profile saved" : picked ? "Profile and picture saved" : "Profile saved, picture removed");
+      refresh();
       onDone();
     });
   };

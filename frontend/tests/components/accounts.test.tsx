@@ -269,9 +269,10 @@ describe("EditProfile", () => {
     expect(me()).toEqual(p);
   });
 
-  it("sends a new picture after the rest", async () => {
-    vi.spyOn(api, "saveProfile").mockResolvedValue(p);
-    const set = vi.spyOn(api, "setAvatar").mockResolvedValue({ ...p, avatar: "/api/avatars/1/1" });
+  it("sends a new picture before the rest", async () => {
+    const pictured = { ...p, avatar: "/api/avatars/1/1" };
+    const save = vi.spyOn(api, "saveProfile").mockResolvedValue(pictured);
+    const set = vi.spyOn(api, "setAvatar").mockResolvedValue(pictured);
     const choose = show();
     await choose(png());
     expect(document.querySelector(".avatar__img")).toHaveAttribute("src", "blob:picture");
@@ -279,19 +280,8 @@ describe("EditProfile", () => {
     await userEvent.click(button("save"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.invocationCallOrder[0]).toBeLessThan(save.mock.invocationCallOrder[0]);
     expect(me()?.avatar).toBe("/api/avatars/1/1");
-  });
-
-  it("keeps the new name when only the picture is refused", async () => {
-    vi.spyOn(api, "saveProfile").mockResolvedValue({ ...p, username: "anna" });
-    vi.spyOn(api, "setAvatar").mockRejectedValue(new ApiError(415, "not a picture"));
-    const choose = show();
-    await choose(png());
-    await userEvent.click(button("save"));
-    await screen.findByText("not a picture");
-    expect(me()?.username).toBe("anna");
-    expect(refreshes()).toBe(1);
-    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("takes a picture away", async () => {
@@ -836,6 +826,57 @@ describe("saving, said in a toast", () => {
     }
     await userEvent.click(button("save"));
     expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  /** The form with a picture chosen, saved. */
+  const withPicture = async () => {
+    const p = profile({ firstName: "Ann" });
+    const onDone = vi.fn();
+    reader(p);
+    const { container } = render(
+      <>
+        <EditProfile profile={p} onDone={onDone} />
+        <Toaster />
+      </>,
+    );
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await userEvent.upload(input, new File(["x"], "a.png", { type: "image/png" }), { applyAccept: false });
+    expect(container.querySelector(".edit__pic img")).not.toBeNull();
+    await userEvent.click(button("save"));
+    return { container, onDone };
+  };
+
+  it("saves nothing, and does not say it did, when the picture is refused", async () => {
+    const save = vi.spyOn(api, "saveProfile").mockResolvedValue(profile());
+    vi.spyOn(api, "setAvatar").mockRejectedValue(new ApiError(422, "this picture looks explicit"));
+    const { container, onDone } = await withPicture();
+    await waitFor(() => expect(said()).toEqual(["Picture: this picture looks explicit"]));
+    expect(screen.queryByText(/saved/i, { selector: ".toast__text" })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    // the refused one is let go of, so the next press saves the rest
+    expect(container.querySelector(".edit__pic img")).toBeNull();
+    await userEvent.click(button("save"));
+    expect(await screen.findByText("Profile saved")).toBeInTheDocument();
+    expect(api.setAvatar).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the picture to send again when the server could not be reached", async () => {
+    vi.spyOn(api, "saveProfile").mockResolvedValue(profile());
+    vi.spyOn(api, "setAvatar").mockRejectedValueOnce(new ApiError(0, "could not reach the server; try again"))
+      .mockResolvedValue(profile());
+    await withPicture();
+    await waitFor(() => expect(said()).toEqual(["could not reach the server; try again"]));
+    await userEvent.click(button("save"));
+    expect(await screen.findByText("Profile and picture saved")).toBeInTheDocument();
+  });
+
+  it("says only the picture was saved when the rest was not", async () => {
+    vi.spyOn(api, "setAvatar").mockResolvedValue(profile());
+    vi.spyOn(api, "saveProfile").mockRejectedValue(new ApiError(409, "that handle is taken"));
+    await withPicture();
+    expect(await screen.findByText("Picture saved")).toBeInTheDocument();
+    expect(said()).toEqual(["that handle is taken"]);
   });
 });
 
