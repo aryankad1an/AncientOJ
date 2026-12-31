@@ -134,7 +134,8 @@ export function PostRow({
       actions={
         (own || me?.operator) && (
           <>
-            {own && <OwnActions code={post.code} onDeleted={() => setGone(true)} relist={relist} />}
+            {own && <BarLink href={`/blog/${entrySlug(post.code)}/edit`}>edit</BarLink>}
+            <DeleteEntry post={post} own={own} onDeleted={() => setGone(true)} relist={relist} />
             {me?.operator && (
               <PlaceActions
                 code={post.code}
@@ -266,13 +267,15 @@ function PlaceActions({
   );
 }
 
-/** What its author can do with an entry. */
-function OwnActions({
-  code,
+/** For its author, and for an operator. */
+function DeleteEntry({
+  post: { code, author },
+  own,
   onDeleted,
   relist,
 }: {
-  code: string;
+  post: Pick<Post, "code" | "author">;
+  own: boolean;
   onDeleted: () => void;
   relist?: Relist;
 }) {
@@ -281,25 +284,26 @@ function OwnActions({
 
   return (
     <>
-      <BarLink href={`/blog/${entrySlug(code)}/edit`}>edit</BarLink>
-      <ConfirmButton
-        disabled={busy && "it is being deleted"}
-        question="Delete this entry?"
-        detail="Its comments go with it. This cannot be undone."
-        confirm="delete"
-        onConfirm={() =>
-          send(async () => {
-            await api.deletePost(code);
-            onDeleted();
-            toast("Entry deleted");
-            // whichever list this is in is fetched again without it
-            if (relist) await relist();
-            else refresh();
-          })
-        }
-      >
-        delete
-      </ConfirmButton>
+      <Spot name={!own && "staff-delete"}>
+        <ConfirmButton
+          disabled={busy && "it is being deleted"}
+          question={own ? "Delete this entry?" : `Delete ${author}’s entry?`}
+          detail="Its comments go with it. This cannot be undone."
+          confirm="delete"
+          onConfirm={() =>
+            send(async () => {
+              await api.deletePost(code);
+              onDeleted();
+              toast("Entry deleted");
+              // whichever list this is in is fetched again without it
+              if (relist) await relist();
+              else refresh();
+            })
+          }
+        >
+          delete
+        </ConfirmButton>
+      </Spot>
       {error && <span className="mono dim plain">{error}</span>}
     </>
   );

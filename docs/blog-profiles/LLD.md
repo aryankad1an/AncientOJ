@@ -41,16 +41,18 @@ JSON, camelCase. Errors are `{"detail": "<sentence>"}`.
 | `PATCH/DELETE /comments/{id}` | body | Comment / 204 |
 | `PUT /comments/{id}/vote` | value | `{up, down, vote}` |
 | `GET /profiles/{handle}` | — | Profile |
+| `PUT /profiles/{handle}/ban` | erase | Profile; operators only (403); 409 an operator. Signs them out and keeps them out; with `erase`, takes down what others could see of theirs, submissions aside. Works again on somebody banned |
+| `DELETE /profiles/{handle}/ban` | — | Profile; operators only (403) |
 | `PATCH /profile` | username, firstName, lastName, bio | Profile; 409 |
 | `PUT/DELETE /profile/avatar` | raw image bytes | Profile; 413; 415 |
 | `GET /avatars/{id}/{version}` | — | the bytes, cached for good |
 
 - **Post** — code, title, author, date, edited, featured, pinned, body, mentions, up, down, vote, comments (count)
 - **Comment** — id, author?, date, edited, deleted, body, mentions, up, down, vote, replies
-- **Profile** — username, firstName, lastName, joined, lastVisit, avatar (address or null), bio, archive
+- **Profile** — username, firstName, lastName, joined, lastVisit, avatar (address or null), bio, archive, banned
 - `mentions` — the `@handles` in the body that belong to somebody.
 
-Not signed in on a write: 401. Somebody else's writing: 403. Deleted: 404.
+Not signed in on a write: 401. Somebody else's writing: 403, but an operator may delete it. Deleted: 404.
 
 ## Rules
 - Counts = base + votes. A vote of 0 removes the row.

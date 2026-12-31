@@ -7,6 +7,7 @@ down withdraws it rather than deleting it: its submissions keep their problem.""
 
 import base64
 import json
+import re
 from datetime import date
 from urllib.parse import quote
 
@@ -29,11 +30,16 @@ def _list_of(items, valid) -> bool:
     return isinstance(items, list) and all(valid(item) for item in items)
 
 
+# where a link may point, as `safeHref` in frontend/lib/markdown.ts has it: never a script
+SAFE_HREF = re.compile(r"https?://|mailto:|/(?![/\\])|#", re.IGNORECASE)
+
+
 def _spans(items) -> bool:
     return _list_of(items, lambda s: (
         isinstance(s, dict) and isinstance(s.get("t"), str)
         and all(isinstance(s.get(k, ""), str) for k in ("a", "m"))
         and all(isinstance(s.get(k, False), bool) for k in ("b", "i", "c", "hl", "x"))
+        and (not s.get("a") or SAFE_HREF.match(s["a"]) is not None)
     ))
 
 
@@ -51,7 +57,14 @@ def _block(b) -> bool:
                 and isinstance(b.get("lang", ""), str)
             )
         case "list":
-            return _list_of(b.get("items"), _spans) and isinstance(b.get("n", False), bool)
+            sub = b.get("sub", {})
+            return (
+                _list_of(b.get("items"), _spans)
+                and all(isinstance(b.get(k, False), bool) for k in ("n", "in"))
+                and isinstance(sub, dict)
+                # the lists inside its items
+                and all(_list_of(inner, lambda x: _block(x) and x["k"] == "list") for inner in sub.values())
+            )
         case "table":
             return (
                 _list_of(b.get("align"), lambda a: a in ("l", "c", "r"))
@@ -72,7 +85,11 @@ def _block(b) -> bool:
 
 def _blocks(doc: dict, key: str) -> list[dict]:
     got = doc.get(key, [])
-    if not _list_of(got, _block):
+    try:
+        right = _list_of(got, _block)
+    except RecursionError:
+        right = False
+    if not right:
         raise Unprocessable(f"{key} is not a list of blocks")
     return got
 

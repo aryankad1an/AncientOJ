@@ -20,6 +20,7 @@ export function ProfileCard({
         <p className="mono dim">{fullName(p)}</p>
         <p className="mono dim pcard__meta">
           joined {fmt(p.joined)} · last visit <When iso={p.lastVisit} />
+          {p.banned && " · banned"}
         </p>
         {p.bio && <p className="dim pcard__bio">{p.bio}</p>}
       </div>

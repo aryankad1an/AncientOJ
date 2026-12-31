@@ -85,6 +85,9 @@ export const api = {
   setAvatar: async (file: File) => graph("setAvatar", { data: await avatarData(file) }),
   dropAvatar: () => graph("dropAvatar", {}),
 
+  ban: (handle: string, erase: boolean) => graph("banUser", { handle, erase }),
+  liftBan: (handle: string) => graph("liftBan", { handle }),
+
   post: (code: string) => graph("post", { code }),
   publish: (input: Words) => graph("publishPost", { input }),
   savePost: (code: string, input: Words) => graph("editPost", { code, input }),

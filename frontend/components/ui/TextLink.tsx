@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
 
 /**
@@ -7,9 +7,12 @@ import Link from "next/link";
  */
 export function TextLink({
   href,
+  onFollow,
   children,
 }: {
   href: string;
+  /** told of a press that would open another site, by any button that opens one */
+  onFollow?: (e: MouseEvent) => void;
   children: ReactNode;
 }) {
   return href.startsWith("/") ? (
@@ -17,7 +20,8 @@ export function TextLink({
       {children}
     </Link>
   ) : (
-    <a className="link-u" href={href} target="_blank" rel="noreferrer">
+    <a className="link-u" href={href} target="_blank" rel="noreferrer"
+      onClick={onFollow} onAuxClick={onFollow && ((e) => e.button === 1 && onFollow(e))}>
       {children}
     </a>
   );

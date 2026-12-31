@@ -170,6 +170,11 @@
       "text": "Open an entry and the address becomes its own, so you can send somebody straight to it."
     },
     {
+      "id": "written-link",
+      "at": "written-link",
+      "text": "A link to a site we don't know asks you first, and shows the address it leads to."
+    },
+    {
       "id": "vote-back",
       "at": "voted",
       "text": "Voted by mistake? Click the same arrow again to take it back."
@@ -452,6 +457,16 @@
       "id": "staff-pin",
       "at": "staff-pin",
       "text": "A pinned entry stays at the top of the home page, above the newer ones."
+    },
+    {
+      "id": "staff-delete",
+      "at": "staff-delete",
+      "text": "You can delete anybody's entry or comment. Only admins see it."
+    },
+    {
+      "id": "staff-ban",
+      "at": "staff-ban",
+      "text": "Ban somebody from here, or delete everything they wrote too. Only admins see it."
     },
     {
       "id": "nav-inbox",

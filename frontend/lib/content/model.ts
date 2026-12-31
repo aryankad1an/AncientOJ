@@ -201,6 +201,8 @@ export type Profile = {
   bio: string;
   /** may put entries on the home page and pin them there; only ever said about yourself */
   operator?: boolean;
+  /** kept out by an operator */
+  banned?: boolean;
   /** where a link goes when the password is forgotten, once confirmed; only ever said about yourself */
   email?: string | null;
   /** given, and not confirmed yet */

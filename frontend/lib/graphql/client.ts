@@ -69,6 +69,8 @@ export type Result = {
   saveProfile: Profile;
   setAvatar: Profile;
   dropAvatar: Profile;
+  banUser: Profile;
+  liftBan: Profile;
   publishPost: Post;
   editPost: Post;
   deletePost: boolean;

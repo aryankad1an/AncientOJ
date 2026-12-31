@@ -71,6 +71,8 @@ export type Variables = {
   setAvatar: { data: string };
   dropAvatar: Record<string, never>;
   publishPost: { input: PostInput };
+  banUser: { handle: string; erase: boolean };
+  liftBan: { handle: string };
   editPost: { code: string; input: PostInput };
   deletePost: { code: string };
   placePost: { code: string; input: PlacementInput };
@@ -104,8 +106,8 @@ export type Variables = {
 };
 
 export const documents = {
-  me: "query me { me { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
-  profile: "query profile($handle: String!) { profile(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive } }",
+  me: "query me { me { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
+  profile: "query profile($handle: String!) { profile(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
   handleCheck: "query handleCheck($handle: String!) { handleCheck(handle: $handle) { handle available reason } }",
   mailLink: "query mailLink($token: String!) { mailLink(token: $token) { kind handle email } }",
   users: "query users($q: String) { users(q: $q) { handle firstName lastName avatar } }",
@@ -137,19 +139,21 @@ export const documents = {
   projectStanding: "query projectStanding($id: ID!) { projectStanding(id: $id) { revision built published { code approved waiting withdrawn edited } } }",
   projectReadiness: "query projectReadiness($id: ID!) { projectReadiness(id: $id) { ready issues { level code testId section where text } } }",
   status: "query status { status { judge labs } }",
-  signUp: "mutation signUp($input: SignUpInput!) { signUp(input: $input) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
-  signIn: "mutation signIn($input: SignInInput!) { signIn(input: $input) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
+  signUp: "mutation signUp($input: SignUpInput!) { signUp(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
+  signIn: "mutation signIn($input: SignInInput!) { signIn(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
   signOut: "mutation signOut { signOut }",
   changePassword: "mutation changePassword($input: PasswordInput!) { changePassword(input: $input) }",
-  changeEmail: "mutation changeEmail($input: EmailInput!) { changeEmail(input: $input) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
+  changeEmail: "mutation changeEmail($input: EmailInput!) { changeEmail(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
   sendConfirmation: "mutation sendConfirmation { sendConfirmation }",
   confirmEmail: "mutation confirmEmail($token: String!) { confirmEmail(token: $token) }",
   askReset: "mutation askReset($who: String!) { askReset(who: $who) }",
-  resetPassword: "mutation resetPassword($input: ResetInput!) { resetPassword(input: $input) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
-  saveProfile: "mutation saveProfile($input: ProfileInput!) { saveProfile(input: $input) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
-  setAvatar: "mutation setAvatar($data: String!) { setAvatar(data: $data) { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
-  dropAvatar: "mutation dropAvatar { dropAvatar { username firstName lastName joined lastVisit avatar bio archive operator email newEmail } }",
+  resetPassword: "mutation resetPassword($input: ResetInput!) { resetPassword(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
+  saveProfile: "mutation saveProfile($input: ProfileInput!) { saveProfile(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
+  setAvatar: "mutation setAvatar($data: String!) { setAvatar(data: $data) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
+  dropAvatar: "mutation dropAvatar { dropAvatar { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
   publishPost: "mutation publishPost($input: PostInput!) { publishPost(input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",
+  banUser: "mutation banUser($handle: String!, $erase: Boolean!) { banUser(handle: $handle, erase: $erase) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
+  liftBan: "mutation liftBan($handle: String!) { liftBan(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
   editPost: "mutation editPost($code: String!, $input: PostInput!) { editPost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",
   deletePost: "mutation deletePost($code: String!) { deletePost(code: $code) }",
   placePost: "mutation placePost($code: String!, $input: PlacementInput!) { placePost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",

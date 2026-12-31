@@ -280,6 +280,9 @@ def test_a_statement_placing_a_picture_it_does_not_have_publishes_nothing(ann, f
     ((500, "<h1>panic at build.rs</h1>"), {}, 503, labs.DOWN),
     ({"tests": []}, {}, 422, "a problem needs at least one test"),
     ({}, {"origin": "Labs"}, 422, "origin is not a list of spans"),
+    ({}, {"origin": [{"t": "here", "a": "javascript:alert(1)"}]}, 422, "origin is not a list of spans"),
+    ({}, {"notes": [{"k": "list", "items": [[{"t": "a"}]], "sub": {"0": [
+        {"k": "list", "items": [[{"t": "b", "a": "//evil.test"}]]}]}}]}, 422, "notes is not a list of blocks"),
     ({}, {"notes": [{"k": "code", "t": "x" * publishing.MAX_DOC}]}, 413, "the statement is over 2 MB"),
 ])
 def test_what_cannot_be_published_leaves_nothing_behind(ann, fake, db, answer, doc, status, said):

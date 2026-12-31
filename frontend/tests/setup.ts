@@ -19,6 +19,8 @@ declare const jsdom: { window: typeof globalThis };
 for (const name of ["localStorage", "sessionStorage", "Storage"] as const)
   Object.defineProperty(globalThis, name, { value: jsdom.window[name], configurable: true });
 
+// jsdom opens no dialog over the page
+HTMLDialogElement.prototype.showModal = function () { this.open = true; };
 // a wide window with a mouse, unless a test says otherwise
 window.matchMedia = ((q: string) => ({ matches: q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as never;
 Element.prototype.scrollIntoView = () => {};

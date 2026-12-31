@@ -21,6 +21,7 @@ def out(user: User) -> ProfileOut:
         avatar=f"/api/avatars/{user.id}/{user.avatar_version}" if user.avatar_type else None,
         bio=user.bio,
         archive=user.archive_handle,
+        banned=user.banned_at is not None,
     )
 
 

@@ -1,8 +1,8 @@
 import { Art } from "./Art";
 import { Math } from "./Math";
-import { TextLink } from "./TextLink";
 import { Tints } from "./Tints";
 import { UserLink } from "./UserLink";
+import { WrittenLink } from "./WrittenLink";
 import { memo } from "react";
 import { type Align, type Block, type List, type Span } from "@/lib/content";
 import { tinted } from "@/lib/snippet";
@@ -17,7 +17,7 @@ function Inline({ s, known }: { s: Span } & Known) {
     // a handle nobody holds is only text: a link to a missing page is worse than none
     return known.includes(s.m) ? <UserLink className="mention" handle={s.m} at /> : <>@{s.m}</>;
   }
-  if (s.a) return <TextLink href={s.a}>{s.t}</TextLink>;
+  if (s.a) return <WrittenLink href={s.a}>{s.t}</WrittenLink>;
 
   let node: React.ReactNode = s.t;
   if (s.x) node = <Math src={s.t} />;

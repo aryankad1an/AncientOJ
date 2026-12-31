@@ -69,7 +69,7 @@ def suggest(db: Session, viewer: User | None, typed: str) -> list[Who]:
     # `_` matches any one character in LIKE; a handle's own underscore is literal
     prefix = re.sub(r"([\\_%])", r"\\\1", typed.lower()) + "%"
     handle = func.lower(User.handle)
-    q = select(User).where(handle.like(prefix, escape="\\"))
+    q = select(User).where(handle.like(prefix, escape="\\"), User.banned_at.is_(None))
     if viewer:
         q = q.where(User.id != viewer.id)
     return [who(u) for u in db.scalars(q.order_by(handle).limit(SUGGESTED))]

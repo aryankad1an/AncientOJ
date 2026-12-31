@@ -216,7 +216,7 @@ def test_a_handle_in_another_case_is_still_yours(ann, bob):
 
 def test_nothing_private_in_a_profile(ann, anon):
     assert set(anon.get("/profiles/ann").json()) == {
-        "username", "firstName", "lastName", "joined", "lastVisit", "avatar", "bio", "archive",
+        "username", "firstName", "lastName", "joined", "lastVisit", "avatar", "bio", "archive", "banned",
     }
 
 

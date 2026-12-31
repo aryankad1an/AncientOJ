@@ -272,11 +272,11 @@ describe("an operator's controls", () => {
   it("say what can be done from where it is", () => {
     op();
     const { rerender } = render(<PostRow post={post()} collapsible={false} />);
-    expect(named()).toEqual(["put on home"]);
+    expect(named()).toEqual(["delete", "put on home"]);
     rerender(<PostRow post={post({ featured: true })} collapsible={false} />);
-    expect(named()).toEqual(["pin to home", "take off home"]);
+    expect(named()).toEqual(["delete", "pin to home", "take off home"]);
     rerender(<PostRow post={post({ featured: true, pinned: true })} collapsible={false} />);
-    expect(named()).toEqual(["unpin", "take off home"]);
+    expect(named()).toEqual(["delete", "unpin", "take off home"]);
   });
 
   it.each([
@@ -320,7 +320,7 @@ describe("an operator's controls", () => {
     expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-B029", asked);
     expect(await screen.findByText(said)).toBeInTheDocument();
     // the buttons follow straight away, before the list is fetched again
-    expect(named()).toEqual(after);
+    expect(named()).toEqual(["delete", ...after]);
     expect(refreshes()).toBe(1);
   });
 
@@ -341,7 +341,7 @@ describe("an operator's controls", () => {
     shown();
     await userEvent.click(button("put on home"));
     expect(await screen.findByText("only an operator can do that")).toBeInTheDocument();
-    expect(named()).toEqual(["put on home"]);
+    expect(named()).toEqual(["delete", "put on home"]);
     expect(refreshes()).toBe(0);
   });
 });
@@ -523,7 +523,8 @@ describe("FeaturedFeed", () => {
     const b = post({ code: "AOJ-B002", title: "Second", featured: true });
     const row = (title: string) =>
       [...document.querySelectorAll<HTMLElement>(".row")].find((r) => r.textContent?.includes(title))!;
-    const named = (title: string) => [...row(title).querySelectorAll<HTMLButtonElement>(".post__acts button")];
+    const placing = (title: string) =>
+      [...row(title).querySelectorAll<HTMLButtonElement>(".post__acts button")].filter((b) => b.textContent !== "delete");
     const rows = () => [...document.querySelectorAll(".row .row__title")].map((t) => t.textContent);
     const press = (title: string, name: string) => userEvent.click(within(row(title)).getByRole("button", { name }));
 
@@ -540,7 +541,7 @@ describe("FeaturedFeed", () => {
       await waitFor(() => expect(reload).toHaveBeenCalledOnce());
       expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-B002", asked);
       // nothing more to press on it while the page goes, and nothing fetched in it
-      expect(named("Second").map((x) => x.disabled)).toEqual([true, true]);
+      expect(placing("Second").map((x) => x.disabled)).toEqual([true, true]);
       expect(fetched).not.toHaveBeenCalled();
       expect(refreshes()).toBe(0);
       // the page that comes says what was done, and the one after that does not
@@ -560,7 +561,7 @@ describe("FeaturedFeed", () => {
       await press("Second", "pin to home");
       await screen.findByText("only an operator can do that");
       expect(reload).not.toHaveBeenCalled();
-      expect(named("Second").map((x) => x.disabled)).toEqual([false, false]);
+      expect(placing("Second").map((x) => x.disabled)).toEqual([false, false]);
     });
 
     it("fetches the list itself again after a delete, not the page", async () => {

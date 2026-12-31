@@ -963,6 +963,24 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .toosmall .toosmall__note { font-size: 13px; color: var(--ink-70); }
 .safemode { position: fixed; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--paper); }
 
+/* what is asked before a link that somebody wrote opens another site */
+.leave {
+  width: min(460px, calc(100vw - 2 * var(--gut)));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: inherit;
+  animation: ink-rise var(--t-2) var(--ease) both;
+}
+.leave::backdrop { background: color-mix(in srgb, var(--shadow) 50%, transparent); }
+.leave__in { display: grid; gap: 12px; padding: 20px; }
+.leave .h2 { font-size: 19px; }
+.leave p { font-size: 14px; line-height: 1.45; }
+.leave .h2, .leave__to { overflow-wrap: anywhere; }
+.leave .leave__to { max-height: 30dvh; overflow: auto; font-size: 13px; color: var(--ink-70); }
+.leave__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
 /* ---------- LIST ROWS ---------- */
 
 /* the list closes itself; no rule between the last row and what follows */

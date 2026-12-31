@@ -150,7 +150,7 @@ def _mail_reset(who: str) -> None:
         with SessionLocal() as db:
             user = (db.scalar(select(User).where(func.lower(User.email) == who.lower())) if "@" in who
                     else accounts.by_handle(db, who))
-            if not user or not user.email or not user.password_hash or not letters.take(f"{RESET} {user.id}"):
+            if not user or user.banned_at or not user.email or not user.password_hash or not letters.take(f"{RESET} {user.id}"):
                 return
             mail.send(
                 user.email, "Choose a new password for AncientOJ",

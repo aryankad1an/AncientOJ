@@ -50,6 +50,8 @@ class User(Base):
     last_seen_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
     # runs the site from the site: puts entries on the home page and pins them
     operator: Mapped[bool] = mapped_column(server_default=text("false"))
+    # kept out of the account by an operator, since then
+    banned_at: Mapped[datetime | None] = mapped_column(Moment)
 
     __table_args__ = (
         # in the C collation compose makes the database with, this also answers

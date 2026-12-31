@@ -46,6 +46,11 @@ def reset(client, token, new=NEW):
     return client.post("/auth/reset", json={"token": token, "new": new})
 
 
+def ban(db):
+    db.execute(update(User).where(User.handle == "ann").values(banned_at=accounts.now()))
+    db.commit()
+
+
 def sign_in(client, password):
     return client.post("/auth/login", json={"handle": "ann", "password": password}).status_code
 
@@ -239,3 +244,9 @@ def test_with_no_key_a_link_is_logged_except_on_a_live_site(monkeypatch, caplog,
         mail.send(MAIL, "Subject", "Before", "http://site/reset#token", "After")
     assert ("reset#token" in caplog.text) is not live
     assert ("RESEND_API_KEY is not set" in caplog.text) is live
+
+
+def test_a_banned_account_is_mailed_no_way_back_in(known, anon, post, db):
+    ban(db)
+    assert forgot(anon, "ann")[0] == 204
+    assert post == []

@@ -12,6 +12,8 @@ Nothing new is drawn where a primitive exists.
 | An operator's "put on home", "pin to home" / "unpin", "take off home" | `BarButton` in the open entry's actions, after the author's own; a `toast` says what was done |
 | "pinned" on the home page | the row's byline, in the accent |
 | Edit / delete a comment | the comment's action line (`cmt__reply`), `Composer` in place |
+| An operator's ban | "admin" key `BarButton`, `Popover` and `MenuPanel` beside "message", answered by `Confirm` |
+| **New: `WrittenLink`** | a link a member wrote; one to an unknown site opens a dialog that names it |
 | Destructive questions | `ConfirmButton`, answered by `SlideToConfirm` |
 | API unreachable | `FeedEmpty` with a retry `BarButton` |
 | Loading a thread | `Loading` |

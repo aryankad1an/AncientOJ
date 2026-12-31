@@ -223,7 +223,7 @@
           "id": "comments",
           "title": "Comment and vote",
           "also": "comment reply upvote downvote vote thread discussion",
-          "body": "Comments are at the end of each entry.\n\n- Press **reply** under one to answer it.\n- You can edit or delete your own. Replies to a deleted comment stay.\n\nVote with the arrows.\n\n- To take a vote back, click the same arrow again.\n- You cannot vote on what you wrote yourself."
+          "body": "Comments are at the end of each entry.\n\n- Press **reply** under one to answer it.\n- You can edit or delete your own. Replies to a deleted comment stay.\n\nVote with the arrows.\n\n- To take a vote back, click the same arrow again.\n- You cannot vote on what you wrote yourself.\n\nAdmins can delete any entry or comment.\n\nA link to a site we don't know asks you first, and shows the whole address. Open it only if you trust it."
         },
         {
           "id": "mention",
@@ -282,7 +282,7 @@
           "id": "public",
           "title": "What other people can see",
           "also": "privacy private public visible who can see submissions code hidden drafts",
-          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n| | Your email |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem."
+          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n| | Your email |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem.\n\nAdmins can ban an account. It is signed out and cannot sign in again until the ban is lifted. What it wrote stays, unless an admin deletes that too."
         },
         {
           "id": "alerts",

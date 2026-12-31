@@ -48,6 +48,9 @@ under construction, and says so.
   comment that was answered leaves a placeholder so the replies keep their place.
 - B6. One vote per member per entry or comment: up, down, or taken back. Nobody
   votes on their own writing.
+- B7. An operator deletes any entry or comment. Changing one stays its author's alone.
+- B8. A link to a site that is not in `frontend/data/sites.json` first says which site
+  it leads to and shows the whole address, wherever a member wrote it.
 
 ### Profiles
 - P1. Every account has a public page: identity, when they joined and were last
@@ -55,6 +58,11 @@ under construction, and says so.
   approval is listed for its setters and operators alone, and says that it waits.
 - P2. Members change their handle, name, bio and picture (image, up to 512 kB).
   A new handle carries all their writing with it.
+- P3. An operator bans somebody from their profile, and lifts it there. A banned
+  account is signed out, cannot sign in, and is marked on its profile. The operator can
+  also delete everything of theirs that others see: entries, comments, messages,
+  votes, picture, bio and the problems they made. Submissions stay. No operator can
+  be banned.
 
 ### Under construction
 - W1. Every page of Problemset, Labs, Edu and Orgs says it is under construction and shows nothing else.
@@ -66,7 +74,7 @@ under construction, and says so.
 - S1. The 38 people, 30 entries and their 220 comments carry over, vote counts included.
 
 ## Out of scope
-Judge, contests, notifications by email, entry pictures, moderation. Votes are not confirmed by a note: the
+Judge, contests, notifications by email, entry pictures, reports by members. Votes are not confirmed by a note: the
 count changing is the confirmation.
 
 ## Done when

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { History } from "./JudgeResults";
+import { BanMenu } from "./BanMenu";
 import { ChangeEmail } from "./ChangeEmail";
 import { ChangePassword } from "./ChangePassword";
 import { EditProfile } from "./EditProfile";
@@ -103,7 +104,10 @@ export function PersonView({ profile, ...section }: Props) {
           action={
             me &&
             me.username !== profile.username && (
-              <Spot name="message"><BarLink href={chatHref(profile.username)}>message</BarLink></Spot>
+              <>
+                <BanMenu profile={profile} />
+                <Spot name="message"><BarLink href={chatHref(profile.username)}>message</BarLink></Spot>
+              </>
             )
           }
         />

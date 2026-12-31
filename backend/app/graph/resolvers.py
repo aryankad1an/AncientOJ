@@ -204,6 +204,8 @@ MUTATIONS = {
     "saveProfile": lambda c, input: profiles.edit(s.ProfileEdit(**input), c.db, c.member),
     "setAvatar": avatar,
     "dropAvatar": lambda c: profiles.drop_avatar(c.db, c.member),
+    "banUser": lambda c, handle, erase: profiles.ban(handle, s.BanIn(erase=erase), c.db, c.member),
+    "liftBan": lambda c, handle: profiles.lift_ban(handle, c.db, c.member),
     "publishPost": lambda c, input: posts.write_post(s.PostIn(**input), c.db, c.member),
     "editPost": lambda c, code, input: posts.edit_post(code, s.PostIn(**input), c.db, c.member),
     "deletePost": lambda c, code: posts.delete_post(code, c.db, c.member),

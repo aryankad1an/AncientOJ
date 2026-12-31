@@ -3,6 +3,7 @@ export { LabelledSection } from "./LabelledSection";
 export { BackLink, PageBar, SubBar } from "./PageBar";
 export { AddRow } from "./AddRow";
 export { TextLink } from "./TextLink";
+export { WrittenLink } from "./WrittenLink";
 export { useFilePicker } from "./FilePicker";
 export { Pagination } from "./Pagination";
 export { Onward } from "./Onward";

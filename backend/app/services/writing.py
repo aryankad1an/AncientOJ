@@ -89,5 +89,12 @@ def alert_mentions(
 
 
 def own(item: Post | Comment, viewer: User) -> None:
+    """Changing a text is its writer's alone."""
     if item.author_id != viewer.id:
         raise Forbidden("that is somebody else's writing")
+
+
+def removable(item: Post | Comment, viewer: User) -> None:
+    """Deleting one is an operator's too."""
+    if not viewer.operator:
+        own(item, viewer)

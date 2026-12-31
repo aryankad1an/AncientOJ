@@ -165,6 +165,7 @@ class ProfileOut(Wire):
     avatar: str | None
     bio: str
     archive: str | None
+    banned: bool
 
 
 class MeOut(ProfileOut):
@@ -198,6 +199,12 @@ class DraftIn(Wire):
 class DraftOut(DraftIn):
     # when it was last kept; none when there is no draft
     saved: Iso | None = None
+
+
+class BanIn(Wire):
+    """An operator's: `erase` takes down what the account wrote, too."""
+
+    erase: bool = False
 
 
 class PlacementIn(Wire):

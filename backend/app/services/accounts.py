@@ -159,6 +159,9 @@ def sign_in(db: Session, form: SignIn, address: str | None = None, device: str |
     logins.clear(taken[0][1])
     for throttle, key in taken[1:]:
         throttle.undo(key)
+    if user.banned_at:
+        # said only to whoever has the password
+        raise Forbidden("this account is banned")
     return user
 
 
@@ -192,7 +195,8 @@ def user_for(db: Session, token: str) -> User | None:
     user = db.scalar(
         select(User)
         .join(LoginSession, LoginSession.user_id == User.id)
-        .where(LoginSession.token_hash == token_hash(token), LoginSession.expires_at > now())
+        .where(LoginSession.token_hash == token_hash(token), LoginSession.expires_at > now(),
+               User.banned_at.is_(None))
     )
     if user and now() - user.last_seen_at > SEEN_EVERY:
         # one statement, and a no-op for whichever of two requests at once comes second

@@ -38,7 +38,8 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
   const { tally, cast } = useVote(comment, commentPath(comment.id));
   const { gate } = useGate();
   const { busy, error, send } = useSend();
-  const own = useMe()?.username === comment.author;
+  const me = useMe();
+  const own = me?.username === comment.author;
   const blocks = useMemo(() => parseMarkdown(comment.body), [comment.body]);
   const pending = !box.open && draft.text.trim() !== "";
 
@@ -80,21 +81,21 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
           {box.open ? "close" : pending ? "reply · draft" : "reply"}
         </TextButton>
         {own && (
-          <>
-            <TextButton onClick={() => editor.set(true)}>
-              {text === comment.body ? "edit" : "edit · draft"}
-            </TextButton>
-            <ConfirmButton
-              quiet
-              disabled={busy && "wait for the last change to be saved"}
-              question="Delete this comment?"
-              detail="Any replies to it stay. This cannot be undone."
-              confirm="delete"
-              onConfirm={() => send(() => acts.remove(comment.id))}
-            >
-              delete
-            </ConfirmButton>
-          </>
+          <TextButton onClick={() => editor.set(true)}>
+            {text === comment.body ? "edit" : "edit · draft"}
+          </TextButton>
+        )}
+        {(own || me?.operator) && (
+          <ConfirmButton
+            quiet
+            disabled={busy && "wait for the last change to be saved"}
+            question={own ? "Delete this comment?" : `Delete ${comment.author}’s comment?`}
+            detail="Any replies to it stay. This cannot be undone."
+            confirm="delete"
+            onConfirm={() => send(() => acts.remove(comment.id))}
+          >
+            delete
+          </ConfirmButton>
         )}
         {error && !box.open && <span className="mono dim plain">{error}</span>}
       </div>

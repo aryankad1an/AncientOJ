@@ -24,7 +24,7 @@ from app.models.schemas import (
 from app.models.tables import LINKS_A_PROBLEM, Comment, Post, PostDraft, PostVote, User
 from app.services import inbox, pace
 from app.services.accounts import now
-from app.services.writing import alert_mentions, cast, counted, mentioned, own
+from app.services.writing import alert_mentions, cast, counted, mentioned, own, removable
 
 CODE = re.compile(r"(?:AOJ-)?B([0-9]{1,9})", re.IGNORECASE)
 
@@ -272,7 +272,7 @@ def edit_post(db: Session, viewer: User, code: str, form: PostIn) -> PostOut:
 
 def delete_post(db: Session, viewer: User, code: str) -> None:
     post = find_post(db, code)
-    own(post, viewer)
+    removable(post, viewer)
     post.deleted_at = now()
     inbox.forget(db, post_id=post.id)
     db.commit()

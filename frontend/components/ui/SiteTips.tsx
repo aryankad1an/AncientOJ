@@ -14,7 +14,7 @@ const GAP = 34;
 const AIR = 6;
 
 /** what is open or being said already is not talked over */
-const TAKEN = ".pop__panel, .menu__list, .toast, .tip[data-on]";
+const TAKEN = ".pop__panel, .menu__list, .toast, .tip[data-on], dialog[open]";
 const WRITING = "input, textarea, [contenteditable]";
 
 type Pose = { left: number; top: number; arrow: string };

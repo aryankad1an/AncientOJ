@@ -64,6 +64,9 @@ type Mutation {
   setAvatar(data: String!): Account!
   dropAvatar: Account!
   publishPost(input: PostInput!): Post!
+  """An operator's. With `erase`, what the account wrote is taken down too."""
+  banUser(handle: String!, erase: Boolean!): Profile!
+  liftBan(handle: String!): Profile!
   editPost(code: String!, input: PostInput!): Post!
   deletePost(code: String!): Boolean!
   placePost(code: String!, input: PlacementInput!): Post!
@@ -105,11 +108,11 @@ input ProfileInput { username: String!, firstName: String!, lastName: String!, b
 type Profile {
   isSelf: Boolean!
   username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
-  avatar: String, bio: String!, archive: String
+  avatar: String, bio: String!, archive: String, banned: Boolean!
 }
 type Account {
   username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
-  avatar: String, bio: String!, archive: String, operator: Boolean!, email: String, newEmail: String
+  avatar: String, bio: String!, archive: String, banned: Boolean!, operator: Boolean!, email: String, newEmail: String
 }
 type HandleCheck { handle: String!, available: Boolean!, reason: String }
 type Person { handle: String!, firstName: String!, lastName: String!, avatar: String }

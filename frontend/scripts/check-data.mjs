@@ -26,6 +26,7 @@ const site = read("site");
 const judge = read("judge");
 const labs = read("labs");
 const library = read("library");
+const sites = read("sites").known;
 
 const handles = new Set(people.map((p) => p.handle));
 const codes = new Set(problems.map((p) => p.code));
@@ -47,6 +48,11 @@ unique("people", people.map((p) => p.handle));
 unique("problems", problems.map((p) => p.code));
 
 unique("labs", labs.tabs.map((t) => t.id));
+
+unique("sites", sites);
+for (const s of sites)
+  // as `new URL().hostname` has it, less any www.
+  if (!/^(\*\.)?(?!www\.)[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s)) fail("sites", `${s} is not a host`);
 
 if (!(labs.files?.maxBytes > 0) || labs.files.maxBytes > labs.files.totalBytes)
   fail("labs", "a single file may be larger than a whole project");

@@ -11,7 +11,7 @@ from app.models.tables import Comment, CommentVote, Post, User
 from app.services import inbox, pace
 from app.services.accounts import now
 from app.services.blog import find_post
-from app.services.writing import alert_mentions, cast, counted, handles, mentioned, own
+from app.services.writing import alert_mentions, cast, counted, handles, mentioned, own, removable
 
 # a thread is one nested answer, and a page indents each level of it
 MAX_DEPTH = 12
@@ -144,7 +144,7 @@ def edit_comment(db: Session, viewer: User, id: int, body: str) -> CommentOut:
 
 def delete_comment(db: Session, viewer: User, id: int) -> None:
     comment = find_comment(db, id)
-    own(comment, viewer)
+    removable(comment, viewer)
     comment.deleted_at = now()
     inbox.forget(db, comment_id=comment.id)
     db.commit()

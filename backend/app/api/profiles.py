@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 
 from app.api.deps import Db, Member
 from app.core.errors import TooLarge
-from app.models.schemas import MeOut, ProfileEdit, ProfileOut
-from app.services import profiles
+from app.models.schemas import BanIn, MeOut, ProfileEdit, ProfileOut
+from app.services import bans, profiles
 
 router = APIRouter(tags=["profiles"])
 
@@ -23,6 +23,17 @@ async def picture(request: Request) -> bytes:
 @router.get("/profiles/{handle}")
 def read(handle: str, db: Db) -> ProfileOut:
     return profiles.out(profiles.get(db, handle))
+
+
+@router.put("/profiles/{handle}/ban")
+def ban(handle: str, form: BanIn, db: Db, me: Member) -> ProfileOut:
+    """Keeping somebody out: an operator's to say."""
+    return profiles.out(bans.ban(db, me, handle, form.erase))
+
+
+@router.delete("/profiles/{handle}/ban")
+def lift_ban(handle: str, db: Db, me: Member) -> ProfileOut:
+    return profiles.out(bans.lift(db, me, handle))
 
 
 @router.patch("/profile")
