@@ -109,7 +109,7 @@ def test_every_checker_template_says_of_its_outputs_what_the_help_does(ann, gql,
 def test_the_walkthrough_goes_as_the_help_says(ann, gql, lang):
     part = next(s for t in HELP["topics"] for s in t.get("sections", []) if s["id"] == "walkthrough")
     solution, checker = (step["code"][lang] for step in part["steps"] if "code" in step)
-    rows = re.findall(r"\| \w\d \| `(\d+)` \| (?:from solution|.*`([\d ]+)`) \|", json.dumps(part))
+    rows = re.findall(r"\| \w\d \| `(\d+)` \| (?:from solution|[^|]*`([\d ]+)`) \|", json.dumps(part))
     project = gql(ann, "createProject", name="Walked")
     pid, blank = project["id"], project["tests"][0]
     assert blank["sample"] and not blank["input"]
@@ -119,6 +119,11 @@ def test_the_walkthrough_goes_as_the_help_says(ann, gql, lang):
     verdicts = lambda: [(t["verdict"], t["message"]) for t in built(gql, ann, pid)["tests"]]  # noqa: E731
     # tokens refuses the right answer that is not the solution's
     assert verdicts() == [("AC", None)] * 3 + [("WA", None)]
+    # and a wrong solution passes where the expected output is its own
+    wrong = {"lang": "python3", "code": "print(0, int(input()))"}
+    patch(gql, ann, pid, solution=wrong)
+    assert verdicts() == [("AC", None)] * 3 + [("WA", None)]
+    patch(gql, ann, pid, solution={"lang": lang, "code": solution})
     own = {**project["checker"], "mode": "custom", "lang": lang, "code": checker, "reads": "answer"}
     patch(gql, ann, pid, checker=own)
     assert verdicts() == [("AC", None)] * 4
@@ -126,7 +131,7 @@ def test_the_walkthrough_goes_as_the_help_says(ann, gql, lang):
     tries = part["tries"]
     said = [(t["text"], verdict) for key, verdict in (("right", "AC"), ("wrong", "WA")) for t in tries[key]]
     said += [("", "WA"), ("x 5", "WA"), ("1", "WA"), ("1 4 1", "WA"), ("-1 6", "WA"), ("9223372036854775807 1", "WA")]
-    patch(gql, ann, pid, solution={"lang": "python3", "code": "print(0, int(input()))"})
+    patch(gql, ann, pid, solution=wrong)
     assert verdicts() == [("WA", None)] * 4
     tell = f"import sys\ntext = sys.stdin.read()\nprint({[text for text, _ in said]!r}[len(text) - len(text.rstrip()) - 1])\n"
     patch(gql, ann, pid, solution={"lang": "python3", "code": tell},

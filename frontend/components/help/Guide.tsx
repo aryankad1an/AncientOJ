@@ -153,6 +153,7 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
                         <div className="guide__words">{words(step.body)}</div>
                         {picture(step)}
                         {step.code && <Program code={step.code} lang={lang} />}
+                        {step.after && <div className="guide__words">{words(step.after)}</div>}
                       </Row>
                     </li>
                   ))}

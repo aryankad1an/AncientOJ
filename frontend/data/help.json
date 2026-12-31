@@ -314,7 +314,7 @@
           "id": "start",
           "title": "In short",
           "also": "begin new project labs first how to create make set publish author authoring write",
-          "body": "A problem needs a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **＋ write problem** and give the project a name. Solvers never see this name.\n2. Fill in the sections in order. On a computer they are listed on the left. On a phone, press the section's name to open the list.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil you publish, only you and your co-authors can see it. [Save](/help/problems#saving) as you go.\n\nFor your first one, follow the [walkthrough](/help/problems#walkthrough).",
+          "body": "A problem needs a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **＋ write problem** and give the project a name. Solvers never see this name.\n2. Fill in the sections in order. On a computer they are listed on the left. On a phone, press the section's name to open the list.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil you publish, only you and your co-authors can see it. [Save](/help/problems#saving) as you go.\n\nFor your first one, follow the [walkthrough](/help/problems#walkthrough) at the end of this page. It makes a small problem with you, step by step.",
           "tries": {
             "problem": "*Find the largest number.*",
             "input": "3\n4 9 2",
@@ -332,93 +332,6 @@
               }
             ]
           }
-        },
-        {
-          "id": "walkthrough",
-          "title": "Walkthrough: a problem with its own checker",
-          "also": "step by step example tutorial custom checker special judge several answers any first problem sample",
-          "body": "Set this small problem from start to finish in [Labs](/labs). When $n$ is above 3 it has several right answers, so it needs a checker of its own.",
-          "tries": {
-            "problem": "*Print two positive integers that add up to* $n$.",
-            "input": "5",
-            "expected": "1 4",
-            "right": [
-              {
-                "text": "2 3",
-                "why": "another right answer"
-              }
-            ],
-            "wrong": [
-              {
-                "text": "2 2",
-                "why": "adds up to 4"
-              },
-              {
-                "text": "0 5",
-                "why": "0 is not positive"
-              }
-            ]
-          },
-          "steps": [
-            {
-              "title": "Start the project",
-              "body": "Open [Labs](/labs) and press **＋ write problem**. Name the project `Split a number`, then press **create project**.\n\nIt opens at **Overview**. Type `Split a number` as the public title too, and leave the limits as they are."
-            },
-            {
-              "title": "Write the statement",
-              "body": "Open **Statement** and copy each text into its box. **Notes** can stay empty.\n\nThe last sentence of the output format matters. It tells solvers that any right answer will do.",
-              "shows": [
-                {
-                  "label": "statement",
-                  "text": "You are given an integer $n$.\nFind two positive integers that add up to $n$."
-                },
-                {
-                  "label": "input format",
-                  "text": "The only line contains $n$ ($2 \\le n \\le 10^9$)."
-                },
-                {
-                  "label": "output format",
-                  "text": "Print two positive integers that add up to $n$.\nIf there are several answers, print any of them."
-                }
-              ]
-            },
-            {
-              "title": "Write the solution",
-              "body": "Open **Solution**, choose your language and replace the code there with this. It always prints 1 and $n - 1$.",
-              "code": {
-                "cpp20": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    cout << 1 << \" \" << n - 1 << \"\\n\";\n}",
-                "python3": "n = int(input())\nprint(1, n - 1)",
-                "java17": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        long n = in.nextLong();\n        System.out.println(1 + \" \" + (n - 1));\n    }\n}",
-                "rust": "use std::io;\n\nfn main() {\n    let mut line = String::new();\n    io::stdin().read_line(&mut line).unwrap();\n    let n: i64 = line.trim().parse().unwrap();\n    println!(\"{} {}\", 1, n - 1);\n}"
-              }
-            },
-            {
-              "title": "Add four tests",
-              "body": "Open **Tests**. One empty test is there already, and it is a sample. Type its input, then press **+ typed** for each of the others. On a phone, press **add**, then **typed test**.\n\n| Test | Input | Expected output |\n| :-- | :-- | :-- |\n| S1 | `5` | from solution |\n| T1 | `2` | from solution |\n| T2 | `1000000000` | from solution |\n| T3 | `10` | press **typed**, then type `3 7` |\n\nT1 and T2 are the smallest and the largest $n$. T3 expects a right answer that your solution does not print."
-            },
-            {
-              "title": "See why tokens is not enough",
-              "body": "Press **run all** under the tests. S1, T1 and T2 pass, and T3 gets **WA**.\n\nFor T3 your solution printed `1 9`, which is right. The checker is still **tokens**, which wants the same words as the expected output, so it refused them. A solver who prints a different right answer from yours would be refused in the same way."
-            },
-            {
-              "title": "Write the checker",
-              "body": "Open **Checker** and choose **your own checker**. Replace the code there with this.\n\nIt reads $n$ from the test's input, then what the submission printed. It returns **true** only if:\n\n- there are exactly two numbers\n- both are positive\n- they add up to $n$\n\nIt never reads the expected output, which holds only one of the right answers.",
-              "code": {
-                "cpp20": "bool check(istream& inp, istream& ans) {\n    long long n, a, b;\n    inp >> n;\n    if (!(cin >> a >> b)) return false;  // fewer than two numbers\n    if (a < 1 || a >= n) return false;   // one of them would not be positive\n    if (b != n - a) return false;        // they do not add up to n\n    string extra;\n    return !(cin >> extra);              // nothing may be left over\n}",
-                "python3": "def check(inp, ans):\n    n = int(inp.read())\n    try:\n        a, b = map(int, sys.stdin.read().split())\n    except ValueError:\n        return False  # not exactly two numbers\n    return a >= 1 and b >= 1 and a + b == n",
-                "java17": "boolean check(Scanner inp, Scanner ans) {\n    Scanner out = new Scanner(System.in);\n    long n = inp.nextLong();\n    if (!out.hasNextLong()) return false;  // nothing, or not a number\n    long a = out.nextLong();\n    if (!out.hasNextLong()) return false;  // only one number\n    long b = out.nextLong();\n    if (a < 1 || a >= n) return false;     // one of them would not be positive\n    if (b != n - a) return false;          // they do not add up to n\n    return !out.hasNext();                 // nothing may be left over\n}",
-                "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let n: i64 = inp.trim().parse().unwrap();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false }; // not text\n    // each word as a number, or None if it is not one\n    let numbers: Vec<Option<i64>> = out.split_whitespace().map(|word| word.parse().ok()).collect();\n    match numbers[..] {\n        [Some(a), Some(b)] => a >= 1 && a < n && b == n - a,\n        _ => false, // not exactly two numbers\n    }\n}"
-              }
-            },
-            {
-              "title": "Test the checker",
-              "body": "1. Press **run all tests**, or **run all** on a phone. All four tests pass, T3 too.\n2. Open **Solution** and make it print 0 and $n$. They add up to $n$, but 0 is not positive. Run the tests again, and all four get **WA**.\n3. Put the solution back. The earlier results come back without a run.\n\nA checker that accepts everything would pass the first run too, so always try a wrong answer as well."
-            },
-            {
-              "title": "Preview it",
-              "body": "Press **preview** to see the problem as a solver will. There is a warning that the validator is off. You can publish with it, or [add a validator](/help/validators).\n\nThis problem was for practice, so do not publish it. You can **remove** it from the list of [projects](/labs). When you have a problem of your own, [publish](/help/problems#publish) it in the same way: press **publish**, then slide the handle all the way across."
-            }
-          ]
         },
         {
           "id": "saving",
@@ -505,6 +418,101 @@
           "title": "Limits",
           "also": "size maximum file too large big mb kb how many tests seconds",
           "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | {{labs.limits.projects}} |\n| Co-authors on a project | {{labs.limits.coauthors}} |\n| The title | {{labs.limits.title}} characters |\n| The source | {{labs.limits.origin}} characters |\n| Each part of the statement | {{labs.limits.prose}} characters |\n| Pictures in a project | {{labs.files.maxFiles}}, at {{labs.files.maxBytes|size}} each and {{labs.files.totalBytes|size}} together |\n| Tests in a project | {{labs.defaults.maxTests}} |\n| An input or answer you type | {{labs.limits.typedBytes|size}} |\n| A sample's input or output | {{judge.sampleBytes|size}} |\n| A script, validator, checker or solution | {{labs.limits.codeBytes|size}} |\n| What a script or your solution prints for one test | 30 MB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | {{labs.limits.builtBytes|size}} |\n| New problems you publish | {{limits.pace.problems.day}} a day |"
+        },
+        {
+          "id": "walkthrough",
+          "title": "Walkthrough: a problem with its own checker",
+          "also": "step by step example tutorial custom checker special judge several answers any first problem sample",
+          "body": "Here you make one small problem in [Labs](/labs), from an empty project to a tested one. Each step says what to do, and then why.\n\nWhen $n$ is above 2, this problem has more than one right answer. The checkers that come with Labs compare an output with one expected answer, so they would refuse the others. That is why it needs a checker of its own.",
+          "tries": {
+            "problem": "*Print two positive integers that add up to* $n$.",
+            "input": "5",
+            "expected": "1 4",
+            "right": [
+              {
+                "text": "2 3",
+                "why": "another right answer"
+              }
+            ],
+            "wrong": [
+              {
+                "text": "2 2",
+                "why": "adds up to 4"
+              },
+              {
+                "text": "0 5",
+                "why": "0 is not positive"
+              }
+            ]
+          },
+          "steps": [
+            {
+              "title": "Start the project",
+              "body": "1. Open [Labs](/labs) and press **＋ write problem**.\n2. Name the project `Split a number`, then press **create project**. It opens at **Overview**.\n3. Type `Split a number` as the public title too. Leave the limits as they are.",
+              "after": "The project's name is for you and your co-authors. The public title is the one solvers see.\n\nThe limits start at 1 second and 256 MB for each test. A solution here does one subtraction, so that is plenty."
+            },
+            {
+              "title": "Write the statement",
+              "body": "Open **Statement** and copy each text into its box. **Notes** can stay empty.",
+              "after": "- What you type between two `$` signs is shown as maths.\n- $n$ starts at 2 because 1 cannot be split into two positive integers. Every input you allow must have an answer.\n- \"Print any of them\" tells solvers that they do not have to guess which answer you want. It is also a promise that your checker has to keep.",
+              "shows": [
+                {
+                  "label": "statement",
+                  "text": "You are given an integer $n$.\nFind two positive integers that add up to $n$."
+                },
+                {
+                  "label": "input format",
+                  "text": "The only line contains $n$ ($2 \\le n \\le 10^9$)."
+                },
+                {
+                  "label": "output format",
+                  "text": "Print two positive integers that add up to $n$.\nIf there are several answers, print any of them."
+                }
+              ]
+            },
+            {
+              "title": "Write the solution",
+              "body": "Open **Solution**, choose your language and replace the code there with this.",
+              "after": "It always prints 1 and $n - 1$. Both are positive, because $n$ is at least 2, and they add up to $n$. One right answer is enough here, so it does not look for the others.\n\nLabs runs this program on each of your tests to work out the expected output. It is also the first program your checker will judge.",
+              "code": {
+                "cpp20": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    cout << 1 << \" \" << n - 1 << \"\\n\";\n}",
+                "python3": "n = int(input())\nprint(1, n - 1)",
+                "java17": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        long n = in.nextLong();\n        System.out.println(1 + \" \" + (n - 1));\n    }\n}",
+                "rust": "use std::io;\n\nfn main() {\n    let mut line = String::new();\n    io::stdin().read_line(&mut line).unwrap();\n    let n: i64 = line.trim().parse().unwrap();\n    println!(\"{} {}\", 1, n - 1);\n}"
+              }
+            },
+            {
+              "title": "Add four tests",
+              "body": "Open **Tests**. One empty test is there already, and it is a sample. Type its input, then press **+ typed** for each of the others. On a phone, press **add**, then **typed test**.\n\n| Test | Input | Expected output |\n| :-- | :-- | :-- |\n| S1 | `5` | from solution |\n| T1 | `2` | from solution |\n| T2 | `1000000000` | from solution |\n| T3 | `10` | press **typed**, then type `3 7` |",
+              "after": "- **S1** is a sample, so solvers see it in the statement.\n- **T1** is the smallest $n$. Its only answer is `1 1`.\n- **T2** is the largest $n$. It catches code that is too slow, such as a loop that tries every pair.\n- **T3** expects `3 7`, which is right, but your solution prints `1 9`. It stands in for a solver whose answer is different from yours."
+            },
+            {
+              "title": "See why tokens is not enough",
+              "body": "Press **run all** under the tests. S1, T1 and T2 pass, and T3 gets **WA**. Open T3 to see both answers.",
+              "after": "The checker is still **tokens**. It compares the output with the expected output word by word.\n\n- S1, T1 and T2 pass because their expected output came from your solution, so it was compared with itself.\n- T3 fails because `1 9` and `3 7` are different words. Both are right, but tokens cannot add.\n\nIf you published now, every solver who chose a different pair from yours would get WA for a right answer."
+            },
+            {
+              "title": "Write the checker",
+              "body": "Open **Checker** and choose **your own checker**, or **your own** on a phone. Replace the code there with this.",
+              "after": "The checker runs once for each test. It is given three things:\n\n| In the code | What it holds |\n| :-- | :-- |\n| `inp` | the test's input, which is $n$ |\n| standard input | what the submission printed |\n| `ans` | the expected output |\n\nIt returns **true** to accept the output, and **false** to give WA. It accepts only if all three of these are true. The examples are for $n = 5$.\n\n| It checks that | Without this, it would accept |\n| :-- | :-- |\n| there are exactly two numbers | `1 4 7` |\n| both are positive | `0 5` |\n| they add up to $n$ | `2 2` |\n\nIt never reads `ans`, because that is only one of the right answers. The rules in the statement decide.",
+              "code": {
+                "cpp20": "bool check(istream& inp, istream& ans) {\n    long long n, a, b;\n    inp >> n;\n    if (!(cin >> a >> b)) return false;  // fewer than two numbers\n    if (a < 1 || a >= n) return false;   // one of them would not be positive\n    if (b != n - a) return false;        // they do not add up to n\n    string extra;\n    return !(cin >> extra);              // nothing may be left over\n}",
+                "python3": "def check(inp, ans):\n    n = int(inp.read())\n    try:\n        a, b = map(int, sys.stdin.read().split())\n    except ValueError:\n        return False  # not exactly two numbers\n    return a >= 1 and b >= 1 and a + b == n",
+                "java17": "boolean check(Scanner inp, Scanner ans) {\n    Scanner out = new Scanner(System.in);\n    long n = inp.nextLong();\n    if (!out.hasNextLong()) return false;  // nothing, or not a number\n    long a = out.nextLong();\n    if (!out.hasNextLong()) return false;  // only one number\n    long b = out.nextLong();\n    if (a < 1 || a >= n) return false;     // one of them would not be positive\n    if (b != n - a) return false;          // they do not add up to n\n    return !out.hasNext();                 // nothing may be left over\n}",
+                "rust": "fn check(inp: &str, ans: &str) -> bool {\n    let n: i64 = inp.trim().parse().unwrap();\n    let Ok(out) = std::io::read_to_string(std::io::stdin()) else { return false }; // not text\n    // each word as a number, or None if it is not one\n    let numbers: Vec<Option<i64>> = out.split_whitespace().map(|word| word.parse().ok()).collect();\n    match numbers[..] {\n        [Some(a), Some(b)] => a >= 1 && a < n && b == n - a,\n        _ => false, // not exactly two numbers\n    }\n}"
+              }
+            },
+            {
+              "title": "Test the checker",
+              "body": "1. Press **run all tests**, or **run all** on a phone. All four tests pass, T3 too.\n2. Open **Solution** and make it print 0 and $n$. Run the tests again, and all four get **WA**.\n3. Put the solution back. The earlier results come back without a run.",
+              "after": "The first run shows that the checker accepts right answers. A checker that accepts everything would pass it too, so the second run gives it a wrong one. 0 and $n$ add up to $n$, but 0 is not positive.\n\nTokens would have missed that mistake in S1, T1 and T2. Their expected output comes from your solution, so it would have been wrong in the same way."
+            },
+            {
+              "title": "Preview it",
+              "body": "1. Press **preview** to see the problem as a solver will. Read it once from start to end.\n2. Do not publish this one, because it is only for practice. You can **remove** it from the list of [projects](/labs).",
+              "after": "You also see a warning that the validator is off. A [validator](/help/validators) checks your tests against the input format. Here it would check that $n$ is from 2 to $10^9$. It is optional, so the warning does not stop you from publishing.\n\nWhen you have a problem of your own, take the same steps, then [publish](/help/problems#publish) it: press **publish** and slide the handle all the way across."
+            }
+          ]
         }
       ],
       "group": "set"

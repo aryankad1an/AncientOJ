@@ -46,8 +46,8 @@ export type HelpSection = {
   /** what is done one after another, for a part that is followed from start to end */
   steps?: HelpStep[];
 };
-/** One of them: its words, what is beside them, and the program it asks for. */
-export type HelpStep = Pick<HelpSection, "title" | "body" | "shows" | "code">;
+/** One of them: what to do, what to copy for it, and then why it is done. */
+export type HelpStep = Pick<HelpSection, "title" | "body" | "after" | "shows" | "code">;
 
 type Common = { id: string; label: string; /** what it is called in the row of pages */ short: string; blurb: string; group: string };
 /** `syntax` names the samples of a page of live examples; a guide has `sections`. */
@@ -85,7 +85,7 @@ export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 
 /** All that a part says, its steps included. */
 export const wordsIn = (s: HelpSection) =>
-  [s.body, s.after, ...(s.steps ?? []).flatMap((step) => [step.title, step.body])].filter(Boolean).join(" ");
+  [s.body, s.after, ...(s.steps ?? []).flatMap((step) => [step.title, step.body, step.after])].filter(Boolean).join(" ");
 
 /** Words of a question that say nothing of what it is about. */
 const SMALL = new Set("a an and any are as at be can do does for from get give how i in into is it make me my need of on or print show that the there this to want what when where which with write".split(" "));
