@@ -2,7 +2,7 @@
 
 /** A path on this site, or the front page: one from a query string is not to be trusted. */
 export const safeNext = (next: string | undefined) =>
-  next && /^\/(?![/\\])[^\s\\]*$/.test(next) && !/^\/sign(in|up)\b/.test(next) ? next : "/";
+  next && /^\/(?![/\\])[^\s\\]*$/.test(next) && !/^\/(signin|signup|forgot|reset|confirm)\b/.test(next) ? next : "/";
 
 /** Where to sign in, or up, and come back to `next` after. */
 export const signInHref = (next: string) => `/signin?next=${encodeURIComponent(next)}`;

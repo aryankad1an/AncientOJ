@@ -30,8 +30,10 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     handle: Mapped[str] = mapped_column(String(24))
-    # not asked for or read: accounts go by their handle
+    # confirmed, and only for a forgotten password: accounts go by their handle
     email: Mapped[str | None] = mapped_column(String(254))
+    # given, and not confirmed yet
+    new_email: Mapped[str | None] = mapped_column(String(254))
     is_tester: Mapped[bool] = mapped_column(server_default=text("false"))
     # none on a sample person nobody has claimed: they cannot sign in
     password_hash: Mapped[str | None] = mapped_column(Text)
@@ -64,6 +66,19 @@ class LoginSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(Moment, server_default=func.now())
     # the expired are cleared at every sign-in, which reads this
+    expires_at: Mapped[datetime] = mapped_column(Moment, index=True)
+
+
+class MailLink(Base):
+    """A link that was mailed to somebody, good for one use."""
+
+    __tablename__ = "mail_links"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # `confirm` an email, or `reset` a password
+    kind: Mapped[str] = mapped_column(String(8))
+    email: Mapped[str] = mapped_column(String(254))
     expires_at: Mapped[datetime] = mapped_column(Moment, index=True)
 
 

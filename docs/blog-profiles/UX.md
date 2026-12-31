@@ -20,17 +20,22 @@ Nothing new is drawn where a primitive exists.
 | Handle and new-password rows | `FormRow` (now with `bad` and `live`), `TextField`, `PasswordField`; progress in the row's hint, the field edged when it would be refused |
 | **New: `ErrorBox`** | everything wrong with an account form, in one box above its buttons |
 | Change password | `FormGrid` (now with `legend`) twice, `FormRow`, `PasswordField`, `ErrorBox`, `FormFoot`, `BarButton`, in place of the profile card |
+| Email, forgotten password, a mailed link's page | the same parts; what is over or done is a `FeedEmpty` with the way on |
 
 ## Screens
 - **/signin, /signup** — one column of fields; each links to the other; success
   returns to where the reader came from. `PasswordField` joins a
   show / hide `BarButton` to the field, and hides again when the form is sent.
+- **/forgot** — asks for a handle or an email, then says what will come, the same for
+  anybody. Linked from the foot of the sign-in form.
+- **/reset, /confirm** — where a mailed link leads, its token after the `#`. A link that is
+  over says so, and leads to a new one. A new password signs this browser in.
 - **/blog** — `PageHead` over the grid `swell`, with "write entry" (or "continue draft" and
   "new entry"). Under it a pinned `SubBar`: the author on the
   left, the sort on the right, "reset" once either is changed. Then the entries, in pages.
   Opening an entry loads its thread, and a link to one brings it to just under the bar.
 - **/blog/new, /blog/[code]/edit** — the same editor. Editing has no draft: leaving drops it.
-- **/profile** — yours, with `edit profile`, `change password` and `sign out`. Each
+- **/profile** — yours, with `edit profile`, `add an email` (or `confirm email`, `change email`), `change password` and `sign out`. Each
   form takes the card's place, and `cancel` brings it back. Signed out: a way in.
 - **/profile/[handle]** — anyone's. Under the card, a `Segmented` of submissions, problems
   and blog entries; `?tab=problems` lists what they set as the problemset does, with its marks.

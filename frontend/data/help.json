@@ -257,8 +257,14 @@
         {
           "id": "join",
           "title": "Create an account",
-          "also": "sign up register join handle username password email forgot reset login sign in",
-          "body": "[Sign up](/signup) with a handle, your first name and a password. The last name is optional.\n\n**Your handle** is the name you sign in with.\n\n- It has 2 to 24 characters.\n- They can be letters, digits, dots, dashes and underscores.\n\n**Your password** needs at least 8 characters.\n\n- A few uncommon words are hard to guess and easy to remember.\n- Keep it somewhere safe. The site does not ask for your email, so it cannot send you a reset link."
+          "also": "sign up register join handle username password email login sign in",
+          "body": "[Sign up](/signup) with a handle, your first name and a password. The last name is optional.\n\n**Your handle** is the name you sign in with.\n\n- It has 2 to 24 characters.\n- They can be letters, digits, dots, dashes and underscores.\n\n**Your password** needs at least 8 characters.\n\n- A few uncommon words are hard to guess and easy to remember.\n- Keep it somewhere safe.\n\n**Your email** is optional. It is only for a link if you forget your password, and nobody else sees it. Open the link we mail you to confirm it."
+        },
+        {
+          "id": "forgot",
+          "title": "Forgot your password",
+          "also": "forgotten lost reset recover email mail link confirm locked out cannot sign in",
+          "body": "This needs an email that your account has confirmed.\n\n1. Go to [forgot your password](/forgot) and enter your handle or your email.\n2. Open the link in the mail. It works once, for 30 minutes. If nothing comes, look in your spam.\n3. Choose a new password. It signs you in there, and out everywhere else.\n\n**To add or change your email**, go to your [profile](/profile). You need your password for it.\n\n- A new email is used once you open the link we mail to it. That link works for a day.\n- An account gets at most {{limits.mail.toOneAnHour}} links an hour.\n- With no confirmed email, the site cannot send you a link."
         },
         {
           "id": "profile",
@@ -276,7 +282,7 @@
           "id": "public",
           "title": "What other people can see",
           "also": "privacy private public visible who can see submissions code hidden drafts",
-          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem."
+          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n| | Your email |\n\nA few people see more:\n\n- A message is between you and the person you write to.\n- Co-authors can open the Labs project you add them to.\n- Admins can open the project behind any published problem."
         },
         {
           "id": "alerts",

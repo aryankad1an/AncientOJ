@@ -3,8 +3,9 @@
 ## Tables
 | Table | Columns |
 |---|---|
-| `users` | id, handle (unique on lower), email? (unused; unique on lower), password_hash?, first_name, last_name, bio, avatar bytes?, avatar_type?, avatar_version, archive_handle?, joined_at, last_seen_at, operator |
+| `users` | id, handle (unique on lower), email? (confirmed; unique on lower), new_email? (waits to be confirmed), password_hash?, first_name, last_name, bio, avatar bytes?, avatar_type?, avatar_version, archive_handle?, joined_at, last_seen_at, operator |
 | `sessions` | token_hash PK, user_id (indexed), created_at, expires_at (indexed) |
+| `mail_links` | token_hash PK, user_id (indexed), kind ∈ {confirm, reset}, email it went to, expires_at (indexed) |
 | `posts` | id = the number in `AOJ-B###`, author_id, title, body, featured, pinned_at? (only if featured; checked), up_base, down_base, created_at, edited_at?, deleted_at? |
 | `comments` | id, post_id, parent_id?, author_id, body, up_base, down_base, created_at, edited_at?, deleted_at? |
 | `post_votes` / `comment_votes` | (target_id, user_id) PK, value ∈ {-1, 1} |
@@ -18,12 +19,18 @@ JSON, camelCase. Errors are `{"detail": "<sentence>"}`.
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /auth/signup` | handle, firstName, lastName, password | 201 Profile + cookie; 409 taken |
+| `POST /auth/signup` | handle, firstName, lastName, password, email? | 201 Profile + cookie; 409 taken |
 | `POST /auth/login` | handle, password | Profile + cookie; 401; 429 |
 | `POST /auth/logout` | — | 204 |
 | `GET /auth/handles` | `?handle` | `{handle, available, reason?}`; your own handle counts as available to you |
 | `PUT /auth/password` | current, new | 204 + a new cookie; 403 wrong current; 422 weak or unchanged; 429 |
-| `GET /auth/me` | — | Profile + operator, or null; sign-up, login and your own profile edits answer with the same |
+| `PUT /auth/email` | email (empty takes it off), password | Profile, and a link mailed; 403 wrong password; 429 |
+| `POST /auth/email/link` | — | 204, and the link mailed again; 409 nothing to confirm; 429 |
+| `POST /auth/email/confirm` | token | 204; 404 over; 409 another account confirmed it first |
+| `POST /auth/link` | token | `{kind, handle, email}`: what a link is for; 404 over |
+| `POST /auth/forgot` | who: a handle or an email | 204 whoever there is; 429 |
+| `POST /auth/reset` | token, new | Profile + cookie; 404 over; 422 weak |
+| `GET /auth/me` | — | Profile + operator, email and newEmail, or null; sign-up, login and your own profile edits answer with the same |
 | `GET /posts` | `?author&sort&page&per&featured` | `{items: Post[], page, pages, total, authors: {handle,count}[]}`; `authors` is the 50 who wrote most, plus the one filtered by; with `featured=true` the pinned lead, latest pin first, whatever the sort |
 | `POST /posts` | title, body | 201 Post |
 | `GET/PATCH/DELETE /posts/{code}` | title, body | Post / Post / 204 |
@@ -59,6 +66,15 @@ Not signed in on a write: 401. Somebody else's writing: 403. Deleted: 404.
 - Changing a password counts wrong guesses at the current one with those of the
   browsers the account knows ([limits](../graphql.md#how-much-is-kept)), ends every
   session of the account, and opens a new one for the browser that asked.
+- A mailed link works once: 30 minutes for a new password, a day to confirm an email.
+  Its token is kept hashed, and stands after the `#` of its address, which no server
+  or log is sent. A new password, or any change of the email, ends the links before it.
+  The page behind a confirming link asks for a press, since what scans mail opens links.
+- Who a forgotten password belongs to is looked up after the answer has gone, so neither
+  its words nor its timing says. One with no confirmed email or no password is mailed nothing.
+- That another account has an email is said only to whoever opened the link mailed to it.
+- `services/mail.py` sends through Resend. With no `RESEND_API_KEY`, a link goes to the
+  API's log, except on a live site, where the log says only that no mail can be sent.
 - Each sign-in deletes at most 100 expired sessions, by the `expires_at` index.
 - The 50 most prolific authors are counted at most once a minute per process, and
   again at once after this process publishes or deletes an entry. Their handles are

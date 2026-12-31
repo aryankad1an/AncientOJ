@@ -21,7 +21,7 @@ from app.core.security import (
     weakness,
 )
 from app.models.schemas import HANDLE_RULE, Handle, HandleCheck, PasswordChange, SignIn, SignUp
-from app.models.tables import LoginSession, User
+from app.models.tables import LoginSession, MailLink, User
 
 _WRONG = LIMITS["wrongPasswords"]
 # wrong passwords for one account: from one address, or from the browsers that know it
@@ -110,6 +110,7 @@ def sign_up(db: Session, form: SignUp, address: str | None = None) -> User:
         password_hash=hash_password(form.password),
         first_name=form.first_name,
         last_name=form.last_name,
+        new_email=form.email or None,
     )
     db.add(user)
     save_unique(db)
@@ -205,16 +206,25 @@ def user_for(db: Session, token: str) -> User | None:
     return user
 
 
-def change_password(db: Session, user: User, form: PasswordChange) -> str:
-    """Asks for the old one, as signing in would. Every other session ends; this
-    one goes on, under the token returned."""
+def prove(user: User, password: str) -> None:
+    """Asks somebody signed in for their password, as signing in would."""
     key = _at_home(user)
     if not logins.take(key):
         raise TooMany(GUESSING)
-    if not check_password(user.password_hash, form.current):
+    if not check_password(user.password_hash, password):
         # not 401: whoever asked is still signed in
         raise Forbidden("that is not your current password")
     logins.clear(key)
+
+
+def forgive(user: User) -> None:
+    """Forgets the wrong passwords of the browsers that know an account."""
+    logins.clear(_at_home(user))
+
+
+def change_password(db: Session, user: User, form: PasswordChange) -> str:
+    """Asks for the old one. Every other session ends; this one goes on, under the token returned."""
+    prove(user, form.current)
     if form.new == form.current:
         raise Unprocessable("new: that is the password you have")
     require_strong(form.new, [user.handle, user.first_name, user.last_name])
@@ -223,7 +233,8 @@ def change_password(db: Session, user: User, form: PasswordChange) -> str:
 
 
 def set_password(db: Session, user: User, password: str) -> None:
-    """Replaces the password and signs the account out everywhere."""
+    """Replaces the password and signs the account out everywhere. Links mailed before are over too."""
     user.password_hash = hash_password(password)
+    db.execute(delete(MailLink).where(MailLink.user_id == user.id))
     db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     db.commit()

@@ -96,7 +96,7 @@ export function TextField({
   ...rest
 }: TextProps & {
   type?: "text" | "password";
-  inputMode?: "numeric";
+  inputMode?: "numeric" | "email";
   /** what a password manager goes by */
   name?: string;
   autoComplete?: string;

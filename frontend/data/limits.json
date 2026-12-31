@@ -49,6 +49,11 @@
     "address": 3000
   },
   "signUpsAnHour": 500,
+  "mail": {
+    "toOneAnHour": 3,
+    "fromOneNetworkAnHour": 20,
+    "confirmationsADay": 60
+  },
   "wrongPasswords": {
     "each": 10,
     "everywhere": 100,

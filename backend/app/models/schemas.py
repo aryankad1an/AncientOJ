@@ -61,6 +61,18 @@ def text(min: int, max: int):
     ]
 
 
+# the one test of an address is mail to it; this keeps out what could never be one
+EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def _email(s: str) -> str:
+    if s and not EMAIL.fullmatch(s):
+        raise ValueError("that is not an email address")
+    return s
+
+
+# empty for none
+Email = Annotated[text(0, 254), AfterValidator(_email)]
 Handle = Annotated[text(1, 24), AfterValidator(_handle)]
 Title = Annotated[text(1, LIMITS["entry"]["title"]), AfterValidator(_one_line)]
 Password = Annotated[str, AfterValidator(storable), AfterValidator(_password)]
@@ -86,6 +98,7 @@ class SignUp(Wire):
     first_name: text(1, 40)
     last_name: text(0, 40) = ""
     password: Password
+    email: Email = ""
 
 
 class SignIn(Wire):
@@ -97,6 +110,35 @@ class SignIn(Wire):
 class PasswordChange(Wire):
     # as at sign-in: a wrong one should read as wrong, not as badly formed
     current: Annotated[str, StringConstraints(max_length=1024), AfterValidator(storable)]
+    new: Password
+
+
+class EmailChange(Wire):
+    email: Email
+    password: Annotated[str, StringConstraints(max_length=1024), AfterValidator(storable)]
+
+
+Token = Annotated[str, StringConstraints(max_length=128), AfterValidator(storable)]
+
+
+class LinkIn(Wire):
+    token: Token
+
+
+class LinkOut(Wire):
+    """What a link that was mailed is for, and whose account it is about."""
+
+    kind: Literal["confirm", "reset"]
+    handle: str
+    email: str
+
+
+class ResetAsk(Wire):
+    # a handle, or an email
+    who: text(1, 254)
+
+
+class PasswordReset(LinkIn):
     new: Password
 
 
@@ -130,6 +172,9 @@ class MeOut(ProfileOut):
 
     # who runs the site is not on show
     operator: bool
+    # confirmed; and given, but not confirmed yet
+    email: str | None
+    new_email: str | None
 
 
 # ---------------------------------------------------------------------- blog

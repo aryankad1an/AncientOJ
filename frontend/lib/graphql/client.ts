@@ -1,7 +1,7 @@
 /** A single transport for server rendering and the browser. Only the server supplies a cookie. */
 import { longerThan } from "../bytes";
 import { documents, type Variables } from "./documents";
-import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, Message, Unread, Waiting, Who } from "../api";
+import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, MailLink, Message, Unread, Waiting, Who } from "../api";
 import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemState, Profile, Tally } from "../content";
 import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
 import type { Build, Readiness, Standing, Stored, Summary } from "../projects/api";
@@ -28,6 +28,7 @@ export type Result = {
   blogPage: PostPage & { linked: Post[] };
   buildProgress: Omit<Build, "tests">;
   handleCheck: HandleCheck;
+  mailLink: MailLink;
   users: Who[];
   posts: PostPage;
   post: Post;
@@ -60,6 +61,11 @@ export type Result = {
   signIn: Profile;
   signOut: boolean;
   changePassword: boolean;
+  changeEmail: Profile;
+  sendConfirmation: boolean;
+  confirmEmail: boolean;
+  askReset: boolean;
+  resetPassword: Profile;
   saveProfile: Profile;
   setAvatar: Profile;
   dropAvatar: Profile;

@@ -1,11 +1,14 @@
 """Every test starts from empty tables in a database of its own, never the real one."""
 
 import os
+from types import SimpleNamespace
 
 # backend/test.sh starts a throwaway Postgres and says where it is
 if "TEST_DATABASE_URL" not in os.environ:
     raise SystemExit("run the tests with backend/test.sh, which gives them a database of their own")
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+# no test sends mail
+os.environ["RESEND_API_KEY"] = ""
 
 import pytest
 from alembic import command
@@ -18,7 +21,7 @@ from app.core.db import Base, SessionLocal, engine
 from app.core.limits import LIMITS
 from app.main import app
 from app.models import tables  # noqa: F401
-from app.services import accounts, blog, judging, problems, setters, testgen
+from app.services import accounts, blog, emails, judging, mail, problems, setters, testgen
 from app.services.runs import runs
 from app.services.turns import turns
 from tests import piles
@@ -42,7 +45,10 @@ def schema():
 def clean(schema, monkeypatch):
     # tests submit faster than a member may
     monkeypatch.setitem(LIMITS["pace"], "submissions", {"minute": 1000, "day": 1000})
-    for throttle in (accounts.logins, accounts.hunted, accounts.networks, accounts.joins, accounts.changes):
+    # mail is sent there and then, not a moment later
+    monkeypatch.setattr(mail, "outbox", SimpleNamespace(submit=lambda job, *given: job(*given)))
+    for throttle in (accounts.logins, accounts.hunted, accounts.networks, accounts.joins, accounts.changes,
+                     emails.letters, emails.askers, emails.confirmations):
         throttle._failures.clear()
     accounts.members._counts.clear()
     accounts.visitors._counts.clear()

@@ -19,10 +19,10 @@ OPERATIONS = [(kind, name) for kind, roots in (("Query", resolvers.QUERIES), ("M
 PUBLIC = {
     "me", "profile", "handleCheck", "users", "posts", "post", "comments", "problems", "problem", "problemPosts",
     "profileSubmissions", "submission", "submissionReport", "submissionSource", "submissionCase", "status",
-    "signUp", "signIn", "signOut",
+    "signUp", "signIn", "signOut", "mailLink", "confirmEmail", "askReset", "resetPassword",
 }
 # words a form takes, where any others would be refused before the reader is looked at
-TAKEN = {"username": "ann", "password": "correct horse", "current": "correct horse", "new": "a brand new horse",
+TAKEN = {"username": "ann", "password": "correct horse", "current": "correct horse", "new": "a brand new horse", "email": "ann@x.test",
          "language": "python3", "kind": "solution", "sort": "newest"}
 
 
@@ -68,7 +68,8 @@ def test_everything_not_public_is_refused_signed_out(anon, kind, name):
 
 
 def test_every_route_that_changes_something_is_refused_signed_out(anon):
-    open_to_all = {"/auth/signup", "/auth/login", "/auth/logout", "/graphql"}
+    open_to_all = {"/auth/signup", "/auth/login", "/auth/logout", "/graphql",
+                   "/auth/link", "/auth/email/confirm", "/auth/forgot", "/auth/reset"}
     asked = {
         (method, path): anon.request(method.upper(), path.replace("{", "").replace("}", "")).status_code
         for path, methods in app.openapi()["paths"].items() for method in methods

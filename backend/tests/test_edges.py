@@ -174,7 +174,7 @@ def test_the_cookie_is_out_of_reach(anon, join):
         assert "httponly" in one and "samesite=lax" in one and "path=/" in one
     assert f"max-age={settings.session_days * 86400}" in cookie
     assert "secure" not in cookie
-    assert "password" not in r.text and "email" not in r.text
+    assert "password" not in r.text
 
 
 def test_the_cookie_is_only_for_https_where_there_is_some(anon, join, monkeypatch):

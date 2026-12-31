@@ -10,17 +10,19 @@ under construction, and says so.
 - **Visitor** — reads everything, writes nothing.
 - **Member** — signed in; writes, comments, votes, edits their own things.
 - **Operator** — runs the site from the command line: claims a sample account,
-  resets a password, features an entry.
+  resets a password for somebody with no confirmed email, features an entry.
 
 ## Requirements
 
 ### Accounts
 - A1. Sign up with a handle nobody has yet, a name and a password; sign in with the
-  handle and password. No email is asked for.
+  handle and password. An email is optional, and used once a link mailed to it is opened.
 - A2. Stay signed in across visits until signing out or 30 days pass.
 - A3. Handles are unique whatever their case, and those of sample people count as had.
 - A4. Repeated wrong passwords for one account are slowed down.
-- A5. With no email to send to, a forgotten password is reset by an operator.
+- A5. A forgotten password is replaced through a link mailed to the confirmed email.
+  Asking for one never says whether an account or an email exists. With no confirmed
+  email, an operator resets it.
 - A6. While a handle is typed, the form says whether it can be had, before anything is sent.
 - A7. A password has to be hard to guess, by a widely used estimate, not by rules
   about digits and symbols. One that is too easy is refused, and the form says why
@@ -31,6 +33,8 @@ under construction, and says so.
   corner that goes by itself.
 - A10. Signing in, checking a handle, and showing a profile and when its owner was
   last seen stay quick with a million accounts.
+- A11. A member adds, changes or takes off their email from their profile, giving their
+  password. Nobody else is shown it.
 
 ### Blog
 - B1. Anyone can list entries, filter by author, sort newest / oldest / top, and page.
@@ -62,8 +66,7 @@ under construction, and says so.
 - S1. The 38 people, 30 entries and their 220 comments carry over, vote counts included.
 
 ## Out of scope
-Judge, contests, notifications, email, entry pictures, moderation, resetting a
-forgotten password without an operator. Votes are not confirmed by a note: the
+Judge, contests, notifications by email, entry pictures, moderation. Votes are not confirmed by a note: the
 count changing is the confirmation.
 
 ## Done when

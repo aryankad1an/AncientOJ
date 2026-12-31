@@ -13,9 +13,10 @@ import {
   PasswordField,
   SectionBar,
   TextField,
+  TextLink,
   toast,
 } from "./ui";
-import { HandleRow, NewPasswordRow, handleProblem, passwordProblem } from "./AccountFields";
+import { EmailRow, HandleRow, NewPasswordRow, emailUnfinished, handleProblem, passwordProblem } from "./AccountFields";
 import { api, reason, statusOf } from "@/lib/api";
 import { remember, useHandleCheck } from "@/lib/handles";
 import { signInHref, signUpHref } from "@/lib/nav";
@@ -33,6 +34,7 @@ export function SignInForm({ next }: { next: string }) {
       title="Sign in"
       onSubmit={() => enter(() => api.signIn({ handle, password }))}
       problems={[error && { text: error }]}
+      note={<TextLink href="/forgot">forgot your password?</TextLink>}
       foot={
         <>
           <BarLink href={signUpHref(next)}>create an account</BarLink>
@@ -66,7 +68,7 @@ export function SignInForm({ next }: { next: string }) {
   );
 }
 
-const EMPTY = { handle: "", firstName: "", lastName: "", password: "" };
+const EMPTY = { handle: "", firstName: "", lastName: "", password: "", email: "" };
 
 /** A new account, signed in as soon as it is made. */
 export function SignUpForm({ next }: { next: string }) {
@@ -89,12 +91,12 @@ export function SignUpForm({ next }: { next: string }) {
     : handleProblem(check)?.text ?? (!form.firstName.trim() ? "enter your first name"
       : form.password === "" ? "choose a password"
         : strength.state === "short" ? `the password needs ${SHORTEST} characters or more`
-          : passwordProblem(strength)?.text);
+          : passwordProblem(strength)?.text ?? emailUnfinished(form.email));
 
   /** what the API says of the handle is kept, so the field says it too */
   const signUp = async () => {
     try {
-      const who = await api.signUp(form);
+      const who = await api.signUp({ ...form, email: form.email.trim() });
       remember({ handle: who.username, available: false, reason: "that handle is taken" });
       return who;
     } catch (e) {
@@ -136,6 +138,11 @@ export function SignUpForm({ next }: { next: string }) {
         onChange={field("password").onChange}
         strength={strength}
       />
+      <EmailRow
+        value={form.email}
+        onChange={field("email").onChange}
+        hint="optional; only for a link if you forget your password"
+      />
     </Door>
   );
 }
@@ -150,7 +157,7 @@ function useEntry(next: string) {
     send(async () => {
       const who = await call();
       setMe(who);
-      if (made) toast(`Account created. Welcome, ${who.username}`);
+      if (made) toast(`Account created. Welcome, ${who.username}${who.newEmail ? ". Check your mail to confirm your email" : ""}`);
       leave(() => {
         router.replace(next);
         // pages already visited were fetched as nobody
@@ -161,16 +168,19 @@ function useEntry(next: string) {
   return { busy, error, enter };
 }
 
-function Door({
+/** The form of a page that is on the way in. */
+export function Door({
   title,
   onSubmit,
   problems,
+  note,
   foot,
   children,
 }: {
   title: string;
   onSubmit: () => void;
   problems: ComponentProps<typeof ErrorBox>["problems"];
+  note?: ReactNode;
   foot: ReactNode;
   children: ReactNode;
 }) {
@@ -187,7 +197,7 @@ function Door({
         >
           <FormGrid>{children}</FormGrid>
           <ErrorBox problems={problems} />
-          <FormFoot>{foot}</FormFoot>
+          <FormFoot note={note}>{foot}</FormFoot>
         </form>
       </Block>
     </>

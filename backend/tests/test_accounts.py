@@ -42,14 +42,7 @@ def test_the_handle_of_a_sample_account_is_taken(anon, db):
     assert anon.post("/auth/signup", json={**FORM, "handle": "Sample"}).status_code == 409
 
 
-def test_an_email_is_neither_needed_nor_kept(anon, db):
-    assert anon.post("/auth/signup", json={**FORM, "email": "ann@x.test"}).status_code == 201
-    assert db.scalar(select(User)).email is None
-    r = anon.post("/auth/login", json={"handle": "ann@x.test", "password": FORM["password"]})
-    assert r.status_code == 401 and r.json()["detail"] == "wrong handle or password"
-
-
-def test_an_email_from_before_does_not_sign_in(ann, anon, db):
+def test_an_email_does_not_sign_in(ann, anon, db):
     db.scalar(select(User)).email = "ann@x.test"
     db.commit()
     r = anon.post("/auth/login", json={"handle": "ann@x.test", "password": FORM["password"]})
