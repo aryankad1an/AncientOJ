@@ -264,6 +264,15 @@
       "text": "Click here to see whether the problem is public, and whether a new version waits. To take it out, slide the handle at the bottom."
     },
     {
+      "id": "new-project",
+      "at": "new-project",
+      "text": "First time setting a problem? Help takes you through a small one step by step, with a checker of its own.",
+      "more": {
+        "href": "/help/problems#walkthrough",
+        "label": "follow the steps"
+      }
+    },
+    {
       "id": "project-row",
       "at": "project-row",
       "text": "Each row has a button to copy the project, and one to remove it if it is yours. With a mouse, point at the row to see them."

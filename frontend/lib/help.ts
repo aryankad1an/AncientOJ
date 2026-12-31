@@ -43,7 +43,11 @@ export type HelpSection = {
   /** text as it is typed, then `reads`: the same as a reader sees it */
   shows?: { label: string; text: string }[];
   reads?: string;
+  /** what is done one after another, for a part that is followed from start to end */
+  steps?: HelpStep[];
 };
+/** One of them: its words, what is beside them, and the program it asks for. */
+export type HelpStep = Pick<HelpSection, "title" | "body" | "shows" | "code">;
 
 type Common = { id: string; label: string; /** what it is called in the row of pages */ short: string; blurb: string; group: string };
 /** `syntax` names the samples of a page of live examples; a guide has `sections`. */
@@ -78,6 +82,10 @@ export const HOME_PARTS = [
 ];
 
 export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
+
+/** All that a part says, its steps included. */
+export const wordsIn = (s: HelpSection) =>
+  [s.body, s.after, ...(s.steps ?? []).flatMap((step) => [step.title, step.body])].filter(Boolean).join(" ");
 
 /** Words of a question that say nothing of what it is about. */
 const SMALL = new Set("a an and any are as at be can do does for from get give how i in into is it make me my need of on or print show that the there this to want what when where which with write".split(" "));
@@ -132,7 +140,7 @@ const everywhere = () =>
     });
     return [
       ...(t.sections ?? []).flatMap((s) => [
-        place(`#${s.id}`, s.title, s.also, excerpt(parseMarkdown(s.body)), `${s.body} ${s.after ?? ""}`),
+        place(`#${s.id}`, s.title, s.also, excerpt(parseMarkdown(s.body)), wordsIn(s)),
         ...(s.library ? LIBRARY[s.library].map((r) => place(`#${r.id}`, r.title, r.also, excerpt(parseMarkdown(r.line)))) : []),
       ]),
       ...(SYNTAX[t.syntax ?? ""] ?? []).map((r) =>

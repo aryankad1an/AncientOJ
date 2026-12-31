@@ -194,6 +194,17 @@ describe("the guides", () => {
     expect(screen.getByRole("region", { name: "The seed" })).toBeVisible();
   });
 
+  it("finds a part by what one of its steps says, and sets their programs in the language asked for", async () => {
+    visit("/help/problems?lang=python3");
+    guide("problems");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find on this page" }), "press create project");
+    const part = within(screen.getByRole("region", { name: /^Walkthrough/ }));
+    expect(screen.queryByRole("region", { name: "Limits" })).toBeNull();
+    const checker = part.getAllByRole("listitem").find((li) => li.querySelector("h3")?.textContent!.endsWith("Write the checker"))!;
+    expect(checker.querySelector(".cpane__body")).toHaveTextContent("def check(inp, ans):");
+    expect(searchHelp("press create project").hits.map((h) => h.href)).toContain("/help/problems#walkthrough");
+  });
+
   it("opens the program the address names", () => {
     visit("/help/checkers#route");
     render(<HelpView topic={helpTopic("checkers")!} />);
@@ -319,6 +330,7 @@ describe("the way into the help", () => {
     ["change my password", "/help/account#password"],
     ["dark mode", "/help/account#look"],
     ["authoring", "/help/problems#start"],
+    ["custom checker step by step", "/help/problems#walkthrough"],
   ])("answers %s first with its own part", (q, href) => {
     expect(searchHelp(q).hits[0].href).toBe(href);
   });

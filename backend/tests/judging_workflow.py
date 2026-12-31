@@ -16,6 +16,7 @@ from app.services import problems, seeded, setters
 DATA = Path(__file__).parents[2] / "frontend/data"
 FRAMES = json.loads((DATA / "labs.json").read_text())["frames"]
 LIBRARY = json.loads((DATA / "library.json").read_text())
+HELP = json.loads((DATA / "help.json").read_text())
 
 
 def submit(gql, client, code, source, language="python3"):
@@ -102,6 +103,35 @@ def test_every_checker_template_says_of_its_outputs_what_the_help_does(ann, gql,
         got = built(gql, ann, project["id"])["tests"]
         assert [(out, t["verdict"], t["message"]) for (out, _), t in zip(said, got)] == [
             (out, verdict, None) for out, verdict in said], c["id"]
+
+
+@LANGS
+def test_the_walkthrough_goes_as_the_help_says(ann, gql, lang):
+    part = next(s for t in HELP["topics"] for s in t.get("sections", []) if s["id"] == "walkthrough")
+    solution, checker = (step["code"][lang] for step in part["steps"] if "code" in step)
+    rows = re.findall(r"\| \w\d \| `(\d+)` \| (?:from solution|.*`([\d ]+)`) \|", json.dumps(part))
+    project = gql(ann, "createProject", name="Walked")
+    pid, blank = project["id"], project["tests"][0]
+    assert blank["sample"] and not blank["input"]
+    patch(gql, ann, pid, solution={"lang": lang, "code": solution},
+          tests=[{**blank, "id": str(i), "sample": i == 0, "input": given,
+                  **({"answer": "custom", "expected": typed} if typed else {})} for i, (given, typed) in enumerate(rows)])
+    verdicts = lambda: [(t["verdict"], t["message"]) for t in built(gql, ann, pid)["tests"]]  # noqa: E731
+    # tokens refuses the right answer that is not the solution's
+    assert verdicts() == [("AC", None)] * 3 + [("WA", None)]
+    own = {**project["checker"], "mode": "custom", "lang": lang, "code": checker, "reads": "answer"}
+    patch(gql, ann, pid, checker=own)
+    assert verdicts() == [("AC", None)] * 4
+    # 0 and n, then what else a submission may print
+    tries = part["tries"]
+    said = [(t["text"], verdict) for key, verdict in (("right", "AC"), ("wrong", "WA")) for t in tries[key]]
+    said += [("", "WA"), ("x 5", "WA"), ("1", "WA"), ("1 4 1", "WA"), ("-1 6", "WA"), ("9223372036854775807 1", "WA")]
+    patch(gql, ann, pid, solution={"lang": "python3", "code": "print(0, int(input()))"})
+    assert verdicts() == [("WA", None)] * 4
+    tell = f"import sys\ntext = sys.stdin.read()\nprint({[text for text, _ in said]!r}[len(text) - len(text.rstrip()) - 1])\n"
+    patch(gql, ann, pid, solution={"lang": "python3", "code": tell},
+          tests=[{**blank, "id": str(i), "input": tries["input"] + "\n" * (i + 1)} for i in range(len(said))])
+    assert verdicts() == [(verdict, None) for _, verdict in said]
 
 
 @LANGS

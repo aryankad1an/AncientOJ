@@ -9,7 +9,7 @@ import { NoAnswer, useQuestion, useSoughtPart } from "./question";
 import { Tries } from "./Tries";
 import { useCopy } from "@/lib/clipboard";
 import { LANGUAGES, languageById } from "@/lib/content";
-import { finder, type HelpSection } from "@/lib/help";
+import { finder, wordsIn, type HelpSection } from "@/lib/help";
 import { hrefIn, inLang } from "@/lib/helplinks";
 import { LIBRARY, toolkitOf, type Ready } from "@/lib/labs";
 import { parseMarkdown, spans } from "@/lib/markdown";
@@ -29,8 +29,8 @@ const pairs = (rows: [string, string][]) => (
   <DefList termWidth={230} rows={rows.map(([what, how]) => [what, <code key={how} className="plain">{how}</code>])} />
 );
 
-/** What stands beside a section's words. */
-function picture(s: HelpSection): ReactNode {
+/** What stands beside the words of a section, or of a step. */
+function picture(s: Pick<HelpSection, "tries" | "shows" | "reads">): ReactNode {
   if (s.tries)
     return (
       <>
@@ -66,6 +66,21 @@ function Heading({ of: s, lang }: { of: HelpSection; lang: string | null }) {
   );
 }
 
+/** Words, and what they are about beside them, where there is something. */
+function Pair({ beside, children }: { beside: ReactNode; children: ReactNode }) {
+  return (
+    <div className="guide__pair" data-lone={!beside || undefined}>
+      <div className="guide__words">{children}</div>
+      {beside && <div className="guide__pic">{beside}</div>}
+    </div>
+  );
+}
+
+/** A whole program, in the language the page is read in. */
+const Program = ({ code, lang }: { code: Record<string, string>; lang: string }) => (
+  <CodePane label={languageById(lang).label} text={code[lang]} lang={lang} numbered />
+);
+
 /** The programs a question is about by name; failing that, the ones that speak of it. */
 function askedFor(list: Ready[], about: (text: string) => boolean) {
   const named = list.filter((r) => about(`${r.title} ${r.also}`));
@@ -88,14 +103,14 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
   /* a question is answered by the parts it is about, and by the templates it is about */
   const shown = sections.flatMap((s) => {
     const list = s.library ? askedFor(LIBRARY[s.library], about) : [];
-    return (s.library ? list.length > 0 : about(`${s.title} ${s.also} ${s.body} ${s.after ?? ""}`)) ? [{ s, list }] : [];
+    return (s.library ? list.length > 0 : about(`${s.title} ${s.also} ${wordsIn(s)}`)) ? [{ s, list }] : [];
   });
   // what can be used at once goes before what has to be read
   if (asked) shown.sort((a, b) => Number(!!b.s.library) - Number(!!a.s.library));
 
   return (
     <>
-      {sections.some((s) => s.example || s.library || s.code) && (
+      {sections.some((s) => s.example || s.library || s.code || s.steps?.some((step) => step.code)) && (
         <FilterBar>
           <Field label="Code in">
             <Segmented options={LANGS} value={lang} onChange={onLang} label={(l) => languageById(l).label} />
@@ -103,29 +118,34 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
         </FilterBar>
       )}
       <Parts of={shown.map(({ s }) => s)}>
-        {shown.map(({ s, list }) => {
-          const beside = picture(s);
-          return (
-            <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
-              <Heading of={s} lang={inUrl} />
-              <div className="guide__pair" data-lone={!beside || undefined}>
-                <div className="guide__words">
-                  {words(s.body)}
-                  {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
-                  {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
-                  {s.stdin && pairs([["the test", STDIN[lang]]])}
-                  {s.after && words(s.after)}
-                </div>
-                {beside && <div className="guide__pic">{beside}</div>}
-              </div>
-              {s.code && <CodePane label={languageById(lang).label} text={s.code[lang]} lang={lang} numbered />}
-              {s.example && (
-                <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
-              )}
-              {s.library && <Library list={list} found={asked} lang={lang} named={named} />}
-            </section>
-          );
-        })}
+        {shown.map(({ s, list }) => (
+          <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
+            <Heading of={s} lang={inUrl} />
+            <Pair beside={picture(s)}>
+              {words(s.body)}
+              {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
+              {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
+              {s.stdin && pairs([["the test", STDIN[lang]]])}
+              {s.after && words(s.after)}
+            </Pair>
+            {s.code && <Program code={s.code} lang={lang} />}
+            {s.example && (
+              <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
+            )}
+            {s.library && <Library list={list} found={asked} lang={lang} named={named} />}
+            {s.steps && (
+              <ol className="guide__steps">
+                {s.steps.map((step, i) => (
+                  <li key={step.title} className="guide__step">
+                    <h3><span className="mono dim">step {i + 1}</span> {step.title}</h3>
+                    <Pair beside={picture(step)}>{words(step.body)}</Pair>
+                    {step.code && <Program code={step.code} lang={lang} />}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        ))}
         {!shown.length && <NoAnswer q={q} lang={inUrl} onClear={() => onQ("")}>nothing on this page is about that</NoAnswer>}
       </Parts>
     </>

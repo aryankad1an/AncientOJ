@@ -312,6 +312,11 @@ button {
 .guide__words, .guide__pic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .guide__pair[data-lone] { max-width: 78ch; }
 .guide__reads { display: grid; gap: 8px; }
+/* what is done in turn, each step under a line of its own */
+.guide__steps { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.guide__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 0 24px; border-top: 1px solid var(--line); }
+.guide__step:last-child { padding-bottom: 0; }
+.guide__step > h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 /* an example is read whole, so nothing in it scrolls up and down */
 .guide .cpane__body { max-height: none; }
 @container (min-width: 760px) {

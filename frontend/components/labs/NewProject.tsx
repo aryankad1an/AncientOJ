@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BarButton, FormRow, Popover, TextField } from "../ui";
+import { BarButton, FormRow, Popover, Spot, TextField } from "../ui";
 import { PROJECT_TYPES } from "@/lib/labs";
 import { createProject, type ProjectKind, type Stored } from "@/lib/projects";
 import { reason } from "@/lib/api";
@@ -20,9 +20,11 @@ export function NewProject({
       align={align}
       width={360}
       trigger={({ open, toggle }) => (
-        <BarButton on expanded={open} onClick={toggle}>
-          <span aria-hidden>＋ </span>write problem
-        </BarButton>
+        <Spot name="new-project">
+          <BarButton on expanded={open} onClick={toggle}>
+            <span aria-hidden>＋ </span>write problem
+          </BarButton>
+        </Spot>
       )}
     >
       {() => <NewProjectForm onCreated={onCreated} />}
