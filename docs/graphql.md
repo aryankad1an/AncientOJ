@@ -83,6 +83,7 @@ and the API both read, and in `limits` and `files` of
 | Changes of any kind | 240 a minute |
 | Everything asked for, reading too | 1,200 a minute for a member; 3,000 a minute from one address for everybody signed out there |
 | New accounts | 500 an hour from one address |
+| Mail | 3 links an hour to one address or account; 20 an hour asked for from one address; 60 a day to confirm emails |
 | Wrong passwords, in 15 minutes | 10 for one account from one address, 100 for one account from everywhere, 200 from one address |
 | Labs project | 50 an account; 20,000 characters in each statement field; 60 tests of 2 MB typed input or answer; 64 kB a program; 30 pictures; 10 co-authors; 8 MB in all |
 | Builds | 2 projects of an account at once |
@@ -92,7 +93,7 @@ and the API both read, and in `limits` and `files` of
 - `services/pace.py` counts from the tables, over the last minute and the last
   day. Deleting something does not make room for another. Operators are not
   counted.
-- Requests, changes, new accounts and wrong passwords are counted in memory, so a
+- Requests, changes, new accounts, mail and wrong passwords are counted in memory, so a
   restart starts them again. A GraphQL query counts once for each root field.
 - An address is the last one in `X-Forwarded-For`, which Caddy sets. With no such
   header, nothing is counted by address. An IPv6 address counts as its /64 block,

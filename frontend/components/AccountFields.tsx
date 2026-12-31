@@ -55,6 +55,36 @@ export function HandleRow({
   );
 }
 
+/** What the API takes for an address; whether it is anybody's, only mail to it can say. */
+const EMAIL = /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+
+/** Why an email cannot be sent as it stands. An empty one can: it is nobody's duty to have one. */
+export const emailUnfinished = (email: string) =>
+  email.trim() !== "" && !EMAIL.test(email.trim()) && "finish the email address, or leave it empty";
+
+/** An email, which nobody has to give. */
+export function EmailRow({ value, onChange, hint, bad = false }: {
+  value: string;
+  onChange: (v: string) => void;
+  hint: string;
+  bad?: boolean;
+}) {
+  return (
+    <FormRow label="Email" hint={hint} bad={bad}>
+      <TextField
+        value={value}
+        onChange={onChange}
+        variant="mono"
+        name="email"
+        inputMode="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        maxLength={254}
+      />
+    </FormRow>
+  );
+}
+
 /**
  * A password being chosen, saying how guessable it is. Why it is too easy is
  * said by the form's `ErrorBox`; here the field is edged and the rule stays.

@@ -25,8 +25,8 @@ def out(user: User) -> ProfileOut:
 
 
 def mine(user: User) -> MeOut:
-    """A profile as it goes to the person it is, who alone learns if they are an operator."""
-    return MeOut(**out(user).model_dump(), operator=user.operator)
+    """A profile as it goes to the person it is, who alone learns their email, and if they are an operator."""
+    return MeOut(**out(user).model_dump(), operator=user.operator, email=user.email, new_email=user.new_email)
 
 
 def get(db: Session, handle: str) -> User:

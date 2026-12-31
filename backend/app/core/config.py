@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -35,19 +35,31 @@ class Settings(BaseSettings):
     # compose it is http://labs:8081
     labs_url: str = "http://127.0.0.1:8091"
     labs_key: str = DEV_LABS_KEY
+    # what Resend sends the site's mail for. With none, a link is written to the log instead, except
+    # on a live site
+    resend_api_key: SecretStr = SecretStr("")
+    mail_from: str = "AncientOJ <noreply@ancientoj.dev>"
 
     @model_validator(mode="after")
     def secret_where_live(self):
         """A site served over https does not start on the secrets this repository tells everybody."""
-        live = self.cookie_secure or any(o.startswith("https://") for o in self.origins)
         known = [name for name, is_known in (
             ("LABS_KEY", self.labs_key in ("", DEV_LABS_KEY)),
             ("POSTGRES_PASSWORD", make_url(self.database_url).password in (None, "", DEV_DATABASE_PASSWORD)),
         ) if is_known]
-        if live and known:
+        if self.live and known:
             # not a ValueError, which would be shown with every setting beside it
             raise SystemExit(f"this is a live site: set {' and '.join(known)} in .env to a secret of its own")
         return self
+
+    @property
+    def live(self) -> bool:
+        return self.cookie_secure or any(o.startswith("https://") for o in self.origins)
+
+    @property
+    def site(self) -> str:
+        """Where a link in a mail leads: the first of `site_origins`, never what a request says."""
+        return self.site_origins.split(",")[0].strip().rstrip("/")
 
     @property
     def origins(self) -> set[str]:

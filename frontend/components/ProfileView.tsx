@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { History } from "./JudgeResults";
+import { ChangeEmail } from "./ChangeEmail";
 import { ChangePassword } from "./ChangePassword";
 import { EditProfile } from "./EditProfile";
 import { PostRow } from "./PostRow";
@@ -40,7 +41,7 @@ type Props = {
 /** Your own account: the card with an edit button, then everything below it. */
 export function ProfileView({ profile, ...section }: Props) {
   /** what the card has given way to, if anything */
-  const [editing, setEditing] = useState<"profile" | "password" | null>(null);
+  const [editing, setEditing] = useState<"profile" | "email" | "password" | null>(null);
   const done = () => setEditing(null);
   const router = useRouter();
   const { busy, error, send, leave } = useSend();
@@ -60,6 +61,8 @@ export function ProfileView({ profile, ...section }: Props) {
       <Block>
         {editing === "profile" ? (
           <EditProfile profile={profile} onDone={done} />
+        ) : editing === "email" ? (
+          <ChangeEmail profile={profile} onDone={done} />
         ) : editing === "password" ? (
           <ChangePassword profile={profile} onDone={done} />
         ) : (
@@ -69,6 +72,12 @@ export function ProfileView({ profile, ...section }: Props) {
               <>
                 {error && <span className="mono dim plain">{error}</span>}
                 <Spot name="edit-profile"><BarButton onClick={() => setEditing("profile")}>edit profile</BarButton></Spot>
+                {/* the tip is for whoever has none */}
+                <Spot name={!profile.email && "email"}>
+                  <BarButton onClick={() => setEditing("email")}>
+                    {profile.email ? "change email" : profile.newEmail ? "confirm email" : "add an email"}
+                  </BarButton>
+                </Spot>
                 <Spot name="password"><BarButton onClick={() => setEditing("password")}>change password</BarButton></Spot>
                 <BarButton onClick={signOut} busy={busy} disabled={busy && "signing you out"}>
                   sign out

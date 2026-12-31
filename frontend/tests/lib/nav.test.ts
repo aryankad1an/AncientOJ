@@ -24,6 +24,8 @@ describe("safeNext", () => {
     "/signin",
     "/signin?next=/blog",
     "/signup",
+    // a link that is over by then
+    "/reset",
   ])("goes home instead of to %j", (next) => expect(safeNext(next)).toBe("/"));
 });
 

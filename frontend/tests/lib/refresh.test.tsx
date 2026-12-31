@@ -39,5 +39,7 @@ it("leaves router.refresh to the pages that go somewhere else straight after", (
     .filter((f) => /\.tsx?$/.test(f) && /\brouter\.refresh\(\)/.test(readFileSync(f, "utf8")))
     .map((f) => f.slice(root.length + 1))
     .sort();
-  expect(using).toEqual(["components/PostEditor.tsx", "components/ProfileView.tsx", "components/SignForm.tsx"]);
+  expect(using).toEqual([
+    "components/MailedLink.tsx", "components/PostEditor.tsx", "components/ProfileView.tsx", "components/SignForm.tsx",
+  ]);
 });

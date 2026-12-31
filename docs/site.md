@@ -25,6 +25,8 @@ between a setter's first draft and a solver's verdict. The
 | `/status` | Whether the site, the judge and Labs are up |
 | `/info` | The licence, the status page and the code, for phones, which have no footer |
 | `/signin`, `/signup` | Into an account, and back to where you were |
+| `/forgot` | Asks for a link to choose a new password |
+| `/reset`, `/confirm` | Where the links in the site's mail lead |
 | `/setter` | An old address for Labs, which redirects there |
 
 Every page works in a window of 292 × 271 CSS px or larger. In a smaller one

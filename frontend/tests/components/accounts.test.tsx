@@ -135,13 +135,17 @@ describe("signing up", () => {
     expect(edged(field("First name"))).toBe(false);
   });
 
-  it.each([
-    ["signing in", <SignInForm key="in" next="/" />],
-    ["signing up", <SignUpForm key="up" next="/" />],
-  ])("does not ask for an email, %s", (_, form) => {
-    render(form);
-    expect(screen.queryByText(/e-?mail/i)).toBeNull();
-    expect(document.querySelector('input[type="email"]')).toBeNull();
+  it("asks for an email without needing one, and holds one that is unfinished", async () => {
+    const signUp = vi.spyOn(api, "signUp").mockResolvedValue(profile({ newEmail: "ann@x.test" }));
+    render(<><SignUpForm next="/" /><Toaster /></>);
+    await userEvent.type(field("Email"), "ann@x");
+    await fill();
+    expect(button("create account")).toBeDisabled();
+    expect(signUp).not.toHaveBeenCalled();
+    await userEvent.type(field("Email"), ".test ");
+    await userEvent.click(button("create account"));
+    expect(signUp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ email: "ann@x.test" }));
+    expect(await screen.findByText(/^Account created.*Check your mail/)).toBeInTheDocument();
   });
 
   it("makes the account and is signed in to it", async () => {
@@ -154,6 +158,7 @@ describe("signing up", () => {
       firstName: "Ann",
       lastName: "",
       password: STRONG,
+      email: "",
     });
     expect(me()?.username).toBe("ann");
   });
@@ -416,7 +421,7 @@ describe("a profile", () => {
   it("of somebody else is only to look at", () => {
     render(<PersonView profile={p} writing={pageOf([])} />);
     expect(screen.getByText("About me.")).toBeInTheDocument();
-    for (const name of ["edit profile", "sign out", "change password"])
+    for (const name of ["edit profile", "sign out", "change password", "add an email"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.getByText("ann has not written anything yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "write an entry" })).toBeNull();

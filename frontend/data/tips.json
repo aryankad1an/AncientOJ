@@ -249,6 +249,11 @@
       "text": "Click here to add a picture and a few words about yourself."
     },
     {
+      "id": "email",
+      "at": "email",
+      "text": "Add your email here, and a forgotten password is one link away. Nobody else sees it."
+    },
+    {
       "id": "password",
       "at": "password",
       "text": "A new password signs you out of every other browser, which helps if you left one open."

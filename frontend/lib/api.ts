@@ -5,10 +5,12 @@ import { readDataUrl } from "./bytes";
 import { SITE, type Vote } from "./content";
 import { ApiError, command, graph, statusOf } from "./graphql/client";
 import type {
+  EmailInput,
   PasswordInput,
   PlacementInput,
   PostInput,
   ProfileInput,
+  ResetInput,
   SignInInput,
   SignUpInput,
 } from "./graphql/documents";
@@ -56,6 +58,9 @@ export type ChatPage = { peer: Who; items: Message[]; more: boolean };
 /** Whether a handle can be had; `reason` says why not. */
 export type HandleCheck = { handle: string; available: boolean; reason: string | null };
 
+/** What a link that was mailed is for, and whose account it is about. */
+export type MailLink = { kind: "confirm" | "reset"; handle: string; email: string };
+
 async function avatarData(file: File) {
   const url = await readDataUrl(file).catch(() => {
     throw new ApiError(0, "could not read that image");
@@ -70,6 +75,12 @@ export const api = {
   signOut: () => command("signOut", {}),
   handle: (handle: string) => graph("handleCheck", { handle }),
   changePassword: (input: PasswordInput) => command("changePassword", { input }),
+  changeEmail: (input: EmailInput) => graph("changeEmail", { input }),
+  sendConfirmation: () => command("sendConfirmation", {}),
+  mailLink: (token: string) => graph("mailLink", { token }),
+  confirmEmail: (token: string) => command("confirmEmail", { token }),
+  askReset: (who: string) => command("askReset", { who }),
+  resetPassword: (input: ResetInput) => graph("resetPassword", { input }),
   saveProfile: (input: ProfileInput) => graph("saveProfile", { input }),
   setAvatar: async (file: File) => graph("setAvatar", { data: await avatarData(file) }),
   dropAvatar: () => graph("dropAvatar", {}),

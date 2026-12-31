@@ -5,6 +5,8 @@ type Query {
   me: Account
   profile(handle: String!): Profile!
   handleCheck(handle: String!): HandleCheck!
+  """What a link that was mailed is for, before it is used."""
+  mailLink(token: String!): MailLink!
   users(q: String = ""): [Person!]!
   posts(author: String, featured: Boolean, sort: PostSort = newest, page: Int = 1, per: Int = 20): PostPage!
   post(code: String!): Post!
@@ -50,6 +52,14 @@ type Mutation {
   signIn(input: SignInInput!): Account!
   signOut: Boolean!
   changePassword(input: PasswordInput!): Boolean!
+  """The email a link goes to when the password is forgotten; an empty one takes it off."""
+  changeEmail(input: EmailInput!): Account!
+  """Mails the link that confirms the new email again."""
+  sendConfirmation: Boolean!
+  confirmEmail(token: String!): Boolean!
+  """Mails a link for a new password. The answer is the same whether or not there is such an account."""
+  askReset(who: String!): Boolean!
+  resetPassword(input: ResetInput!): Account!
   saveProfile(input: ProfileInput!): Account!
   setAvatar(data: String!): Account!
   dropAvatar: Account!
@@ -85,9 +95,12 @@ type Mutation {
   unpublishProject(id: ID!): Boolean!
 }
 
-input SignUpInput { handle: String!, firstName: String!, lastName: String = "", password: String! }
+input SignUpInput { handle: String!, firstName: String!, lastName: String = "", password: String!, email: String = "" }
 input SignInInput { handle: String!, password: String! }
 input PasswordInput { current: String!, new: String! }
+input EmailInput { email: String!, password: String! }
+input ResetInput { token: String!, new: String! }
+type MailLink { kind: String!, handle: String!, email: String! }
 input ProfileInput { username: String!, firstName: String!, lastName: String!, bio: String! }
 type Profile {
   isSelf: Boolean!
@@ -96,7 +109,7 @@ type Profile {
 }
 type Account {
   username: String!, firstName: String!, lastName: String!, joined: String!, lastVisit: String!
-  avatar: String, bio: String!, archive: String, operator: Boolean!
+  avatar: String, bio: String!, archive: String, operator: Boolean!, email: String, newEmail: String
 }
 type HandleCheck { handle: String!, available: Boolean!, reason: String }
 type Person { handle: String!, firstName: String!, lastName: String!, avatar: String }
