@@ -318,6 +318,7 @@ describe("the way into the help", () => {
     ["wrong answer", "/help/verdicts#wa"],
     ["change my password", "/help/account#password"],
     ["dark mode", "/help/account#look"],
+    ["authoring", "/help/problems#start"],
   ])("answers %s first with its own part", (q, href) => {
     expect(searchHelp(q).hits[0].href).toBe(href);
   });

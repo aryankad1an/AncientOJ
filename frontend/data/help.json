@@ -307,13 +307,13 @@
     {
       "id": "problems",
       "label": "Creating a problem",
-      "short": "problems",
+      "short": "authoring",
       "blurb": "From an empty project to a problem in the problemset.",
       "sections": [
         {
           "id": "start",
           "title": "In short",
-          "also": "begin new project labs first how to create make set publish",
+          "also": "begin new project labs first how to create make set publish author authoring write",
           "body": "A problem needs a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **＋ write problem** and give the project a name. Solvers never see this name.\n2. Fill in the sections in order. On a computer they are listed on the left. On a phone, press the section's name to open the list.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil you publish, only you and your co-authors can see it. [Save](/help/problems#saving) as you go.",
           "tries": {
             "problem": "*Find the largest number.*",

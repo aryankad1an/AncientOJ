@@ -284,6 +284,8 @@ button {
 .guide__nav a:hover { color: var(--accent); }
 .guide__nav a[aria-current] { color: var(--ink); box-shadow: -12px 0 0 -10px var(--accent); }
 @media (min-width: 1180px) {
+  /* the guides leave the search little, and it takes that rather than a second row */
+  .shelf.hlp > .subbar .bsearch { flex-basis: 120px; }
   .guide { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 40px; }
   .guide__nav {
     position: sticky;
