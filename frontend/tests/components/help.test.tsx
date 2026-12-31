@@ -194,6 +194,17 @@ describe("the guides", () => {
     expect(screen.getByRole("region", { name: "The seed" })).toBeVisible();
   });
 
+  it.each(HELP.filter((t) => t.sections).map((t) => t.id))("says one thing at a time in %s, with the rest under it", (id) => {
+    render(<HelpView topic={helpTopic(id)!} />);
+    const long = [...document.querySelectorAll(".rt p, .rt li, .rt td")].flatMap((el) => {
+      const own = el.cloneNode(true) as Element;
+      own.querySelectorAll("ul, ol").forEach((list) => list.remove());
+      const text = own.textContent!.trim();
+      return text.length > 150 ? [`${text.length}: ${text}`] : [];
+    });
+    expect(long).toEqual([]);
+  });
+
   it("finds a part by what one of its steps says, and sets their programs in the language asked for", async () => {
     visit("/help/problems?lang=python3");
     guide("problems");
