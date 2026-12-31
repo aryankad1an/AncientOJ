@@ -226,9 +226,13 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     assert "Double n." in anon.page(f"/problemset/{short.lower()}")
 
     assert submit(bob, code, "print(6)")["verdict"] == "WA"
-    right = submit(bob, code, "print(2 * int(input()))")
+    # once a minute each: the rest are other members'
+    assert bob.refused("submit", input={"problem": code, "language": "python3", "requestId": str(uuid4()),
+                                        "source": "print(6)"}) == 429
+    fay = join("fay")
+    right = submit(fay, code, "print(2 * int(input()))")
     assert right["verdict"] == "AC"
-    mine = next(p for p in bob.ask("problems") if p["code"] == code)
+    mine = next(p for p in fay.ask("problems") if p["code"] == code)
     assert mine["solved"] == 1
     # a stranger reads the submission, and a hidden test's file through it
     case = anon.ask("submissionCase", id=right["id"], n=2)
@@ -244,7 +248,7 @@ def test_a_problem_goes_from_labs_to_the_problemset_and_is_solved(ann, bob, anon
     place = f"/problemset/{short.lower()}"
     assert "Double n." in anon.page(place) and "Double n." in anon.page(f"{place}?version=waiting")
     assert "Two times" not in anon.page("/problemset")
-    assert submit(bob, code, "print(2 * int(input()))")["verdict"] == "AC"
+    assert submit(join("gus"), code, "print(2 * int(input()))")["verdict"] == "AC"
     assert "Add n to n." in ann.page(f"{place}?version=waiting")
     assert ann.ask("projectStanding", id=pid)["published"] == {
         "code": code, "approved": True, "waiting": True, "withdrawn": False, "edited": False}
@@ -276,18 +280,19 @@ def test_two_authors_of_one_project_never_undo_each_others_saves(ann, bob):
     assert bob.ask("projects") == []
 
 
-def test_a_submission_outlives_the_judge_going_down(bob, anon, problem):
+def test_a_submission_outlives_the_judge_going_down(anon, problem):
+    eve = join("eve")
     compose("stop", "--timeout", "2", "judge")
     try:
         wait_for(lambda: anon.ask("status") == {"judge": False, "labs": True})
         assert problem in anon.page(f"/problemset/{problem.removeprefix('AOJ-').lower()}")
-        held = send(bob, problem, "print(0)")
+        held = send(eve, problem, "print(0)")
         assert held["verdict"] == "RUN"
     finally:
         compose("up", "-d", "--no-build", "--wait", "judge")
 
     def judged():
-        mine = bob.ask("mySubmissions", code=problem)["items"]
+        mine = eve.ask("mySubmissions", code=problem)["items"]
         assert [s["id"] for s in mine] == [held["id"]]
         return mine[0]["verdict"] == "WA"
 

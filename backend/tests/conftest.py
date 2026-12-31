@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from app.core.config import BACKEND
 from app.core.db import Base, SessionLocal, engine
+from app.core.limits import LIMITS
 from app.main import app
 from app.models import tables  # noqa: F401
 from app.services import accounts, blog, judging, problems, setters, testgen
@@ -38,7 +39,9 @@ def schema():
 
 
 @pytest.fixture(autouse=True)
-def clean(schema):
+def clean(schema, monkeypatch):
+    # tests submit faster than a member may
+    monkeypatch.setitem(LIMITS["pace"], "submissions", {"minute": 1000, "day": 1000})
     for throttle in (accounts.logins, accounts.hunted, accounts.networks, accounts.joins, accounts.changes):
         throttle._failures.clear()
     accounts.members._counts.clear()

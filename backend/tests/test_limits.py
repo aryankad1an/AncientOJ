@@ -67,13 +67,21 @@ def test_a_crowd_named_is_not_a_crowd_told(ann, bob, join, db, pace, monkeypatch
     assert told() == 3
 
 
-def test_submissions_are_counted_but_the_same_one_again_is_not_another(seed, ann, fake, pace):  # noqa: F811
+def test_submissions_are_counted_but_the_same_one_again_is_not_another(seed, ann, db, fake, pace):  # noqa: F811
     pace("submissions", minute=1)
     fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     first = submission()
     assert ann.post("/submissions", json=first).status_code == 200
     assert ann.post("/submissions", json=first).status_code == 200
-    assert ann.post("/submissions", json=submission()).status_code == 429
+    # with one a minute, it says how long is left of it
+    db.execute(text("update submissions set at = now() - interval '20 seconds'"))
+    db.commit()
+    r = ann.post("/submissions", json=submission())
+    assert r.status_code == 429
+    assert r.json()["detail"] in [f"one submission a minute is the most; try again in {n} seconds" for n in (39, 40)]
+    db.execute(text("update submissions set at = now() - interval '61 seconds'"))
+    db.commit()
+    assert ann.post("/submissions", json=submission()).status_code == 200
 
 
 def test_long_outputs_are_kept_until_a_day_s_room_is_full(seed, ann, anon, db, fake, monkeypatch):  # noqa: F811

@@ -2,6 +2,7 @@
 restart forgets none of it, and what was deleted since still counts."""
 
 from datetime import timedelta
+from math import ceil
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
@@ -29,7 +30,12 @@ def allow(db: Session, user: User, what: str, whose: InstrumentedAttribute, at: 
     db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
     for span, most in LIMITS["pace"][what].items():
         if since(db, whose, user.id, at, span) >= most:
+            ago = db.scalar(select(func.extract("epoch", func.now() - func.max(at))).where(whose == user.id))
             db.rollback()
+            if span == "minute" and most == 1:
+                left = max(1, ceil(60 - ago))
+                raise TooMany(f"one {what.removesuffix('s')} a minute is the most; "
+                              f"try again in {left} second{'s' * (left > 1)}")
             raise TooMany(
                 f"that is a lot of {what} at once; wait a minute" if span == "minute"
                 else f"{most:,} {what} a day is the most; try again later"

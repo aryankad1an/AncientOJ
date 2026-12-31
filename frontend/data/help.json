@@ -116,7 +116,7 @@
           "id": "submit",
           "title": "Submit",
           "also": "send judge slide confirm how many times limit public code penalty",
-          "body": "Press **submit**, then slide the handle all the way across.\n\n- Your code runs on every test of the problem, including the ones that are not in the statement.\n- It is saved as soon as it is sent. You can close the page while it is judged, and the verdict will be there when you come back.\n- Submissions are public. Anyone can open yours from your profile and read the code.\n- You can submit up to {{limits.pace.submissions.minute}} times a minute and {{limits.pace.submissions.day}} times a day.\n- A file may be up to {{judge.maxSourceBytes|size}}."
+          "body": "Press **submit**, then slide the handle all the way across.\n\n- Your code runs on every test of the problem, including the ones that are not in the statement.\n- You can submit once a minute. **run samples** and **custom input** don't count.\n- It is saved as soon as it is sent. You can close the page while it is judged, and the verdict will be there when you come back.\n- Submissions are public. Anyone can open yours from your profile and read the code.\n- You can submit up to {{limits.pace.submissions.minute}} times a minute and {{limits.pace.submissions.day}} times a day.\n- A file may be up to {{judge.maxSourceBytes|size}}."
         },
         {
           "id": "results",
