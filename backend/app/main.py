@@ -80,5 +80,6 @@ for module in (auth, posts, comments, profiles, inbox, problems, templates, labs
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
+    # takes no thread, so a site that is only busy does not look like one that is down
     return {"status": "ok"}

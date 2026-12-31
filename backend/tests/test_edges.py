@@ -1,11 +1,14 @@
 """Odd requests, and several at once. None of them may be a 500."""
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from app.core import db as core_db
 from app.core.config import Settings, settings
 from app.main import MAX_BODY, app
 from app.models.tables import PostVote, User
@@ -213,6 +216,27 @@ def test_writes_from_here(ann, origin):
 
 def test_health(anon):
     assert anon.get("/health").json() == {"status": "ok"}
+
+
+def test_a_crowd_is_answered_and_not_left_waiting_on_itself(ann, monkeypatch):
+    monkeypatch.setattr(core_db, "room", asyncio.Semaphore(core_db.AT_ONCE))
+    # were they to wait on each other, it would be for this long
+    monkeypatch.setattr(core_db.engine.pool, "_timeout", 1)
+
+    async def crowd():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver",
+                                     cookies=dict(ann.cookies)) as c, asyncio.timeout(20):
+            return await asyncio.gather(*(c.get("/auth/me") for _ in range(200)))
+
+    assert {r.status_code for r in asyncio.run(crowd())} == {200}
+
+
+def test_a_request_whose_turn_does_not_come_is_told_so_while_health_still_answers(anon, monkeypatch):
+    monkeypatch.setattr(core_db, "room", asyncio.Semaphore(0))
+    monkeypatch.setattr(core_db, "TURN_S", 0.01)
+    r = anon.get("/posts")
+    assert (r.status_code, r.json()["detail"]) == (503, "a lot of people are here right now; try again shortly")
+    assert anon.get("/health").status_code == 200
 
 
 def test_what_the_api_can_do_is_not_listed_for_whoever_asks(anon):
