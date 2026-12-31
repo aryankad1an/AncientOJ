@@ -1,97 +1,108 @@
 "use client";
 
 import { Suspense } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { BackLink, BarButton, MenuCaret, MenuPanel, Popover, Segmented, SubBar } from "../ui";
+import { usePathname } from "next/navigation";
+import { BackLink, BarButton, MenuCaret, MenuPanel, PageHead, Popover, SearchField, Segmented, Spot, SubBar } from "../ui";
+import { useQuestion } from "./question";
 import { TipsSwitch } from "./TipsSwitch";
-import { HELP, HOME_PARTS, helpTopic, type HelpTopic } from "@/lib/help";
+import { HELP, helpTopic, type HelpSection, type HelpTopic } from "@/lib/help";
 import { helpHref } from "@/lib/helplinks";
 import { useMedia } from "@/lib/media";
+import { useUrlState } from "@/lib/urlstate";
 
 /** What stands for the page that lists the guides, among them. */
 const HOME = "all";
 
-/** Where a page has no room for its contents down the side: the way back to every guide, and the contents behind a button. */
-function Narrow({ home, parts }: { home: boolean; parts: { id: string; title: string }[] }) {
+/** The parts of a guide behind a button, where it has no room for them down its side. */
+const PartsMenu = ({ parts }: { parts: HelpSection[] }) => (
+  <Popover
+    align="end"
+    width={300}
+    trigger={({ open, toggle }) => (
+      <BarButton expanded={open} onClick={toggle}>on this page <MenuCaret open={open} /></BarButton>
+    )}
+  >
+    {(close) => (
+      <MenuPanel
+        value=""
+        options={parts.map((s) => ({ value: s.id, label: s.title }))}
+        onChoose={(id) => {
+          close();
+          // set even where it stands already, which the browser would not take for a change
+          if (location.hash === `#${id}`) window.dispatchEvent(new HashChangeEvent("hashchange"));
+          else location.hash = id;
+        }}
+      />
+    )}
+  </Popover>
+);
+
+/** The guide that is open, or null on the page that lists them. */
+type Open = { topic: HelpTopic | null };
+
+function Bar({ topic, lang, q, onQ }: Open & { lang?: string; q: string; onQ: (q: string) => void }) {
+  // as wide as a guide has to be to have its contents beside it, in globals.css
+  const wide = useMedia("(min-width: 1180px)");
+  const narrow = !useMedia("(min-width: 700px)");
+  const search = (
+    <Spot name={!topic && "help-search"}>
+      <SearchField
+        value={q}
+        onChange={onQ}
+        label={topic ? "Find on this page" : "Search the help"}
+        placeholder={topic ? "find on this page" : "search the help"}
+      />
+    </Spot>
+  );
+  // a phone has no room for it beside the way back, and keeps only one row pinned
+  const apart = narrow && !!topic;
   return (
     <>
-      {home ? <span className="mono dim">all help</span> : <BackLink href="/help">all help</BackLink>}
-      <span className="bar__end">
-        {parts.length > 0 && (
-          <Popover
-            align="end"
-            width={300}
-            trigger={({ open, toggle }) => (
-              <BarButton expanded={open} onClick={toggle}>on this page <MenuCaret open={open} /></BarButton>
-            )}
-          >
-            {(close) => (
-              <MenuPanel
-                value=""
-                options={parts.map((s) => ({ value: s.id, label: s.title }))}
-                onChoose={(id) => {
-                  close();
-                  // set even where it stands already, which the browser would not take for a change
-                  if (location.hash === `#${id}`) window.dispatchEvent(new HashChangeEvent("hashchange"));
-                  else location.hash = id;
-                }}
-              />
-            )}
-          </Popover>
-        )}
-        <TipsSwitch />
-      </span>
-    </>
-  );
-}
-
-type Shown = {
-  /** the guide that is open, or null on the page that lists them */
-  topic: HelpTopic | null;
-  lang?: string | null;
-  /** answers are in the place of the list */
-  asked?: boolean;
-};
-
-function Pages({ topic, lang, asked = false }: Shown) {
-  // as wide as a guide has to be to have its contents beside it, in globals.css
-  const wide = useMedia("(min-width: 1000px)");
-  return (
-    <SubBar>
-      <nav className="bar" aria-label="Help pages">
-        {wide ? (
-          <>
+      <SubBar>
+        <nav className="bar" aria-label="Help pages">
+          {wide ? (
             <Segmented
               options={[HOME, ...HELP.map((t) => t.id)]}
               value={topic?.id ?? HOME}
               href={(id) => helpHref(id === HOME ? "" : id, lang)}
               label={(id) => helpTopic(id)?.short ?? id}
             />
-            <span className="bar__end"><TipsSwitch /></span>
-          </>
-        ) : <Narrow home={!topic} parts={topic ? (topic.sections ?? []) : asked ? [] : HOME_PARTS} />}
-      </nav>
-    </SubBar>
+          ) : topic && <BackLink href={helpHref("", lang)}>all help</BackLink>}
+          {!apart && search}
+          <span className="bar__end">
+            {!wide && topic?.sections && <PartsMenu parts={topic.sections} />}
+            <TipsSwitch />
+          </span>
+        </nav>
+      </SubBar>
+      {apart && <div className="bar hlp__find">{search}</div>}
+    </>
   );
 }
 
-function FromUrl({ topic }: { topic: HelpTopic | null }) {
-  const params = useSearchParams();
-  return <Pages topic={topic} lang={params.get("lang")} asked={!!params.get("q")?.trim()} />;
+function FromUrl({ topic }: Open) {
+  const { q, ask } = useQuestion();
+  const { get } = useUrlState();
+  return <Bar topic={topic} lang={get("lang")} q={q} onQ={ask} />;
 }
 
 /**
- * The help pages, joined, the list of them first: each is a page of its own. The bar lives in their
- * layout, as the inbox's does, so it stays put between them and its fill slides
- * across. The language a guide's code is in goes along to the next one.
+ * The top of every help page, as a page that lists things has it: its name over
+ * a drawing, then the bar, with the guides, the page that lists them first, and
+ * the search. It lives in their layout, so it stays put between them, the
+ * drawing goes on and the bar's fill slides across. The language a guide's code
+ * is in goes along to the next one.
  */
 export function HelpPages() {
   const id = usePathname().split("/")[2];
   const topic = helpTopic(id ?? "");
   if (id && !topic) return null;
   return (
-    <Suspense fallback={<Pages topic={topic} />}>
-      <FromUrl topic={topic} />
-    </Suspense>
+    <>
+      <PageHead scene="slabs" section="Help" title={topic?.label ?? "Guides"} />
+      <Suspense fallback={<Bar topic={topic} q="" onQ={() => {}} />}>
+        <FromUrl topic={topic} />
+      </Suspense>
+    </>
   );
 }

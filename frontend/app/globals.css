@@ -270,7 +270,12 @@ button {
 
 /* ---------- HELP ---------- */
 
-.hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
+/* one row of it, which a phone keeps as well: it holds the way back and the contents */
+.shelf.hlp > .subbar { position: sticky; }
+.hlp__find .bsearch { flex: 1; }
+.hlp__find .bsearch__in { width: 100%; }
+/* the pages beside this one come last, on the foot of the page */
+.shelf.hlp { padding-bottom: 0; }
 /* a guide: its parts named down the side, and each part's words beside a picture of what they are about */
 .guide { padding: 0 var(--gut) 60px; }
 /* its contents: down the side where there is room, and behind a button in the bar where there is not */
@@ -278,7 +283,7 @@ button {
 .guide__nav a { padding-block: 4px; color: var(--ink-50); transition: color var(--t-1) var(--ease); }
 .guide__nav a:hover { color: var(--accent); }
 .guide__nav a[aria-current] { color: var(--ink); box-shadow: -12px 0 0 -10px var(--accent); }
-@media (min-width: 1000px) {
+@media (min-width: 1180px) {
   .guide { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 40px; }
   .guide__nav {
     position: sticky;

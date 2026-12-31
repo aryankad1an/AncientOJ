@@ -1,18 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { CodePane, DataPane, DefList, FeedEmpty, Field, FilterBar, RichLine, RichText, SearchField, Segmented, TextButton, TextLink, VerdictMark, spot } from "../ui";
+import { Suspense, type ReactNode } from "react";
+import { CodePane, DataPane, DefList, Field, FilterBar, RichLine, RichText, Segmented, TextButton, VerdictMark, spot } from "../ui";
 import { Example } from "./Example";
 import { Library } from "./Library";
 import { Parts } from "./Parts";
+import { NoAnswer, useQuestion, useSoughtPart } from "./question";
 import { Tries } from "./Tries";
 import { useCopy } from "@/lib/clipboard";
 import { LANGUAGES, languageById } from "@/lib/content";
 import { finder, type HelpSection } from "@/lib/help";
-import { inLang } from "@/lib/helplinks";
+import { hrefIn, inLang } from "@/lib/helplinks";
 import { LIBRARY, toolkitOf, type Ready } from "@/lib/labs";
 import { parseMarkdown, spans } from "@/lib/markdown";
-import { useNamedPart } from "@/lib/reading";
 import { useUrlState } from "@/lib/urlstate";
 
 const LANGS = LANGUAGES.map((l) => l.id);
@@ -53,8 +53,8 @@ function picture(s: HelpSection): ReactNode {
 }
 
 /** A part's name, and a way to send somebody straight to it. */
-function Heading({ of: s }: { of: HelpSection }) {
-  const { done, copy } = useCopy(() => `${location.origin}${location.pathname}${location.search}#${s.id}`);
+function Heading({ of: s, lang }: { of: HelpSection; lang: string | null }) {
+  const { done, copy } = useCopy(() => `${location.origin}${hrefIn(`${location.pathname}#${s.id}`, lang)}`);
   return (
     <header className="guide__head">
       <h2>{s.title}</h2>
@@ -72,21 +72,19 @@ function askedFor(list: Ready[], about: (text: string) => boolean) {
   return named.length ? named : list.filter((r) => about(r.line));
 }
 
-function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: string; onLang?: (v: string) => void }) {
-  const [q, setQ] = useState("");
+function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
+  sections: HelpSection[];
+  lang: string;
+  onLang?: (v: string) => void;
+  q?: string;
+  onQ?: (q: string) => void;
+}) {
   const asked = q.trim() !== "";
   const about = finder(q);
-  // a link may lead to a part that the question has put away: the question gives way to it
-  const named = useNamedPart();
-  const [was, setWas] = useState(named);
-  if (was !== named) {
-    setWas(named);
-    setQ("");
-  }
-  useEffect(() => {
-    if (named) document.getElementById(named.id)?.scrollIntoView();
-  }, [named]);
-  const words = (md: string) => <RichText blocks={parseMarkdown(inLang(md, lang === LANGS[0] ? null : lang))} />;
+  const named = useSoughtPart(q);
+  // the first of them is in no address
+  const inUrl = lang === LANGS[0] ? null : lang;
+  const words = (md: string) => <RichText blocks={parseMarkdown(inLang(md, inUrl))} />;
   /* a question is answered by the parts it is about, and by the templates it is about */
   const shown = sections.flatMap((s) => {
     const list = s.library ? askedFor(LIBRARY[s.library], about) : [];
@@ -97,19 +95,19 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
 
   return (
     <>
-      <FilterBar end={<SearchField value={q} onChange={setQ} label="Find on this page" placeholder="find on this page" />}>
-        {sections.some((s) => s.example || s.library || s.code) && (
+      {sections.some((s) => s.example || s.library || s.code) && (
+        <FilterBar>
           <Field label="Code in">
             <Segmented options={LANGS} value={lang} onChange={onLang} label={(l) => languageById(l).label} />
           </Field>
-        )}
-      </FilterBar>
+        </FilterBar>
+      )}
       <Parts of={shown.map(({ s }) => s)}>
         {shown.map(({ s, list }) => {
           const beside = picture(s);
           return (
             <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
-              <Heading of={s} />
+              <Heading of={s} lang={inUrl} />
               <div className="guide__pair" data-lone={!beside || undefined}>
                 <div className="guide__words">
                   {words(s.body)}
@@ -128,18 +126,7 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
             </section>
           );
         })}
-        {!shown.length && (
-          <FeedEmpty
-            action={
-              <>
-                <TextButton onClick={() => setQ("")}>show everything</TextButton>
-                <TextLink href={`/help?q=${encodeURIComponent(q)}`}>search all the help</TextLink>
-              </>
-            }
-          >
-            nothing on this page is about that
-          </FeedEmpty>
-        )}
+        {!shown.length && <NoAnswer q={q} lang={inUrl} onClear={() => onQ("")}>nothing on this page is about that</NoAnswer>}
       </Parts>
     </>
   );
@@ -147,14 +134,15 @@ function Page({ sections, lang, onLang }: { sections: HelpSection[]; lang: strin
 
 function FromUrl({ sections }: { sections: HelpSection[] }) {
   const { get, set } = useUrlState();
+  const { q, ask } = useQuestion();
   const lang = LANGS.find((l) => l === get("lang")) ?? LANGS[0];
-  return <Page sections={sections} lang={lang} onLang={(l) => set({ lang: l === LANGS[0] ? null : l })} />;
+  return <Page sections={sections} lang={lang} onLang={(l) => set({ lang: l === LANGS[0] ? null : l })} q={q} onQ={ask} />;
 }
 
 /**
  * A guide: its parts named down the side, each with its words and a picture of
- * what they are about, and a box that finds the part a question is about. The
- * part being read is marked, and each has a link of its own to copy. Its
+ * what they are about, or only the parts that what is asked in the bar is about.
+ * The part being read is marked, and each has a link of its own to copy. Its
  * code is all in one language at a time, which is in the address, so a link can
  * point at the Python ones.
  */

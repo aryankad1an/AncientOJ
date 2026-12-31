@@ -2,6 +2,8 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { BarButton, Field, FilterBar, MarkdownSource, RichText, Segmented } from "../ui";
+import { NoAnswer, useQuestion } from "./question";
+import { finder } from "@/lib/help";
 import { byGroup, type Recipe } from "@/lib/labs";
 import { parseMarkdown } from "@/lib/markdown";
 import { useUrlState } from "@/lib/urlstate";
@@ -9,11 +11,11 @@ import { useUrlState } from "@/lib/urlstate";
 const ALL = "all";
 
 /** One thing that can be written: the box it is typed in, beside the page it makes. Both can be changed. */
-function Row({ recipe, src, onChange }: { recipe: Recipe; src: string; onChange: (v: string) => void }) {
+function Row({ recipe, src, hidden, onChange }: { recipe: Recipe; src: string; hidden: boolean; onChange: (v: string) => void }) {
   const blocks = useMemo(() => parseMarkdown(src), [src]);
 
   return (
-    <div className="syn__row">
+    <div className="syn__row" hidden={hidden}>
       <dt className="syn__what mono dim">{recipe.what}</dt>
       <dd className="syn__pair ref__pair">
         <div className="ref__half">
@@ -47,11 +49,20 @@ function Row({ recipe, src, onChange }: { recipe: Recipe; src: string; onChange:
  * tried in them is kept. What was typed over an example is held here, by
  * group and name, so one reset can put every example back at once.
  */
-function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?: (v: string) => void }) {
+function Groups({ rows, show, onShow, q = "", onQ = () => {} }: {
+  rows: Recipe[];
+  show: string;
+  onShow?: (v: string) => void;
+  q?: string;
+  onQ?: (q: string) => void;
+}) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const groups = byGroup(rows);
   const names = [ALL, ...groups.map((g) => g.group.toLowerCase())];
   const shown = names.includes(show) ? show : ALL;
+  const about = finder(q);
+  const answers = (r: Recipe) => about(`${r.what} ${r.group}`);
+  const open = groups.filter((g) => (shown === ALL || shown === g.group.toLowerCase()) && g.rows.some(answers));
 
   const edit = (id: string, how: string, v: string) =>
     setEdits((all) => {
@@ -79,7 +90,7 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
           <section
             key={g.group}
             aria-label={g.group}
-            hidden={shown !== ALL && shown !== g.group.toLowerCase()}
+            hidden={!open.includes(g)}
           >
             <h2 className="mono syn__h">
               <span>{g.group}</span>
@@ -92,12 +103,13 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
               {g.rows.map((r) => {
                 const id = `${g.group}/${r.what}`;
                 return (
-                  <Row key={id} recipe={r} src={edits[id] ?? r.how} onChange={(v) => edit(id, r.how, v)} />
+                  <Row key={id} recipe={r} hidden={!answers(r)} src={edits[id] ?? r.how} onChange={(v) => edit(id, r.how, v)} />
                 );
               })}
             </dl>
           </section>
         ))}
+        {!open.length && <NoAnswer q={q} onClear={() => { onQ(""); onShow?.(ALL); }}>nothing on this page is about that</NoAnswer>}
       </div>
     </>
   );
@@ -105,7 +117,8 @@ function Groups({ rows, show, onShow }: { rows: Recipe[]; show: string; onShow?:
 
 function FromUrl({ rows }: { rows: Recipe[] }) {
   const { get, set } = useUrlState();
-  return <Groups rows={rows} show={get("show", ALL)} onShow={(v) => set({ show: v === ALL ? null : v })} />;
+  const { q, ask } = useQuestion();
+  return <Groups rows={rows} show={get("show", ALL)} onShow={(v) => set({ show: v === ALL ? null : v })} q={q} onQ={ask} />;
 }
 
 /**

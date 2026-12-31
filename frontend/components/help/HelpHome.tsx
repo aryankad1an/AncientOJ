@@ -2,9 +2,9 @@
 
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Feed, FeedEmpty, FeedRow, FilterBar, SearchField, Spot, TextButton } from "../ui";
-import { HelpHead } from "./HelpHead";
+import { Feed, FeedRow } from "../ui";
 import { Parts } from "./Parts";
+import { NoAnswer, useQuestion } from "./question";
 import { ASKED, HELP_GROUPS, HOME_PARTS, searchHelp } from "@/lib/help";
 import { helpHref, hrefIn } from "@/lib/helplinks";
 import { useUrlState } from "@/lib/urlstate";
@@ -48,7 +48,7 @@ function Answers({ q, lang, onClear }: { q: string; lang: string; onClear: () =>
   if (!hits.length)
     return (
       <Parts of={[]}>
-        <FeedEmpty action={<TextButton onClick={onClear}>show every guide</TextButton>}>nothing in the help is about that</FeedEmpty>
+        <NoAnswer onClear={onClear}>nothing in the help is about that</NoAnswer>
       </Parts>
     );
   const found = { id: "found", title: close ? "Closest results" : `${hits.length} found` };
@@ -64,37 +64,17 @@ function Answers({ q, lang, onClear }: { q: string; lang: string; onClear: () =>
   );
 }
 
-function Page({ q, lang, onQ }: { q: string; lang: string; onQ: (v: string) => void }) {
-  return (
-    <>
-      <FilterBar
-        end={
-          <Spot name="help-search">
-            <SearchField value={q} onChange={onQ} label="Search the help" placeholder="search the help" />
-          </Spot>
-        }
-      >
-        {null}
-      </FilterBar>
-      {q.trim() ? <Answers q={q} lang={lang} onClear={() => onQ("")} /> : <Contents lang={lang} />}
-    </>
-  );
-}
-
 function FromUrl() {
-  const { get, setAll } = useUrlState();
-  return <Page q={get("q")} lang={get("lang")} onQ={(v) => setAll("q", v ? [v] : [], true)} />;
+  const { q, ask } = useQuestion();
+  const lang = useUrlState().get("lang");
+  return q.trim() ? <Answers q={q} lang={lang} onClear={() => ask("")} /> : <Contents lang={lang} />;
 }
 
-/**
- * The way into the help, laid out as a guide is: a search over all of it, and
- * every guide. What is searched for is in the address.
- */
+/** The way into the help, laid out as a guide is: every guide, or what they say about what is asked in the bar. */
 export function HelpHome() {
   return (
     <article>
-      <HelpHead title="All guides">Search every guide at once, or pick one to read.</HelpHead>
-      <Suspense fallback={<Page q="" lang="" onQ={() => {}} />}>
+      <Suspense fallback={<Contents lang="" />}>
         <FromUrl />
       </Suspense>
     </article>

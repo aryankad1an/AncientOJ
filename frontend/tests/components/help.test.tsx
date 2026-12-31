@@ -14,6 +14,8 @@ import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
 import { put } from "../typing";
 
+/** A guide under the bar, which holds the box its question is asked in. */
+const guide = (id: string) => render(<><HelpPages /><HelpView topic={helpTopic(id)!} /></>);
 const writing = () => render(<HelpView topic={helpTopic("writing")!} />);
 /** One example: the box it is typed in, and the page it makes. */
 const example = (what: string) => {
@@ -108,6 +110,21 @@ describe("the writing help", () => {
     await userEvent.click(screen.getByRole("button", { name: "all" }));
     expect(example("bold and italic").box.textContent).toBe("Kept.");
   });
+
+  it("shows only the examples a question is about, and keeps what was tried in the others", async () => {
+    visit("/help/writing");
+    guide("writing");
+    const { box, row } = example("bold and italic");
+    write(box, "Kept.");
+    const ask = screen.getByRole("searchbox", { name: "Find on this page" });
+    await userEvent.type(ask, "bullet");
+    expect(example("bullet list").row).toBeVisible();
+    expect(row).not.toBeVisible();
+
+    await userEvent.clear(ask);
+    expect(row).toBeVisible();
+    expect(box.textContent).toBe("Kept.");
+  });
 });
 
 describe("the editor's tools", () => {
@@ -155,8 +172,8 @@ describe("the guides", () => {
   });
 
   it("answers a question with the script it is about, open, and says so when there is none", async () => {
-    visit("/help/scripts");
-    render(<HelpView topic={helpTopic("scripts")!} />);
+    visit("/help/scripts?lang=python3");
+    guide("scripts");
     const rows = () => screen.queryAllByRole("button", { expanded: true }).map((r) => r.id);
     expect(rows()).toEqual([]);
     const box = screen.getByRole("searchbox", { name: "Find on this page" });
@@ -169,6 +186,8 @@ describe("the guides", () => {
 
     await userEvent.clear(box);
     await userEvent.type(box, "hippopotamus");
+    // the rest of the help may know
+    expect(screen.getByRole("link", { name: "search all the help" })).toHaveAttribute("href", "/help?q=hippopotamus&lang=python3");
     await userEvent.click(screen.getByRole("button", { name: "show everything" }));
     expect(box).toHaveValue("");
     expect(screen.getByRole("region", { name: "The seed" })).toBeVisible();
@@ -184,7 +203,7 @@ describe("the guides", () => {
     visit("/help/scripts");
     const seen = vi.fn();
     Element.prototype.scrollIntoView = function () { seen(this.id); };
-    render(<HelpView topic={helpTopic("scripts")!} />);
+    guide("scripts");
     const box = screen.getByRole("searchbox", { name: "Find on this page" });
     await userEvent.type(box, "seed");
     expect(screen.queryByRole("region", { name: "In short" })).toBeNull();
@@ -232,7 +251,7 @@ describe("the guides", () => {
 
   it("keeps the language from one guide to the next, by the bar, the end of the page and the text", () => {
     visit("/help/validators?lang=python3");
-    const { container } = render(<><HelpPages /><HelpView topic={helpTopic("validators")!} /></>);
+    const { container } = guide("validators");
     const out = [...container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!);
     expect(out).toContain("/help/checkers?lang=python3");
     expect(out.filter((href) => !href.includes("lang=python3"))).toEqual([]);
@@ -255,7 +274,7 @@ describe("the guides", () => {
   it("links from each page to the others, and to no page that is not there", () => {
     for (const topic of HELP) {
       visit(`/help/${topic.id}`);
-      const page = render(<><HelpPages /><HelpView topic={topic} /></>);
+      const page = guide(topic.id);
       const nav = within(screen.getByRole("navigation", { name: "Help pages" }));
       expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help", ...HELP.map((t) => `/help/${t.id}`)]);
       expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);
@@ -277,16 +296,17 @@ describe("the way into the help", () => {
     expect(found().filter((href) => href?.startsWith("/help") && !href.includes("lang=python3"))).toEqual([]);
     unmount();
     visit("/help");
-    render(<HelpHome />);
+    render(<><HelpPages /><HelpHome /></>);
     expect(found()).toEqual(expect.arrayContaining(HELP.map((t) => `/help/${t.id}`)));
     const box = screen.getByRole("searchbox", { name: "Search the help" });
     await userEvent.type(box, "random tree");
     expect(location.search).toBe("?q=random+tree");
-    expect(found().find((href) => href?.startsWith("/help"))).toBe("/help/scripts#tree");
+    const answers = within(screen.getByRole("region", { name: /found$/ })).getAllByRole("link");
+    expect(answers[0]).toHaveAttribute("href", "/help/scripts#tree");
 
     await userEvent.clear(box);
     await userEvent.type(box, "hippopotamus");
-    await userEvent.click(screen.getByRole("button", { name: "show every guide" }));
+    await userEvent.click(screen.getByRole("button", { name: "show everything" }));
     expect(box).toHaveValue("");
     expect(location.search).toBe("");
   });
