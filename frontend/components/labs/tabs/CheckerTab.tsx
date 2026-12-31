@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  BarButton,
   Block,
   ConfirmButton,
   FormGrid,
@@ -15,6 +14,7 @@ import {
 } from "../../ui";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
+import { RunAll, RunBar } from "../RunAll";
 import {
   BUILTINS,
   builtinById,
@@ -24,6 +24,7 @@ import {
   starterOf,
   toleranceOk,
 } from "@/lib/labs";
+import { usePhone } from "@/lib/media";
 import { languageById } from "@/lib/content";
 import { cannotRun, patchProject, startBuild, toChecker, useBuild, type Project } from "@/lib/projects";
 
@@ -43,6 +44,7 @@ export function CheckerTab({ project }: { project: Project }) {
   const shown = toChecker(project);
   const { running } = useBuild(project.id);
   const locked = useReadOnly();
+  const phone = usePhone();
   /* a checker of your own, just chosen, is there to be written */
   const [asked, setAsked] = useState(false);
 
@@ -52,15 +54,11 @@ export function CheckerTab({ project }: { project: Project }) {
         label="Checker"
         meta={checkerLabel(shown)}
         actions={
-          <BarButton
-            on
-            onClick={() => void startBuild(project.id)}
-            busy={running}
+          <RunAll
+            id={project.id}
             disabled={cannotRun(project, running)}
             title="runs the reference solution on every test and judges it with this checker"
-          >
-            run all tests
-          </BarButton>
+          />
         }
       />
       {!(locked && isStarter("solution", project.solution.code)) && <BuildNote id={project.id} of="verdict" />}
@@ -75,7 +73,7 @@ export function CheckerTab({ project }: { project: Project }) {
               spots={{ [OWN]: "checker" }}
               options={CHOICES}
               disabled={locked}
-              label={(v) => (v === OWN ? "your own checker" : builtinById(v).label)}
+              label={(v) => (v === OWN ? (phone ? "your own" : "your own checker") : builtinById(v).label)}
               value={c.mode === "custom" ? OWN : c.builtin}
               onChange={(v) => {
                 setAsked(v === OWN);
@@ -153,6 +151,7 @@ export function CheckerTab({ project }: { project: Project }) {
           </Block>
         </>
       )}
+      {!(locked && isStarter("solution", project.solution.code)) && <RunBar id={project.id} of="verdict" disabled={cannotRun(project, running)} />}
     </>
   );
 }

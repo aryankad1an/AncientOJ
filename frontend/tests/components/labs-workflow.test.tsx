@@ -302,6 +302,104 @@ it("asks before taking a problem out, and lets a co-author see where it stands b
   expect(screen.queryByRole("slider")).toBeNull();
 });
 
+it("on a phone says how the project stands on the bar's first line, and has what can be done on the second", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const user = userEvent.setup();
+  const published = { code: "AOJ-P003", approved: true, waiting: false, withdrawn: false, edited: false };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });
+  render(<LiveProject />);
+  const state = await screen.findByRole("button", { name: "P003 · public" });
+  const line = document.querySelector<HTMLElement>(".lab-project .bar__end")!;
+  const acts = () => within(line).getAllByRole("button").map((b) => b.textContent);
+  expect(line).not.toContainElement(state);
+  expect(acts()).toEqual(["edit", "preview", "save", "publish"]);
+  // what comes with an edit comes on the left of what is there, which stays where it is
+  await user.type(screen.getByRole("textbox", { name: /title/i }), "s");
+  expect(acts()).toEqual(["edit", "preview", "discard", "save", "publish"]);
+});
+
+it("on a phone has the sections behind the open one's title, each with what is in it", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const user = userEvent.setup();
+  vi.spyOn(labs, "read").mockResolvedValue(draft());
+  render(<LiveProject />);
+  const nav = within(await screen.findByRole("navigation", { name: "Project sections" }));
+  const title = nav.getByRole("button", { name: /^Overview/ });
+  expect(nav.getAllByRole("button")).toEqual([title]);
+
+  await user.click(title);
+  expect(nav.getAllByRole("button").slice(1).map((b) => b.querySelector(".secs__name")!.textContent)).toEqual(
+    ["Overview", "Statement", "Solution", "Tests", "Validator", "Checker", "Files", "Checks"],
+  );
+  expect(nav.getByRole("button", { name: /^Files, none yet/ })).toBeVisible();
+  expect(nav.getByRole("button", { current: "page" })).toHaveAccessibleName(/^Overview, /);
+
+  // picking one goes there and puts the list away
+  await user.click(nav.getByRole("button", { name: /^Validator, off/ }));
+  expect(nav.getAllByRole("button")).toHaveLength(1);
+  expect(title).toHaveTextContent("Validator");
+  expect(title).toHaveAttribute("aria-expanded", "false");
+});
+
+it("on a phone shows one piece of the statement at a time, and opens the one that was asked for", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const user = userEvent.setup();
+  const doc = { statement: "Print it.", input: "", output: "The number.", notes: "" };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), doc, validator: { ...draft().validator, on: true, reads: "stdin" } });
+  visit("/labs?project=h&tab=validator");
+  render(<LiveProject />);
+  const shown = () => screen.getAllByRole("textbox").map((b) => b.getAttribute("aria-label"));
+  await user.click(await screen.findByRole("button", { name: "write it →" }));
+  expect(shown()).toEqual(["Input format"]);
+  expect(screen.getByRole("textbox")).toHaveFocus();
+
+  const pieces = within(screen.getByRole("group", { name: "Statement fields" })).getAllByRole("button");
+  expect(pieces.map((b) => b.textContent)).toEqual(["Statement ✓", "Input", "Output ✓", "Notes"]);
+  await user.click(pieces[2]);
+  expect(shown()).toEqual(["Output format"]);
+});
+
+it("on a phone runs a section's program from the foot of the window, beside what came of it", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const user = userEvent.setup();
+  const solution = { ...draft().solution, code: "int main() { return 0; }" };
+  vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), solution });
+  vi.spyOn(labs, "readBuild").mockResolvedValue({
+    state: "done", done: 2, of: 2, step: "", message: null,
+    tests: [madeOf("a", "3"), { ...madeOf("b", "1"), verdict: "WA" }],
+  });
+  visit("/labs?project=h&tab=solution");
+  render(<LiveProject />);
+  const foot = within(await screen.findByRole("group", { name: "All the tests" }));
+  expect(await foot.findByText("1 of 2 accepted")).toBeVisible();
+  expect(foot.getByRole("button", { name: "run all" })).toBeEnabled();
+  // it is said and offered once
+  expect(screen.queryByRole("button", { name: "run all tests" })).toBeNull();
+  expect(screen.queryByText("accepted on 1 of 2 tests")).toBeNull();
+  await user.click(foot.getByRole("button", { name: "tests →" }));
+  expect(strip()).toEqual(["S1", "T1"]);
+});
+
+it("on a phone adds and selects tests from one menu, and has a script over what it prints", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const user = userEvent.setup();
+  visit("/labs?project=h&tab=tests");
+  vi.spyOn(labs, "read").mockResolvedValue(draft());
+  vi.spyOn(labs, "patch").mockResolvedValue({ revision: 2, updated: draft().updated });
+  render(<LiveProject />);
+  const add = await screen.findByRole("button", { name: /^add/ });
+  await user.click(add);
+  await user.click(screen.getByRole("option", { name: /^script test/ }));
+  expect(opened()).toBe("T2");
+  const code = document.querySelector(".ed__text")!;
+  const printed = screen.getByText("No input yet");
+  expect(code.compareDocumentPosition(printed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await user.click(add);
+  await user.click(screen.getByRole("option", { name: /^select tests/ }));
+  expect(document.querySelector(".tpicks")).not.toBeNull();
+});
+
 it("learns that its problem was approved elsewhere, on coming back to the project or to the tab", async () => {
   const published = { code: "AOJ-P003", approved: false, waiting: false, withdrawn: false, edited: false };
   const read = vi.spyOn(labs, "read").mockResolvedValue({ ...draft(), published });

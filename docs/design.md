@@ -41,7 +41,8 @@ A page head's grid is still until the pointer is on it, and behaves differently
 on each page. On the problemset, ripples go from square to square. On the blog,
 the grid is a sheet pushed up from below. In Labs, every line is a string that
 can be plucked. `waves.ts` has the physics. The grid comes to rest by itself,
-and then asks for no frames.
+and then asks for no frames. Nothing points at a touch screen, so there a stroke
+crosses the grid by itself every couple of seconds, each time another way.
 
 A section that isn't built yet has slabs that rise and sink, clear of the words.
 They wait while they are out of sight.
@@ -58,9 +59,9 @@ an expand. If nothing there fits, add a primitive.
 
 These are the ones you will use most:
 
-- Layout: `PageHead`, `Backdrop`, `SectionBar`/`Block`, `PageBar`/`SubBar`, `TabBar`, `SplitPane`, `Disclosure`, `Popover`, `Busy`
+- Layout: `PageHead`, `Backdrop`, `SectionBar`/`Block`, `PageBar`/`SubBar`, `TabBar`, `SplitPane`, `Disclosure`, `Popover`, `Veil`, `Busy`
 - Lists: `Feed`/`FeedRow`/`FeedRowExpandable`/`FeedRowPanel`, `Pagination`, `DefList`, `Tags`, `CollapseButton`, `AddRow`
-- Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`), `Menu`
+- Filtering and choosing: `FilterBar`/`Field` (with `BarButton`, `Segmented`, `SelectField`, `SearchField`), `Menu`, `Choices`
 - Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, `EditableText`, and `MemberPicker` for crediting members
 - Writing: `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`
 - People: `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`

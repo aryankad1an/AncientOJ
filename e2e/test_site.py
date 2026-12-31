@@ -92,6 +92,7 @@ def test_every_service_answers(anon):
     ("/help/scripts", "Writing a test script"),
     ("/labs", "Labs"),
     ("/status", "Judge"),
+    ("/info", "Licence"),
     ("/signin", "Sign in"),
 ])
 def test_a_page_comes_whole(anon, path, says):

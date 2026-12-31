@@ -1,28 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Approval } from "./Approvals";
 import { ProblemStatement } from "./ProblemStatement";
+import { StaffMenu, useProjectOf } from "./StaffMenu";
 import { Workbench } from "./Workbench";
 import { judgeStatus } from "./JudgeResults";
 import { ResultsSheet } from "./ResultsSheet";
 import { useJudgeRunner, type Action, type RunKind } from "@/lib/runner";
+import { useMedia, usePhone } from "@/lib/media";
 import { useSolutionDraft } from "@/lib/solution";
 import { useMe, refreshSession } from "@/lib/session";
-import { useQuery } from "@tanstack/react-query";
-import { graph } from "@/lib/graphql/client";
-import { BarButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark } from "./ui";
+import { BarButton, PageBar, Segmented, SplitPane, Spot, StaffLink, ToggleChip, VerdictMark, spot } from "./ui";
 import { problemHref, waitingHref, type FullProblem, type PostLink } from "@/lib/content";
 
 /** The versions of a problem that its setters and operators have beside one another. */
 const VERSIONS = ["approved", "waiting"] as const;
-
-const wide = "(min-width: 1001px)";
-function watchWidth(update: () => void) {
-  const query = window.matchMedia(wide);
-  query.addEventListener("change", update);
-  return () => query.removeEventListener("change", update);
-}
 
 /** The problem page. The editor is a pane beside the statement, and can be sent away. */
 export function ProblemView({ problem, posts }: { problem: FullProblem; posts?: PostLink[] }) {
@@ -42,7 +35,8 @@ export function ProblemView({ problem, posts }: { problem: FullProblem; posts?: 
 }
 
 function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostLink[]; handle?: string }) {
-  const desktop = useSyncExternalStore(watchWidth, () => window.matchMedia(wide).matches, () => true);
+  const desktop = useMedia("(min-width: 1001px)");
+  const phone = usePhone();
   const [choice, setChoice] = useState<boolean | null>(null);
   const statementY = useRef<number | null>(null);
   const solving = choice ?? desktop;
@@ -103,34 +97,46 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
     return () => window.removeEventListener("keydown", onKey);
   }, [solving, setSolving, open, close]);
 
+  // what only its setters and operators have; a phone has no room for it in the bar
+  const staff = (
+    <>
+      {problem.waiting && (
+        <Segmented options={VERSIONS} value={problem.approved === false ? "waiting" : "approved"}
+          spots={{ waiting: "version" }}
+          href={(v) => (v === "waiting" ? waitingHref : problemHref)(problem.code)} />
+      )}
+      <ProjectLink code={problem.code} />
+      {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
+    </>
+  );
+
   return (
-    <main className="pv" style={{ "--results-height": open
+    <main className="pv" data-reading={!solving || undefined} style={{ "--results-height": open
       ? `calc((100dvh - var(--mast) - var(--pbar) - var(--dock)) * ${height / 100})`
-      : "44px" } as CSSProperties}>
+      : "var(--shut)" } as CSSProperties}>
       <PageBar
         back={{ href: "/problemset", label: "problemset" }}
         end={
           <>
-            {!solving && latest && (
-              <div className="pv__verdict">
-                <BarButton title="Show my submissions" onClick={() => {
+            {phone && <StaffMenu key={problem.edition} problem={problem} />}
+            {/* a phone has the results here, and not along the foot, while the statement is read;
+                anywhere wider this is only the latest verdict */}
+            {!solving && (
+              <div className="pv__verdict" data-none={!latest || undefined}>
+                <BarButton title="Show my submissions" expanded={open} onClick={() => {
+                  if (open) return close();
                   show("submit");
                   requestAnimationFrame(() => {
                     document.querySelector<HTMLElement>(".sheet .subs")?.focus({ preventScroll: true });
                   });
                 }}>
-                  <VerdictMark code={latest.verdict} full />
+                  <span className="pv__word" {...spot("results")}>results</span>
+                  {latest && <VerdictMark code={latest.verdict} full />}
                   <span className="sr-only">Show my submissions for {problem.title}</span>
                 </BarButton>
               </div>
             )}
-            {problem.waiting && (
-              <Segmented options={VERSIONS} value={problem.approved === false ? "waiting" : "approved"}
-                spots={{ waiting: "version" }}
-                href={(v) => (v === "waiting" ? waitingHref : problemHref)(problem.code)} />
-            )}
-            <ProjectLink code={problem.code} />
-            {!problem.withdrawn && <Approval key={problem.edition} problem={problem} />}
+            {!phone && staff}
             <Spot name="editor-toggle">
               <ToggleChip on={solving} onChange={setSolving}>
                 {solving ? (desktop ? "hide editor" : "statement") : "open editor"}
@@ -165,16 +171,11 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
 
 /** An operator's way into any problem: the project behind it, to look at. */
 function ProjectLink({ code }: { code: string }) {
-  const operator = !!useMe()?.operator;
-  const { data } = useQuery({
-    queryKey: ["problem-project", code],
-    queryFn: () => graph("problemProject", { code }),
-    enabled: operator,
-  });
-  if (!operator || !data) return null;
+  const project = useProjectOf(code);
+  if (!project) return null;
   return (
     <Spot name="staff-project">
-      <StaffLink href={`/labs?project=${data}`} title="only you, as an admin, can open the project behind this problem">
+      <StaffLink href={`/labs?project=${project}`} title="only you, as an admin, can open the project behind this problem">
         project
       </StaffLink>
     </Spot>

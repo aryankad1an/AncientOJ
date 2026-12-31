@@ -17,6 +17,8 @@ declare const jsdom: { window: typeof globalThis };
 for (const name of ["localStorage", "sessionStorage", "Storage"] as const)
   Object.defineProperty(globalThis, name, { value: jsdom.window[name], configurable: true });
 
+// a wide window with a mouse, unless a test says otherwise
+window.matchMedia = ((q: string) => ({ matches: q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as never;
 Element.prototype.scrollIntoView = () => {};
 window.scrollTo = (() => {}) as typeof window.scrollTo;
 window.scrollBy = (() => {}) as typeof window.scrollBy;

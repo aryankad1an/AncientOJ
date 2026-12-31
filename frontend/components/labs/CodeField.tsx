@@ -111,7 +111,7 @@ export function CodeField({
               />
             </Spot>
           )}
-          <TextButton disabled={locked} onClick={() => file.pick()}>upload file</TextButton>
+          <TextButton disabled={locked} onClick={() => file.pick()}>upload<span className="fnc__word"> file</span></TextButton>
           <ConfirmButton
             quiet
             disabled={code === starter && "this is the starting point already"}

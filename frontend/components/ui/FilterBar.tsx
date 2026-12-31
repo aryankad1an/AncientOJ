@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { usePhone } from "@/lib/media";
 import { BarButton } from "./BarButton";
 import { Menu, toOptions, type MenuOption, type MenuProps } from "./Menu";
 import type { Why } from "./Tip";
@@ -18,7 +19,7 @@ export function FilterBar({
   lead?: ReactNode;
   children: ReactNode;
   onReset?: () => void;
-  /** pushed to the right, before the reset button if there is one */
+  /** pushed to the right; the reset comes and goes on the left of it, so nothing there moves from under a finger */
   end?: ReactNode;
   /**
    * On a phone, fold the filters behind one button. For a long bar only: four
@@ -29,6 +30,8 @@ export function FilterBar({
   active?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const phone = usePhone();
+  const reset = onReset && <BarButton onClick={onReset}>reset</BarButton>;
 
   return (
     <div className="bar" data-fold={fold || undefined}>
@@ -36,20 +39,17 @@ export function FilterBar({
       {fold ? (
         <>
           <span className="bar__more">
+            {/* in reach whether they are folded away or not */}
+            {phone && reset}
             <BarButton onClick={() => setOpen((o) => !o)} expanded={open}>
               filters{active > 0 ? ` · ${active}` : ""} {open ? "▴" : "▾"}
             </BarButton>
           </span>
           {/* everywhere else this box is not there at all, and the filters sit in
-              the bar; reset clears filters, so it folds away with them and is
-              ordered back to the end of the bar where they are not folded */}
+              the bar, with the reset ordered to the end of it */}
           <div className="bar__filters" data-open={open || undefined}>
             {children}
-            {onReset && (
-              <span className="bar__reset">
-                <BarButton onClick={onReset}>reset</BarButton>
-              </span>
-            )}
+            {!phone && reset && <span className="bar__reset">{reset}</span>}
           </div>
         </>
       ) : (
@@ -57,8 +57,8 @@ export function FilterBar({
       )}
       {(end || (onReset && !fold)) && (
         <div className="bar__end">
+          {!fold && reset}
           {end}
-          {onReset && !fold && <BarButton onClick={onReset}>reset</BarButton>}
         </div>
       )}
     </div>

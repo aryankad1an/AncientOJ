@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm } from "@/components/ui";
+import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm, SplitPane } from "@/components/ui";
 
 describe("Count", () => {
   const label = (n: number) => `${n} unread`;
@@ -60,6 +60,36 @@ describe("a conversation", () => {
     expect(seen).toHaveBeenCalledTimes(1);
     rerender(<ChatLog count={2}>{null}</ChatLog>);
     expect(seen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a split that switches panes on a narrow screen", () => {
+  /** opened with its side this far under where it is pinned to */
+  const open = (left: number) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockClear();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 67 + left, 375, 600));
+    const style = window.getComputedStyle;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el) => Object.assign(style(el), { scrollMarginTop: "67px" }));
+    try {
+      const { container, rerender } = render(<SplitPane open={false} main="statement" side="code" />);
+      rerender(<SplitPane open main="statement" side="code" />);
+      const under = () => container.querySelector(".sp")!.hasAttribute("data-under");
+      const was = { scrolled: scrolled.mock.calls.length, under: under() };
+      rerender(<SplitPane open={false} main="statement" side="code" />);
+      return { ...was, after: under() };
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  };
+
+  it("leaves the page where it is while the masthead is in view, and fits the side under it", () => {
+    expect(open(60)).toEqual({ scrolled: 0, under: true, after: false });
+  });
+
+  it("brings the side up to the bar once the masthead has scrolled away", () => {
+    expect(open(0)).toEqual({ scrolled: 1, under: false, after: false });
   });
 });
 

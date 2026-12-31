@@ -39,6 +39,25 @@ const MOST_POINTS = 6e6;
 /** Words this near the edge have nothing drawn in the margin, where it would be a sliver. */
 const EDGE = 64;
 const FAR = 1e4;
+/** On a touch screen: milliseconds to the first stroke, and the least and the most from the end of one to the next. */
+export const STROKES = { first: 700, least: 500, most: 2000 };
+
+/** A way across a drawing that nobody's hand took, for a screen that nothing points at. */
+interface Stroke { from: readonly [number, number]; over: readonly [number, number]; to: readonly [number, number]; lasts: number; t: number }
+
+const between = (a: number, b: number) => a + Math.random() * (b - a);
+/** Some way or other across: from one side to about the other, bent on the way. */
+function stroke(w: number, h: number): Stroke {
+  const y = () => between(0.1, 0.9) * h, ends = [between(0.03, 0.3) * w, between(0.7, 0.97) * w];
+  if (Math.random() < 0.5) ends.reverse();
+  return { from: [ends[0], y()], over: [between(0.3, 0.7) * w, y()], to: [ends[1], y()], lasts: between(0.7, 1.5), t: 0 };
+}
+/** Where it has come to; it sets off and arrives gently. */
+function reached({ from, over, to, lasts, t }: Stroke): [number, number] {
+  const k = (1 - Math.cos(Math.PI * Math.min(1, t / lasts))) / 2;
+  const at = (i: 0 | 1) => (1 - k) ** 2 * from[i] + 2 * k * (1 - k) * over[i] + k * k * to[i];
+  return [at(0), at(1)];
+}
 
 const colour = (css: CSSStyleDeclaration, name: string): Colour => {
   const v = css.getPropertyValue(`--${name}`).trim();
@@ -83,6 +102,9 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   let went: readonly [number, number] | undefined, inSight = true;
   /** The timer that runs while the size is still changing. */
   let settling = 0;
+  /** What crosses it by itself on a touch screen, and the timer until the next. One that moves anyway needs none. */
+  const touch = window.matchMedia("(pointer: coarse)");
+  let crossing: Stroke | undefined, waiting = 0;
   let scene: Scene | null = make(gl);
   let fitted = "", asked = 0, last: number | undefined;
 
@@ -99,6 +121,15 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
       Object.assign(aim, { x: went[0] - at.left, y: went[1] - at.top, on: went[0] >= at.left && went[0] < at.right && went[1] >= at.top && went[1] < at.bottom });
       went = undefined;
     }
+    if (crossing) {
+      crossing.t += dt;
+      const [x, y] = reached(crossing);
+      Object.assign(aim, { x, y, on: crossing.t < crossing.lasts });
+      if (!aim.on) {
+        crossing = undefined;
+        rest(between(STROKES.least, STROKES.most));
+      }
+    }
     const k = 1 - Math.exp(-dt * 7);
     v.pointer = v.near < 0.01 ? [aim.x, aim.y] : [v.pointer[0] + (aim.x - v.pointer[0]) * k, v.pointer[1] + (aim.y - v.pointer[1]) * k];
     const to = aim.on ? 1 : 0;
@@ -108,7 +139,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     if (Math.hypot(aim.x - v.pointer[0], aim.y - v.pointer[1]) < 0.2) v.pointer = [aim.x, aim.y];
     const there = v.near === to && (!to || (v.pointer[0] === aim.x && v.pointer[1] === aim.y));
     v.hand = aim.on ? [aim.x, aim.y] : undefined;
-    return !scene?.frame(v, dt) || !there;
+    return !scene?.frame(v, dt) || !there || !!crossing;
   };
 
   const measure = () => {
@@ -143,6 +174,15 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     [asked, last] = [0, undefined];
     if (!v.still && inSight && !settling) asked = requestAnimationFrame(tick);
   };
+  /** Lets it be for so long, and then has something cross it, where nothing can point at it. */
+  const rest = (ms: number) => {
+    clearTimeout(waiting);
+    if (!touch.matches || !make.flat || v.still || !inSight) return;
+    waiting = window.setTimeout(() => {
+      crossing = stroke(v.w, v.h);
+      if (!asked) run();
+    }, ms);
+  };
   /** Made to fit again out of sight: it fades, waits until the size has settled, and comes back. */
   const refit = () => {
     if (v.still || !fitted) { fit(); return; }
@@ -166,6 +206,7 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
     const now = all[all.length - 1].isIntersecting;
     if (now === inSight) return;
     inSight = now;
+    if (!crossing) rest(STROKES.first);
     run();
   });
   watched.observe(over);
@@ -173,11 +214,15 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
   themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
   // the words are where they will be once their own type is here
   document.fonts?.ready.then(() => { if (!signal.aborted) refit(); });
-  quiet.addEventListener("change", () => { v.still = quiet.matches; fit(); run(); }, { signal });
+  quiet.addEventListener("change", () => { v.still = quiet.matches; crossing = undefined; aim.on = false; fit(); rest(STROKES.first); run(); }, { signal });
+  touch.addEventListener("change", () => { if (!crossing) rest(STROKES.first); }, { signal });
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); scene = null; }, { signal });
   canvas.addEventListener("webglcontextrestored", () => { scene = make(gl); fitted = ""; fit(); }, { signal });
   window.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
+    // a mouse on such a screen has it to itself for as long as it moves
+    crossing = undefined;
+    rest(STROKES.most);
     went = [e.clientX, e.clientY];
     if (!asked) run();
   }, { passive: true, signal });
@@ -185,11 +230,13 @@ export function stage(host: HTMLElement, make: MakeScene): () => void {
 
   colours();
   fit();
+  rest(STROKES.first);
   run();
   return () => {
     gone.abort();
     cancelAnimationFrame(asked);
     clearTimeout(settling);
+    clearTimeout(waiting);
     sized.disconnect();
     watched.disconnect();
     themed.disconnect();

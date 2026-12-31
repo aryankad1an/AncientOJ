@@ -759,13 +759,13 @@ button {
  * A phone has no width for a row of ways: they are a bar of tabs along the foot
  * of the window, where a thumb is. `--dock` is how much of the window's foot the
  * bar takes, and whatever else keeps to the foot stands on it. The bar gives
- * that back while the code editor or the keyboard is up.
+ * that back while the code editor or the keyboard is up, and in a project.
  */
 :root { --dock: 0px; }
 .mast__phone, .tabbar { display: none; }
 @media (max-width: 539px) {
   :root { --dock: calc(57px + env(safe-area-inset-bottom)); }
-  :root:has(.tabbar[data-away], .pv .sp[data-open="true"]) { --dock: 0px; }
+  :root:has(.tabbar[data-away], .pv .sp[data-open="true"], .lab-project) { --dock: 0px; }
   /* the end of a page, and what is brought into view, is clear of the bar */
   html { scroll-padding-bottom: var(--dock); }
   .wrap { padding-bottom: var(--dock); }
@@ -779,21 +779,22 @@ button {
     z-index: 28;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line-2);
+    padding: 1px 0 env(safe-area-inset-bottom);
     transition: transform var(--t-slide) var(--ease-draw), visibility 0s;
   }
   .tabbar[data-open] { z-index: 45; }
-  :root:has(.tabbar[data-away], .pv .sp[data-open="true"]) .tabbar {
+  :root:has(.tabbar[data-away], .pv .sp[data-open="true"], .lab-project) .tabbar {
     visibility: hidden;
     transform: translateY(100%);
     transition-delay: 0s, var(--t-slide);
   }
-  /* the paper is a layer of its own: a blur on the bar itself would hold the veil inside it */
+  /* the paper is a layer of its own: a blur on the bar itself would hold the veil inside it.
+     Its rule is part of it, as a see-through line with no paper behind it lets the page show */
   .tabbar::before {
     content: "";
     position: absolute;
     inset: 0;
+    border-top: 1px solid var(--line-2);
     background: color-mix(in srgb, var(--paper) 94%, transparent);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
@@ -843,7 +844,7 @@ button {
 /* where you are: one rule, which slides along the bar's edge to the tab you go to */
 .tabbar__mark {
   position: absolute;
-  top: -1px;
+  top: 0;
   left: 0;
   z-index: 1;
   width: 20%;
@@ -1094,8 +1095,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /*
  * A folding bar's filters are ordinary bar items until a phone folds them.
- * Its reset lives with the filters and is ordered after the actions, so
- * unfolded the bar reads as it always has: filters, then actions, then reset.
+ * Unfolded it reads filters, then actions, then reset; folded, the reset is
+ * beside the button that unfolds them.
  */
 .bar__more { display: none; }
 .bar__filters { display: contents; }
@@ -1105,7 +1106,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .bar[data-fold]:not(:has(> .bar__end)) .bar__reset { margin-left: auto; }
 
 @media (max-width: 539px) {
-  .bar[data-fold] .bar__more { display: flex; }
+  .bar[data-fold] .bar__more { display: flex; gap: 8px; }
 
   /* open, they take a line of their own under the button and the actions */
   .bar[data-fold] .bar__filters {
@@ -1119,8 +1120,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   }
 
   .bar[data-fold] .bar__filters[data-open] { display: flex; }
-
-  .bar__reset { margin-left: auto; }
 }
 
 /* a laptop's half: a bar's filters stay on one line with its actions */
@@ -1285,6 +1284,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   .deflist { grid-template-columns: 1fr; }
   .deflist > :nth-child(odd) { border-bottom: none; padding-bottom: 0; }
 }
+/* a link that is all a row says is as easy to hit as the row is tall */
+@media (pointer: coarse) { .deflist .link-u::before { content: ""; position: absolute; inset: -14px -10px; } }
 
 /* ---------- THEME TOGGLE ---------- */
 
@@ -1421,6 +1422,8 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* out of sight under the end of the page: `PullUp` gives it its height */
 .foot { flex: none; margin-top: auto; height: 0; overflow: clip; transition: height var(--t-2) var(--ease); }
 @media (prefers-reduced-motion: reduce) { .foot { transition: none; } }
+/* a phone has what it says on the Info page, under More */
+@media (max-width: 539px) { .foot { display: none; } }
 
 .foot__in {
   border-top: 1px solid var(--line-2);
@@ -2251,7 +2254,14 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .pv > .subbar .bar { min-height: var(--pbar); padding-block: 5px; gap: 10px; }
 @media (max-width: 440px) {
   .pv > .subbar .bar { padding-inline: 12px; }
+  .pv > .subbar .bar:has(.pv__verdict .vd, .pv__staff) > span.dim { display: none; }
+  /* with a menu there as well as a verdict, the arrow alone is the way back; its word is still said */
+  .pv > .subbar .bar:has(.pv__staff):has(.pv__verdict .vd) .backlink__to { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 374px) {
   .pv > .subbar .bar:has(.pv__verdict) > span.dim { display: none; }
+  /* the arrow is the way back; its word gives way to a verdict, and is still said */
+  .pv > .subbar .bar:has(.pv__verdict .vd) .backlink__to { position: absolute; clip-path: inset(50%); }
 }
 
 /* The verdict and the editor switch share a single toolbar rhythm. */
@@ -2259,7 +2269,9 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 @media (pointer: fine) {
   .pv > .subbar .seg > button { min-height: 30px; }
 }
-.pv__verdict { display: inline-flex; }
+.pv__verdict, .pv__staff { display: inline-flex; }
+.pv__asking { outline: none; }
+.pv__verdict[data-none], .pv__word { display: none; }
 .pv__verdict .vd { font: inherit; letter-spacing: inherit; }
 .pv__verdict .vd::before {
   content: "";
@@ -2272,6 +2284,9 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .pv__verdict .vd__code { display: none; }
 @media (max-width: 539px) {
   .pv__verdict .vd__code { display: inline; padding: 0; min-width: 0; background: none; }
+  .pv__verdict[data-none] { display: inline-flex; }
+  .pv__word { display: inline; }
+  .pv__word + .vd { margin-left: 7px; }
   .pv > .subbar .bar__end { gap: 6px; }
 }
 
@@ -2396,10 +2411,11 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
     border-top: 1px solid var(--line-2);
   }
   .sp[data-open="false"] .sp__side { display: none; }
-  /* opening scrolls here, and the pane is exactly the screen left under the
-     masthead and the problem's bar, so its status line is never below the fold */
+  /* opening scrolls here, unless the masthead is still in view. Either way the
+     pane is exactly the screen left under what is above it, so its status line
+     is never below the fold */
   .sp[data-open="true"] .sp__side {
-    height: calc(100dvh - var(--sp-top) - var(--results-height, 0px));
+    height: calc(100dvh - var(--sp-top) - var(--under, 0px) - var(--results-height, 0px));
     animation: editor-in var(--t-2) var(--ease);
     /* a phone on its side leaves almost nothing; the pane keeps room to write in */
     min-height: 280px;
@@ -2407,6 +2423,9 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   .sp__side { scroll-margin-top: var(--sp-top); }
 }
 
+
+/* where the masthead scrolls away it is no part of --sp-top, and still takes its room while it is in view */
+@media (max-width: 539px), (max-height: 480px) { .sp[data-under] { --under: 60px; } }
 
 /* a split that moves as one; the copy of a side that is going slides out over what takes its room */
 .glide { position: relative; overflow-x: clip; }
@@ -2628,6 +2647,16 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .wb > .bar .bar__end { gap: 6px; }
 .wb__file { flex: 1; }
 .wb .pop__panel { max-width: calc(100cqi - 2 * var(--gut)); }
+.wb__listing { outline: none; }
+.veil .wb__listing {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+}
+.veil .templates { width: 100%; }
 .templates { display: grid; gap: 12px; font-size: 14px; overflow-wrap: anywhere; }
 .templates ul { max-height: min(30dvh, 240px); overflow: auto; overscroll-behavior: contain; }
 .templates li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
@@ -2699,6 +2728,23 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
   backdrop-filter: blur(3px);
   animation: veil-in 160ms var(--ease) both;
 }
+
+/* over one box, until what it asks is answered; what it covers stays legible as code, and no more */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 16px var(--gut);
+  overflow: auto;
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: veil-in 160ms var(--ease) both;
+}
+.veil__away { position: absolute; inset: 0; }
+.veil__in { position: relative; width: min(100%, 300px); animation: rise 240ms var(--ease) both; }
 
 /* fade only: a full-viewport overlay that slides leaves an uncovered strip */
 @keyframes veil-in {
@@ -3449,7 +3495,13 @@ button:hover > .result-chevron { color: var(--ink); }
    RESULTS SHEET
    ========================================================== */
 
-.pv { padding-bottom: var(--results-height); }
+/* `--shut` is what the results take of the foot while they are closed */
+.pv { --shut: 44px; padding-bottom: var(--results-height); }
+/* a phone reading the statement has them in the problem's bar; beside the code they stay at the foot */
+@media (max-width: 539px) {
+  .pv[data-reading] { --shut: 0px; }
+  .pv[data-reading] .wb__status { display: none; }
+}
 .results-dock {
   position: fixed;
   inset: calc(var(--mast) + var(--pbar)) 0 var(--dock);
@@ -3528,6 +3580,8 @@ button:hover > .result-chevron { color: var(--ink); }
 @container bench (max-width: 450px) {
   .wb__action .seg svg:not(.lap) { display: none; }
   .wb > .bar .bar__end { display: contents; }
+  /* the menu for what is seldom needed keeps to the far edge */
+  .wb > .bar [data-spot="editor-more"] > .pop { margin-left: auto; }
   .wb > .bar { gap: 6px; }
 }
 .sheet {
@@ -3821,7 +3875,31 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .menu__opt[data-on="true"] .menu__desc,
 .menu__opt[data-on="true"] .menu__meta { color: var(--paper-2); }
 
+.menu__opt[aria-disabled="true"] { color: var(--ink-50); cursor: not-allowed; }
+
 .menu__empty { padding: 8px 10px; }
+
+/* ---------- CHOICES ---------- */
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choices__say { grid-column: 1 / -1; text-align: center; color: var(--ink-70); }
+.choice {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 118px;
+  padding: 12px 10px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  transition: border-color var(--t-1) var(--ease), color var(--t-1) var(--ease);
+}
+.choice svg { color: var(--accent); }
+.choice__desc { font-size: 12px; line-height: 1.4; color: var(--ink-50); }
+.choice:active { background: var(--paper-2); }
+@media (hover: hover) { .choice:hover { border-color: var(--ink); } }
 
 /* a finger needs a target a pointer does not */
 @media (pointer: coarse) {
@@ -4091,12 +4169,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .mde__grp { gap: 1px; }
 }
 
-/* a phone wraps the tools, and a group's hairline would start the new line;
-   there the groups are told apart by space alone */
-@media (max-width: 539px) {
-  .mde__tools { column-gap: 14px; }
-  .mde__grp + .mde__grp { margin-left: 0; padding-left: 0; border-left: 0; }
-}
 
 .mde__tool:hover { color: var(--ink); background: var(--paper-2); }
 .mde__tool:active { transform: translateY(1px); }
@@ -4116,6 +4188,32 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .mde__help:hover { color: var(--accent); }
+
+/* A phone has the tools as two rows of keys on top of the text's own box, the
+   way to the help the last of them, so that nothing wraps and all are in sight. */
+@media (max-width: 539px) {
+  .mde { gap: 0; }
+  .mde__bar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: linear-gradient(var(--line), var(--line)) padding-box, var(--paper);
+  }
+  .mde__tools, .mde__grp { display: contents; }
+  .mde__bar :is(.mde__tool, .mde__help) { width: auto; min-width: 0; height: 40px; min-height: 0; background: var(--paper); }
+  .mde__bar .mde__tool:active { background: var(--paper-2); }
+  .mde__bar .mde__tool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+  .mde__bar .mde__tool:disabled { opacity: 1; }
+  .mde__tool:disabled .mde__ico { opacity: 0.4; }
+  .mde__bar .mde__help { display: grid; place-items: center; margin: 0; font-size: 11px; }
+  /* with no picture to add there are twelve, and the help has the room of two */
+  .mde__bar:not(:has([data-tool="picture"])) .mde__help { grid-column: span 2; }
+  .mde__md { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mde__adding { grid-column: 1 / -1; order: 1; padding: 8px 12px; background: var(--paper); }
+  .mde__refused { margin-top: 8px; }
+}
 
 /* the writing ground: the field's frame and focus ring, around a page */
 .mde__doc {
@@ -4835,16 +4933,32 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (max-width: 539px) {
   .shelf > .subbar { position: static; }
   .shelf .row--x { scroll-margin-top: var(--mast); }
-  .shelf > .subbar > .bar:not([data-fold]) > .bsearch { flex-basis: 100%; }
-  .shelf > .subbar > .bar:has(> .bsearch) > .bar__end { width: 100%; margin-left: 0; justify-content: space-between; }
-  /* with no search, a filter and the sort share one line */
-  .shelf > .subbar > .bar:not(:has(> .bsearch)) > .bar__end .bar__field > .mono:first-child { display: none; }
+  /* the states over the whole width, and the search and the sort on the line under them */
+  .shelf > .subbar .bsearch { flex-basis: 100px; }
+  .shelf > .subbar > .bar > .bar__end { flex-wrap: nowrap; }
+  .shelf > .subbar > .bar > .bar__end .bar__field > .mono:first-child { display: none; }
+  /* a filter and the sort keep one line when the reset comes: a name chosen needs no label, and a long one is cut */
+  .shelf > .subbar > .bar:not([data-fold]):has(> .bar__field) { flex-wrap: nowrap; column-gap: 10px; }
+  .shelf > .subbar > .bar:not([data-fold]):has(> .bar__field) > .bar__end { flex: none; }
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .mono:has(+ .pop > .seg > [data-on="true"]) { display: none; }
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop :is(.pop > .seg, .seg > button, .menu__now) { min-width: 0; max-width: 100%; }
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field > .pop { min-width: 0; }
+  .shelf > .subbar > .bar:not([data-fold]) > .bar__field .menu__now { overflow: hidden; text-overflow: ellipsis; }
   .prj .row__lead { align-self: start; padding-top: 5px; }
-  .prj__meter { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; }
+  /* how far it is and what can be done with it, on one line */
+  .row.prj { row-gap: 4px; padding-block: 18px 10px; }
+  .prj__end { flex-wrap: nowrap; gap: 10px; }
+  .prj__meter { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
   .prj__meter .stepmeter { flex: 1; }
+  .prj__acts { gap: 0; margin-right: -14px; }
   .shelf > .subbar .seg > button { padding-inline: 7px; }
-  .shelf > .subbar > .bar > .seg:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .shelf > .subbar > .bar > .seg > button { justify-content: center; }
+  .shelf > .subbar > .bar > .seg--one { width: 100%; }
+  .shelf > .subbar > .bar > .seg:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .shelf > .subbar > .bar > .seg > button { flex: 1 0 auto; justify-content: center; }
+}
+@media (max-width: 359px) {
+  .prj__what { position: absolute; clip-path: inset(50%); }
+  .shelf > .subbar > .bar:not([data-fold]):has(> .bar__end > .seg) > .bar__field > .mono { display: none; }
 }
 
 /* ---------- CONFIRMATION ---------- */
@@ -4955,14 +5069,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-project .fnc__head { gap: 6px; }
   .lab-project .fnc__head .seg > button { padding-inline: 6px; }
 }
-@media (pointer: coarse) and (max-width: 539px) {
-  /* the name and the way back on one line, the state and the controls on the next */
-  .lab-project > .subbar .bar { display: flex; padding-block: 6px 8px; gap: 2px 8px; }
-  .lab-project .bar__name { flex: 1 1 calc(100% - 170px); width: 0; }
-  .lab-project .bar__end { gap: 6px; }
-  .lab-project .bar__end .seg > button { padding-inline: 8px; }
-  .lab-save { min-width: 0; }
-}
 .lab-project .sbar { border-top: 0; min-height: var(--lab-head); gap: 10px; padding-block: 10px; }
 .lab-project .sbar > :first-child {
   font: 400 clamp(25px, 2.4vw, 34px)/1.2 var(--font-brand), Georgia, serif;
@@ -4988,6 +5094,15 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-jumps { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 5; background: var(--paper); }
 }
 .lab-jumps .txtbtn { padding-block: 8px; }
+@media (max-width: 539px) {
+  /* a switch between them, as wide as the text */
+  .lab-jumps { padding-block: 9px; }
+  .lab-project .lab-jumps .seg { flex: 1; width: auto; }
+  .lab-jumps .seg > button { position: relative; padding-inline: 2px; letter-spacing: 0; }
+  /* in the corner, so that a field with something in it needs no more room than one without */
+  .lab-jumps__ok { position: absolute; top: 2px; right: 4px; font-size: 8px; line-height: 1; color: var(--accepted); }
+  [data-on="true"] > .lab-jumps__ok { color: inherit; }
+}
 /* the row of jumps is pinned over the pieces it jumps to */
 .lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 76px); }
 .lab-project .mdws { max-width: max(960px, var(--read)); }
@@ -4997,15 +5112,76 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-preview :is(.lsec__label, .phead__limits) .txtbtn { color: var(--accent); }
 .lab-project .tabs__panel:focus, .lab-preview:focus { outline: none; }
 @media (max-width: 539px) {
-  .lab-project { --pbar: 95px; }
-  .lab-project .bar { grid-template-columns: auto minmax(0,1fr) auto; gap: 6px 10px; padding-block: 8px; }
-  .lab-project .bar__name { font-size: 16px; }
-  .lab-project .bar__end { grid-column: 1 / -1; flex-wrap: wrap; gap: 6px; }
+  .lab-project { --pbar: 93px; padding-bottom: env(safe-area-inset-bottom); }
+  /* what the project is and how it stands on one line; on the next the two views, and what is done with it at the other end */
+  .lab-project > .subbar .bar { display: flex; align-content: center; gap: 8px 10px; padding-block: 10px; }
+  .lab-project .bar__name { flex: 1 1 0; font-size: 16px; }
+  .lab-project > .subbar .bar__end { flex: 1 0 100%; gap: 6px; margin-left: 0; }
+  .lab-project > .subbar .bar__end > :first-child { margin-right: auto; }
+  /* as tall to a finger as ever, in a line no taller than a button */
+  .lab-project > .subbar .bar > :not(.bar__end), .lab-project > .subbar .bar__end .txtbtn { margin-block: -6px; }
+  .lab-save { min-width: 0; }
+  /* the title over it names the section, so its own band is only for what can be done there */
+  .tabs__panel > .sbar:not(.sbar ~ .sbar) > :first-child,
+  .tabs__panel > .sbar:not(.sbar ~ .sbar, :has(.seg)) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .tabs__panel > .sbar:not(.sbar ~ .sbar) { --lab-head: 50px; }
+  .tabs__panel > .sbar:not(.sbar ~ .sbar) > .sbar__meta { margin-left: 0; }
   .lab-project .strip { gap: 8px; }
   .lab-project .strip > .plain { flex: 1 1 160px; }
-  .lab-project .bar__end .seg > button { padding-inline: 7px; }
   .lab-project .sbar__meta { margin-left: auto; }
   .lab-project { --lab-head: 56px; }
+}
+@media (max-width: 539px) {
+  /* a section with a bar at its foot is as tall as the window, so that the bar is at the foot of that too */
+  .lab-project > .wsp { flex: 1; display: flex; flex-direction: column; }
+  .lab-project .tabs__panel { flex: 1; display: flex; flex-direction: column; }
+  .lab-project .tabs__panel > * { flex: none; min-width: 0; }
+  .lab-project .tabs__panel > .stbar { margin-top: auto; padding-left: var(--gut); }
+  .stbar .bld { overflow: hidden; text-overflow: ellipsis; }
+
+  /* the choices of a switch, and buttons that stand together, are of one width, whatever their words are */
+  .lab-project .seg--one { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: max-content; max-width: 100%; }
+  .lab-project .seg--one > button { justify-content: center; }
+  .lab-project .bar__end .seg:not(.seg--one) > button { min-width: 68px; justify-content: center; }
+  .lab-project .fls__acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: max-content; max-width: 100%; }
+  .fls__acts .seg > button { flex: 1; justify-content: center; padding-inline: 3px; min-width: 100px; }
+
+  /* a program: what it starts from first, its controls as a row of keys on the editor's own box, and the hint under it */
+  .lab-project .fnc { gap: 0; }
+  .lab-project .fnc__head { display: contents; }
+  .fnc__head > :first-child:not(.fnc__hint, .fnc__acts) { margin-bottom: 10px; }
+  .lab-project .fnc__acts {
+    --box: 40px;
+    order: 1;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 1px;
+    margin: 0;
+    border: 1px solid var(--line-2);
+    border-bottom: 0;
+    background: linear-gradient(var(--line), var(--line)) padding-box, var(--paper);
+  }
+  .fnc__file { order: 2; }
+  .lab-project .fnc__hint { order: 3; margin-top: 10px; }
+  .fnc > .strip { order: 4; }
+  /* all of one width, whatever their words are; a script's run is over them, as a fifth would leave no room for "templates" */
+  .fnc__acts > :is(.txtbtn, .pop), .fnc__acts > .spot > .pop { flex: 1 1 0; min-width: 0; display: flex; background: var(--paper); }
+  .fnc__acts > .spot[data-spot="code-language"] > .pop { order: -1; }
+  .lab-project .fnc .fnc__acts > .txtbtn, .lab-project .fnc .fnc__acts .pop > .txtbtn { flex: 1 1 0; align-items: center; justify-content: center; min-height: 40px; padding: 0; text-align: center; white-space: nowrap; }
+  .fnc__acts .pop > .seg { flex: 1; padding: 0; }
+  .lab-project .fnc .fnc__acts .pop > .seg > button { flex: 1; justify-content: center; min-height: 40px; margin: 0; border: 0; }
+  .fnc__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* the button over it says the language, and what is left fits on a line */
+  .lab-project .ed__foot > :first-child { display: none; }
+  .lab-project .ed__foot { white-space: nowrap; }
+  .lab-project .ed:not(:focus-within) .ed__foot:has(.ed__cue) > :nth-child(2), .lab-project .ed:focus-within .ed__cue { display: none; }
+
+  .lab-project .fls__row { row-gap: 8px; }
+  .lab-project .fls__thumb { grid-row: span 3; align-self: start; }
+
+  .chk__out .deflist { grid-template-columns: var(--term) minmax(0, 1fr); }
+  .chk__out .deflist > * { padding-block: 10px; }
+  .chk__out .deflist > :nth-child(odd) { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 }
 /* the name and the state of its edits share a line, so the way back is its arrow */
 @media (max-width: 699px) {
@@ -5022,9 +5198,10 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-jumps { padding-block: 4px; }
   .lab-project .cols { padding-top: 16px; }
 }
-@media (max-width: 380px) {
-  .lab-project .bar__end .seg > button { font-size: 10px; padding-inline: 5px; }
-  .lab-project .bar { padding-inline: 10px; }
+@media (max-width: 359px) {
+  .lab-project .bar__end .seg > button, .lab-project .bar__end .seg:not(.seg--one) > button { min-width: 54px; padding-inline: 3px; font-size: 10px; }
+  .lab-project .fls__acts { gap: 6px; }
+  .lab-project .fls__acts .seg > button { min-width: 0; letter-spacing: 0; }
 }
 @media (max-height: 480px) {
   .lab-project .subbar { position: static; }
@@ -5047,7 +5224,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 /* below a wide window the project's name needs the room; the panel says it in full */
 @media (max-width: 1339px) { .pubst__word { display: none; } }
 
-/* The collapsible checklist becomes a horizontally scrolling strip on mobile. */
+/* The collapsible checklist becomes a strip over the panel where there is no room beside it. A phone has `.secs` instead. */
 .wsp { display: grid; grid-template-columns: minmax(0, 1fr); }
 
 .rail {
@@ -5134,9 +5311,69 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .rail__mark[data-ready] { background: var(--accepted); border-color: var(--accepted); }
   .rail__mark[data-optional] { background: var(--ink-50); }
 }
-@media (min-width: 540px) and (max-width: 899px) and (min-height: 600px) {
+@media (max-width: 899px) and (min-height: 600px) {
   .lab-project { --strip: 45px; }
   .rail { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 6; }
+}
+
+/* a phone's sections: the title of the open one, which opens a sheet of them all */
+.secs { position: relative; z-index: 8; border-bottom: 1px solid var(--line-2); }
+.secs:has([aria-expanded="true"]) { z-index: 29; }
+.secs .pop { position: static; }
+.secs__now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  padding-inline: var(--gut);
+  background: var(--paper);
+  text-align: left;
+}
+.secs__now:focus-visible, .secs__row:focus-visible { outline-offset: -3px; }
+.secs__title { font: 400 25px/1.2 var(--font-brand), Georgia, serif; letter-spacing: -.03em; }
+.secs__caret { font-size: 13px; color: var(--accent); }
+.secs__cap { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.02em; color: var(--ink-50); }
+/* under the title, whose own paper keeps it out of the shade */
+.secs .pop__scrim { z-index: -1; background: color-mix(in srgb, var(--shadow) 50%, transparent); }
+.secs .pop > .pop__panel {
+  inset: 100% 0 auto;
+  width: auto;
+  max-height: calc(100dvh - var(--pbar) - 60px);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-width: 1px 0;
+  border-color: var(--line-2);
+  background: var(--paper);
+  translate: none;
+  transform-origin: top;
+  animation-name: unroll;
+}
+.secs__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding-inline: var(--gut);
+  color: var(--ink-70);
+  text-align: left;
+  transition: background var(--t-tap) var(--ease);
+}
+.secs__row + .secs__row { border-top: 1px solid var(--line); }
+.secs__row:active { background: var(--paper-2); }
+.secs__row[aria-current] { color: var(--ink); background: var(--paper-2); }
+.secs__row[aria-current]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); }
+.secs__name { font-size: 12px; }
+.secs__gist { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 13px; color: var(--ink-50); }
+/* one with no mark ends where the others do */
+.secs__gist:last-child { padding-right: 24px; }
+.secs__row > .rail__mark { flex: none; width: 12px; margin: 0; text-align: center; }
+@media (max-width: 539px) and (min-height: 600px) {
+  .lab-project { --strip: 53px; }
+  .secs { position: sticky; top: calc(var(--mast) + var(--pbar)); }
 }
 
 @media (min-width: 900px) {
@@ -5272,6 +5509,12 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 
 .mdw__hint { color: var(--ink-50); }
 .mdw__room { margin-left: auto; }
+.mdw[hidden] { display: none; }
+@media (max-width: 539px) {
+  /* one at a time, and the switch over it says which */
+  .mdw__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mdw__head:not(:has(> :nth-child(2))) { display: none; }
+}
 
 /* ---------- MATHS ---------- */
 
@@ -5851,6 +6094,31 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tpicks > .seg:last-child { flex: none; width: 44px; }
   .tpicks::before { left: calc(var(--at, 0px) - 15px); top: -6px; border-width: 1px 0 0 1px; }
   .tpicks[data-none]::before { content: none; }
+}
+
+@media (max-width: 539px) {
+  /* what is added to the tests, or done to several, is behind one button at the end of their row */
+  .tstrip { flex-flow: row wrap; align-items: center; }
+  .tstrip__list { flex: 1 1 0; padding: 10px 0 10px var(--gut); }
+  .tstrip__end { display: block; padding: 0 var(--gut) 0 10px; border-top: 0; }
+  .tpicks { order: 1; flex: 1 0 100%; margin: 0 var(--gut) 10px; }
+  .tpicks::before { left: calc(var(--at, 0px) - var(--gut) - 5px); }
+  .tst .sp__main { --gut: inherit; }
+  .tst .tst__seed .frm__in.frm__in--mono { height: 32px; }
+  .tst__head { gap: 6px 10px; }
+  .tst__name { font-size: 22px; }
+  .tst__status { gap: 7px; }
+  .tst__acts { gap: 0; }
+  .tst__acts .icnbtn { width: 38px; min-width: 0; }
+  .tst__acts > :last-child { margin-right: -10px; }
+  /* what the checker returned is what the title says */
+  .tst__rest > .sbox:is([data-tone="right"], [data-tone="wrong"]) > .sbox__line > .sbox__said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* over what it printed, and leaving that in sight */
+  .tst .fnc__edit { height: clamp(220px, 36dvh, 360px); }
+}
+@media (max-width: 359px) {
+  .tst__status > .vd + .dim { display: none; }
+  .lab-project .fnc .fnc__acts :is(.txtbtn, .seg > button) { letter-spacing: 0; }
 }
 
 /*
@@ -7062,4 +7330,32 @@ html[data-shift]::after {
 ::view-transition-new(root) {
   animation-duration: 260ms;
   animation-timing-function: var(--ease-draw);
+}
+
+
+/* ---------- BOXES ON A PHONE ---------- */
+
+/*
+ * A boxed button as tall as a finger is a slab on a phone's page. It is drawn
+ * at one smaller size everywhere, whatever the page asks for, and still answers
+ * a little beyond its box. What is unboxed, or stands for a field, is left alone.
+ */
+@media (pointer: coarse) and (max-width: 539px) {
+  :root { --box: 32px; --pbar: 55px; }
+  .seg > :is(button, a), .chip { padding: 4px 9px; letter-spacing: 0.04em; }
+  :is(.pghead, .lab-start) .seg > :is(button, a) { padding-inline: 11px; }
+  :root .seg:not(.pager .seg, .frm__join > .seg, .frm__row > .pop > .seg, .templates form .seg) > :is(button, a),
+  :root :is(.chip, .staff) { min-height: var(--box); }
+  /* these share a line with a field */
+  :root .templates form .seg > button { min-height: var(--ctl); }
+  :root :is(.bsearch__in, .shelf > .subbar .bsearch__in) { min-height: var(--box); height: var(--box); }
+
+  /* a marked one has a light crossing it, which its box has to cut off; a switch of many wraps, and a row
+     of it would answer for the one above */
+  .seg:not(.pager .seg, :has(> :nth-child(5))) > :is(button, a):not([data-accent]) { overflow: visible; }
+  .seg:not(.pager .seg, :has(> :nth-child(5))) > :is(button, a):not([data-accent])::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
 }

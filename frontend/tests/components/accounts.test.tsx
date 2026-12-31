@@ -483,7 +483,8 @@ describe("Masthead", () => {
       const tabs = names(bar());
       expect(sheet()).toBeNull();
       await userEvent.click(more());
-      expect([...tabs, ...names(sheet()!)].sort()).toEqual(row.sort());
+      // and the Info page, which the row leaves to the footer
+      expect([...tabs, ...names(sheet()!)].sort()).toEqual([...row, "/info"].sort());
     });
 
     it("marks the tab you are in, which is More for what is under it, and none on a page that has no way", () => {

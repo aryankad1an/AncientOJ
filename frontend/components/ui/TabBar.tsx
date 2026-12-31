@@ -33,7 +33,7 @@ function Face({ icon, label }: { icon: TabIcon; label: string }) {
  * The phone's bar of ways along the foot of the window. How much of the window
  * it takes is `--dock` (globals.css): whatever else keeps to the foot stands on
  * that. It gives the room back, and is gone, while the keyboard or the code
- * editor is up.
+ * editor is up, and in a project, which has bars of its own.
  */
 export function TabBar({ at, open = false, children }: {
   /** which tab you are in, counted from 0, or -1 in none of them */

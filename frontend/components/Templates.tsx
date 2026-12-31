@@ -12,9 +12,9 @@ import type { Solution } from "@/lib/solution";
 const MOST = MOST_TEMPLATES.solutions;
 
 type Item = { id?: string; name: string; source: string };
-type Props = Pick<Solution, "source" | "language" | "dirty"> & { onApply: (source: string) => void };
+export type TemplateProps = Pick<Solution, "source" | "language" | "dirty"> & { onApply: (source: string) => void };
 
-export function Templates(props: Props) {
+export function Templates(props: TemplateProps) {
   return (
     <Popover
       align="end"
@@ -28,7 +28,11 @@ export function Templates(props: Props) {
   );
 }
 
-function TemplateList({ source, language, dirty, onApply, close }: Props & { close: () => void }) {
+export function TemplateList({ source, language, dirty, onApply, close, picking = false }: TemplateProps & {
+  close: () => void;
+  /** only to start from one: there is no code to keep yet */
+  picking?: boolean;
+}) {
   const me = useMe();
   const kept = useTemplates("solutions", Boolean(me));
   const starter: Item = { name: "Starter", source: language.template };
@@ -79,15 +83,15 @@ function TemplateList({ source, language, dirty, onApply, close }: Props & { clo
                   if (dirty && source !== item.source) setPending({ action: "apply", item });
                   else apply(item);
                 }}>{item.name}</button>
-                {item.id ? <TextButton onClick={() => setPending({ action: "delete", item })}>delete</TextButton>
+                {item.id ? !picking && <TextButton onClick={() => setPending({ action: "delete", item })}>delete</TextButton>
                   : <span className="mono dim">built in</span>}
               </li>
             ))}
           </ul>
-          <Keeping me={me} kept={kept.all} saving={kept.saving} full={full} name={name} source={source} onName={(v) => {
+          {(!picking || !me || !kept.all) && <Keeping me={me} kept={kept.all} saving={kept.saving} full={full} name={name} source={source} onName={(v) => {
             setName(v);
             kept.setError("");
-          }} onSave={save} />
+          }} onSave={save} />}
         </>
       )}
       {kept.error && <p role="alert" className="acc">{kept.error}</p>}

@@ -10,6 +10,7 @@ import {
   placedFiles,
   type Project,
 } from "@/lib/projects";
+import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
 import { kb } from "@/lib/bytes";
 import { FILES, type ProjectFile } from "@/lib/files";
@@ -18,6 +19,7 @@ import { FILES, type ProjectFile } from "@/lib/files";
 export function FilesTab({ project }: { project: Project }) {
   const { set } = useUrlState();
   const locked = useReadOnly();
+  const phone = usePhone();
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [hot, setHot] = useState(false);
@@ -105,9 +107,9 @@ export function FilesTab({ project }: { project: Project }) {
 
         {project.files.length === 0 ? (
           <div className="fls__empty">
-            <p>{locked ? "This project has no pictures." : "Drop pictures here, then place them in the statement by name."}</p>
+            <p>{locked ? "This project has no pictures." : phone ? "Add pictures here, then place them in the statement by name." : "Drop pictures here, then place them in the statement by name."}</p>
             <BarButton onClick={picker.open} busy={uploading} disabled={locked || (uploading && "wait for the upload to finish")}>
-              choose files
+              {phone ? "choose pictures" : "choose files"}
             </BarButton>
             <p className="mono dim plain">
               {FILES.accept.join(", ")} · photos and screenshots are compressed; a GIF or SVG may be {kb(FILES.maxBytes)}
@@ -138,9 +140,9 @@ export function FilesTab({ project }: { project: Project }) {
                   </span>
 
                   <span className="fls__acts">
-                    <code className="mono plain fls__ref">{figureRef(f.name)}</code>
+                    {!phone && <code className="mono plain fls__ref">{figureRef(f.name)}</code>}
                     <BarButton onClick={() => void copy(f.name)} title="copy the Markdown that places it">
-                      {copied === f.name ? "copied" : "copy"}
+                      {copied === f.name ? "copied" : phone ? "copy Markdown" : "copy"}
                     </BarButton>
                     <ConfirmButton
                       onConfirm={() => remove(f)}

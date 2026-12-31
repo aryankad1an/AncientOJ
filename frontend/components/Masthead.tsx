@@ -26,6 +26,9 @@ const TABS: { href: string; label: string; icon: TabIcon }[] = [
   { href: "/labs", label: "Labs", icon: "labs" },
 ];
 
+/** Only under More: a wider window has the footer for it. */
+const INFO = { href: "/info", label: "Info" };
+
 /** The way to Help opens it at what the page it is on is about. */
 function HelpLink(props: ComponentProps<typeof Link>) {
   return <Link {...props} href={helpAbout(usePathname(), useSearchParams())} />;
@@ -116,7 +119,8 @@ export function Masthead() {
       </Way>
     ));
 
-  const rest = items.filter((n) => !TABS.some((t) => t.href === n.href));
+  const others = items.filter((n) => !TABS.some((t) => t.href === n.href));
+  const rest = [...others.filter((n) => !mine(n.href)), INFO, ...others.filter((n) => mine(n.href))];
   const under = rest.some((n) => on(n.href));
 
   return (

@@ -2,7 +2,8 @@
 
 import { CodeField } from "../CodeField";
 import { BuildNote } from "../BuildNote";
-import { BarButton, Block, SectionBar, Spot, useReadOnly } from "../../ui";
+import { RunAll, RunBar } from "../RunAll";
+import { Block, SectionBar, useReadOnly } from "../../ui";
 import { languageById } from "@/lib/content";
 import { isStarter } from "@/lib/labs";
 import { cannotRun, patchProject, startBuild, useBuild, type Project } from "@/lib/projects";
@@ -20,24 +21,13 @@ export function SolutionTab({ project }: { project: Project }) {
   const { running } = useBuild(project.id);
   const locked = useReadOnly();
   const written = !isStarter("solution", solution.code);
+  const refused = locked || written ? cannotRun(project, running) : "write the solution first";
 
   return (
     <>
       <SectionBar
         label="Solution"
-        actions={
-          <Spot name="solution-run">
-            <BarButton
-              on
-              onClick={() => void startBuild(project.id)}
-              busy={running}
-              disabled={locked ? cannotRun(project, running) : !written ? "write the solution first" : cannotRun(project, running)}
-              title="runs the solution on every test"
-            >
-              run all tests
-            </BarButton>
-          </Spot>
-        }
+        actions={<RunAll id={project.id} at="solution-run" disabled={refused} title="runs the solution on every test" />}
         meta={isStarter("solution", solution.code) ? "not written" : languageById(solution.lang).label}
       />
       {(written || !locked) && <BuildNote id={project.id} of="verdict" />}
@@ -59,6 +49,7 @@ export function SolutionTab({ project }: { project: Project }) {
           onChange={set}
         />
       </Block>
+      {(written || !locked) && <RunBar id={project.id} of="verdict" at="solution-run" disabled={refused} />}
     </>
   );
 }

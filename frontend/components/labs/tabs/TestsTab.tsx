@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BarButton, Spot, StatusAction, StatusBar, TextButton, useReadOnly } from "../../ui";
+import { BarButton, MenuPanel, Popover, Spot, StatusAction, StatusBar, TextButton, useReadOnly, type Why } from "../../ui";
 import { BuildNote, buildStep } from "../BuildNote";
 import { CODE } from "../CodeField";
 import { TestPanel } from "../TestPanel";
@@ -10,6 +10,7 @@ import { TestStrip } from "../TestStrip";
 import { LABS, builtinById, isStarter, newId, starterOf, test as newTest, testNames, type Origin, type Test } from "@/lib/labs";
 import { languageById } from "@/lib/content";
 import { cannotRun, openTest, patchProject, solutionStopped, startBuild, testState, useBuild, type Project } from "@/lib/projects";
+import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
 
 /** Where the caret goes once a test is open: into what is written there, or to its square. */
@@ -38,6 +39,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
   const hasSolution = !isStarter("solution", solution.code);
   const { build, tests: built, running, only, error } = useBuild(project.id);
   const { set: go } = useUrlState();
+  const phone = usePhone();
   /* a solution that does not compile stops a run of them all, and is why each has no result */
   const stop = error || (build.state === "failed" && build.message) || "";
   const stopped = (t: Test) =>
@@ -170,7 +172,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                 onDone={() => selecting(false)}
               />
             }
-            end={
+            end={phone ? <AddMenu full={full} onAdd={add} onSelect={() => selecting(true)} /> : (
               <>
                 {adds}
                 <Spot name={!!order[1] && "test-select"}>
@@ -179,7 +181,7 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
                   </BarButton>
                 </Spot>
               </>
-            }
+            )}
           />
           <div className="tst__open">
             <TestPanel
@@ -220,5 +222,44 @@ export function TestsTab({ project, target }: { project: Project; target?: { id:
         </StatusBar>
       )}
     </>
+  );
+}
+
+/** On a phone, what the strip has under its tests elsewhere, behind one button at its end. */
+function AddMenu({ full, onAdd, onSelect }: {
+  /** why no more fit, once none do */
+  full: Why;
+  onAdd: (origin: Origin) => void;
+  onSelect: () => void;
+}) {
+  return (
+    <Spot name="test-add">
+      <Popover
+        align="end"
+        width={270}
+        trigger={({ open, toggle }) => (
+          <BarButton expanded={open} onClick={toggle}>
+            add
+            <span className="menu__caret" data-open={open || undefined} aria-hidden>▾</span>
+          </BarButton>
+        )}
+      >
+        {(close) => (
+          <MenuPanel
+            value=""
+            options={[
+              { value: "manual", label: "typed test", desc: "You type its input.", refused: full || undefined },
+              { value: "script", label: "script test", desc: "A script prints its input.", refused: full || undefined },
+              { value: "select", label: "select tests", desc: "Download or delete several together." },
+            ]}
+            onChoose={(v) => {
+              close();
+              if (v === "select") onSelect();
+              else onAdd(v as Origin);
+            }}
+          />
+        )}
+      </Popover>
+    </Spot>
   );
 }

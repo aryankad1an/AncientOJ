@@ -61,6 +61,18 @@ it("a project in the problemset is unpublished before it is removed", () => {
   expect(screen.getByRole("button", { name: "remove" })).toBeDisabled();
 });
 
+it("on a phone a row's actions are marks that name the project, and removing still takes a slide", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  const onDuplicate = vi.fn(), onRemove = vi.fn();
+  render(<ProjectRow project={summary(null)} n={1} href="/labs?project=p1" onDuplicate={onDuplicate} onRemove={onRemove} />);
+  await userEvent.click(screen.getByRole("button", { name: "Duplicate Sum of two" }));
+  expect(onDuplicate).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "Remove Sum of two" }));
+  expect(onRemove).not.toHaveBeenCalled();
+  await slide("remove");
+  await waitFor(() => expect(onRemove).toHaveBeenCalledOnce());
+});
+
 /** The co-authors field as the overview holds it, for the owner ann. */
 function Credits({ start }: { start: string[] }) {
   const [credited, setCredited] = useState(start);

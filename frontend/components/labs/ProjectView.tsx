@@ -37,6 +37,7 @@ import {
   type Level,
   type Stored,
 } from "@/lib/projects";
+import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
 import { readStored, writeStored } from "@/lib/drafts";
 
@@ -48,7 +49,7 @@ const LEVELS = ["error", "warning"] as const;
 
 /** `onPick` opens another section, or one piece of the statement in it. */
 type Pick = (section: string, test?: string, of?: Piece) => void;
-const PANELS: Record<string, (p: { project: Stored; onPick: Pick }) => ReactNode> = {
+const PANELS: Record<string, (p: { project: Stored; onPick: Pick; piece?: Piece }) => ReactNode> = {
   overview: Overview,
   statement: StatementTab,
   files: FilesTab,
@@ -138,6 +139,7 @@ function Open({ project }: { project: Stored }) {
       checks.retry();
       setListed("error");
     });
+  const phone = usePhone();
   const panel = useRef<HTMLDivElement>(null);
   const [piece, setPiece] = useState<Piece>();
   const [target, setTarget] = useState<{ id: string } | null>(null);
@@ -160,6 +162,31 @@ function Open({ project }: { project: Stored }) {
     (code ?? panel.current)?.focus({ preventScroll: true });
   }, [tab, view, target, piece]);
 
+  const findings = LEVELS.map((level) => (
+    <Findings key={level} level={level} project={project} list={found.filter((f) => f.level === level)}
+      open={listed === level} onOpen={(open) => setListed((was) => (open ? level : was === level ? null : was))} onPick={pick} />
+  ));
+  const state = published && <PublishState project={{ ...project, published }} behind={behind} />;
+  const saving = (
+    <span
+      className="mono dim plain lab-save"
+      role="status"
+      data-error={typeof save === "object" || !kept || undefined}
+      data-locked={viewing || undefined}
+      {...tip(viewing ? readOnlyWhy(project) : unsaved && (kept
+        ? "kept in this browser until you save"
+        : "too much for this browser to keep: save before you leave"))}
+    >
+      {viewing ? "Read only" : save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save !== "unsaved" ? "Not saved" : kept ? "Unsaved" : "Save soon"}
+    </span>
+  );
+  const undo = !viewing && unsaved && save !== "saving" && (
+    <ConfirmButton quiet align={phone ? "end" : "start"} question="Discard your unsaved edits?" detail="The project goes back to what was last saved."
+      confirm="discard" onConfirm={() => discard(id)}>
+      discard
+    </ConfirmButton>
+  );
+
   return (
     <main className="lab-project">
       <PageBar
@@ -168,10 +195,7 @@ function Open({ project }: { project: Stored }) {
           : { onClick: () => set({ project: null, tab: null, view: null }), label: "projects" }}
         end={
           <>
-            {LEVELS.map((level) => (
-              <Findings key={level} level={level} project={project} list={found.filter((f) => f.level === level)}
-                open={listed === level} onOpen={(open) => setListed((was) => (open ? level : was === level ? null : was))} onPick={pick} />
-            ))}
+            {!phone && findings}
             <Segmented
               options={VIEWS}
               spots={{ preview: "lab-preview" }}
@@ -184,6 +208,7 @@ function Open({ project }: { project: Stored }) {
                 set({ view: v === "build" ? null : v });
               }}
             />
+            {phone && undo}
             {!viewing && (
               <Spot name={unsaved && "save"}>
                 <BarButton accent={unsaved} busy={save === "saving"} onClick={saveNow} title="Ctrl+S, or ⌘S on a Mac"
@@ -192,7 +217,7 @@ function Open({ project }: { project: Stored }) {
                 </BarButton>
               </Spot>
             )}
-            {published && <PublishState project={{ ...project, published }} behind={behind} />}
+            {!phone && state}
             {own && !(checking && view === "build") && (
               <Spot name="publish">
                 <PublishButton published={published} publishing={publishing} behind={behind} second={unsaved} onPublish={publish} />
@@ -209,25 +234,8 @@ function Open({ project }: { project: Stored }) {
             onChange={(name) => patchProject(project.id, { name })}
           />
         </h1>
-        <span className="lab-saving">
-          <span
-            className="mono dim plain lab-save"
-            role="status"
-            data-error={typeof save === "object" || !kept || undefined}
-            data-locked={viewing || undefined}
-            {...tip(viewing ? readOnlyWhy(project) : unsaved && (kept
-              ? "kept in this browser until you save"
-              : "too much for this browser to keep: save before you leave"))}
-          >
-            {viewing ? "Read only" : save === "saved" ? "Saved" : save === "saving" ? "Saving…" : save !== "unsaved" ? "Not saved" : kept ? "Unsaved" : "Save soon"}
-          </span>
-          {!viewing && unsaved && save !== "saving" && (
-            <ConfirmButton quiet align="start" question="Discard your unsaved edits?" detail="The project goes back to what was last saved."
-              confirm="discard" onConfirm={() => discard(id)}>
-              discard
-            </ConfirmButton>
-          )}
-        </span>
+        {/* a phone says on the first line how the project stands, and has what can be done with it on the next */}
+        {phone ? <>{saving}{findings}{state}</> : <span className="lab-saving">{saving}{undo}</span>}
       </PageBar>
 
       {typeof save === "object" && (
@@ -248,6 +256,7 @@ function Open({ project }: { project: Stored }) {
       ) : (
         <div className="wsp" data-rail={rail ? "open" : "shut"} data-moved={moved || undefined}>
           <ProjectNav
+            project={project}
             checks={checks}
             tab={tab}
             expanded={rail}
@@ -262,7 +271,7 @@ function Open({ project }: { project: Stored }) {
             ) : tab === "tests" ? (
               <TestsTab project={project} target={target} />
             ) : (
-              <Panel project={project} onPick={pick} />
+              <Panel project={project} onPick={pick} piece={piece} />
             )}
           </div>
         </div>

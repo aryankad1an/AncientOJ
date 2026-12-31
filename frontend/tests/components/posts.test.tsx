@@ -366,6 +366,13 @@ describe("PostList", () => {
     expect(open()).toEqual([]);
   });
 
+  it("has the reset come on the left of the sort, which stays where it was pressed", async () => {
+    visit("/blog?sort=top");
+    render(<PostList posts={list} linked={[]} />, { wrapper: cached() });
+    const end = screen.getByRole("button", { name: "newest" }).closest<HTMLElement>(".bar__end")!;
+    expect(within(end).getAllByRole("button").map((b) => b.textContent)).toEqual(["reset", "newest", "oldest", "top"]);
+  });
+
   it("opens what the address names, and puts in the address what is opened", async () => {
     visit("/blog?author=bob&read=b001");
     render(<PostList posts={list} linked={[]} />, { wrapper: cached() });

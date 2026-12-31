@@ -26,22 +26,19 @@ import { refreshUnread } from "@/lib/inbox";
 import { useRefresh } from "@/lib/refresh";
 import { useMe, useSend } from "@/lib/session";
 
-/** An operator's word on a problem, or on the version of it that is shown: whether it is in the problemset. */
-export function Approval({ problem, onApproved }: {
-  problem: Pick<FullProblem, "code" | "edition" | "approved" | "waiting">;
-  /** it went through, before the page is fetched again */
-  onApproved?: () => void;
-}) {
-  const me = useMe();
+type Judged = Pick<FullProblem, "code" | "edition" | "approved" | "waiting">;
+
+/** An operator's word on a problem, or on the version of it that is shown: what it is, and what turning it asks. */
+export function useApproval(problem: Judged, onApproved?: () => void) {
   const refresh = useRefresh();
   const { busy, send } = useSend();
   // where the operator put it, until the page catches up; put back if that did not go through
   const [approved, setApproved] = useState(problem.approved !== false);
   /** it is there already, as it was before */
   const newer = problem.waiting && problem.approved === false;
-  if (!me?.operator) return null;
-  const turn = (on: boolean) =>
+  const turn = () =>
     send(async () => {
+      const on = !approved;
       setApproved(on);
       try {
         const got = await api.approveProblem(problem.code, on, problem.edition);
@@ -57,21 +54,35 @@ export function Approval({ problem, onApproved }: {
         throw e;
       }
     });
+  return {
+    approved,
+    turn,
+    refused: busy && "it is being saved",
+    title: approved ? "take the approval back" : "approve it for the problemset",
+    ask: {
+      question: approved ? "Take the approval back?" : newer ? "Approve this version?" : "Approve this problem?",
+      detail: approved
+        ? "It leaves the problemset. Only its setters and admins see it until it is approved again."
+        : newer
+          ? "It takes the place of the version in the problemset at once."
+          : "The problemset shows it to everyone, to open and solve.",
+      confirm: approved ? "unapprove" : "approve",
+    },
+  };
+}
+
+/** Whether a problem is in the problemset, for an operator to turn. */
+export function Approval({ problem, onApproved }: {
+  problem: Judged;
+  /** it went through, before the page is fetched again */
+  onApproved?: () => void;
+}) {
+  const me = useMe();
+  const { approved, turn, refused, title, ask } = useApproval(problem, onApproved);
+  if (!me?.operator) return null;
   return (
     <Spot name="staff-approve">
-      <ConfirmButton
-        on={approved}
-        title={approved ? "take the approval back" : "approve it for the problemset"}
-        disabled={busy && "it is being saved"}
-        question={approved ? "Take the approval back?" : newer ? "Approve this version?" : "Approve this problem?"}
-        detail={approved
-          ? "It leaves the problemset. Only its setters and admins see it until it is approved again."
-          : newer
-            ? "It takes the place of the version in the problemset at once."
-            : "The problemset shows it to everyone, to open and solve."}
-        confirm={approved ? "unapprove" : "approve"}
-        onConfirm={() => turn(!approved)}
-      >
+      <ConfirmButton on={approved} title={title} disabled={refused} {...ask} onConfirm={turn}>
         {approved ? "approved" : "approve"}
       </ConfirmButton>
     </Spot>

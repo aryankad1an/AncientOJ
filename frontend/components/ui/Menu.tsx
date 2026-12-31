@@ -12,6 +12,8 @@ export type MenuOption = {
   meta?: string;
   /** a second line, for a choice whose name does not explain it */
   desc?: string;
+  /** why it cannot be chosen now, said in place of `desc` */
+  refused?: Why;
   /** other words the filter finds it by */
   also?: string;
 };
@@ -139,6 +141,10 @@ export function MenuPanel({
     return i;
   };
 
+  const choose = (o: MenuOption) => {
+    if (!o.refused) onChoose(o.value);
+  };
+
   /** Arrows move the highlight, enter takes it — no option ever holds focus. */
   const onKeyDown = (e: KeyboardEvent) => {
     const last = shown.length - 1;
@@ -158,7 +164,7 @@ export function MenuPanel({
       // space only picks where it is not being typed into the filter
       if (e.key === " " && withSearch) return;
       e.preventDefault();
-      onChoose(shown[active].value);
+      choose(shown[active]);
     }
   };
 
@@ -203,16 +209,17 @@ export function MenuPanel({
             role="option"
             tabIndex={-1}
             aria-selected={o.value === value}
+            aria-disabled={!!o.refused || undefined}
             className="menu__opt mono"
             data-on={o.value === value}
             data-active={i === active}
-            data-told={!!o.desc || undefined}
+            data-told={!!(o.refused || o.desc) || undefined}
             onMouseMove={(e) => pointAt(e, i)}
-            onClick={() => onChoose(o.value)}
+            onClick={() => choose(o)}
           >
             <span className="menu__label">
               {o.label}
-              {o.desc && <span className="menu__desc plain">{o.desc}</span>}
+              {(o.refused || o.desc) && <span className="menu__desc plain">{o.refused || o.desc}</span>}
             </span>
             {o.meta && <span className="menu__meta dim">{o.meta}</span>}
           </button>

@@ -36,6 +36,16 @@
       "text": "Wrote it in your own editor? Load the file here, or drop it anywhere on the page. A dropped file can be submitted at once."
     },
     {
+      "id": "run-menu",
+      "at": "run-menu",
+      "text": "Run the samples from here, or your code on input of your own."
+    },
+    {
+      "id": "editor-more",
+      "at": "editor-more",
+      "text": "Load a file here, start over, or keep the code you start from as a template. Your account holds ten."
+    },
+    {
       "id": "submit-key",
       "at": "submit",
       "text": "Press {mod} Shift Enter in the editor, then hold the right arrow to submit. Your code is judged on every test, not only the samples.",
@@ -269,6 +279,21 @@
       "text": "These are only about optional parts, so you can publish with them. Each line takes you to the place."
     },
     {
+      "id": "test-add",
+      "at": "test-add",
+      "text": "Add a test here, typed or printed by a script. You can also select several, to download or delete them together."
+    },
+    {
+      "id": "statement-pieces",
+      "at": "statement-pieces",
+      "text": "The statement is written in four parts, one at a time here. A ✓ means there is something in it, and preview shows them all together."
+    },
+    {
+      "id": "sections",
+      "at": "sections",
+      "text": "Click the title to go to another section. The list shows what is in each, and which still need work."
+    },
+    {
       "id": "checks",
       "at": "checks",
       "text": "This shows which sections are ready, and what will happen when you publish."
@@ -380,6 +405,11 @@
       }
     },
     {
+      "id": "staff-menu",
+      "at": "staff-menu",
+      "text": "The project behind this problem and its approval are under the key. Only admins see it."
+    },
+    {
       "id": "staff-project",
       "at": "staff-project",
       "text": "This opens the project behind any problem, with its solution and tests. Only admins see it."
@@ -417,7 +447,7 @@
     {
       "id": "footer",
       "at": "home",
-      "text": "Looking for the site's status or its code? Reach the end of any page, then keep scrolling."
+      "text": "Looking for the site's status or its code? Reach the end of any page, then keep scrolling. On a phone, open Info under More."
     }
   ]
 }

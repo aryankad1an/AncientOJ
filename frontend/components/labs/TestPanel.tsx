@@ -28,6 +28,7 @@ import { CodeField } from "./CodeField";
 import type { Listed } from "./TestStrip";
 import { LAB_LIMITS, fullName, isStarter, originLabel, randomSeed, seedOf, starterOf, type Origin, type Test } from "@/lib/labs";
 import { size } from "@/lib/bytes";
+import { usePhone } from "@/lib/media";
 import { JUDGE, verdictLabel, type VerdictCode } from "@/lib/content";
 import { failureOf, printedOther, testState, tooLongForSample, whyFailed, type TestBuild } from "@/lib/projects";
 
@@ -64,7 +65,8 @@ type Props = Listed & {
 
 /**
  * One test, open: its input and its expected output, how it was judged under
- * them, and, where a script writes the input, the script at the right.
+ * them, and, where a script writes the input, the script at the right. A phone
+ * has the script over what it printed, under the switch that asked for it.
  */
 export function TestPanel(props: Props) {
   const { test, name, build, building, failed, locked, onChange, onRun } = props;
@@ -72,6 +74,7 @@ export function TestPanel(props: Props) {
   const inText = title.toLowerCase();
   const mod = useModKey();
   const readOnly = useReadOnly();
+  const phone = usePhone();
   const scripted = test.origin === "script";
   const empty = !(scripted ? test.code : test.input).trim();
   const tooLong = tooLongForSample(test, build);
@@ -91,10 +94,39 @@ export function TestPanel(props: Props) {
     if (!idle) onRun();
   };
 
+  const script = scripted && (
+    <CodeField
+      key={test.id}
+      label="Test script"
+      lead={
+        <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
+          <label>
+            <span className="mono dim">Seed</span>
+            <TextField variant="mono" inputMode="numeric" value={test.seed} onChange={(v) => onChange({ seed: seedOf(v) })} placeholder="auto" />
+          </label>
+          <Spot name="seed">
+            <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
+          </Spot>
+          {phone && run}
+        </div>
+      }
+      pane={!phone}
+      kind="generator"
+      templates
+      slot={`${props.slot}:${test.id}`}
+      lang={test.lang}
+      code={test.code}
+      onRun={idle ? undefined : onRun}
+      actions={!phone && run}
+      onChange={onChange}
+    />
+  );
+  const beside = scripted && !phone;
+
   return (
-    <Glide open={scripted}>
+    <Glide open={beside}>
       <SplitPane
-        open={scripted}
+        open={beside}
         stack
         main={
           <div className="tst__main" key={test.id} role="group" aria-label={title} onKeyDown={onKeyDown}>
@@ -128,7 +160,7 @@ export function TestPanel(props: Props) {
             <Busy on={building} label={`Running ${inText}`}>
               <div className="tst__body">
                 <div className="tst__files">
-                  <Input {...props} />
+                  <Input {...props} script={phone && script} />
                   <Expected {...props} run={!scripted && run} />
                 </div>
                 <div className="tst__rest" data-glide="rest">
@@ -144,43 +176,14 @@ export function TestPanel(props: Props) {
             </Busy>
           </div>
         }
-        side={
-          scripted && (
-            <div className="tst__code">
-              <CodeField
-                key={test.id}
-                label="Test script"
-                lead={
-                  <div className="tst__seed" {...tip("rnd gives the same values on every run, until its seed changes")}>
-                    <label>
-                      <span className="mono dim">Seed</span>
-                      <TextField variant="mono" inputMode="numeric" value={test.seed} onChange={(v) => onChange({ seed: seedOf(v) })} placeholder="auto" />
-                    </label>
-                    <Spot name="seed">
-                      <TextButton disabled={readOnly} onClick={() => onChange({ seed: randomSeed() })}>random</TextButton>
-                    </Spot>
-                  </div>
-                }
-                pane
-                kind="generator"
-                templates
-                slot={`${props.slot}:${test.id}`}
-                lang={test.lang}
-                code={test.code}
-                onRun={idle ? undefined : onRun}
-                actions={run}
-                onChange={onChange}
-              />
-            </div>
-          )
-        }
+        side={beside && <div className="tst__code">{script}</div>}
       />
     </Glide>
   );
 }
 
 /** What a solution will read: typed here, or what the script printed. */
-function Input({ test, build, failed, files, onChange, onScript }: Props) {
+function Input({ test, build, failed, files, onChange, onScript, script }: Props & { script: ReactNode }) {
   const crash = failureOf(test, build, failed).script;
   return (
     <div className="tst__col">
@@ -202,6 +205,7 @@ function Input({ test, build, failed, files, onChange, onScript }: Props) {
           }}
         />
       </div>
+      {script}
       {test.origin !== "script" ? (
         <StateBox tone={test.input.trim() ? undefined : "none"} title="No input" said="this test cannot run without one" foot>
           <TextArea
@@ -229,6 +233,7 @@ function Input({ test, build, failed, files, onChange, onScript }: Props) {
 /** What should come out: typed here, or what the reference solution printed. */
 function Expected({ test, build, failed, files, hasSolution, onChange, onSolution, run }: Props & { run: ReactNode }) {
   const readOnly = useReadOnly();
+  const phone = usePhone();
   const crash = failureOf(test, build, failed);
   const stale = !!build?.stale;
   return (
@@ -239,7 +244,7 @@ function Expected({ test, build, failed, files, hasSolution, onChange, onSolutio
           options={ANSWERS}
           value={test.answer}
           disabled={readOnly}
-          label={(v) => (v === "solution" ? "from solution" : "typed")}
+          label={(v) => (v !== "solution" ? "typed" : phone ? "solution" : "from solution")}
           onChange={(v) => onChange({ answer: v })}
         />
         {run}

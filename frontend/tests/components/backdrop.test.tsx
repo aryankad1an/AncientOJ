@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Backdrop } from "@/components/ui";
+import { STROKES } from "@/lib/backdrop/stage";
 
 /** A drawing surface that takes every call; how many times something was drawn on it, and whether it was given back. */
 function surface() {
@@ -121,4 +122,41 @@ it.each(["squares", "swell", "rules"] as const)("%s asks for frames only while t
   expect(settle()).toBeGreaterThan(10);
   point(400, 900);
   expect(settle()).toBeGreaterThan(10);
+});
+
+it.each([["is crossed by itself again and again on a touch screen", false], ["is left alone there for somebody who asked for no motion", true]])("%s", (_, less) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse") || less, addEventListener() {}, removeEventListener() {} }));
+  const said = surface();
+  const { unmount } = render(<main><Backdrop scene="rules" /></main>);
+  let now = 0;
+  const settle = () => {
+    const before = said.drawn, from = now;
+    while (frames.length && now - from < 20000) frames.shift()!((now += 16));
+    expect(frames).toEqual([]);
+    return said.drawn - before;
+  };
+  settle();
+  for (const wait of [STROKES.first, STROKES.most, STROKES.most]) {
+    vi.advanceTimersByTime(wait);
+    if (less) expect(settle()).toBe(0);
+    else expect(settle()).toBeGreaterThan(10);
+  }
+  // a mouse there has it to itself while it moves, and then it goes on
+  window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX: 400, clientY: 900 }), { pointerType: "mouse" }));
+  settle();
+  vi.advanceTimersByTime(STROKES.most - 1);
+  expect(settle()).toBe(0);
+  vi.advanceTimersByTime(1);
+  if (less) expect(settle()).toBe(0);
+  else expect(settle()).toBeGreaterThan(10);
+  // nor does one come once it is out of sight, or gone
+  act(() => seen(false));
+  vi.advanceTimersByTime(STROKES.most);
+  expect(frames).toEqual([]);
+  act(() => seen(true));
+  unmount();
+  vi.advanceTimersByTime(STROKES.most);
+  expect(frames).toEqual([]);
+  vi.useRealTimers();
 });

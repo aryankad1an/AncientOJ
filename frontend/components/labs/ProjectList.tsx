@@ -14,6 +14,7 @@ import {
   FeedRow,
   Field,
   FilterBar,
+  IconButton,
   Loading,
   PageHead,
   SearchField,
@@ -25,6 +26,7 @@ import {
   When,
   toast,
 } from "../ui";
+import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
 import { duplicateProject, removeProject, useProjects, type OnShelf, type Stored, type Summary } from "@/lib/projects";
 import { reason as why } from "@/lib/api";
@@ -188,6 +190,8 @@ export function ProjectRow({
 }) {
   const { done, of, published, name, title, role } = project;
   const live = published && !published.withdrawn;
+  const phone = usePhone();
+  const wait = busy && "wait for the last change to finish";
   return (
     <FeedRow
       className="prj"
@@ -223,19 +227,24 @@ export function ProjectRow({
         <span className="prj__end">
           <span className="prj__meter">
             <StepMeter value={done} total={of} label="Sections completed" />
-            {done} of {of} sections
+            <span>{done} of {of}<span className="prj__what"> sections</span></span>
           </span>
           <span className="prj__acts">
-            <BarButton disabled={busy && "wait for the last change to finish"} onClick={onDuplicate} title={`copy ${name} into a new project`}>
-              duplicate
-            </BarButton>
+            {/* a phone has them as marks, on the line that says how far it is */}
+            {phone ? <IconButton icon="duplicate" label={`Duplicate ${name}`} disabled={wait} onClick={onDuplicate} /> : (
+              <BarButton disabled={wait} onClick={onDuplicate} title={`copy ${name} into a new project`}>
+                duplicate
+              </BarButton>
+            )}
             {role === "owner" && (
               <ConfirmButton
+                icon={phone ? "delete" : undefined}
+                title={phone ? `Remove ${name}` : undefined}
                 onConfirm={onRemove}
                 question="Remove this project?"
                 detail={name}
                 disabled={live ? "unpublish the problem before removing its project"
-                  : busy && "wait for the last change to finish"}
+                  : wait}
               />
             )}
           </span>

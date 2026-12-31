@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarButton, Block, RichText, SectionBar, Segmented, TextButton, TextLink, useReadOnly } from "../../ui";
+import { Block, RichText, SectionBar, Segmented, TextButton, TextLink, useReadOnly } from "../../ui";
 import type { Piece } from "../../ProblemStatement";
 import { BuildNote } from "../BuildNote";
 import { CodeField } from "../CodeField";
+import { RunAll, RunBar } from "../RunAll";
 import { isStarter, starterOf } from "@/lib/labs";
 import { parseMarkdown } from "@/lib/markdown";
 import { cannotRun, patchProject, resolver, startBuild, useBuild, validates, type Project } from "@/lib/projects";
@@ -53,15 +54,11 @@ export function ValidatorTab({ project, onPick }: {
         actions={
           <>
             <TextLink href="/help/validators">how to write one</TextLink>
-            <BarButton
-              on
-              onClick={() => void startBuild(project.id)}
-              busy={running}
+            <RunAll
+              id={project.id}
               disabled={cannotRun(project, running) || (!on && "turn the validator on first")}
               title="checks every test with this validator, then runs the solution on it"
-            >
-              run all tests
-            </BarButton>
+            />
           </>
         }
       />
@@ -85,6 +82,7 @@ export function ValidatorTab({ project, onPick }: {
             />
             <InputFormat project={project} onEdit={() => onPick("statement", undefined, "input")} />
           </div>
+          <RunBar id={project.id} of="valid" disabled={cannotRun(project, running)} />
         </>
       ) : (
         <Block>

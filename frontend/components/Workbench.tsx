@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { JudgeAction, PLAY, RunPanel } from "./RunPanel";
 import { Templates } from "./Templates";
+import { MoreMenu, RunMenu, StartWith } from "./WorkbenchPhone";
 import {
   BarButton,
   CodeEditor,
@@ -25,6 +26,7 @@ import {
   type FullProblem,
 } from "@/lib/content";
 import { JUDGED } from "@/lib/judge";
+import { usePhone } from "@/lib/media";
 import type { Action, RunKind, Runner } from "@/lib/runner";
 import type { useSolutionDraft } from "@/lib/solution";
 
@@ -45,6 +47,12 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
   const { language, source } = solution;
   const { refusal, noSamples, unjudged, send, busy } = judge;
 
+  const phone = usePhone();
+  // a phone asks what to start from, until there is an answer or code of the reader's own, and again on a reset
+  const [start, setStart] = useState<"unasked" | "asked" | "done">("unasked");
+  const starting = phone && !panel && (start === "asked" || (start === "unasked" && !solution.dirty));
+  const begin = () => setStart("done");
+
   const file = useFileSource({
     global: true,
     maxBytes: JUDGE.maxSourceBytes,
@@ -53,6 +61,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
       const found = languageForFile(name);
       const guessed = JUDGED.includes(found.id) ? found : languageById(JUDGE.defaultLanguage);
       solution.load(name, text, guessed.id);
+      begin();
       onFileLoaded();
       // straight from disk to the judge; the source is on screen either way
       if (intent === "submit") send("submit", text, guessed.id);
@@ -61,6 +70,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
 
   const applyTemplate = (text: string) => {
     solution.applyTemplate(text);
+    begin();
     judge.clearError();
   };
 
@@ -74,9 +84,53 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
     from.current = at instanceof HTMLElement && at !== document.body ? at : null;
     setAsking(true);
   };
-  const act = (action: Action) => action === "submit" ? ask() : void send(action, source, language.id);
+  const act = (action: Action) => {
+    begin();
+    if (action === "submit") ask();
+    else void send(action, source, language.id);
+  };
   // the run key repeats what is open under the code
   const runs = panel ?? "samples";
+
+  const templates = { language, source, dirty: solution.dirty, onApply: applyTemplate };
+  const submit = (
+    <Popover
+      arrow
+      align="end"
+      width={300}
+      open={asking}
+      onOpen={setAsking}
+      back={from}
+      trigger={({ open, toggle }) => (
+        <JudgeAction
+          at="submit"
+          label="submit"
+          primary
+          icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
+          keys={["mod", "Shift", "Enter"]}
+          expanded={open}
+          onClick={open ? toggle : ask}
+          busy={busy === "submit"}
+          disabled={refusal("submit")}
+          offerKeys={!unjudged && !open}
+        />
+      )}
+    >
+      {(close) => (
+        <Confirm
+          question="Submit your code?"
+          detail={`It is judged on every test, as ${language.label}.`}
+          confirm="submit"
+          onConfirm={() => {
+            close();
+            // the results give the focus back to what has it now, and the slide is going
+            from.current?.focus({ preventScroll: true });
+            send("submit", source, language.id);
+          }}
+        />
+      )}
+    </Popover>
+  );
 
   return (
     <div className="wb">
@@ -84,67 +138,46 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
       <FilterBar
         end={
           <>
-            <Spot name="upload">
-              <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
-                upload
-              </BarButton>
-            </Spot>
-            <Spot name="templates">
-              <Templates language={language} source={source} dirty={solution.dirty} onApply={applyTemplate} />
-            </Spot>
-            <JudgeAction
-              at="run-samples"
-              label="run samples"
-              icon={PLAY}
-              keys={["mod", "Enter"]}
-              onClick={() => act("samples")}
-              busy={busy === "samples"}
-              disabled={refusal("samples")}
-              // a key that cannot work is not offered; a busy one still is
-              offerKeys={!unjudged && !noSamples && runs === "samples"}
-            />
-            <Spot name="custom-input">
-              <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
-                title="run your code on input of your own">
-                {panel === "custom" ? "hide input" : "custom input"}
-              </ToggleChip>
-            </Spot>
-            <Popover
-              arrow
-              align="end"
-              width={300}
-              open={asking}
-              onOpen={setAsking}
-              back={from}
-              trigger={({ open, toggle }) => (
+            {phone ? (
+              <RunMenu judge={judge} onSamples={() => act("samples")} onCustom={() => {
+                begin();
+                onPanel("custom");
+              }} />
+            ) : (
+              <>
+                <Spot name="upload">
+                  <BarButton onClick={() => file.pick("load")} title="load a source file into the editor">
+                    upload
+                  </BarButton>
+                </Spot>
+                <Spot name="templates">
+                  <Templates {...templates} />
+                </Spot>
                 <JudgeAction
-                  at="submit"
-                  label="submit"
-                  primary
-                  icon={<path d="M7 10V2M3 6l4-4 4 4M1 10v2h12v-2" fill="none" stroke="currentColor" strokeWidth="1.5" />}
-                  keys={["mod", "Shift", "Enter"]}
-                  expanded={open}
-                  onClick={open ? toggle : ask}
-                  busy={busy === "submit"}
-                  disabled={refusal("submit")}
-                  offerKeys={!unjudged && !open}
+                  at="run-samples"
+                  label="run samples"
+                  icon={PLAY}
+                  keys={["mod", "Enter"]}
+                  onClick={() => act("samples")}
+                  busy={busy === "samples"}
+                  disabled={refusal("samples")}
+                  // a key that cannot work is not offered; a busy one still is
+                  offerKeys={!unjudged && !noSamples && runs === "samples"}
                 />
-              )}
-            >
-              {(close) => (
-                <Confirm
-                  question="Submit your code?"
-                  detail={`It is judged on every test, as ${language.label}.`}
-                  confirm="submit"
-                  onConfirm={() => {
-                    close();
-                    // the results give the focus back to what has it now, and the slide is going
-                    from.current?.focus({ preventScroll: true });
-                    send("submit", source, language.id);
-                  }}
-                />
-              )}
-            </Popover>
+                <Spot name="custom-input">
+                  <ToggleChip on={panel === "custom"} onChange={(on) => onPanel(on ? "custom" : null)}
+                    title="run your code on input of your own">
+                    {panel === "custom" ? "hide input" : "custom input"}
+                  </ToggleChip>
+                </Spot>
+              </>
+            )}
+            {submit}
+            {phone && <MoreMenu {...templates} onUpload={() => file.pick("load")} onReset={() => {
+              onPanel(null);
+              applyTemplate(language.template);
+              setStart("asked");
+            }} />}
           </>
         }
       >
@@ -167,10 +200,13 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
 
       {file.error && <p className="res__err" role="alert">{file.error}</p>}
       <div className="wb__body">
-        <div className="wb__edit">
+        <div className="wb__edit" inert={starting || undefined}>
           <CodeEditor
             value={source}
-            onChange={solution.setSource}
+            onChange={(text) => {
+              solution.setSource(text);
+              begin();
+            }}
             language={language}
             onRun={() => act(runs)}
             onSubmit={() => act("submit")}
@@ -178,6 +214,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
             ariaLabel={`Solution to ${problem.title}`}
           />
         </div>
+        {starting && <StartWith {...templates} onUpload={() => file.pick("load")} onBegin={begin} />}
         {panel && <RunPanel key={panel} kind={panel} judge={judge} problem={problem} signedIn={signedIn}
           onSend={act} onClose={() => onPanel(null)} />}
       </div>

@@ -137,6 +137,15 @@ it("finds a problem by any words of its title or its code, and keeps the search 
   expect(shown()).toEqual(["/problemset/p012"]);
 });
 
+it("on a phone has the reset left of the filters, in reach while they are folded", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {} }));
+  visit("/problemset?q=piles");
+  render(<ProblemTable problems={[problem({ title: "Three Piles" })]} />, { wrapper: cached() });
+  const filters = screen.getByRole("button", { name: /^filters/ });
+  expect(filters).toHaveAttribute("aria-expanded", "false");
+  expect(within(filters.closest<HTMLElement>(".bar__more")!).getAllByRole("button")).toEqual([button("reset"), filters]);
+});
+
 it("marks what the reader solved and what they only tried, and nothing for a visitor", async () => {
   const asked = vi.fn();
   vi.stubGlobal("fetch", graphFetch(({ operationName }) => {
@@ -448,6 +457,20 @@ describe("submissions", () => {
   });
 });
 
+it("opens and closes the results from the problem's bar while the statement is read, with nothing submitted yet", async () => {
+  show();
+  const results = () => screen.queryByRole("region", { name: "Results" });
+  // beside the code they are at the foot alone
+  expect(screen.queryByRole("button", { name: /Show my submissions/ })).toBeNull();
+  await userEvent.click(button("hide editor"));
+  const opens = button(/Show my submissions/);
+  await userEvent.click(opens);
+  expect(results()).toBeVisible();
+  expect(opens).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(opens);
+  expect(results()).toBeNull();
+});
+
 it("puts a run in place of the submissions, and drops its answer when the account changes", async () => {
   reader(profile());
   const pending = later<Response>();
@@ -652,4 +675,121 @@ it("submits by a slide, from the button or the editor's keys, and Escape gives t
   await userEvent.click(button("submit"));
   await slide("submit");
   await waitFor(() => expect(sent).toBe(1));
+});
+
+describe("the bar on a phone", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {},
+  })));
+  const answer = () => vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
+    Response.json(name === "problemProject" ? "42" : { items: [], next: null })));
+
+  it("has an operator's project and approval behind one button, the approval still by a slide", async () => {
+    answer();
+    reader(profile({ operator: true }));
+    const send = vi.spyOn(api, "approveProblem").mockResolvedValue(problem({ approved: true }));
+    show(problem({ approved: false }));
+    await userEvent.click(await screen.findByRole("button", { name: "admin" }));
+    await userEvent.click(screen.getByRole("option", { name: /^approve/ }));
+    expect(send).not.toHaveBeenCalled();
+    await slide("approve");
+    expect(send).toHaveBeenCalledExactlyOnceWith("AOJ-P001", true, 7);
+    await waitFor(() => expect(button("admin")).toBeEnabled());
+    await userEvent.click(button("admin"));
+    expect(screen.getByRole("option", { name: /^unapprove/ })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("option", { name: /^project/ }));
+    expect(location.pathname + location.search).toBe("/labs?project=42");
+  });
+
+  it("has only the other version there for a setter, and nothing for a reader", async () => {
+    answer();
+    reader(profile());
+    const page = show();
+    expect(screen.queryByRole("button", { name: /^(admin|version)$/ })).toBeNull();
+    page.rerender(<ProblemView problem={problem({ waiting: true })} />);
+    await userEvent.click(button("version"));
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("option", { name: /^waiting version/ }));
+    expect(location.pathname + location.search).toBe("/problemset/p001?version=waiting");
+  });
+});
+
+describe("the editor on a phone", () => {
+  beforeEach(() => vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: !q.includes("min-width"), addEventListener() {}, removeEventListener() {},
+  })));
+  const open = () => userEvent.click(button("open editor"));
+  const covered = () => !!screen.getByLabelText("Solution to Sum").closest("[inert]");
+
+  it("asks what to start from while nothing is written, and not again once there is an answer", async () => {
+    const first = show();
+    await open();
+    expect(covered()).toBe(true);
+    await userEvent.click(button(/^template/));
+    await userEvent.click(button("Starter"));
+    expect(covered()).toBe(false);
+    // emptied, it is still the reader's own page
+    fill(screen.getByLabelText("Solution to Sum"), "");
+    expect(covered()).toBe(false);
+    fill(screen.getByLabelText("Solution to Sum"), "int n;");
+    first.unmount();
+
+    show();
+    await open();
+    expect(covered()).toBe(false);
+  });
+
+  it("starts from a file, in that file's language", async () => {
+    const { container } = show();
+    await open();
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const picked = vi.spyOn(input, "click");
+    await userEvent.click(button(/^upload/));
+    expect(picked).toHaveBeenCalled();
+    await userEvent.upload(input, new File(["fn main() {}"], "main.rs"));
+    expect(await screen.findByRole("button", { name: /^Rust/ })).toBeInTheDocument();
+    expect(covered()).toBe(false);
+  });
+
+  it("runs from one menu, which says why the samples cannot be run", async () => {
+    reader(profile());
+    vi.stubGlobal("fetch", graphFetch(async () => Response.json({ items: [], next: null })));
+    show(problem({ samples: [] }));
+    await open();
+    await userEvent.click(button("run"));
+    const samples = screen.getByRole("option", { name: /run samples/ });
+    expect(samples).toHaveTextContent("this problem has no samples");
+    await userEvent.click(samples);
+    expect(samples).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: /custom input/ }));
+    expect(screen.getByRole("textbox", { name: "input" })).toBeInTheDocument();
+  });
+
+  it("keeps templates and upload under more", async () => {
+    show();
+    await open();
+    expect(screen.queryByRole("button", { name: "templates" })).toBeNull();
+    await userEvent.click(button("more"));
+    expect(screen.getByRole("option", { name: /^upload/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: /^templates/ }));
+    expect(button("Starter")).toBeInTheDocument();
+  });
+
+  it("resets once that is confirmed, and then asks again what to start from", async () => {
+    show();
+    await open();
+    await userEvent.click(button(/^template/));
+    await userEvent.click(button("Starter"));
+    const editor = screen.getByLabelText("Solution to Sum");
+    fill(editor, "int n;");
+    await userEvent.click(button("more"));
+    await userEvent.click(screen.getByRole("option", { name: /^reset/ }));
+    expect(textIn(editor)).toBe("int n;");
+    await slide("reset");
+    expect(textIn(editor)).toBe(languageById("cpp20").template);
+    expect(covered()).toBe(true);
+    await userEvent.click(button(/^template/));
+    await userEvent.click(button("Starter"));
+    expect(covered()).toBe(false);
+  });
 });

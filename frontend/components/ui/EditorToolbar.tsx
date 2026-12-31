@@ -100,7 +100,7 @@ export function EditorToolbar({
 
       {/* a new tab, so reading the help never takes the writer away from the text */}
       <Link className="mono dim mde__help" href={helpHref("writing")} target="_blank" {...spot("markdown-help")}>
-        markdown help<span className="sr-only"> (opens in a new tab)</span>
+        <span className="mde__md">markdown </span>help<span className="sr-only"> (opens in a new tab)</span>
       </Link>
     </div>
   );

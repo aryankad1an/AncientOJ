@@ -2,6 +2,7 @@
 
 import { BarButton, ConfirmButton } from "../ui";
 import { UNCHANGED } from "./PublishState";
+import { usePhone } from "@/lib/media";
 import type { Publishing, Stored } from "@/lib/projects";
 
 /**
@@ -18,7 +19,8 @@ export function PublishButton({ published, publishing, behind, second = false, o
   onPublish: () => void;
 }) {
   const live = !!published && !published.withdrawn;
-  const word = live ? "publish edits" : published ? "publish again" : "publish";
+  // a phone's bar has room for the one word, and the question says the rest
+  const word = usePhone() ? "publish" : live ? "publish edits" : published ? "publish again" : "publish";
   const same = {
     on: !second && (!live || behind),
     busy: publishing.busy,

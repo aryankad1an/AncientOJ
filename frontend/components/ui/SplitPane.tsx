@@ -34,8 +34,14 @@ export function SplitPane({
   const wasOpen = useRef(open);
 
   useLayoutEffect(() => {
-    if (!stack && open && !wasOpen.current && window.matchMedia(STACKED).matches) {
-      sideRef.current?.scrollIntoView({ block: "start" });
+    const side = sideRef.current;
+    // it is about one opening: left on, it would shorten the page the next is measured on
+    if (!open) box.current?.removeAttribute("data-under");
+    if (side && !stack && open && !wasOpen.current && window.matchMedia(STACKED).matches) {
+      // with the masthead still in view the page stays where it is, and the pane takes the room under it
+      const under = side.getBoundingClientRect().top - parseFloat(getComputedStyle(side).scrollMarginTop) > 1;
+      box.current?.toggleAttribute("data-under", under);
+      if (!under) side.scrollIntoView({ block: "start" });
     }
     wasOpen.current = open;
   }, [open, stack]);
