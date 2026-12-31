@@ -312,16 +312,25 @@ button {
 .guide__words, .guide__pic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .guide__pair[data-lone] { max-width: 78ch; }
 .guide__reads { display: grid; gap: 8px; }
-/* what is done in turn, each step under a line of its own */
-.guide__steps { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
-.guide__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 0 24px; border-top: 1px solid var(--line); }
-.guide__step:last-child { padding-bottom: 0; }
-.guide__step > h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+/* what is done in turn: each step's name down the side, and what to do and see in one column beside it */
+.guide__steps { margin-top: 8px; }
+.guide__steps > ol { margin: 0; padding: 0; list-style: none; }
+.guide__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 40px; padding: 24px 0 28px; border-top: 1px solid var(--line); }
+.guide__steps > ol > .guide__step:last-child { padding-bottom: 0; }
+.guide__step > h3 > span { display: block; margin-bottom: 4px; }
+.guide__do { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.guide__do > .guide__words { max-width: 78ch; text-wrap: pretty; }
 /* an example is read whole, so nothing in it scrolls up and down */
 .guide .cpane__body { max-height: none; }
 @container (min-width: 760px) {
   .guide__pair:not([data-lone]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .guide__pair[data-code] { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .guide__step { grid-template-columns: 200px minmax(0, 1fr); }
+}
+/* its example's names are cut short in anything narrower */
+@container (min-width: 1000px) {
+  .guide__step .tries { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .guide__step .tries__rows > li:first-child { border-top: 0; }
 }
 /* the templates, a line each */
 :is(.guide__lib > h3, .guide__list > h2) { padding: 10px 0; font-weight: 400; border-bottom: 1px solid var(--line-2); }

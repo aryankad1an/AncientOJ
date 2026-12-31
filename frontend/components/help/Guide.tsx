@@ -76,6 +76,16 @@ function Pair({ beside, children }: { beside: ReactNode; children: ReactNode }) 
   );
 }
 
+/** A row of a walkthrough: its name down the side, and all there is to do and see in it beside that. */
+function Row({ name, n, children }: { name: string; n?: number; children: ReactNode }) {
+  return (
+    <>
+      <h3>{n && <span className="mono dim">step {n}</span>} {name}</h3>
+      <div className="guide__do">{children}</div>
+    </>
+  );
+}
+
 /** A whole program, in the language the page is read in. */
 const Program = ({ code, lang }: { code: Record<string, string>; lang: string }) => (
   <CodePane label={languageById(lang).label} text={code[lang]} lang={lang} numbered />
@@ -121,7 +131,7 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
         {shown.map(({ s, list }) => (
           <section key={s.id} id={s.id} className="guide__part" aria-label={s.title}>
             <Heading of={s} lang={inUrl} />
-            <Pair beside={picture(s)}>
+            <Pair beside={s.steps ? null : picture(s)}>
               {words(s.body)}
               {s.toolkit && pairs(toolkitOf(s.toolkit, lang).map((r) => [r.what, r.how]))}
               {s.streams && pairs([["what the submission printed", STDIN[lang]], ["the test’s input", "inp"], ["the expected output", "ans"]])}
@@ -134,15 +144,20 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
             )}
             {s.library && <Library list={list} found={asked} lang={lang} named={named} />}
             {s.steps && (
-              <ol className="guide__steps">
-                {s.steps.map((step, i) => (
-                  <li key={step.title} className="guide__step">
-                    <h3><span className="mono dim">step {i + 1}</span> {step.title}</h3>
-                    <Pair beside={picture(step)}>{words(step.body)}</Pair>
-                    {step.code && <Program code={step.code} lang={lang} />}
-                  </li>
-                ))}
-              </ol>
+              <div className="guide__steps">
+                {s.tries && <div className="guide__step"><Row name="The problem">{picture(s)}</Row></div>}
+                <ol>
+                  {s.steps.map((step, i) => (
+                    <li key={step.title} className="guide__step">
+                      <Row name={step.title} n={i + 1}>
+                        <div className="guide__words">{words(step.body)}</div>
+                        {picture(step)}
+                        {step.code && <Program code={step.code} lang={lang} />}
+                      </Row>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
           </section>
         ))}

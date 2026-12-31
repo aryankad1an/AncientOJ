@@ -394,7 +394,7 @@
             },
             {
               "title": "Add four tests",
-              "body": "Open **Tests**. One empty test is there already, and it is a sample. Type its input, then press **+ typed** for each of the others. On a phone, press **add**, then **typed test**.\n\n| Test | Input | Expected output |\n| :-- | :-- | :-- |\n| S1 | `5` | from solution |\n| T1 | `2` | from solution |\n| T2 | `1000000000` | from solution |\n| T3 | `10` | press **typed**, then type `3 7` |\n\nT1 and T2 are the smallest and the largest $n$. T3 expects a right answer that your solution does not print."
+              "body": "Open **Tests**. One empty test is there already, and it is a sample. Type its input, then press **+ typed** for each of the others. On a phone, press **add**, then **typed test**.\n\n| Test | Input | Expected output |\n| :-- | :-- | :-- |\n| S1 | `5` | from solution |\n| T1 | `2` | from solution |\n| T2 | `1000000000` | from solution |\n| T3 | `10` | press **typed**, then type `3 7` |\n\nT1 and T2 are the smallest and the largest $n$. T3 expects a right answer that your solution does not print."
             },
             {
               "title": "See why tokens is not enough",
@@ -415,7 +415,7 @@
               "body": "1. Press **run all tests**, or **run all** on a phone. All four tests pass, T3 too.\n2. Open **Solution** and make it print 0 and $n$. They add up to $n$, but 0 is not positive. Run the tests again, and all four get **WA**.\n3. Put the solution back. The earlier results come back without a run.\n\nA checker that accepts everything would pass the first run too, so always try a wrong answer as well."
             },
             {
-              "title": "Preview it, then publish one of your own",
+              "title": "Preview it",
               "body": "Press **preview** to see the problem as a solver will. There is a warning that the validator is off. You can publish with it, or [add a validator](/help/validators).\n\nThis problem was for practice, so do not publish it. You can **remove** it from the list of [projects](/labs). When you have a problem of your own, [publish](/help/problems#publish) it in the same way: press **publish**, then slide the handle all the way across."
             }
           ]
