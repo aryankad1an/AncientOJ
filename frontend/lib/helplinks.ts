@@ -40,6 +40,12 @@ export function helpAbout(path: string, query: Query): string {
   return topic ? helpHref(topic) : "/help";
 }
 
+/** The verdicts a solver can do something about, each a part of the page on them. */
+const FAILED = ["WA", "TLE", "MLE", "RE", "CE"];
+
+/** What to check after a verdict, where there is anything to. */
+export const verdictHelp = (code: string) => (FAILED.includes(code) ? helpHref(`verdicts#${code.toLowerCase()}`) : null);
+
 /** Markdown whose links to other guides open them in the same language. */
 export const inLang = (text: string, lang?: string | null) =>
   lang

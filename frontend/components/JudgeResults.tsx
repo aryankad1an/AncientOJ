@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Loading, Spot, Sweep, TextButton, ToggleChip, VerdictMark, When, spot } from "./ui";
+import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, FeedFailed, FeedMore, Glyph, Loading, Spot, Sweep, TextButton, TextLink, ToggleChip, VerdictMark, When, spot } from "./ui";
 import { languageById, ms, problemHref, verdictLabel } from "@/lib/content";
 import { counted } from "@/lib/counted";
+import { verdictHelp } from "@/lib/helplinks";
 import type { CaseData, CaseResult, SubmissionReport, SubmissionSummary } from "@/lib/judge";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
@@ -224,10 +225,13 @@ function SavedCase({ id, n, c, name, open, onToggle }: {
 /** What a report opens with: `children` on one side, and the way to the problem and the code. */
 function ReportTools({ row, profile, children }: { row: SubmissionSummary; profile: boolean; children: ReactNode }) {
   const [code, setCode] = useState(false);
+  // for whoever wrote it, beside the problem it is for
+  const help = !profile && verdictHelp(row.verdict);
   return (
     <>
       <div className="report-tools">
         {children}
+        {help && <Spot name="verdict-help"><TextLink href={help}>What to check</TextLink></Spot>}
         <div className="report-actions">
           {profile && <BarLink href={problemHref(row.problem)}>View problem</BarLink>}
           <BarButton expanded={code} onClick={() => setCode(!code)}>

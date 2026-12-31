@@ -115,6 +115,11 @@
       "text": "Click here to see only the tests that failed."
     },
     {
+      "id": "verdict-help",
+      "at": "verdict-help",
+      "text": "Not sure why it failed? This opens what to check for the verdict you got."
+    },
+    {
       "id": "waiting",
       "at": "show-waiting",
       "text": "Problems and new versions that wait for approval are here. Only their setters and admins see them."

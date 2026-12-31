@@ -411,6 +411,7 @@ describe("submissions", () => {
   it("counts samples and tests apart and opens a hidden test with a request of its own", async () => {
     const { container } = await openHistory([sub("1")]);
     expect(screen.getByText("First failure · Test 1")).toBeVisible();
+    expect(screen.getByRole("link", { name: "What to check" })).toHaveAttribute("href", "/help/verdicts#wa");
     await userEvent.click(button(/Show failed/));
     const rows = container.querySelectorAll(".case__line");
     expect(rows).toHaveLength(1);
