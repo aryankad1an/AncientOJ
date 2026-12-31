@@ -84,8 +84,8 @@ def test_every_service_answers(anon):
 
 @pytest.mark.parametrize("path, says", [
     ("/", "AncientOJ"),
-    ("/problemset", "P002"),
-    ("/problemset/p002", "<h1"),
+    ("/problemset", "{code}"),
+    ("/problemset/{code}", "<h1"),
     ("/blog", "Blog"),
     ("/edu", "Edu"),
     ("/help", "Writing on the blog"),
@@ -97,8 +97,10 @@ def test_every_service_answers(anon):
     ("/inbox/messages/ann", "Sign in to see your messages."),
 ])
 def test_a_page_comes_whole(anon, path, says):
-    html = anon.page(path)
-    assert says in html
+    # a problem that is in the problemset now: any of them can be taken out
+    code = anon.ask("problems")[0]["code"]
+    html = anon.page(path.format(code=code))
+    assert says.format(code=code) in html
     # its styles and its code are there too
     parts = set(re.findall(r'(?:href|src)="(/_next/static/[^"]+\.(?:css|js))"', html))
     assert any(p.endswith(".css") for p in parts) and any(p.endswith(".js") for p in parts)
