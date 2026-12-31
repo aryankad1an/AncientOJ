@@ -340,7 +340,7 @@ describe("the workbench", () => {
 
 function sub(id: string, over: Partial<Submission> = {}): Submission {
   return {
-    id, problem: "AOJ-P001", title: "Sum", source: "solution " + id, language: "cpp20",
+    id, problem: "AOJ-P001", title: "Sum", source: "solution_" + id, language: "cpp20",
     verdict: "WA", failedOn: 2, ms: 5, memoryKb: 900, at: "2026-01-20T10:00:00Z",
     cases: [
       { id: "1", verdict: "AC", ms: 5, memoryKb: 900, sample: true },
@@ -397,15 +397,15 @@ describe("submissions", () => {
     expect(pane("input").queryByRole("button", { name: "copy" })).toBeNull();
     expect(pane("expected").getByRole("button", { name: "copy" })).toBeVisible();
     await userEvent.click(button("View code"));
-    expect(await current.findByText("solution 3")).toBeVisible();
+    expect(await current.findByText("solution_3")).toBeVisible();
     await userEvent.click(attempts[0]);
     await userEvent.click(await past.findByRole("button", { name: "View code" }));
-    expect(await past.findByText("solution 2")).toBeVisible();
+    expect(await past.findByText("solution_2")).toBeVisible();
     await userEvent.click(attempts[1]);
     expect(attempts[0]).toHaveAttribute("aria-expanded", "false");
     // the closed attempt folds away, keeping what it showed for when it opens again
-    expect(past.getByText("solution 2").closest(".disc")).not.toHaveAttribute("data-open");
-    expect(current.getByText("solution 3")).toBeVisible();
+    expect(past.getByText("solution_2").closest(".disc")).not.toHaveAttribute("data-open");
+    expect(current.getByText("solution_3")).toBeVisible();
   });
 
   it("counts samples and tests apart and opens a hidden test with a request of its own", async () => {

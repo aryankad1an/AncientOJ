@@ -162,13 +162,14 @@ describe("the guides", () => {
   it("sets every example in the language the address asks for, toolkit and all", async () => {
     visit("/help/scripts?lang=python3");
     render(<HelpView topic={helpTopic("scripts")!} />);
-    expect(screen.getAllByText(/def generate\(rnd\):/).length).toBeGreaterThan(LIBRARY.generator.length);
+    const programs = (says: string) => [...document.querySelectorAll(".cpane__body")].filter((p) => p.textContent!.includes(says)).length;
+    expect(programs("def generate(rnd):")).toBeGreaterThan(LIBRARY.generator.length);
     expect(screen.getByText("rnd.randint(lo, hi)")).toBeVisible();
-    expect(screen.queryByText(/void generate/)).toBeNull();
+    expect(programs("void generate")).toBe(0);
     await userEvent.click(screen.getByRole("button", { name: "C++20" }));
     expect(location.search).toBe("");
     expect(screen.getByText("rnd.next(lo, hi)")).toBeVisible();
-    expect(screen.queryByText(/def generate/)).toBeNull();
+    expect(programs("def generate")).toBe(0);
   });
 
   it("answers a question with the script it is about, open, and says so when there is none", async () => {

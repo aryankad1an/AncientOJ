@@ -101,6 +101,17 @@ describe("a numbered code pane", () => {
     await userEvent.click(screen.getByRole("button", { name: "copy" }));
     expect(writeText).toHaveBeenCalledWith("3\n1 2 3\n");
   });
+
+  it("colours code by its language, a comment on each line it runs over, and leaves what is in none plain", () => {
+    const text = "/* two\nlines */\nreturn 0;";
+    const { container, rerender } = render(<CodePane label="code" text={text} lang="cpp20" numbered />);
+    const tints = () =>
+      [...container.querySelectorAll(".cpane__ln")].map((l) => [...l.querySelectorAll("[data-t]")].map((t) => `${t.getAttribute("data-t")} ${t.textContent}`));
+    expect(tints()).toEqual([["c /* two"], ["c lines */"], ["k return", "n 0"]]);
+    expect(container.querySelector(".cpane__body")!.textContent).toBe(text);
+    rerender(<CodePane label="code" text={text} numbered />);
+    expect(tints()).toEqual([[], [], []]);
+  });
 });
 
 describe("a file's pane", () => {

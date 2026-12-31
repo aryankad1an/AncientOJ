@@ -32,6 +32,11 @@ describe("the colours of a snippet", () => {
     expect(tints("#include <vector>\nstd::sort(a, b);")).toMatchObject({ k: ["#include"], f: ["sort"] });
   });
 
+  it("tells a character from a Rust lifetime, and from the marks in a long number", () => {
+    expect(tints("fn f<'a>(x: &'a str) { g('\\'', 'b') }", "rust").s).toEqual(["'\\''", "'b'"]);
+    expect(tints("int x = 1'000'000;", "cpp")).toEqual({ t: ["int"], n: ["1'000'000"] });
+  });
+
   it("does not take a member for a keyword or a type of the same name", () => {
     expect(tints("cout << it.map << map;", "cpp").t).toEqual(["cout", "map"]);
   });

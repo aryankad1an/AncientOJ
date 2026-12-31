@@ -118,7 +118,7 @@ function Page({ sections, lang, onLang, q = "", onQ = () => {} }: {
                 </div>
                 {beside && <div className="guide__pic">{beside}</div>}
               </div>
-              {s.code && <CodePane label={languageById(lang).label} text={s.code[lang]} numbered />}
+              {s.code && <CodePane label={languageById(lang).label} text={s.code[lang]} lang={lang} numbered />}
               {s.example && (
                 <Example ready={LIBRARY[s.example.kind].find((r) => r.id === s.example!.id)!} lang={lang} />
               )}

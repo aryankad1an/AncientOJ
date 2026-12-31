@@ -176,11 +176,11 @@ export function RunView({ run, stdin }: {
   );
 }
 
-function Source({ id }: { id: string }) {
-  const source = useSubmission(id, "source");
+function Source({ of: row }: { of: SubmissionSummary }) {
+  const source = useSubmission(row.id, "source");
   if (source.isPending) return <Loading label="Loading code…" />;
   if (source.isError) return <Failed onRetry={source.refetch}>Couldn’t load submitted code.</Failed>;
-  return <CodePane label="Submitted code" text={source.data} numbered />;
+  return <CodePane label="Submitted code" text={source.data} lang={row.language} numbered />;
 }
 
 /** "Sample 1", "Sample 2", "Test 1", …: samples and tests are each counted from 1. */
@@ -242,7 +242,7 @@ function ReportTools({ row, profile, children }: { row: SubmissionSummary; profi
           </BarButton>
         </div>
       </div>
-      {code && <div className="report-code"><Source id={row.id} /></div>}
+      {code && <div className="report-code"><Source of={row} /></div>}
     </>
   );
 }

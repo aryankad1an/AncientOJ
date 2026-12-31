@@ -1,9 +1,11 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useCopy } from "@/lib/clipboard";
+import { tinted, tintedLines, type Piece } from "@/lib/snippet";
 import { Glyph } from "./Glyph";
 import { spot } from "./Spot";
+import { Tints } from "./Tints";
 import { tip } from "./Tip";
 
 /**
@@ -13,9 +15,11 @@ import { tip } from "./Tip";
  * nor a selection takes them along. A test's file goes in a `DataPane`, which
  * cuts a long one short.
  */
-export function CodePane({ label, text, copy = text, download, cut, empty = "—", numbered = false, inPage = false, at }: {
+export function CodePane({ label, text, lang, copy = text, download, cut, empty = "—", numbered = false, inPage = false, at }: {
   label: string;
   text: string;
+  /** the language it is in, for its colours; without one it is not code, and is left plain */
+  lang?: string;
   /** what the copy button takes, where that is not what is shown; `null` for no button */
   copy?: string | null;
   /** the address of the whole file, or what saves it */
@@ -30,6 +34,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
   at?: string;
 }) {
   const { done, copy: onCopy } = useCopy(copy ?? "");
+  const pieces = useMemo(() => (lang ? tinted(text, lang) : [{ t: text }]), [text, lang]);
   const save = { className: "cpane__save", ...tip(`download ${label}`, true), "aria-label": `download ${label}`, ...spot(!!cut && "download") };
 
   return (
@@ -55,7 +60,7 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
         )}
       </div>
       <pre className="cpane__body" data-in-page={inPage || undefined} tabIndex={inPage ? 0 : undefined}>
-        {text === "" ? <span className="dim">{empty}</span> : numbered ? <Numbered text={text} /> : text}
+        {text === "" ? <span className="dim">{empty}</span> : numbered ? <Numbered of={pieces} /> : <Tints of={pieces} />}
       </pre>
       {cut && <p className="cpane__cut mono dim plain">{cut}</p>}
     </div>
@@ -65,12 +70,13 @@ export function CodePane({ label, text, copy = text, download, cut, empty = "—
 const SAVE = <Glyph size={14} weight={1.4}><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11" /></Glyph>;
 
 /** One span per line, so CSS can count them. A final newline ends the last line; it does not start one. */
-function Numbered({ text }: { text: string }) {
-  const lines = (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
+function Numbered({ of: pieces }: { of: Piece[] }) {
+  const lines = tintedLines(pieces);
+  if (lines.length > 1 && !lines.at(-1)!.length) lines.pop();
   return (
     <span className="cpane__lines" style={{ "--digits": String(lines.length).length } as CSSProperties}>
       {lines.map((line, i) => (
-        <span key={i} className="cpane__ln">{line}{i < lines.length - 1 && "\n"}</span>
+        <span key={i} className="cpane__ln"><Tints of={line} />{i < lines.length - 1 && "\n"}</span>
       ))}
     </span>
   );

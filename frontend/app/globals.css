@@ -1771,27 +1771,27 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* read, not written, so it is in colour: the accent for what steers it, and four
    more for the rest, each at 4.5:1 or more on the ground it stands on */
-.rt__code {
+:is(.rt__code, .cpane__body) {
   --c-key: #c22f00;
   --c-type: #0f6b66;
   --c-call: #2a56b0;
   --c-text: #44691f;
   --c-count: #8a5200;
 }
-[data-theme="dark"] .rt__code {
+[data-theme="dark"] :is(.rt__code, .cpane__body) {
   --c-key: var(--accent);
   --c-type: #7cc9c0;
   --c-call: #8fb4f5;
   --c-text: #a8c880;
   --c-count: #e3b563;
 }
-.rt__code i { font-style: normal; }
-.rt__code [data-t="k"] { color: var(--c-key); }
-.rt__code [data-t="t"] { color: var(--c-type); }
-.rt__code [data-t="f"] { color: var(--c-call); }
-.rt__code [data-t="s"] { color: var(--c-text); }
-.rt__code [data-t="n"] { color: var(--c-count); }
-.rt__code [data-t="c"] { color: var(--ink-70); font-style: italic; }
+:is(.rt__code, .cpane__body) i { font-style: normal; }
+:is(.rt__code, .cpane__body) [data-t="k"] { color: var(--c-key); }
+:is(.rt__code, .cpane__body) [data-t="t"] { color: var(--c-type); }
+:is(.rt__code, .cpane__body) [data-t="f"] { color: var(--c-call); }
+:is(.rt__code, .cpane__body) [data-t="s"] { color: var(--c-text); }
+:is(.rt__code, .cpane__body) [data-t="n"] { color: var(--c-count); }
+:is(.rt__code, .cpane__body) [data-t="c"] { color: var(--ink-70); font-style: italic; }
 
 .code-in {
   padding: 1px 5px;

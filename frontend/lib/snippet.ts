@@ -8,7 +8,7 @@ import { LANGUAGES, type Language } from "./content";
 
 /** keyword, a type or a name the language comes with, a call, a string, a number or a constant, a comment */
 type Tint = "k" | "t" | "f" | "s" | "n" | "c";
-type Piece = { t: string; k?: Tint };
+export type Piece = { t: string; k?: Tint };
 
 /** what is written after the fence, for the languages whose own id it is not */
 const NAMED: Record<string, string> = {
@@ -45,7 +45,9 @@ const STRING = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'`;
 // a range such as 1..n is not one number
 const REST = "(\\b\\d(?:\\w|\\.(?=\\d))*)|(#\\w+|[\\p{L}_][\\p{L}\\p{N}_]*)";
 const HASH = new RegExp(`(#[^\\n]*)|("""[\\s\\S]*?"""|'''[\\s\\S]*?'''|${STRING})|${REST}`, "gu");
-const SLASHES = new RegExp(`(//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(${STRING})|${REST}`, "gu");
+/** one character: a quote alone names a Rust lifetime, or parts the digits of a C++ number */
+const CHAR = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.[^'\\n]*)'`;
+const SLASHES = new RegExp(`(//[^\\n]*|/\\*[\\s\\S]*?\\*/)|(${CHAR})|${REST.replace("\\w|", "'?\\w|")}`, "gu");
 /** pseudocode is commented in whichever way its writer is used to */
 const ANY = new RegExp(`(//[^\\n]*|/\\*[\\s\\S]*?\\*/|[▷►][^\\n]*|(?<=^|\\s)#\\s[^\\n]*)|(${STRING})|${REST}`, "gmu");
 
@@ -94,4 +96,15 @@ export function tinted(text: string, named = ""): Piece[] {
 
   const code = language || lang || (keyed && /[=(){}[\];:←≤≥]/.test(text));
   return code ? out : [{ t: text }];
+}
+
+/** The pieces line by line; one that runs over several, as a comment can, is cut at their ends. */
+export function tintedLines(pieces: Piece[]): Piece[][] {
+  const lines: Piece[][] = [[]];
+  for (const p of pieces)
+    p.t.split("\n").forEach((t, i) => {
+      if (i) lines.push([]);
+      if (t) lines.at(-1)!.push({ ...p, t });
+    });
+  return lines;
 }

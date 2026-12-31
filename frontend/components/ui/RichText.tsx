@@ -1,6 +1,7 @@
 import { Art } from "./Art";
 import { Math } from "./Math";
 import { TextLink } from "./TextLink";
+import { Tints } from "./Tints";
 import { UserLink } from "./UserLink";
 import { memo } from "react";
 import { type Align, type Block, type List, type Span } from "@/lib/content";
@@ -39,7 +40,7 @@ function Spans({ spans, known }: { spans: Span[] } & Known) {
 
 /** Code, in colour. It is worked out again only when the code itself changes. */
 const Snippet = memo(function Snippet({ text, lang }: { text: string; lang?: string }) {
-  return <code>{tinted(text, lang).map((p, i) => (p.k ? <i key={i} data-t={p.k}>{p.t}</i> : p.t))}</code>;
+  return <code><Tints of={tinted(text, lang)} /></code>;
 });
 
 /** Renders the block model used by posts and comments. */
