@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Disclosure, FeedRowExpandable, RichLine } from "../ui";
 import { Example } from "./Example";
 import type { Ready } from "@/lib/labs";
@@ -13,26 +13,22 @@ const FEW = 2;
  * The default templates of a kind, under their headings: a line each, which
  * opens on the code and what comes of it. The address can name one, to open it.
  */
-export function Library({ list, found, lang }: {
+export function Library({ list, found, lang, named }: {
   /** the ones to show */
   list: Ready[];
   /** they are the answer to a question */
   found: boolean;
   lang: string;
+  /** the part of the page a link leads to, which may be one of these */
+  named: { id: string } | null;
 }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set(named && [named.id]));
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    const named = () => {
-      const id = location.hash.slice(1);
-      if (!id) return;
-      setOpen((was) => new Set(was).add(id));
-      document.getElementById(id)?.scrollIntoView?.();
-    };
-    named();
-    window.addEventListener("hashchange", named);
-    return () => window.removeEventListener("hashchange", named);
-  }, []);
+  const [was, setWas] = useState(named);
+  if (was !== named) {
+    setWas(named);
+    if (named) setOpen(new Set(open).add(named.id));
+  }
 
   const few = found && list.length <= FEW;
   const isOpen = (id: string) => (few ? !shut.has(id) : open.has(id));

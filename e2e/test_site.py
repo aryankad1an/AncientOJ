@@ -88,7 +88,7 @@ def test_every_service_answers(anon):
     ("/problemset/{code}", "<h1"),
     ("/blog", "Blog"),
     ("/edu", "Edu"),
-    ("/help", "Writing on the blog"),
+    ("/help", "What each verdict means"),
     ("/help/scripts", "Writing a test script"),
     ("/labs", "Labs"),
     ("/status", "Judge"),

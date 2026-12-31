@@ -32,7 +32,7 @@ not packaged for hosting your own copy.
 | Labs           | Set a problem, alone or with co-authors: statement, tests, validator, checker  |
 | Profiles       | See somebody's submissions, problems and entries                               |
 | Inbox          | Get mentions, comments and replies, and message other members                  |
-| Help           | Read guides to using the site and setting problems                             |
+| Help           | Search the guides to solving problems, verdicts, accounts and setting problems |
 
 Edu and organisations are still under construction.
 

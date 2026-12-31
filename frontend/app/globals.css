@@ -273,9 +273,11 @@ button {
 .hlp__blurb { margin: 8px 0 0; max-width: 68ch; color: var(--ink-70); }
 /* a guide: its parts named down the side, and each part's words beside a picture of what they are about */
 .guide { padding: 0 var(--gut) 60px; }
-.guide__nav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 14px 0; }
+/* its contents: down the side where there is room, and behind a button in the bar where there is not */
+.guide__nav { display: none; }
 .guide__nav a { padding-block: 4px; color: var(--ink-50); transition: color var(--t-1) var(--ease); }
 .guide__nav a:hover { color: var(--accent); }
+.guide__nav a[aria-current] { color: var(--ink); box-shadow: -12px 0 0 -10px var(--accent); }
 @media (min-width: 1000px) {
   .guide { display: grid; grid-template-columns: 170px minmax(0, 1fr); column-gap: 40px; }
   .guide__nav {
@@ -283,6 +285,9 @@ button {
     top: calc(var(--mast) + var(--pbar));
     align-self: start;
     display: grid;
+    gap: 4px;
+    max-height: calc(100vh - var(--mast) - var(--pbar));
+    overflow-y: auto;
     padding-block: 30px;
   }
 }
@@ -290,10 +295,11 @@ button {
 .guide__part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 28px 0 32px; }
 .guide__part + .guide__part { border-top: 1px solid var(--line); }
 .guide :is(.guide__part, .row--x) { scroll-margin-top: calc(var(--mast) + var(--pbar)); }
-/* on a phone the row of pages is as tall as what a link leads to, so it goes by with the page */
-@media (max-width: 539px) {
-  .subbar:has(+ article > .guide) { position: static; }
-  .guide :is(.guide__part, .row--x) { scroll-margin-top: var(--mast); }
+.guide__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+/* a mouse is shown it on the part it is over; a finger and a keyboard always have it */
+@media (hover: hover) {
+  .guide__copy { opacity: 0; transition: opacity var(--t-1) var(--ease); }
+  .guide__part:hover .guide__copy, .guide__copy:focus-within { opacity: 1; }
 }
 .guide__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; align-items: start; }
 .guide__words, .guide__pic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
@@ -326,6 +332,25 @@ button {
 }
 .tries__say { width: 5ch; }
 .tries__out { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; }
+
+/* a place in the help: a row that is a link all over */
+.row.row--help { grid-template-columns: minmax(0, 1fr); }
+.row--help .row__link::after { content: ""; position: absolute; inset: 0; }
+.row--help:hover .row__link { color: var(--accent); }
+.row--help .row__body { margin-top: 4px; max-width: 78ch; }
+.row--help .row__sub { margin-top: 6px; }
+.asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 40px; padding: 10px var(--gut) 14px; }
+.asked a { display: block; padding-block: 9px; transition: color var(--t-1) var(--ease); }
+.asked a:hover { color: var(--accent); }
+
+/* ---------- ONWARD: the pages before and after ---------- */
+
+.onward { display: flex; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line-2); }
+.onward__to { flex: 1 1 260px; display: grid; gap: 4px; padding: 20px var(--gut); transition: background 200ms var(--ease); }
+.onward__to[data-which="next"] { text-align: right; }
+.onward__name { font-weight: 600; font-size: 17px; letter-spacing: -0.015em; transition: color 180ms var(--ease); }
+.onward__to:hover { background: var(--paper-2); }
+.onward__to:hover .onward__name { color: var(--accent); }
 
 /* ---------- TIP ---------- */
 

@@ -437,7 +437,17 @@
     {
       "id": "nav-help",
       "at": "nav-help",
-      "text": "Stuck on something? Help opens at what you are working on, step by step, with examples you can copy."
+      "text": "Stuck on something? Help opens at the part about the page you are on."
+    },
+    {
+      "id": "help-search",
+      "at": "help-search",
+      "text": "Type what went wrong, such as wrong answer or time limit. This searches every guide at once."
+    },
+    {
+      "id": "help-part",
+      "at": "help-part",
+      "text": "Every heading has a link of its own. Copy it to send somebody straight to that part."
     },
     {
       "id": "theme",

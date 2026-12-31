@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ToolIcon } from "./EditorIcons";
 import { PICTURE, TOOL_GROUPS, type Tool, type ToolDef } from "@/lib/mdedit";
-import { helpHref } from "@/lib/help";
+import { helpHref } from "@/lib/helplinks";
 import { Keys, useModKey } from "./Keys";
 import { useReadOnly } from "./ReadOnly";
 import { spot } from "./Spot";

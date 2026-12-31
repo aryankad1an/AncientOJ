@@ -1,10 +1,11 @@
 export { SectionBar, Block } from "./SectionBar";
 export { LabelledSection } from "./LabelledSection";
-export { PageBar, SubBar } from "./PageBar";
+export { BackLink, PageBar, SubBar } from "./PageBar";
 export { AddRow } from "./AddRow";
 export { TextLink } from "./TextLink";
 export { useFilePicker } from "./FilePicker";
 export { Pagination } from "./Pagination";
+export { Onward } from "./Onward";
 export { Feed, FeedRow, FeedRowExpandable, FeedRowPanel, FeedEmpty, FeedFailed, FeedMore } from "./Feed";
 export { Tags } from "./Tags";
 export { SortHeader } from "./SortHeader";

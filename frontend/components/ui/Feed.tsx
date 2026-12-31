@@ -8,7 +8,8 @@ export function Feed({ children }: { children: ReactNode }) {
 
 /** The three cells every row shares: lead, title block, right-hand meta. */
 type Cells = {
-  lead: ReactNode;
+  /** left out where a row has nothing to lead with */
+  lead?: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
   body?: ReactNode;
@@ -25,7 +26,7 @@ type RowProps = Cells & {
 function RowInner({ lead, title, sub, body, right }: Cells) {
   return (
     <>
-      <span className="mono dim row__lead">{lead}</span>
+      {lead !== undefined && <span className="mono dim row__lead">{lead}</span>}
       <span className="row__main">
         <span className="row__title">{title}</span>
         {body && <span className="row__body">{body}</span>}

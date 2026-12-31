@@ -1,23 +1,320 @@
 {
+  "groups": [
+    {
+      "id": "solve",
+      "label": "Using the site"
+    },
+    {
+      "id": "set",
+      "label": "Setting problems"
+    }
+  ],
+  "asked": [
+    {
+      "q": "How do I solve my first problem?",
+      "href": "/help/solving#start"
+    },
+    {
+      "q": "Why is my answer wrong when the samples pass?",
+      "href": "/help/verdicts#samples"
+    },
+    {
+      "q": "What does TLE mean, and how do I fix it?",
+      "href": "/help/verdicts#tle"
+    },
+    {
+      "q": "Which compilers and versions are used?",
+      "href": "/help/verdicts#ce"
+    },
+    {
+      "q": "Who can see my code?",
+      "href": "/help/account#public"
+    },
+    {
+      "q": "How do I set a problem of my own?",
+      "href": "/help/problems#start"
+    }
+  ],
   "topics": [
     {
+      "id": "solving",
+      "label": "Solving a problem",
+      "short": "solving",
+      "group": "solve",
+      "blurb": "Pick a problem, write your code, and try it on the samples before you submit.",
+      "sections": [
+        {
+          "id": "start",
+          "title": "In short",
+          "also": "begin first how to start solve practice new",
+          "body": "1. Open a problem from the [problemset](/problemset).\n2. Read what the input holds and what your program has to print.\n3. Choose a language and write your code.\n4. Press **run samples** to try it on the examples in the statement.\n5. Press **submit**, then slide the handle all the way across.\n\nReading is open to everyone. To run or submit code you need [an account](/help/account#join).",
+          "tries": {
+            "problem": "*Read two numbers and print their sum.*",
+            "input": "2 5",
+            "expected": "7",
+            "right": [
+              {
+                "text": "7",
+                "why": "the sum"
+              }
+            ],
+            "wrong": [
+              {
+                "text": "25",
+                "why": "joined, not added"
+              },
+              {
+                "text": "The sum is 7",
+                "why": "extra words"
+              }
+            ]
+          }
+        },
+        {
+          "id": "find",
+          "title": "Find a problem",
+          "also": "search filter sort browse list easy author solved tried code title acceptance rate",
+          "body": "- Type part of a title or a code into the search box.\n- Click a column heading to sort by it, and click it again to turn the order round. On a phone, press **filters** and use **Sort**.\n- Choose a name under **Author** to see only the problems that person set.\n\nOnce you are signed in, each problem you have tried is marked **solved** or **tried**. The **accepted** column is the share of all submissions that passed.\n\nYour search is kept in the page's address, so you can bookmark it or send it to a friend."
+        },
+        {
+          "id": "read",
+          "title": "Read the problem",
+          "also": "statement sample limits tags hint discussion editorial hints solution",
+          "body": "The time and memory limits are under the title. The input format gives the range of every number, and those ranges tell you [how fast your code has to be](/help/solving#speed).\n\nEach sample has a **copy** button. Work through one by hand before you write any code.\n\nIf you are stuck, **show tags** names the topics a problem is about. Blog entries that link to the problem are listed under **Discussion**, below the statement."
+        },
+        {
+          "id": "speed",
+          "title": "How fast does it have to be?",
+          "also": "complexity big o time limit constraints slow operations per second n",
+          "body": "A C++ or Rust program does roughly $10^8$ simple steps in a second. Java is a little slower, and Python does closer to $10^7$. Find the largest $n$ in the input format, then look for an approach that fits:\n\n| Largest $n$ | Usually fast enough |\n| :-- | :-- |\n| 20 | $O(2^n)$, such as trying every subset |\n| 500 | $O(n^3)$, three nested loops |\n| 5,000 | $O(n^2)$, every pair |\n| $10^5$ to $10^6$ | $O(n \\log n)$, such as sorting |\n| $10^9$ or more | $O(\\log n)$, or a formula |\n\nThese are rough guides for a limit of one or two seconds."
+        },
+        {
+          "id": "code",
+          "title": "Write your code",
+          "also": "editor language c++ cpp python java rust template upload file draft save lost autosave reset",
+          "body": "Your code is saved in this browser as you type. Each language has its own draft for each problem, so you can switch and come back. A draft does not follow you to another browser or device.\n\n- **templates** fills the editor with the starter code or with one of your own. To keep what you have written as a template, name it there and press **save**. Your account holds {{limits.template.most}}.\n- **upload** loads a file. On a computer you can also drop one anywhere on the page, and choose to load it or submit it at once. The language comes from the file's extension.\n\nOn a phone, both are under **more**."
+        },
+        {
+          "id": "io",
+          "title": "Read the input, print the answer",
+          "also": "stdin stdout cin cout scanner scan print fast io read numbers example starter prompt",
+          "body": "Read from standard input and print to standard output. There are no files to open.\n\nPrint only the answer. A prompt such as \"Enter n:\" or a leftover debug line counts as part of your output, and makes it wrong.\n\nThis program reads $n$, then $n$ numbers, and prints their sum. It reads fast enough for large inputs too.",
+          "code": {
+            "cpp20": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int n;\n    cin >> n;\n    long long sum = 0;\n    for (int i = 0; i < n; i++) {\n        long long x;\n        cin >> x;\n        sum += x;\n    }\n    cout << sum << \"\\n\";\n}\n",
+            "python3": "import sys\n\ndef main():\n    data = sys.stdin.buffer.read().split()\n    n = int(data[0])\n    numbers = [int(x) for x in data[1 : n + 1]]\n    print(sum(numbers))\n\nmain()\n",
+            "java17": "import java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        StreamTokenizer in = new StreamTokenizer(\n            new BufferedReader(new InputStreamReader(System.in)));\n        in.nextToken();\n        int n = (int) in.nval;\n        long sum = 0;\n        for (int i = 0; i < n; i++) {\n            in.nextToken();\n            sum += (long) in.nval;\n        }\n        System.out.println(sum);\n    }\n}\n",
+            "rust": "use std::io::{self, Read};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    let mut it = input.split_ascii_whitespace().map(|x| x.parse::<i64>().unwrap());\n    let n = it.next().unwrap() as usize;\n    let sum: i64 = it.take(n).sum();\n    println!(\"{}\", sum);\n}\n"
+          }
+        },
+        {
+          "id": "run",
+          "title": "Try it before you submit",
+          "also": "run samples custom input test debug output differs own",
+          "body": "**run samples** runs your code on every sample and shows which ones passed. Where it says **Output differs**, open the row to compare your output with the expected one.\n\n**custom input** runs your code on anything you type. Press **use sample 1** to start from a sample and change it. Nothing checks the output here, so work out the right answer yourself.\n\nA run is not a submission. Only you see it, and it is gone once you leave the page."
+        },
+        {
+          "id": "submit",
+          "title": "Submit",
+          "also": "send judge slide confirm how many times limit public code penalty",
+          "body": "Press **submit**, then slide the handle all the way across. Your code runs on every test of the problem, including the ones that are not in the statement.\n\nYou can submit up to {{limits.pace.submissions.minute}} times a minute and {{limits.pace.submissions.day}} times a day. A file may be up to {{judge.maxSourceBytes|size}}.\n\nSubmissions are public. Anyone can open yours from your profile and read the code."
+        },
+        {
+          "id": "results",
+          "title": "Read the results",
+          "also": "submissions history verdict failed test expected output download view code past",
+          "body": "The **Results** panel opens along the bottom. On a phone, press **results** at the top while you are reading the statement.\n\nIt shows the verdict, how many tests passed, the first one that failed, and the most time and memory any test took. [What each verdict means](/help/verdicts) says what to do about each kind of failure.\n\n- Press a test to see its input, the expected output and yours. A long file is cut short, and the download button beside it saves all of it.\n- **Show failed** hides the tests that passed.\n- **View code** shows the code you sent.\n\nYour earlier submissions to the problem are further down the same panel."
+        },
+        {
+          "id": "keys",
+          "title": "Keyboard shortcuts",
+          "also": "shortcut key hotkey ctrl cmd find replace comment move line keyboard",
+          "body": "| Keys | What they do |\n| :-- | :-- |\n| Ctrl + Enter | Run the samples, or your own input while **custom input** is open |\n| Ctrl + Shift + Enter | Submit. Then hold the right arrow to confirm |\n| Ctrl + F | Find and replace |\n| Ctrl + / | Comment out the lines you are on, or bring them back |\n| Alt + Up or Down | Move the line you are on |\n| Esc, then Tab | Leave the editor without a mouse |\n\nOn a Mac, use ⌘ for Ctrl and Option for Alt."
+        }
+      ]
+    },
+    {
+      "id": "verdicts",
+      "label": "What each verdict means",
+      "short": "verdicts",
+      "group": "solve",
+      "blurb": "Why a submission failed, and what to check first.",
+      "sections": [
+        {
+          "id": "list",
+          "title": "All the verdicts",
+          "also": "ac wa tle mle re ce rj meaning code short accepted result",
+          "body": "| Verdict | What happened |\n| :-- | :-- |\n| **AC** Accepted | Every test passed. |\n| **WA** Wrong answer | Your program finished, and its output was wrong. [What to check](/help/verdicts#wa) |\n| **TLE** Time limit exceeded | It took too long. [What to check](/help/verdicts#tle) |\n| **MLE** Memory limit exceeded | It used too much memory. [What to check](/help/verdicts#mle) |\n| **RE** Runtime error | It crashed. [What to check](/help/verdicts#re) |\n| **CE** Compilation error | It could not be compiled, so no test was run. [What to check](/help/verdicts#ce) |\n| **RUN** Judging | It is waiting for a verdict. [More](/help/verdicts#waiting) |\n| **RJ** Judge refused submission | The judge would not run it. [More](/help/verdicts#waiting) |\n\nIf your tests fail in different ways, the submission gets one verdict for all of them. RE comes first, then MLE, TLE and WA."
+        },
+        {
+          "id": "judging",
+          "title": "How your code is judged",
+          "also": "how judge works checker compare whitespace spaces case newline tests time measured cpu language multiplier",
+          "body": "Your program starts afresh for every test. One failed test does not stop the others, so you can see how many pass.\n\nIn most problems, extra spaces and line breaks do not matter. Capital letters do: `Yes` and `YES` are different. If a problem accepts several answers or a small rounding error, its statement says so.\n\nThe time and memory limits apply to each test on its own, and they are the same in every language. The time you see is what your program spent computing.\n\nIf your code keeps running far past the limit, the judge gives up on the remaining tests and marks them TLE."
+        },
+        {
+          "id": "wa",
+          "title": "Wrong answer",
+          "also": "wa incorrect output wrong failed overflow int long precision rounding passes samples fails",
+          "body": "Open the first failed test and compare your output with the expected one. If the mistake is not plain to see, ask yourself:\n\n- Did a number overflow? An `int` in C++ or Java, like an `i32` in Rust, stops at about $2 \\times 10^9$. Use `long long`, `long` or `i64` for sums and products.\n- If one input holds several cases, do you reset your arrays and counters before each one?\n- Does it work on the smallest input, on equal numbers, on negative numbers and on zero?\n- Is there a debug line or a prompt in the output?\n- Do you print enough decimal places? In C++, `cout` gives six significant digits until you use `setprecision`.",
+          "verdict": "WA"
+        },
+        {
+          "id": "samples",
+          "title": "The samples pass, but a test fails",
+          "also": "passes samples fails hidden test works on my machine locally why stuck",
+          "body": "Samples are too small to catch most mistakes. To find yours:\n\n1. Read the statement again, the input format most of all. Look for a condition you skipped.\n2. Run the smallest input the limits allow as **custom input**, then a few odd ones.\n3. Write a second program that is slow but obviously right. Give both the same small random inputs until they disagree.\n\nIf the failed test is too long to read, the third step usually finds a short one that fails the same way."
+        },
+        {
+          "id": "tle",
+          "title": "Time limit exceeded",
+          "also": "tle slow timeout too long infinite loop fast input output endl scanner optimise optimize speed",
+          "body": "Work out how many steps your code takes on the largest input, and compare it with [what fits in the limit](/help/solving#speed). If it is far too many, you need another approach. If it should fit:\n\n- A loop may never end. This often happens in a binary search whose range stops shrinking.\n- Reading may be slow. In C++, start with `ios::sync_with_stdio(false)` and `cin.tie(nullptr)`. In Python, read everything through `sys.stdin.buffer`. In Java, use a `BufferedReader` or a `StreamTokenizer`, because `Scanner` is slow.\n- Printing may be slow. In C++, print `\"\\n\"`, since `endl` flushes the output every time. In Python and Java, collect the output and print it once.\n- One line can hide a loop. `x in list` in Python, or erasing from the front of a `vector` in C++, goes through every element each time.\n\n[Read the input, print the answer](/help/solving#io) has a fast start in each language.",
+          "verdict": "TLE"
+        },
+        {
+          "id": "mle",
+          "title": "Memory limit exceeded",
+          "also": "mle memory too much array size big recursion megabytes mb ram",
+          "body": "Add up your largest arrays. In C++, ten million `int`s take 40 MB, and ten million `long long`s take 80 MB. A table of $n \\times n$ is out of the question once $n$ is $10^5$.\n\n- Keep only what you still need. Often a table can be filled from the row before it alone.\n- Python and Java objects are much larger than the numbers in them. Use Python's `array` or Java's `int[]` for long lists.\n- Look for a list or a queue that grows in a loop, and for recursion that never ends.",
+          "verdict": "MLE"
+        },
+        {
+          "id": "re",
+          "title": "Runtime error",
+          "also": "re crash crashed segmentation fault segfault exception exit code signal sigsegv sigabrt sigfpe index out of range bounds division by zero recursion depth stack overflow panic",
+          "body": "Open the failed test. It says how your program ended, and shows the error message if it printed one.\n\n| You see | Usual cause |\n| :-- | :-- |\n| SIGSEGV | An index far outside an array, or a null pointer |\n| SIGABRT | A failed `assert`, or a C++ exception nobody caught, such as from `vector::at` |\n| SIGFPE | A division by zero |\n| exit code 1 | An exception in Python or Java. Its message names the line |\n| exit code 101 | A panic in Rust, such as an index out of range or `unwrap` on `None` |\n| printed more than 64 MB | A loop that never stops printing |\n| the checker failed | A fault in the problem, not in your code. Tell its setter |\n\nPython stops at 1,000 nested calls. Raise that with `sys.setrecursionlimit`, or use a loop. In C++, `main` has to return 0, since any other value counts as a crash.\n\nRecursion that never ends usually gets [MLE](/help/verdicts#mle) in C++ and Rust, because it fills the memory first.",
+          "verdict": "RE"
+        },
+        {
+          "id": "ce",
+          "title": "Compilation error",
+          "also": "ce compile compiler error syntax message version gcc g++ flags class main java numpy library crate bits stdc++",
+          "body": "The compiler's message is shown with the submission. Start with the first error in it, since the later ones often follow from that.\n\n- Check that the language you chose is the one you wrote in.\n- In Java, the public class has to be called `Main`.\n- In Python, this verdict means a syntax error, such as a missing bracket or bad indentation.\n\n| Language | How it is compiled |\n| :-- | :-- |\n| C++20 | GCC 14, with `-std=gnu++20 -O2` |\n| Python 3 | Python 3.13, with the standard library only. NumPy is not installed |\n| Java 17 | OpenJDK 17, from a file named `Main.java` |\n| Rust | Rust 1.85, edition 2021, with `-O` and no outside crates |\n\nIn C++, `ONLINE_JUDGE` is defined, so you can keep debug code inside `#ifndef ONLINE_JUDGE`.",
+          "verdict": "CE"
+        },
+        {
+          "id": "waiting",
+          "title": "Judging, or refused",
+          "also": "rj run queue pending stuck waiting judging refused unavailable busy down status",
+          "body": "**Judging** usually lasts a few seconds. Your submission is already saved, so you can leave the page. If the judge is down, the submission waits and is judged when it comes back. The [status page](/status) shows whether the judge is up.\n\n**Judge refused submission** means it was never run. The reason is shown with the submission."
+        }
+      ]
+    },
+    {
+      "id": "blog",
+      "label": "Using the blog",
+      "short": "blog",
+      "group": "solve",
+      "blurb": "Publish an entry, and comment on what others write.",
+      "sections": [
+        {
+          "id": "write",
+          "title": "Write an entry",
+          "also": "publish post new draft article editorial preview title",
+          "body": "1. Open the [blog](/blog) and press **＋ write entry**.\n2. Give it a title and write the body in [Markdown](/help/writing). The buttons above the text add the marks for you.\n3. Press **preview** to see it as readers will get it.\n4. Press **publish entry**.\n\nYour draft is saved to your account as you type, so you can finish it on another device. You can have one draft at a time."
+        },
+        {
+          "id": "edit",
+          "title": "Change or delete an entry",
+          "also": "edit delete remove update correct mistake",
+          "body": "Open your entry and press **edit**. Changes to a published entry are kept only when you press **save entry**.\n\n**delete** removes the entry and its comments. You cannot undo that."
+        },
+        {
+          "id": "comments",
+          "title": "Comment and vote",
+          "also": "comment reply upvote downvote vote thread discussion",
+          "body": "Comments are at the end of each entry. Press **reply** under one to answer it. You can edit or delete your own, and replies to a deleted comment stay.\n\nVote with the arrows. To take a vote back, click the same arrow again. You cannot vote on what you wrote yourself."
+        },
+        {
+          "id": "mention",
+          "title": "Mention a person or a problem",
+          "also": "mention at tag notify link problem editorial",
+          "body": "Type `@` and the start of a name, then pick the person. In an entry or a comment, they get an alert about it.\n\nPaste the address of a problem's page into your entry as a [link](/help/writing?show=text). Your entry is then listed under **Discussion** on that problem, where solvers find it."
+        },
+        {
+          "id": "find",
+          "title": "Find an entry",
+          "also": "sort newest top author filter share link home page pinned",
+          "body": "Sort by **newest** or by **top**, which puts the entries with the most votes first. **Author** shows one person's entries.\n\nAn open entry has its own address, so you can copy the link from the address bar and share it. Admins choose which entries appear on the home page."
+        }
+      ]
+    },
+    {
       "id": "writing",
-      "label": "Writing on the blog",
-      "blurb": "Entries, comments, replies and messages are all written in Markdown, in the same box. Every example below is live: change what is typed and the page beside it follows.",
+      "label": "Writing in Markdown",
+      "blurb": "Bold text, lists, tables, code and maths, for entries, comments, messages and statements. Change any example to see what it makes.",
       "syntax": "blog",
-      "short": "writing"
+      "short": "markdown",
+      "group": "solve"
+    },
+    {
+      "id": "account",
+      "label": "Your account",
+      "short": "account",
+      "group": "solve",
+      "blurb": "Your password, your profile, your inbox, and what other people can see.",
+      "sections": [
+        {
+          "id": "join",
+          "title": "Create an account",
+          "also": "sign up register join handle username password email forgot reset login sign in",
+          "body": "[Sign up](/signup) with a handle, your first name and a password. The last name is optional.\n\nYour handle is the name you sign in with. It has 2 to 24 characters: letters, digits, dots, dashes and underscores.\n\nYour password needs at least 8 characters. A few uncommon words are hard to guess and easy to remember. The site does not ask for your email, so it cannot send you a reset link. Keep the password somewhere safe."
+        },
+        {
+          "id": "profile",
+          "title": "Edit your profile",
+          "also": "picture avatar photo name bio change handle rename initials",
+          "body": "On your [profile](/profile), press **edit profile** to change your picture, name, handle or bio. A bio can have {{limits.bio}} characters.\n\nIf you change your handle, sign in with the new one from then on."
+        },
+        {
+          "id": "password",
+          "title": "Change your password or sign out",
+          "also": "security logout sign out other browser devices",
+          "body": "Both are on your [profile](/profile). A new password signs you out of every other browser, which helps if you left one open somewhere."
+        },
+        {
+          "id": "public",
+          "title": "What other people can see",
+          "also": "privacy private public visible who can see submissions code hidden drafts",
+          "body": "| Everyone sees | Only you see |\n| :-- | :-- |\n| Your handle, name, picture and bio | Your drafts |\n| Your submissions and their code | Your sample and custom runs |\n| Your blog entries and comments | Your templates and alerts |\n| Your approved problems | Your Labs projects, until you share them |\n\nA message is between you and the person you write to. Co-authors can open the Labs project you add them to. Admins can open the project behind any published problem."
+        },
+        {
+          "id": "alerts",
+          "title": "Alerts",
+          "also": "notification notify inbox mention reply comment unread number badge",
+          "body": "Your [inbox](/inbox) has an alert when somebody mentions you, comments on your entry or replies to you. Click one to read it there. A number beside **Inbox** counts what is new. On a phone, it is on **More**."
+        },
+        {
+          "id": "messages",
+          "title": "Messages",
+          "also": "message chat write to dm contact send private talk",
+          "body": "To write to somebody, open their profile and press **message**. Your conversations are in your inbox under **messages**. They can hold the same [Markdown](/help/writing) as the blog."
+        },
+        {
+          "id": "look",
+          "title": "Tips and the dark theme",
+          "also": "dark mode light theme colour color tips hints turn off popup",
+          "body": "The site points something out now and then. Press **tips on**, at the top of any help page, to stop that.\n\nThe button at the top of the page switches between light and dark."
+        },
+        {
+          "id": "limits",
+          "title": "Limits",
+          "also": "maximum how many most size length characters per day too many wait",
+          "body": "| What | At most |\n| :-- | :-- |\n| Submissions | {{limits.pace.submissions.minute}} a minute, {{limits.pace.submissions.day}} a day |\n| Blog entries | {{limits.pace.entries.day}} a day |\n| An entry | {{limits.entry.title}} characters in the title, {{limits.entry.body}} in the body |\n| Comments | {{limits.pace.comments.minute}} a minute, {{limits.pace.comments.day}} a day |\n| A comment | {{limits.comment}} characters |\n| Messages | {{limits.pace.messages.minute}} a minute, {{limits.pace.messages.day}} a day |\n| A message | {{limits.message}} characters |\n| People mentioned in one text | {{limits.mentions}} |\n| Templates for solving | {{limits.template.most}} |\n| Templates for Labs | {{limits.template.mostForLabs}} |"
+        }
+      ]
     },
     {
       "id": "problems",
       "label": "Creating a problem",
       "short": "problems",
-      "blurb": "From an empty project to a problem anyone can solve.",
+      "blurb": "From an empty project to a problem in the problemset.",
       "sections": [
         {
           "id": "start",
           "title": "In short",
-          "also": "begin new project labs first how to create make publish",
-          "body": "A problem is a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **＋ write problem** and give it a name. Readers never see this name.\n2. Fill in the sections on the left, from top to bottom.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil then, only you and your co-authors can see it. Press **save** as you go: see [saving](/help/problems#saving).",
+          "also": "begin new project labs first how to create make set publish",
+          "body": "A problem needs a **statement**, a **solution** and some **tests**. You make them in [Labs](/labs).\n\n1. Press **＋ write problem** and give the project a name. Solvers never see this name.\n2. Fill in the sections in order. On a computer they are listed on the left. On a phone, press the section's name to open the list.\n3. Press **publish**, then slide the handle all the way across.\n\nUntil you publish, only you and your co-authors can see it. [Save](/help/problems#saving) as you go.",
           "tries": {
             "problem": "*Find the largest number.*",
             "input": "3\n4 9 2",
@@ -38,21 +335,27 @@
         },
         {
           "id": "saving",
-          "title": "Saving, and working with co-authors",
+          "title": "Save and work with co-authors",
           "also": "save unsaved autosave ctrl s lost draft discard conflict merge together same time mine theirs copy",
-          "body": "As you type, your edits are kept in this browser. They are still there if you close the page.\n\nPress **save**, or Ctrl+S (⌘S on a Mac), to save them to the project. Your co-authors and your other devices see only what is saved. Running the tests and publishing save first.\n\nYou can work on a project at the same time as your co-authors. What they save comes to your page by itself, and your unsaved edits stay on top of it.\n\nIf you both changed the same thing, such as the statement or one test, the page asks before it saves anything. Press **mine**, or the button with your co-author's name, to see each version. Leave the one you want to keep, then press **save**.\n\nTo throw your unsaved edits away, press **discard**."
+          "body": "Your edits are kept in this browser as you type, and they are still there if you close the page.\n\nPress **save**, or Ctrl + S (⌘S on a Mac), to save them to the project. Your co-authors and your other devices see only what is saved. Running the tests or publishing saves first.\n\nYou can all work at the same time. What a co-author saves reaches your page by itself, and your unsaved edits stay.\n\nIf two of you changed the same thing, such as one test, you are asked before anything is saved. Press **mine**, or the button with your co-author's name, to look at each version. Leave the one you want showing, then press **save**.\n\n**discard** throws your unsaved edits away."
+        },
+        {
+          "id": "manage",
+          "title": "Rename, copy or delete a project",
+          "also": "rename delete remove duplicate copy project name trash",
+          "body": "To rename a project, open it and click its name at the top. The title solvers see is a separate field, in **Overview**.\n\nThe other two are in the list of [projects](/labs), on the project's row. **duplicate** copies it into a new project. **remove** deletes it, and only the owner can do that. If the problem is published, [unpublish it](/help/problems#publish) first."
         },
         {
           "id": "overview",
           "title": "1. Overview",
-          "also": "title time limit memory limit co-authors source slow tle mle",
-          "body": "| Field | What to enter |\n| :-- | :-- |\n| Public title | The name readers see in the problemset. |\n| Source | Where the problem first appeared. |\n| Time limit | Two or three times what your own solution takes. 1000 ms is one second. |\n| Memory limit | 256 MB is right for almost every problem. |\n| Co-authors | Members who can edit the project with you. |"
+          "also": "title time limit memory limit co-authors coauthor add source slow tle mle",
+          "body": "| Field | What to enter |\n| :-- | :-- |\n| Public title | The name solvers see, up to {{labs.limits.title}} characters. |\n| Source | Where the problem first appeared, if it is not new. |\n| Time limit | Two or three times what your own solution takes. 1000 ms is one second. |\n| Memory limit | 256 MB suits almost every problem. |\n| Co-authors | Up to {{labs.limits.coauthors}} members, who can edit the project and are credited on the problem. |"
         },
         {
           "id": "statement",
           "title": "2. Statement",
-          "also": "input format output format notes constraints limits markdown maths latex write",
-          "body": "Say each thing once, in short sentences.\n\n- **Statement**: what is given, and what to find.\n- **Input format**: what each line holds, and the range of every number. Readers choose their method by these limits.\n- **Output format**: what to print. If any right answer will do, say so.\n- **Notes**: a good place to explain a sample. You can leave it empty.\n\nTo show a picture, add it under **Files**, then paste its Markdown here.\n\nWith many cases in one file, limit their total too: \"the sum of $n$ over all cases is at most $10^5$\".\n\n[Writing on the blog](/help/writing) shows how to write maths, lists and tables.",
+          "also": "input format output format notes constraints limits markdown maths math latex formula write",
+          "body": "The statement has four parts:\n\n- **Statement**: what is given, and what to find.\n- **Input format**: what each line holds, and the range of every number. Solvers choose their approach by these ranges.\n- **Output format**: what to print. If any right answer will do, say so.\n- **Notes**: a good place to explain a sample. It can stay empty.\n\nUse short sentences, and say each thing once. If one input holds many cases, limit their total as well: \"the sum of $n$ over all cases is at most $10^5$\".\n\n[Writing in Markdown](/help/writing) shows how to type maths, lists and tables. For pictures, see [Files](/help/problems#files).",
           "shows": [
             {
               "label": "input format, as typed",
@@ -64,59 +367,72 @@
         {
           "id": "solution",
           "title": "3. Solution",
-          "also": "reference expected output program answer",
-          "body": "Write a whole program, just as you would submit it. It has two jobs:\n\n- It works out the **expected output** of your tests, so you only make the inputs.\n- It shows that the problem can be solved within its limits.\n\nPress **run all tests** to run it on every test."
+          "also": "reference model expected output program answer language",
+          "body": "Write a whole program, as a solver would submit it. It works out the **expected output** of your tests, so you only write the inputs. It also shows that the problem can be solved within the limits you set.\n\nPress **run all tests** to run it on every test."
         },
         {
           "id": "tests",
           "title": "4. Tests",
-          "also": "sample input output typed script generate cases filter failed not run which tests",
-          "body": "A test is an **input** and the **output** it should give. Press **+ typed** for a short input. Press **+ script** for a long one.\n\n- Leave the expected output on **from solution**, and your solution fills it in.\n- Turn on **sample** to print the test in the statement.\n- Samples are named **S1**, **S2** and on, and the other tests **T1**, **T2** and on.\n- The line under the tests says how many passed. Press **run all** there to run every test, and **next failed** to open the next one that failed.\n- To download or delete several tests, press **select** and click each one. With a keyboard, hold Ctrl (⌘ on a Mac) and click.\n\nA good set has one of each of these:",
-          "after": "| Test | What it finds |\n| :-- | :-- |\n| One or two small samples | A statement that was misread. |\n| The smallest input, such as `n = 1` | Loops that expect more. |\n| [The largest input](/help/scripts#largest) | Slow code, and sums that overflow. |\n| [Sorted numbers](/help/scripts#sorted) | Slow sorts, and lucky guesses. |\n| [Many small cases](/help/scripts#cases) | Values left over from the case before. |\n| [Random numbers](/help/scripts#array) | What you did not think of. |"
+          "also": "sample input output typed script generate cases filter failed not run which tests download",
+          "body": "A test is an **input** and the **output** it should give. Press **+ typed** for a short input, or **+ script** to have [a few lines of code](/help/scripts) print a long one.\n\n- Leave the expected output on **from solution**, and your solution fills it in.\n- Turn on **sample** to print the test in the statement.\n- Samples are named **S1**, **S2** and so on. The other tests are **T1**, **T2** and so on.\n- The line under the tests says how many passed. **run all** there runs every test, and **next failed** opens the next one that failed.\n- To download or delete several tests, press **select** and click each one. With a keyboard, hold Ctrl (⌘ on a Mac) and click.\n\nA good set has at least these:",
+          "after": "| Test | What it catches |\n| :-- | :-- |\n| One or two small samples | A misread statement |\n| The smallest input, such as `n = 1` | Loops that expect more |\n| [The largest input](/help/scripts#largest) | Slow code, and sums that overflow |\n| [Sorted numbers](/help/scripts#sorted) | Sorts that are slow on sorted input |\n| [Many small cases](/help/scripts#cases) | Values left over from the case before |\n| [Random numbers](/help/scripts#array) | Mistakes you did not expect |"
         },
         {
           "id": "validator",
           "title": "5. Validator",
           "also": "validate input check limits range format valid invalid optional function stdin",
-          "body": "A validator is a small program that makes sure every test keeps to the **input format** you wrote. It finds a number out of range or a missing line before a reader does.\n\nIt is **optional**, and **off** until you turn it on. While it is off there is a warning, and you can still publish. See [Writing a validator](/help/validators)."
+          "body": "A validator is a small program that checks every test against the **input format** you wrote. It finds a missing line or a number out of range before a solver does.\n\nIt is optional, and starts switched off. While it is off you see a warning, and you can still publish. [Writing a validator](/help/validators) has ready ones to copy."
         },
         {
           "id": "checker",
           "title": "6. Checker",
-          "also": "compare tokens reals tolerance own checker several answers any",
-          "body": "The checker decides if an output is right.\n\n| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is chosen already |\n| asks for a decimal number | **reals**, and how far off an answer may be |\n| has several right answers | **your own checker**. See [Writing a checker](/help/checkers) |"
+          "also": "compare tokens reals tolerance own checker several answers any special judge interactive",
+          "body": "The checker decides whether an output is right.\n\n| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is already chosen |\n| asks for a decimal number | **reals**, and how far off an answer may be |\n| has several right answers | **your own checker**. See [Writing a checker](/help/checkers) |\n\nA program gets all of its input at the start, so you cannot set an interactive problem here."
+        },
+        {
+          "id": "files",
+          "title": "7. Files",
+          "also": "picture image figure diagram photo screenshot upload paste drop caption size width png jpg svg gif",
+          "body": "Pictures for the statement are kept here. The quickest way to add one is from the statement itself: press the picture button above the text, or drop or paste a picture into it. It is saved under **Files** and placed where your cursor is.\n\nYou can also add pictures under **Files** first. Then press **copy** beside one and paste the line into the statement.\n\nTo add a caption, write it in quotes after the name. To change the size, click the picture's line in the statement and type a width or a height in pixels. The other side follows.\n\nA project holds up to {{labs.files.maxFiles}} pictures, {{labs.files.totalBytes|size}} together. Photos and screenshots are compressed for you. A GIF or an SVG is kept as it is, so it has to be under {{labs.files.maxBytes|size}}.",
+          "shows": [
+            {
+              "label": "in the statement",
+              "text": "![](tree.png)\n\n![](tree.png \"A tree with five nodes\")\n\n![](tree.png \"Half as wide\" =300x)"
+            }
+          ]
         },
         {
           "id": "publish",
-          "title": "7. Publish",
-          "also": "error warning sign errors warnings optional ready public approval approve waiting version admin edits unpublish code",
-          "body": "1. Look at the marks at the top. An **error** has to be put right first. A **warning** is about something optional, and you can publish with it. Click a mark to see its list, then click a line to go to the place.\n2. Press **preview** to see the problem as readers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and waits for an admin to approve it. Until then only you, your co-authors and admins see it. Once it is approved, it is in the problemset for everyone.\n\nTo change it later, edit the project and press **publish edits**. That makes a new version, which waits for approval too. The problemset keeps the approved version until then, so your problem never leaves it. To see the new one, open the problem and press **waiting** at the top.\n\nTo take the problem out, press its code at the top and slide to unpublish. Its page and submissions stay."
+          "title": "8. Publish",
+          "also": "error warning sign errors warnings optional ready public approval approve waiting version admin edits unpublish withdraw take down update code",
+          "body": "1. Look at the marks at the top. You have to put every **error** right first. A **warning** is about something optional, and does not stop you. Click a mark to see its list, then a line to go to the place.\n2. Press **preview** to see the problem as solvers will.\n3. Press **publish**, then slide the handle all the way across.\n\nYour problem gets a code, such as `AOJ-P012`, and waits for an admin to approve it. Until then only you, your co-authors and admins can see it.\n\n**To change it later**, edit the project and press **publish edits**. The new version waits for approval too, and solvers keep the approved one until then. To see the new one, open the problem and press **waiting** at the top.\n\n**To take it down**, press the problem's code at the top of the project and slide to unpublish. Its page and its submissions stay."
+        },
+        {
+          "id": "trouble",
+          "title": "When a test fails",
+          "also": "error wrong wa tle re mle crashed greyed grey disabled button changed problem verdict wrong answer time limit exceeded memory limit exceeded runtime error",
+          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker turned down your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| validator returned false | The input breaks a rule your validator checks, so your solution was not run on it. Correct the input or the validator. |\n| changed since the last run | You edited something the test depends on. Run it again. If you undo the edit, the old result comes back without a run. |\n| a greyed-out button | Point at it, or tap it on a phone, to see why you cannot use it. |\n\n[What each verdict means](/help/verdicts) says more about each one."
         },
         {
           "id": "limits",
           "title": "Limits",
           "also": "size maximum file too large big mb kb how many tests seconds",
-          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | 50 |\n| Each of the four statement fields | 20,000 characters |\n| Pictures in a project | 30, at 400 kB each and 1.5 MB together |\n| Tests in a project | 60 |\n| An input or answer you type | 2 MB |\n| A script, validator, checker or solution | 64 kB |\n| What a script or your solution prints for one test | 30 MB |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | 512 MB |\n| New problems you publish | 5 a day |\n| A sample's input or output | 1 kB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |"
-        },
-        {
-          "id": "trouble",
-          "title": "When a test fails",
-          "also": "error wrong wa tle re mle crashed greyed disabled button changed problem",
-          "body": "| You see | What it means |\n| :-- | :-- |\n| WA | The checker returned false on your solution's output. Correct the solution, the expected output or the checker. |\n| TLE | Your solution is slower than the time limit. |\n| MLE | Your solution uses more than the memory limit. |\n| RE | Your solution crashed. Open the test to see why. |\n| validator returned false | The input breaks a rule your validator checks, so your solution was not run on it. Correct the input or the validator. |\n| changed since the last run | You edited something the test depends on. Run it again, or undo the edit: the result it had comes back without a run. |\n| a greyed-out button | Point at it, and it tells you why. |"
+          "body": "| What | At most |\n| :-- | :-- |\n| Time limit | 10 seconds a test |\n| Memory limit | 1,024 MB |\n| Projects in your account | {{labs.limits.projects}} |\n| Co-authors on a project | {{labs.limits.coauthors}} |\n| The title | {{labs.limits.title}} characters |\n| The source | {{labs.limits.origin}} characters |\n| Each part of the statement | {{labs.limits.prose}} characters |\n| Pictures in a project | {{labs.files.maxFiles}}, at {{labs.files.maxBytes|size}} each and {{labs.files.totalBytes|size}} together |\n| Tests in a project | {{labs.defaults.maxTests}} |\n| An input or answer you type | {{labs.limits.typedBytes|size}} |\n| A sample's input or output | {{judge.sampleBytes|size}} |\n| A script, validator, checker or solution | {{labs.limits.codeBytes|size}} |\n| What a script or your solution prints for one test | 30 MB |\n| A test script, or a validator on one test | 10 seconds and 512 MB of memory |\n| All the tests of a project together | 128 MB |\n| The tests of all your projects | {{labs.limits.builtBytes|size}} |\n| New problems you publish | {{limits.pace.problems.day}} a day |"
         }
-      ]
+      ],
+      "group": "set"
     },
     {
       "id": "scripts",
       "label": "Writing a test script",
       "short": "test scripts",
-      "blurb": "Large tests, made by a few lines of code.",
+      "blurb": "Print a large test with a few lines of code.",
       "sections": [
         {
           "id": "start",
           "title": "In short",
-          "also": "begin first add new generate how to",
-          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **+ script**. It starts as an empty `generate`, with what `rnd` can do in its comments.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`. The same settings and seed always print the same file.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
+          "also": "begin first add new generate generator how to big large test",
+          "body": "A **test script** prints the input of one test. Use one when the input is too long to type.\n\n1. Open **Tests** in your project and press **+ script**. The editor starts with an empty `generate`, and comments that list what `rnd` can do.\n2. Press **templates** and pick the script closest to your input format.\n3. Change the settings at the top of it, such as `N` and `HIGH`.\n4. Press **run**. What it printed shows beside it, with your solution's answer.",
           "example": {
             "kind": "generator",
             "id": "array"
@@ -126,21 +442,21 @@
           "id": "ready",
           "title": "Script templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code and what it prints.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
+          "body": "Click a template to see its code and what it prints. The same ones are in the editor, under **templates**.\n\nTo keep code of your own, press **templates**, then **your own**, name it and press **save**. Your account holds {{limits.template.mostForLabs}}, for scripts, validators and checkers together, and only you see them.",
           "library": "generator"
         },
         {
           "id": "own",
           "title": "Write your own",
           "also": "rnd random function toolkit integer shuffle pick",
-          "body": "You write one function, `generate`. It prints the input. There is no `main`, and nothing to read.\n\nTake every random value from `rnd`:",
+          "body": "You write one function, `generate`, and it prints the input. It needs no `main`, and has nothing to read.\n\nTake every random value from `rnd`:",
           "toolkit": "generator"
         },
         {
           "id": "seed",
           "title": "The seed",
           "also": "same test every time random different repeat",
-          "body": "`rnd` starts from a number called the **seed**. The same seed always gives the same test.\n\n- To get another test from the same script, press **random** or type another seed.\n- Do not use `rand()`, the clock, or a random generator of your own. The test would change on every run."
+          "body": "`rnd` starts from a number called the **seed**. The same settings and seed always print the same test.\n\n- To get another test from the same script, press **random** or type another seed.\n- Do not use `rand()`, the clock or a random generator of your own. The test would change on every run."
         },
         {
           "id": "rules",
@@ -148,25 +464,26 @@
           "also": "limits mistakes wrong crash compile size mb seconds",
           "body": "- Print exactly what your **input format** says. A stray \"done\" becomes part of the test.\n- Keep every number within the limits in your statement.\n- A script may run for 10 seconds, use 512 MB of memory and print 30 MB.\n- If a script crashes or does not compile, the reason shows where its output would be."
         }
-      ]
+      ],
+      "group": "set"
     },
     {
       "id": "validators",
       "label": "Writing a validator",
       "short": "validators",
-      "blurb": "Makes sure every test follows your input format.",
+      "blurb": "Check that every test follows your input format.",
       "sections": [
         {
           "id": "need",
           "title": "Do you need one?",
           "also": "optional why when warning skip publish",
-          "body": "No, but it is worth having. Your statement promises things about the input: how many numbers there are, how large they get, that a graph is a tree. If a test breaks a promise, right solutions fail on it, and nobody can tell why.\n\nA validator checks those promises on every test, each time the tests are run.\n\nIt starts switched **off**, and nothing is checked. There is a **warning** at the top of the project, and you can publish all the same. Switching it off later keeps what you wrote."
+          "body": "You can publish without one. It protects solvers from broken tests: if your statement promises a tree and a test has a cycle, correct solutions can fail on it, and nobody can tell why. A validator checks every test, each time the tests run.\n\nIt starts switched **off**, and you see a **warning** at the top of the project until you turn it on. If you switch it off later, your code is kept."
         },
         {
           "id": "start",
           "title": "In short",
           "also": "begin first add new how to",
-          "body": "A **validator** reads one test, and says if it is valid.\n\n1. Open **Validator** in your project and switch it **on**. It starts as an empty `valid`, which finds every test valid.\n2. Press **templates** and pick the one closest to your input format.\n3. Change the limits at the top to those in your statement. Your **input format** is shown beside the code.\n4. Press **run all tests**. Every test should pass.",
+          "body": "A **validator** reads one test and says whether it is valid.\n\n1. Open **Validator** in your project and switch it **on**. It starts as an empty `valid`, which accepts every test.\n2. Press **templates** and pick the one closest to your input format.\n3. Change the limits at the top to those in your statement. Your **input format** is shown beside the code.\n4. Press **run all tests**. Every test should pass.",
           "example": {
             "kind": "validator",
             "id": "array"
@@ -176,14 +493,14 @@
           "id": "ready",
           "title": "Validator templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and which tests it finds valid.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
+          "body": "Click a template to see its code and which tests it accepts. The same ones are in the editor, under **templates**.\n\nTo keep code of your own, press **templates**, then **your own**, name it and press **save**. Your account holds {{limits.template.mostForLabs}}, for scripts, validators and checkers together, and only you see them.",
           "library": "validator"
         },
         {
           "id": "own",
           "title": "Write your own",
           "also": "cin stdin read function true false bool",
-          "body": "You write one function, `valid`. Return **true** if the test is valid, or **false** if it is not. There is no `main`, and no files to open.\n\nIt reads the test the way a solution does:",
+          "body": "You write one function, `valid`. Return **true** if the test is valid, or **false** if it is not. It needs no `main`, and there are no files to open.\n\nIt reads the test the way a solution does:",
           "stdin": true,
           "after": "What it prints is not shown. It may use 10 seconds and 512 MB of memory on each test."
         },
@@ -191,33 +508,34 @@
           "id": "check",
           "title": "What to check",
           "also": "range limits count missing extra distinct sum tree connected",
-          "body": "Go through your **input format** line by line.\n\n| The statement says | Check |\n| :-- | :-- |\n| $1 \\le n \\le 10^5$ | Both ends of the range. |\n| $n$ numbers | That each one is there, and nothing is left after the last. |\n| the sum of $n$ is at most $10^5$ | The total over all the cases. |\n| all different | That none has been seen before. |\n| a tree, or a connected graph | That the edges really make one. |\n\nSpaces and line breaks do not matter when you read word by word, as the templates do."
+          "body": "Go through your **input format** line by line.\n\n| The statement says | Check |\n| :-- | :-- |\n| $1 \\le n \\le 10^5$ | Both ends of the range. |\n| $n$ numbers | That none is missing, and nothing follows the last. |\n| the sum of $n$ is at most $10^5$ | The total over all the cases. |\n| all different | That none has been seen before. |\n| a tree, or a connected graph | That the edges make one. |\n\nSpaces and line breaks do not matter when you read word by word, as the templates do."
         },
         {
           "id": "try",
           "title": "Test your validator",
           "also": "verify break wrong strict false",
-          "body": "1. Press **run all tests**. Every test should pass.\n2. Add a typed test that breaks a rule, such as `n = 0`, and run it. It should say **validator returned false**.\n3. Delete that test.\n\nA test the validator turns down is not run on your solution, and is an **error** until you correct the test or the validator."
+          "body": "1. Press **run all tests**. Every test should pass.\n2. Add a typed test that breaks a rule, such as `n = 0`, and run it. It should say **validator returned false**.\n3. Delete that test.\n\nYour solution is not run on a test the validator turns down. The test counts as an **error** until you correct it or the validator."
         }
-      ]
+      ],
+      "group": "set"
     },
     {
       "id": "checkers",
       "label": "Writing a checker",
       "short": "checkers",
-      "blurb": "For problems with more than one right answer.",
+      "blurb": "Accept every right answer when a problem has more than one.",
       "sections": [
         {
           "id": "need",
           "title": "Do you need one?",
-          "also": "tokens reals when which",
-          "body": "| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is chosen already |\n| asks for a decimal number | **reals**, with a tolerance such as `1e-6` |\n| has several right answers | **your own checker** |\n\n\"Print *any* shortest path\" has several right answers. So has \"in *any* order\". There, **tokens** would accept only the answer your own solution printed."
+          "also": "tokens reals when which special judge several answers",
+          "body": "| The problem | Choose |\n| :-- | :-- |\n| has one right answer | **tokens**, which is already chosen |\n| asks for a decimal number | **reals**, with a tolerance such as `1e-6` |\n| has several right answers | **your own checker** |\n\n\"Print *any* shortest path\" has several right answers, and so has \"in *any* order\". With **tokens**, only the answer your own solution printed would be accepted."
         },
         {
           "id": "start",
           "title": "In short",
           "also": "begin first add new how to",
-          "body": "A **checker** reads what a submission printed, and says if it is right.\n\n1. Open **Checker** in your project and choose **your own checker**. It starts as an empty `check`, which accepts nothing.\n2. Press **templates** and pick the checker closest to your problem.\n3. Change the part that tests the answer.\n4. Press **run all tests**. Your own solution should pass them all.",
+          "body": "A **checker** reads what a submission printed and says whether it is right.\n\n1. Open **Checker** in your project and choose **your own checker**. It starts as an empty `check`, which accepts nothing.\n2. Press **templates** and pick the checker closest to your problem.\n3. Change the part that tests the answer.\n4. Press **run all tests**. Your own solution should pass them all.",
           "example": {
             "kind": "checker",
             "id": "order"
@@ -227,29 +545,30 @@
           "id": "ready",
           "title": "Checker templates",
           "also": "",
-          "body": "Each of these is in the editor too, under **templates**. Click one to see its code, and what it accepts and refuses.\n\nTo use your own code again, press **templates**, then **your own**, name it and press **save**. Your account keeps up to 30 for all your projects: scripts, validators and checkers together. Only you see them.",
+          "body": "Click a template to see its code, and what it accepts and refuses. The same ones are in the editor, under **templates**.\n\nTo keep code of your own, press **templates**, then **your own**, name it and press **save**. Your account holds {{limits.template.mostForLabs}}, for scripts, validators and checkers together, and only you see them.",
           "library": "checker"
         },
         {
           "id": "own",
           "title": "Write your own",
           "also": "cin inp ans stdin read function true false streams",
-          "body": "You write one function, `check`. Return **true** to accept the output, or **false** for a wrong answer. There is no `main`, and no files to open.\n\nIt can read three things:",
+          "body": "You write one function, `check`. Return **true** to accept the output, or **false** for a wrong answer. It needs no `main`, and there are no files to open.\n\nIt can read three things:",
           "streams": true
         },
         {
           "id": "trust",
-          "title": "Never trust the output",
+          "title": "Expect any output",
           "also": "empty letters range extra crash index safe",
-          "body": "A submission can print anything.\n\n| It may print | So |\n| :-- | :-- |\n| nothing, or letters | Check that every read worked. If not, return false. |\n| a position that is not there | Check the range before you use it as an index. |\n| the same thing twice | Mark what you have seen. |\n| something extra at the end | Check that nothing is left. |\n\nIf your checker crashes, nobody can pass that test. It says that the checker failed."
+          "body": "| A submission may print | So |\n| :-- | :-- |\n| nothing, or letters | Check that every read worked. If one did not, return false. |\n| a position that does not exist | Check the range before you use it as an index. |\n| the same thing twice | Mark what you have seen. |\n| something extra at the end | Check that nothing is left. |\n\nIf your checker crashes on an output, that test fails with \"the checker failed\"."
         },
         {
           "id": "try",
           "title": "Test your checker",
           "also": "verify break solution kind strict",
-          "body": "1. Press **run all tests**. Your solution should pass every one.\n2. Break your solution on purpose, so that it prints a wrong number. Run again. Every test should now fail.\n3. Put your solution back.\n\nTell readers too. In the **output format**, write \"If there are several answers, print any of them\"."
+          "body": "1. Press **run all tests**. Your solution should pass every one.\n2. Break your solution on purpose, so that it prints a wrong number. Run again. Every test should now fail.\n3. Put your solution back.\n\nTell solvers too. In the **output format**, write \"If there are several answers, print any of them\"."
         }
-      ]
+      ],
+      "group": "set"
     }
   ]
 }

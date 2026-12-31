@@ -11,7 +11,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Params) {
   const { topic } = await params;
   const found = helpTopic(topic);
-  return { title: found ? `${found.label} — Help — AncientOJ` : "Not found — AncientOJ" };
+  return found
+    ? { title: `${found.label} — Help — AncientOJ`, description: found.blurb }
+    : { title: "Not found — AncientOJ" };
 }
 
 export default async function HelpTopicPage({ params }: Params) {

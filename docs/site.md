@@ -21,7 +21,7 @@ between a setter's first draft and a solver's verdict. The
 | `/inbox` | Alerts: mentions, comments on your entries, replies to you |
 | `/inbox/approvals` | For operators: the problems that wait for approval, to read and approve |
 | `/inbox/messages` | Your conversations; `/inbox/messages/[handle]` is one of them |
-| `/help` | Guides to using the site and setting problems; `/help/[topic]` is one of them |
+| `/help` | Every guide to solving, writing and setting problems, and a search over them all (`?q=`); `/help/[topic]` is one of them |
 | `/status` | Whether the site, the judge and Labs are up |
 | `/info` | The licence, the status page and the code, for phones, which have no footer |
 | `/signin`, `/signup` | Into an account, and back to where you were |
@@ -36,7 +36,8 @@ Measure again after changing what is pinned or how a page narrows.
 
 The API holds everything a reader sees. `frontend/data/*.json` only describes
 how the site works: its navigation, the help pages, its limits, and the
-vocabulary of the judge and Labs.
+vocabulary of the judge and Labs. The help names a limit by its place in those
+files, as `{{limits.comment}}`, so it never says an old one.
 
 A page asks the API for what it shows and nothing more. A list carries each
 entry's opening words. The page fetches the entry when you open it, and its

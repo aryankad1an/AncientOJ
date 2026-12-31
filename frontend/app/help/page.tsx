@@ -1,7 +1,10 @@
-import { redirect } from "next/navigation";
-import { HELP, helpHref } from "@/lib/help";
+import { HelpHome } from "@/components/help/HelpHome";
 
-/** The help pages are read one at a time, so their index is the first of them. */
+export const metadata = {
+  title: "Help — AncientOJ",
+  description: "How to solve a problem, what each verdict means, and how to set a problem of your own.",
+};
+
 export default function HelpIndex() {
-  redirect(helpHref(HELP[0].id));
+  return <HelpHome />;
 }

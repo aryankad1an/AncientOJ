@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Masthead } from "@/components/Masthead";
+import { HelpHome } from "@/components/help/HelpHome";
 import { HelpPages } from "@/components/help/HelpPages";
 import { HelpView } from "@/components/help/HelpView";
 import { EditorToolbar } from "@/components/ui/EditorToolbar";
 import { api } from "@/lib/api";
-import { HELP, helpTopic } from "@/lib/help";
-import { LIBRARY, TABS } from "@/lib/labs";
+import { ASKED, HELP, helpTopic, searchHelp } from "@/lib/help";
+import { helpAbout } from "@/lib/helplinks";
+import { LIBRARY, SYNTAX, TABS } from "@/lib/labs";
 import { TOOL_GROUPS } from "@/lib/mdedit";
 import { visit } from "../navigation";
 import { put } from "../typing";
@@ -178,6 +180,64 @@ describe("the guides", () => {
     expect(screen.getByRole("button", { expanded: true })).toHaveTextContent("Any shortest path in a graph");
   });
 
+  it("gives a question up for a link to a part it had put away, and opens the program the link names", async () => {
+    visit("/help/scripts");
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = function () { seen(this.id); };
+    render(<HelpView topic={helpTopic("scripts")!} />);
+    const box = screen.getByRole("searchbox", { name: "Find on this page" });
+    await userEvent.type(box, "seed");
+    expect(screen.queryByRole("region", { name: "In short" })).toBeNull();
+    act(() => {
+      location.hash = "tree";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(box).toHaveValue("");
+    expect(screen.getByRole("region", { name: "In short" })).toBeVisible();
+    expect(screen.getByRole("button", { expanded: true })).toHaveAttribute("id", "tree");
+    expect(seen).toHaveBeenLastCalledWith("tree");
+  });
+
+  it("marks the part being read in its contents, and the last one at the end of the page", async () => {
+    visit("/help/verdicts");
+    const tops: Record<string, number> = { list: -900, judging: -200, wa: 100 };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return new DOMRect(0, tops[this.id] ?? 5000, 0, 0);
+    });
+    render(<HelpView topic={helpTopic("verdicts")!} />);
+    const marked = () =>
+      [...document.querySelectorAll(".guide__nav a[aria-current=location]")].map((a) => a.getAttribute("href"));
+    await waitFor(() => expect(marked()).toEqual(["#wa"]));
+    const page = document.documentElement;
+    vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
+    vi.spyOn(page, "clientHeight", "get").mockReturnValue(3000);
+    // the whole of a page that fits is not its end
+    fireEvent.scroll(window);
+    await waitFor(() => expect(marked()).toEqual(["#wa"]));
+    vi.spyOn(page, "clientHeight", "get").mockReturnValue(1000);
+    vi.stubGlobal("scrollY", 2000);
+    fireEvent.scroll(window);
+    await waitFor(() => expect(marked()).toEqual([`#${helpTopic("verdicts")!.sections!.at(-1)!.id}`]));
+  });
+
+  it("copies the address of a part, in the language it is read in", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    visit("/help/solving?lang=python3");
+    render(<HelpView topic={helpTopic("solving")!} />);
+    fireEvent.click(within(screen.getByRole("region", { name: "Read the input, print the answer" })).getByRole("button", { name: "copy link" }));
+    await screen.findByRole("button", { name: "copied" });
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/help/solving?lang=python3#io`);
+  });
+
+  it("keeps the language from one guide to the next, by the bar, the end of the page and the text", () => {
+    visit("/help/validators?lang=python3");
+    const { container } = render(<><HelpPages /><HelpView topic={helpTopic("validators")!} /></>);
+    const out = [...container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!);
+    expect(out).toContain("/help/checkers?lang=python3");
+    expect(out.filter((href) => !href.includes("lang=python3"))).toEqual([]);
+  });
+
   it("leads to parts of a page that are there", () => {
     const places = (id: string) => [
       ...(helpTopic(id)?.sections ?? []).flatMap((s) => [s.id, ...(s.library ? LIBRARY[s.library].map((r) => r.id) : [])]),
@@ -185,6 +245,10 @@ describe("the guides", () => {
     for (const topic of HELP) {
       expect(new Set(places(topic.id)).size).toBe(places(topic.id).length);
       for (const [, id, at] of JSON.stringify(topic).matchAll(/\/help\/(\w+)#(\w+)/g)) expect(places(id)).toContain(at);
+    }
+    for (const { href } of ASKED) {
+      const [id, at] = href.replace("/help/", "").split("#");
+      expect(places(id)).toContain(at);
     }
   });
 
@@ -196,10 +260,64 @@ describe("the guides", () => {
       expect(nav.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(HELP.map((t) => `/help/${t.id}`));
       expect(nav.getByRole("link", { current: "page" })).toHaveAttribute("href", `/help/${topic.id}`);
       const inside = [...page.container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!.slice(6));
-      expect(inside.filter((id) => !helpTopic(id.split("#")[0]))).toEqual([]);
+      expect(inside.filter((id) => !helpTopic(id.split(/[?#]/)[0]))).toEqual([]);
       page.unmount();
     }
   });
+});
+
+describe("the way into the help", () => {
+  const found = () => screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+
+  it("searches every guide, the templates and the Markdown, and keeps the question in the address", async () => {
+    visit("/help");
+    render(<HelpHome />);
+    expect(found()).toEqual(expect.arrayContaining(HELP.map((t) => `/help/${t.id}`)));
+    const box = screen.getByRole("searchbox", { name: "Search the help" });
+    await userEvent.type(box, "random tree");
+    expect(location.search).toBe("?q=random+tree");
+    expect(found()[0]).toBe("/help/scripts#tree");
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "hippopotamus");
+    await userEvent.click(screen.getByRole("button", { name: "show every guide" }));
+    expect(box).toHaveValue("");
+    expect(location.search).toBe("");
+  });
+
+  it.each([
+    ["time limit", "/help/verdicts#tle"],
+    ["segfault", "/help/verdicts#re"],
+    ["wrong answer", "/help/verdicts#wa"],
+    ["change my password", "/help/account#password"],
+    ["dark mode", "/help/account#look"],
+  ])("answers %s first with its own part", (q, href) => {
+    expect(searchHelp(q).hits[0].href).toBe(href);
+  });
+
+  it("finds a piece of Markdown, and offers what is closest where nothing has every word", () => {
+    const table = SYNTAX.blog.find((r) => r.group === "Tables")!;
+    expect(searchHelp(table.what).hits.map((h) => h.href)).toContain("/help/writing?show=tables");
+    const near = searchHelp("password hippopotamus");
+    expect(near.close).toBe(true);
+    expect(near.hits.map((h) => h.href)).toContain("/help/account#password");
+  });
+
+  it("takes a letter alone for itself", () => {
+    // not every word that begins with a c
+    expect(searchHelp("c++").hits.length).toBeLessThan(searchHelp("co").hits.length);
+  });
+});
+
+it("opens from any page at a part that is there", () => {
+  const none = new URLSearchParams();
+  const at = (path: string) => helpAbout(path, none);
+  expect(["/problemset/AOJ-P001", "/blog/new", "/blog/AOJ-B001/edit", "/blog/AOJ-B001", "/", "/edu"].map(at)).toEqual(
+    ["/help/solving", "/help/writing", "/help/writing", "/help/blog", "/help", "/help"]);
+  for (const path of ["/problemset", "/inbox", "/inbox/messages/ann", "/profile/ann", "/signin", "/signup"]) {
+    const [topic, part] = at(path).replace("/help/", "").split("#");
+    expect(helpTopic(topic)?.sections?.map((s) => s.id), path).toContain(part);
+  }
 });
 
 it("is opened by the masthead at what the section of a project is about", () => {

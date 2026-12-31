@@ -11,7 +11,7 @@ import { Popover } from "./ui/Popover";
 import { spot } from "./ui/Spot";
 import { TabBar, TabButton, TabLink, type TabIcon } from "./ui/TabBar";
 import { NAV } from "@/lib/content";
-import { helpAbout } from "@/lib/help";
+import { helpAbout } from "@/lib/helplinks";
 import { clearUnread, refreshUnread, useUnread } from "@/lib/inbox";
 import { useMe } from "@/lib/session";
 

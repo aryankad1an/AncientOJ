@@ -1,10 +1,17 @@
 /**
- * The help pages: one of live examples, on writing, and the guides, on what is
- * made in Labs. Content lives in `data/help.json`; this types it and finds a
- * page by its address.
+ * The help pages: the guides, and one page of live examples, on Markdown.
+ * Content lives in `data/help.json`; this types it, fills in the limits it
+ * names, and finds what a question is about.
  */
 import helpJson from "@/data/help.json";
-import type { Ready, ReadyKind } from "./labs";
+import judge from "@/data/judge.json";
+import labs from "@/data/labs.json";
+import limits from "@/data/limits.json";
+import { size } from "./bytes";
+import type { VerdictCode } from "./content";
+import { helpHref } from "./helplinks";
+import { LIBRARY, SYNTAX, type Ready, type ReadyKind } from "./labs";
+import { excerpt, parseMarkdown } from "./markdown";
 
 /** One part of a guide: its words, and beside them a picture of what they are about, whichever it has. */
 export type HelpSection = {
@@ -21,6 +28,10 @@ export type HelpSection = {
   example?: { kind: ReadyKind; id: string };
   /** every default template of a kind */
   library?: ReadyKind;
+  /** a whole program, by language */
+  code?: Record<string, string>;
+  /** the verdict it is about */
+  verdict?: VerdictCode;
   /** the calls a program of this kind is handed */
   toolkit?: "generator";
   /** what a checker can read, and how */
@@ -34,50 +45,111 @@ export type HelpSection = {
   reads?: string;
 };
 
-type Common = { id: string; label: string; /** what it is called in the row of pages */ short: string; blurb: string };
+type Common = { id: string; label: string; /** what it is called in the row of pages */ short: string; blurb: string; group: string };
 /** `syntax` names the samples of a page of live examples; a guide has `sections`. */
 export type HelpTopic = Common & { syntax?: string; sections?: HelpSection[] };
 
-export const HELP = (helpJson as { topics: HelpTopic[] }).topics;
-
-export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
-
-export const helpHref = (topic: string) => `/help/${topic}`;
-
-/** The help on each section of a project: the guide to its program, or its part of the guide to a problem. */
-const LAB_HELP: Record<string, string> = {
-  overview: "problems#overview",
-  statement: "problems#statement",
-  solution: "problems#solution",
-  tests: "scripts",
-  validator: "validators",
-  checker: "checkers",
-  files: "problems#statement",
-  checks: "problems#publish",
+type HelpFile = {
+  /** the headings the pages are listed under */
+  groups: { id: string; label: string }[];
+  /** what is asked most, and where it is answered */
+  asked: { q: string; href: string }[];
+  topics: HelpTopic[];
 };
 
-/** Where Help opens from a page: at what that page is about, or at its beginning. */
-export function helpAbout(path: string, query: { get: (key: string) => string | null }): string {
-  if (!path.startsWith("/labs")) return "/help";
-  const section = query.get("project") ? (query.get("tab") ?? "overview") : "";
-  return helpHref(LAB_HELP[section] ?? "problems");
+/** A limit as a reader is told it, from the file that sets it: `{{labs.limits.title}}`, or with `|size`, in bytes. */
+function limit(_: string, path: string, asSize?: string): string {
+  const n = path.split(".").reduce<unknown>((at, key) => (at as Record<string, unknown>)?.[key], { judge, labs, limits });
+  if (typeof n !== "number") throw new Error(`help.json names ${path}, which is not a limit`);
+  return asSize ? size(n).replace(".0 ", " ") : n.toLocaleString("en-GB");
 }
+
+const file: HelpFile = JSON.parse(JSON.stringify(helpJson).replace(/\{\{([\w.]+)(\|size)?\}\}/g, limit));
+
+export const HELP = file.topics;
+export const ASKED = file.asked;
+/** The pages, under the headings they are listed by. */
+export const HELP_GROUPS = file.groups.map((g) => ({ ...g, topics: HELP.filter((t) => t.group === g.id) }));
+
+export const helpTopic = (id: string) => HELP.find((t) => t.id === id) ?? null;
 
 /** Words of a question that say nothing of what it is about. */
 const SMALL = new Set("a an and any are as at be can do does for from get give how i in into is it make me my need of on or print show that the there this to want what when where which with write".split(" "));
 
-/**
- * Finds what a question is about: "how do I make a random tree" finds what
- * has both "random" and "tree" in it. Each word may be the start of a longer one.
- */
-export function finder(question: string): (text: string) => boolean {
-  const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** The words a question turns on. More than one of a thing is the thing. */
+function asks(question: string): string[] {
   const said = wordsOf(question);
   const asked = said.filter((w) => !SMALL.has(w));
-  // more than one of a thing is the thing
-  const words = (asked.length ? asked : said).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+  return (asked.length ? asked : said).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+}
+
+/** Each word may be the start of a longer one, but a letter alone is itself: the C of C++. */
+const holds = (has: string[], word: string) => has.some((h) => (word.length > 1 ? h.startsWith(word) : h === word));
+
+/**
+ * Finds what a question is about: "how do I make a random tree" finds what
+ * has both "random" and "tree" in it.
+ */
+export function finder(question: string): (text: string) => boolean {
+  const words = asks(question);
   return (text) => {
     const has = wordsOf(text);
-    return words.every((w) => has.some((h) => h.startsWith(w)));
+    return words.every((w) => holds(has, w));
   };
+}
+
+/** One place in the help: a part of a guide, a template or something that can be written. */
+export type HelpHit = {
+  href: string;
+  title: string;
+  /** the page it is on */
+  on: string;
+  /** its first words */
+  line: string;
+};
+type Place = HelpHit & {
+  /** the words of its title */
+  called: string[];
+  /** those, and what else it is asked for by */
+  name: string[];
+  text: string[];
+};
+
+let places: Place[] | undefined;
+/** Every place there is, read once, when the first question is asked. */
+const everywhere = () =>
+  (places ??= HELP.flatMap((t) => {
+    const place = (at: string, title: string, also: string, line: string, text = line): Place => ({
+      href: `${helpHref(t.id)}${at}`, title, on: t.label, line, called: wordsOf(title), name: wordsOf(`${title} ${also}`), text: wordsOf(`${t.label} ${text}`),
+    });
+    return [
+      ...(t.sections ?? []).flatMap((s) => [
+        place(`#${s.id}`, s.title, s.also, excerpt(parseMarkdown(s.body)), `${s.body} ${s.after ?? ""}`),
+        ...(s.library ? LIBRARY[s.library].map((r) => place(`#${r.id}`, r.title, r.also, excerpt(parseMarkdown(r.line)))) : []),
+      ]),
+      ...(SYNTAX[t.syntax ?? ""] ?? []).map((r) =>
+        place(`?show=${r.group?.toLowerCase()}`, r.what, `${r.group} markdown`, "")),
+    ];
+  }));
+
+/** How many of the closest places are worth showing, where none is about all that was asked. */
+const CLOSEST = 6;
+
+/**
+ * The places a question is about, those with its words in their title first. Where no
+ * place has them all, the ones that have the most of them, and `close` says so.
+ */
+export function searchHelp(question: string): { hits: HelpHit[]; close: boolean } {
+  const words = asks(question);
+  const ranked = everywhere()
+    .map((p) => {
+      const named = words.filter((w) => holds(p.name, w)).length + words.filter((w) => holds(p.called, w)).length;
+      return { p, named, has: words.filter((w) => holds(p.name, w) || holds(p.text, w)).length };
+    })
+    .filter((r) => r.has > 0)
+    .sort((a, b) => b.has - a.has || b.named - a.named);
+  const all = ranked.filter((r) => r.has === words.length);
+  return { hits: (all.length ? all : ranked.slice(0, CLOSEST)).map((r) => r.p), close: !all.length };
 }
