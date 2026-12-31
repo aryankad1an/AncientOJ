@@ -44,5 +44,14 @@
   },
   "outputBytesADay": 134217728,
   "changesAMinute": 240,
-  "signUpsAnHour": 30
+  "requestsAMinute": {
+    "member": 1200,
+    "address": 3000
+  },
+  "signUpsAnHour": 500,
+  "wrongPasswords": {
+    "each": 10,
+    "everywhere": 100,
+    "address": 200
+  }
 }

@@ -292,3 +292,17 @@ def test_a_submission_outlives_the_judge_going_down(bob, anon, problem):
         return mine[0]["verdict"] == "WA"
 
     wait_for(judged)
+
+
+def test_the_api_is_told_where_a_visitor_is(ann):
+    """Its limits for one address are worth nothing if every visitor seems to be the web app."""
+    def sign_in(address, password):
+        return Browser().post("/api/auth/login", json={"handle": "ann", "password": password},
+                              headers={"X-Forwarded-For": address}).status_code
+
+    assert [sign_in("192.0.2.1", "wrong") for _ in range(11)] == [401] * 10 + [429]
+    assert sign_in("192.0.2.2", "correct horse") == 200
+
+
+def test_there_is_no_image_resizer_to_keep_busy(anon):
+    assert anon.get("/_next/image", params={"url": "/icon.svg", "w": 640, "q": 75}).status_code == 404

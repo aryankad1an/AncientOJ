@@ -8,7 +8,7 @@ import { Masthead } from "@/components/Masthead";
 import { PersonView, ProfileView } from "@/components/ProfileView";
 import { SignInForm, SignUpForm } from "@/components/SignForm";
 import { SignInFirst } from "@/components/SignInFirst";
-import { Unreachable } from "@/components/Unreachable";
+import { AskAgain } from "@/components/AskAgain";
 import { mismatch } from "@/components/ChangePassword";
 import { ApiError, api } from "@/lib/api";
 import type { Profile } from "@/lib/content";
@@ -530,7 +530,7 @@ describe("Masthead", () => {
 });
 
 it("tries again when nothing answered", async () => {
-  render(<Unreachable />);
+  render(<AskAgain>The server could not be reached.</AskAgain>);
   await userEvent.click(button("try again"));
   expect(refreshes()).toBe(1);
 });

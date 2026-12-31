@@ -169,8 +169,9 @@ def test_entries_written_at_once_have_numbers_of_their_own(ann):
 def test_the_cookie_is_out_of_reach(anon, join):
     join("ann")
     r = anon.post("/auth/login", json={"handle": "ann", "password": "correct horse"})
-    cookie = r.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
+    cookie, device = (c.lower() for c in r.headers.get_list("set-cookie"))
+    for one in (cookie, device):
+        assert "httponly" in one and "samesite=lax" in one and "path=/" in one
     assert f"max-age={settings.session_days * 86400}" in cookie
     assert "secure" not in cookie
     assert "password" not in r.text and "email" not in r.text

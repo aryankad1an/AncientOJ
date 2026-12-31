@@ -15,8 +15,8 @@ curl http://localhost:3000/api/graphql -H 'Content-Type: application/json' \
 Use `graph("problem", { code })` from `frontend/lib/graphql/client.ts` or
 `read("problem", { code })` from `frontend/lib/server.ts` during rendering.
 Pass all user input as variables. The browser sends the first-party session
-cookie. Server rendering forwards only `aoj_session`. Responses are private and
-uncached. React Query still manages local data, invalidation and retries.
+cookie. Server rendering forwards only `aoj_session` and the visitor's address,
+which the read limits need. Responses are private and uncached. React Query still manages local data, invalidation and retries.
 
 Check `errors` even on HTTP 200. A resolver refusal has an
 `errors[].extensions.status` such as 401, 404 or 409. The client translates
@@ -81,7 +81,9 @@ and the API both read, and in `limits` and `files` of
 | Problem | 5 new ones published a day |
 | Alerts sent | 50 people by one text, 500 a day |
 | Changes of any kind | 240 a minute |
-| New accounts | 30 an hour from one address |
+| Everything asked for, reading too | 1,200 a minute for a member; 3,000 a minute from one address for everybody signed out there |
+| New accounts | 500 an hour from one address |
+| Wrong passwords, in 15 minutes | 10 for one account from one address, 100 for one account from everywhere, 200 from one address |
 | Labs project | 50 an account; 20,000 characters in each statement field; 60 tests of 2 MB typed input or answer; 64 kB a program; 30 pictures; 10 co-authors; 8 MB in all |
 | Builds | 2 projects of an account at once |
 | Built tests | 128 MB a project, 512 MB an account |
@@ -90,9 +92,16 @@ and the API both read, and in `limits` and `files` of
 - `services/pace.py` counts from the tables, over the last minute and the last
   day. Deleting something does not make room for another. Operators are not
   counted.
-- Changes and new accounts are counted in memory, so a restart starts them
-  again. An address is the last one in `X-Forwarded-For`, which Caddy sets. With
-  no such header, new accounts are not counted.
+- Requests, changes, new accounts and wrong passwords are counted in memory, so a
+  restart starts them again. A GraphQL query counts once for each root field.
+- An address is the last one in `X-Forwarded-For`, which Caddy sets. With no such
+  header, nothing is counted by address. An IPv6 address counts as its /64 block,
+  which one connection has to itself.
+- The limits for one address are high because a whole campus can share one. Signing
+  in moves a reader to a count of their own.
+- A browser that has signed in keeps an `aoj_device` cookie for a year. Its wrong
+  passwords are counted apart, so somebody guessing elsewhere cannot lock the owner
+  out. A new password makes the old cookies worthless.
 - A form never cuts text short. It says how much room is left near the end, and
   cannot be sent while the text is too long.
 

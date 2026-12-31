@@ -42,6 +42,7 @@ vi.mock("@/lib/server", () => {
   };
   return {
     read,
+    refusal: () => undefined,
     readViewer: () => read("viewer"),
     readWriting: (handle: string) => read("posts", { author: handle }),
   };

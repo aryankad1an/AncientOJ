@@ -39,9 +39,10 @@ def schema():
 
 @pytest.fixture(autouse=True)
 def clean(schema):
-    accounts.logins._failures.clear()
-    accounts.joins._failures.clear()
-    accounts.changes._failures.clear()
+    for throttle in (accounts.logins, accounts.hunted, accounts.networks, accounts.joins, accounts.changes):
+        throttle._failures.clear()
+    accounts.members._counts.clear()
+    accounts.visitors._counts.clear()
     blog.forget_authors()
     judging.queue.__init__()
     judging.queue.AWAY_S = 0

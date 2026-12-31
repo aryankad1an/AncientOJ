@@ -95,7 +95,7 @@ export type Result = {
 };
 
 const offline = "could not reach the server; try again";
-type Options = { keepalive?: boolean; origin?: string; cookie?: string };
+type Options = { keepalive?: boolean; origin?: string; cookie?: string; address?: string };
 
 export async function graph<K extends keyof Variables>(
   operationName: K,
@@ -113,6 +113,7 @@ export async function graph<K extends keyof Variables>(
       headers: {
         "content-type": "application/json",
         ...(options.cookie ? { cookie: options.cookie } : {}),
+        ...(options.address ? { "x-forwarded-for": options.address } : {}),
       },
       ...(keepalive && { keepalive: true }),
       body,

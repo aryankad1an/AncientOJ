@@ -131,3 +131,29 @@ def test_accounts_from_one_address_are_counted_by_the_last_server_to_name_it(ano
     assert join("a2", "2.2.2.2") == 201
     # with nothing in front, everybody would seem to be the web app
     assert [join("a3", ""), join("a4", "")] == [201, 201]
+
+
+def test_everything_asked_for_is_counted_by_member_or_else_by_address(ann, bob, anon, gql, monkeypatch):
+    monkeypatch.setattr(accounts.members, "limit", 3)
+    monkeypatch.setattr(accounts.visitors, "limit", 3)
+    accounts.members._counts.clear()
+    at = lambda client, address="1.1.1.1": client.get("/problems", headers={"X-Forwarded-For": address})  # noqa: E731
+    # both ways in are one count, and a member's is theirs wherever they are
+    assert at(ann).status_code == 200
+    r = ann.post("/graphql", json={"query": "{ problems { code } unread { alerts } }"})
+    assert "errors" not in r.json()
+    r = at(ann, "2.2.2.2")
+    assert (r.status_code, r.json()["detail"]) == (
+        429, "you have asked for a lot in the last minute; wait a minute, then try again")
+    # members on the same network are not each other's
+    assert at(bob).status_code == 200
+
+    assert [at(anon).status_code for _ in range(4)] == [200, 200, 200, 429]
+    assert at(anon).json()["detail"] == "a lot has been read from your network in the last minute; sign in, or wait a minute"
+    assert at(anon, "2.2.2.2").status_code == 200
+    # as it says, there is a way in from there
+    form = {"handle": "ann", "password": "correct horse"}
+    assert anon.post("/auth/login", json=form, headers={"X-Forwarded-For": "1.1.1.1"}).status_code == 200
+    accounts.visitors._until = 0
+    anon.cookies.clear()
+    assert at(anon).status_code == 200

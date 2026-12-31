@@ -11,9 +11,11 @@ from app.core.config import settings
 from app.core.errors import Conflict, Forbidden, NotSignedIn, TooMany, Unprocessable
 from app.core.limits import LIMITS
 from app.core.security import (
+    Meter,
     Throttle,
     check_password,
     hash_password,
+    knows_device,
     new_token,
     token_hash,
     weakness,
@@ -21,11 +23,20 @@ from app.core.security import (
 from app.models.schemas import HANDLE_RULE, Handle, HandleCheck, PasswordChange, SignIn, SignUp
 from app.models.tables import LoginSession, User
 
-logins = Throttle()
+_WRONG = LIMITS["wrongPasswords"]
+# wrong passwords for one account: from one address, or from the browsers that know it
+logins = Throttle(limit=_WRONG["each"])
+# for one account from everywhere else, so that many addresses are no way round that
+hunted = Throttle(limit=_WRONG["everywhere"])
+# from one address for any account, which may be a whole campus's
+networks = Throttle(limit=_WRONG["address"])
 # accounts made from one address, which may be a whole classroom's
 joins = Throttle(limit=LIMITS["signUpsAnHour"], window=60 * 60)
 # changes of every kind by one member; writing by hand comes nowhere near it
 changes = Throttle(limit=LIMITS["changesAMinute"], window=60)
+# everything asked for, reading too: by one member, and by everybody signed out at one address
+members = Meter(LIMITS["requestsAMinute"]["member"])
+visitors = Meter(LIMITS["requestsAMinute"]["address"])
 
 # a reader loading a page of requests is one visit, not twenty writes
 SEEN_EVERY = timedelta(minutes=5)
@@ -81,6 +92,15 @@ def count_change(user: User) -> None:
     changes.fail(key)
 
 
+def count_request(user: User | None, address: str | None, n: int = 1) -> None:
+    """Counts what somebody asks for, or refuses it where that has been too much."""
+    if user:
+        if not members.take(str(user.id), n):
+            raise TooMany("you have asked for a lot in the last minute; wait a minute, then try again")
+    elif address and not visitors.take(address, n):
+        raise TooMany("a lot has been read from your network in the last minute; sign in, or wait a minute")
+
+
 def sign_up(db: Session, form: SignUp, address: str | None = None) -> User:
     if address and joins.blocked(address):
         raise TooMany("a lot of accounts were just made from your network; try again in an hour")
@@ -99,15 +119,45 @@ def sign_up(db: Session, form: SignUp, address: str | None = None) -> User:
     return user
 
 
-def sign_in(db: Session, form: SignIn) -> User:
+GUESSING = "too many wrong passwords; try again in a few minutes"
+
+
+def _at_home(user: User) -> str:
+    """What guesses made where the account is known are counted under."""
+    return f"@{user.id}"
+
+
+def sign_in(db: Session, form: SignIn, address: str | None = None, device: str | None = None) -> User:
+    """`device` is what the browser was given the last time it signed in. One that knows the account
+    is counted by itself: whoever else is guessing cannot lock its owner out."""
     handle = form.handle.lower()
-    if logins.blocked(handle):
-        raise TooMany("too many wrong passwords; try again in a few minutes")
     user = by_handle(db, handle)
-    if not check_password(user.password_hash if user else None, form.password) or user is None:
-        logins.fail(handle)
+    if user and knows_device(user.password_hash, device):
+        counts = [(logins, _at_home(user), GUESSING)]
+    else:
+        counts = [(logins, f"{handle} {address or ''}", GUESSING), (hunted, handle, GUESSING)]
+        if address:
+            counts.append((networks, address,
+                           "a lot of wrong passwords came from your network; try again in a few minutes"))
+    # each guess is counted before it is looked at, so that many at once are no way round it
+    taken = []
+    for throttle, key, said in counts:
+        if not throttle.take(key):
+            for other, its in taken:
+                other.undo(its)
+            raise TooMany(said)
+        taken.append((throttle, key))
+    try:
+        right = check_password(user.password_hash if user else None, form.password)
+    except Exception:
+        for throttle, key in taken:
+            throttle.undo(key)
+        raise
+    if not right or user is None:
         raise NotSignedIn("wrong handle or password")
-    logins.clear(handle)
+    logins.clear(taken[0][1])
+    for throttle, key in taken[1:]:
+        throttle.undo(key)
     return user
 
 
@@ -158,11 +208,10 @@ def user_for(db: Session, token: str) -> User | None:
 def change_password(db: Session, user: User, form: PasswordChange) -> str:
     """Asks for the old one, as signing in would. Every other session ends; this
     one goes on, under the token returned."""
-    key = user.handle.lower()
-    if logins.blocked(key):
-        raise TooMany("too many wrong passwords; try again in a few minutes")
+    key = _at_home(user)
+    if not logins.take(key):
+        raise TooMany(GUESSING)
     if not check_password(user.password_hash, form.current):
-        logins.fail(key)
         # not 401: whoever asked is still signed in
         raise Forbidden("that is not your current password")
     logins.clear(key)

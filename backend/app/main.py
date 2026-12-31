@@ -4,12 +4,12 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api import auth, comments, inbox, labs, posts, problems, profiles, templates
-from app.api.deps import SAFE
+from app.api.deps import SAFE, counted
 from app.core.config import settings
 from app.core.errors import Refusal, first_wrong
 from app.graph import endpoint
@@ -76,7 +76,7 @@ def invalid(request: Request, e: RequestValidationError) -> JSONResponse:
 
 
 for module in (auth, posts, comments, profiles, inbox, problems, templates, labs, endpoint):
-    app.include_router(module.router)
+    app.include_router(module.router, dependencies=[Depends(counted)])
 
 
 @app.get("/health")

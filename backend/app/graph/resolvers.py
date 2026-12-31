@@ -28,6 +28,7 @@ class Context:
     response: Response
     token: str | None
     address: str | None
+    device: str | None
 
     @property
     def member(self) -> User:
@@ -191,7 +192,7 @@ QUERIES = {
 
 MUTATIONS = {
     "signUp": lambda c, input: auth.sign_up(s.SignUp(**input), c.db, c.response, c.address),
-    "signIn": lambda c, input: auth.log_in(s.SignIn(**input), c.db, c.response),
+    "signIn": lambda c, input: auth.log_in(s.SignIn(**input), c.db, c.response, c.address, c.device),
     "signOut": lambda c: auth.log_out(c.db, c.response, c.token),
     "changePassword": lambda c, input: auth.change_password(s.PasswordChange(**input), c.db, c.member, c.response),
     "saveProfile": lambda c, input: profiles.edit(s.ProfileEdit(**input), c.db, c.member),

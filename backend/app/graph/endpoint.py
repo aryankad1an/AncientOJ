@@ -14,7 +14,7 @@ from graphql import (
 from graphql.language import FieldNode, FragmentDefinitionNode, FragmentSpreadNode, OperationType
 from pydantic import BaseModel, Field
 
-from app.api.deps import Address, Db, Reader, Token
+from app.api.deps import Address, Db, Device, Reader, Token
 from app.core.errors import Refusal
 from app.graph.resolvers import Context, schema
 from app.services import accounts
@@ -87,7 +87,8 @@ def public_error(error):
 
 
 @router.post("/graphql")
-def graphql(body: RequestBody, request: Request, response: Response, db: Db, user: Reader, address: Address, token: Token = None):
+def graphql(body: RequestBody, request: Request, response: Response, db: Db, user: Reader, address: Address,
+            token: Token = None, device: Device = None):
     response.headers["Cache-Control"] = "private, no-store"
     try:
         document = parse(body.query, max_tokens=3000)
@@ -95,6 +96,8 @@ def graphql(body: RequestBody, request: Request, response: Response, db: Db, use
         if not operation or operation.operation == OperationType.SUBSCRIPTION:
             return failure(response, 400, "select a query or mutation by operationName")
         roots = check_budget(document, operation)
+        if operation.operation != OperationType.MUTATION or roots[0] not in WAYS_IN:
+            accounts.count_request(user, address, len(roots))
         if int(request.headers.get("content-length", 0)) > MAX_BODY and not (
             operation.operation == OperationType.MUTATION and roots[0] in LARGE_WRITES
         ):
@@ -106,7 +109,7 @@ def graphql(body: RequestBody, request: Request, response: Response, db: Db, use
         if user and operation.operation == OperationType.MUTATION:
             accounts.count_change(user)
         result = execute_sync(
-            schema, document, context_value=Context(db, user, response, token, address),
+            schema, document, context_value=Context(db, user, response, token, address, device),
             variable_values=body.variables, operation_name=body.operationName, max_coercion_errors=5,
         )
     except RecursionError:

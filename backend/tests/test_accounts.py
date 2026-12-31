@@ -85,12 +85,58 @@ def test_wrong_and_missing_accounts_read_the_same(anon):
     assert a.status_code == b.status_code == 401 and a.json() == b.json()
 
 
-def test_guessing_is_slowed_down(anon):
-    anon.post("/auth/signup", json=FORM)
+def from_address(client, address, password=FORM["password"], handle="ann"):
+    r = client.post("/auth/login", json={"handle": handle, "password": password},
+                    headers={"X-Forwarded-For": address})
+    return r.status_code
+
+
+@pytest.fixture
+def stranger(ann):
+    """A browser that has never signed in to ann's account, or to any."""
+    return type(ann)(ann.app)
+
+
+def test_guessing_is_slowed_down_where_it_comes_from_and_not_for_anybody_else(ann, stranger):
+    assert [from_address(stranger, "1.1.1.1", "wrong") for _ in range(11)] == [401] * 10 + [429]
+    assert from_address(stranger, "1.1.1.1", handle="Ann") == 429
+    # the right password from anywhere else, and from there on a browser that has signed in before
+    assert from_address(type(ann)(ann.app), "2.2.2.2") == 200
+    assert from_address(ann, "1.1.1.1") == 200
+    # which gets no more guesses than others do
+    assert [from_address(ann, "3.3.3.3", "wrong") for _ in range(11)] == [401] * 10 + [429]
+
+
+def test_guesses_from_many_addresses_add_up_except_where_the_account_is_known(ann, stranger, monkeypatch):
+    monkeypatch.setattr(accounts.hunted, "limit", 3)
+    assert [from_address(stranger, f"1.1.1.{n}", "wrong") for n in range(4)] == [401, 401, 401, 429]
+    assert from_address(stranger, "2.2.2.2") == 429
+    assert from_address(ann, "2.2.2.2") == 200
+
+
+def test_one_password_tried_on_many_accounts_is_slowed_down(stranger, monkeypatch):
+    monkeypatch.setattr(accounts.networks, "limit", 2)
+    # one line has a whole block of the long addresses to itself
+    assert [from_address(stranger, f"2001:db8:1:1::{n}", "wrong", f"a{n}") for n in range(3)] == [401, 401, 429]
+    assert from_address(stranger, "2001:db8:1:2::1", "wrong", "a3") == 401
+
+
+def test_signing_in_is_not_a_guess(ann, stranger, monkeypatch):
+    # a campus behind one address signs in all day
+    monkeypatch.setattr(accounts.networks, "limit", 2)
+    monkeypatch.setattr(accounts.hunted, "limit", 2)
+    for _ in range(4):
+        stranger.cookies.clear()
+        assert from_address(stranger, "1.1.1.1") == 200
+
+
+def test_a_new_password_makes_every_other_browser_a_stranger(ann, stranger):
+    assert from_address(stranger, "1.1.1.1") == 200
+    assert change(ann, FORM["password"], NEW).status_code == 204
     for _ in range(10):
-        anon.post("/auth/login", json={"handle": "ann", "password": "wrong"})
-    r = anon.post("/auth/login", json={"handle": "Ann", "password": FORM["password"]})
-    assert r.status_code == 429
+        from_address(type(ann)(ann.app), "1.1.1.1", "wrong")
+    assert from_address(stranger, "1.1.1.1", NEW) == 429
+    assert from_address(ann, "1.1.1.1", NEW) == 200
 
 
 def test_sessions_run_out(ann, db):

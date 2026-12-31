@@ -56,7 +56,8 @@ Not signed in on a write: 401. Somebody else's writing: 403. Deleted: 404.
 - Passwords: zxcvbn score ≥ 3 of 4, with the handle and names as known words; only
   the first 72 characters are scored. Sign-up, password change and the CLI all
   check. A refusal reads `password: too easy to guess. <warning> <suggestions>`.
-- Changing a password checks the current one under the sign-in throttle, ends every
+- Changing a password counts wrong guesses at the current one with those of the
+  browsers the account knows ([limits](../graphql.md#how-much-is-kept)), ends every
   session of the account, and opens a new one for the browser that asked.
 - Each sign-in deletes at most 100 expired sessions, by the `expires_at` index.
 - The 50 most prolific authors are counted at most once a minute per process, and

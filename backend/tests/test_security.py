@@ -1,8 +1,11 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 import pytest
 
 from app.core import security
+from app.core.errors import Unavailable
 from app.core.security import Throttle, check_password, hash_password
 
 
@@ -65,13 +68,40 @@ class TestThrottle:
             t.fail(key)
         assert [t.blocked(k) for k in ("ann", "bob", "cat")] == [True, False, True]
 
-    def test_counts_every_one_of_many_at_once(self):
-        t = Throttle(limit=1000)
+    def test_lets_in_only_its_limit_of_many_at_once(self):
+        t = Throttle(limit=500)
         with ThreadPoolExecutor(8) as pool:
-            list(pool.map(lambda _: t.fail("ann"), range(1000)))
-        assert t.blocked("ann")
+            assert sum(pool.map(lambda _: t.take("ann"), range(1000))) == 500
+        t.undo("ann")
+        assert t.take("ann") and not t.take("ann")
 
 
+def test_only_a_few_passwords_are_looked_at_at_once(monkeypatch):
+    at_once, most, lock = [0], [0], Lock()
+
+    class Slow:
+        def verify(self, *_):
+            with lock:
+                at_once[0] += 1
+                most[0] = max(most[0], at_once[0])
+            time.sleep(0.02)
+            with lock:
+                at_once[0] -= 1
+            return True
+
+    monkeypatch.setattr(security, "_hasher", Slow())
+    with ThreadPoolExecutor(16) as pool:
+        assert all(pool.map(lambda _: security.check_password("x", "y"), range(16)))
+    assert most == [4]
+    monkeypatch.setattr(security, "HASH_WAIT_S", 0.01)
+    for _ in range(4):
+        security._hashing.acquire()
+    try:
+        with pytest.raises(Unavailable, match="a lot of people are signing in"):
+            security.check_password("x", "y")
+    finally:
+        for _ in range(4):
+            security._hashing.release()
 
 
 def test_a_weakness_with_no_warning_reads_cleanly():
