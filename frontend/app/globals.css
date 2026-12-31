@@ -6983,6 +6983,27 @@ html[data-shift]::after {
 
 .toast__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+/* no connection: it stays for as long as that is so, clear of the toasts */
+.offline {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + max(var(--dock, 0px), env(safe-area-inset-bottom)));
+  z-index: 69;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 9px 14px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  box-shadow: 0 18px 40px -26px var(--shadow);
+  font-size: 13px;
+  translate: -50%;
+  animation: toast-in var(--t-3) var(--ease-snap) both;
+}
+.offline::before { content: ""; flex: none; width: 8px; height: 8px; background: var(--accent); }
+
 .toast[data-leaving] { animation: toast-out 180ms var(--ease) both; }
 
 @keyframes toast-in {

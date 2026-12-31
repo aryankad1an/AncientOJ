@@ -31,10 +31,12 @@ export function ProblemView({ problem, posts }: { problem: FullProblem; posts?: 
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
-  return <Visit key={problem.code + ":" + (me?.username ?? "")} problem={problem} posts={posts} handle={me?.username} />;
+  return <Visit key={problem.code + ":" + (me?.username ?? "")} problem={problem} posts={posts} handle={me === undefined ? undefined : me?.username ?? null} />;
 }
 
-function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostLink[]; handle?: string }) {
+/** `handle` is null for nobody, and undefined until the API has said who is here. */
+function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostLink[]; handle: string | null | undefined }) {
+  const signedIn = handle === undefined ? undefined : handle !== null;
   const desktop = useMedia("(min-width: 1001px)");
   const phone = usePhone();
   const [choice, setChoice] = useState<boolean | null>(null);
@@ -58,7 +60,7 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
     setOpen(true);
     setRevealId(n => n + 1);
   };
-  const judge = useJudgeRunner(problem, handle, show);
+  const judge = useJudgeRunner(problem, handle ?? undefined, show);
   const latest = judge.history.items[0];
   const close = useCallback(() => {
     setOpen(false);
@@ -151,7 +153,7 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
         open={solving}
         main={<ProblemStatement problem={problem} posts={posts} />}
         side={
-          <Workbench problem={problem} judge={judge} solution={solution} signedIn={!!handle}
+          <Workbench problem={problem} judge={judge} solution={solution} signedIn={signedIn}
             panel={open ? null : panel}
             onPanel={next => {
               setPanel(next);
@@ -163,7 +165,7 @@ function Visit({ problem, posts, handle }: { problem: FullProblem; posts?: PostL
       <span className="sr-only" role="status" aria-atomic="true">{judgeStatus(judge)}</span>
       <ResultsSheet open={open} onHeight={setHeight} onClose={close}
         onOpen={() => { opener.current = null; setOpen(true); }} judge={judge}
-        signedIn={!!handle} reveal={revealId} problem={problem} />
+        signedIn={signedIn} reveal={revealId} problem={problem} />
     </main>
   );
 }

@@ -39,7 +39,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
   problem: FullProblem;
   solution: ReturnType<typeof useSolutionDraft>;
   judge: Runner;
-  signedIn: boolean;
+  signedIn: boolean | undefined;
   /** what is open under the code */
   panel: RunKind | null;
   onPanel: (panel: RunKind | null) => void;

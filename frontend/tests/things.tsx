@@ -69,7 +69,7 @@ export const pageOf = (items: Post[], over: Partial<PostPage> = {}): PostPage =>
 });
 
 /** Who the browser thinks is reading: somebody, or nobody. */
-export const reader = (who: Profile | null) => act(() => setMe(who));
+export const reader = (who: Profile | null | undefined) => act(() => setMe(who));
 
 /** What the window answers to a media query; a test that does not say has a wide one, with a mouse. */
 export const media = (answers: (query: string) => boolean) =>
@@ -122,7 +122,8 @@ export function MarkdownEditor({
 /** A cache of its own, as the site's layout gives a page one: `render(ui, { wrapper: cached() })`. */
 export function cached() {
   const client = makeQueryClient();
-  client.setDefaultOptions({ queries: { retry: false } });
+  const site = client.getDefaultOptions();
+  client.setDefaultOptions({ ...site, queries: { ...site.queries, retry: false } });
   return function Cached({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };

@@ -65,7 +65,7 @@ These are the ones you will use most:
 - Forms: `FormRow`/`FormGrid` with `TextField`, `TextArea`, `NumberField`, `PasswordField`, `EditableText`, and `MemberPicker` for crediting members
 - Writing: `MarkdownEditor`, `Composer`, `CodeEditor`, `RichText`, `Math`, `Art`
 - People: `Avatar`, `ProfileCard`, `UserLink`, `Votes`, `Comments`, `PostBody`
-- Feedback: `Going`, `Loading`, `FeedFailed`, `ErrorBox`, `toast`, `TextButton`, `ConfirmButton`
+- Feedback: `Going`, `Loading`, `FeedFailed`, `ErrorBox`, `toast`, `Offline`, `TextButton`, `ConfirmButton`
 - Icons: `Glyph`, the grid and ink every one of them is drawn in
 
 Three of them are used everywhere, so that heights and timings match:

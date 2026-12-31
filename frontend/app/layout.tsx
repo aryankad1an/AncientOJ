@@ -7,6 +7,7 @@ import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
 import { WindowGuard } from "@/components/WindowGuard";
+import { Offline } from "@/components/ui/Offline";
 import { SiteTips } from "@/components/ui/SiteTips";
 import { Tips } from "@/components/ui/Tip";
 import { Toaster } from "@/components/ui/Toast";
@@ -82,6 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {children}
               <Footer />
             </div>
+            <Offline />
             <Toaster />
             <Tips />
             <SiteTips />

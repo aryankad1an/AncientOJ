@@ -15,8 +15,11 @@ import { useState, type ReactNode } from "react";
 export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      // the server's own render of a page is fresh: no fetch straight after it
-      queries: { staleTime: 30_000, retry: 2 },
+      // the server's own render of a page is fresh: no fetch straight after it. One is tried
+      // even where the browser says it is offline: it would be put off without a word, and what
+      // waits for it would wait for good
+      queries: { staleTime: 30_000, retry: 2, networkMode: "always", refetchOnReconnect: true },
+      mutations: { networkMode: "always" },
     },
   });
 }

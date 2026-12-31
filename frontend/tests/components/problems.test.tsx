@@ -1,6 +1,7 @@
 import { graphFetch, type Request } from "../graph";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { onlineManager } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunView } from "@/components/JudgeResults";
 import { ProblemStatement } from "@/components/ProblemStatement";
@@ -570,6 +571,31 @@ it("recovers a lost submit response by checking the same request without resubmi
   expect(await screen.findByText(saved.source)).toBeVisible();
   expect(button("submit")).toBeEnabled();
   expect(posted).toHaveLength(1);
+});
+
+it("does not wait for good on a submission it cannot ask after while offline", async () => {
+  reader(profile());
+  onlineManager.setOnline(false);
+  try {
+    vi.stubGlobal("fetch", graphFetch(async () => { throw new TypeError("offline"); }));
+    show();
+    await userEvent.click(button("submit"));
+    await slide("submit");
+    expect(await screen.findByText("Couldn’t confirm this submission.", undefined, { timeout: 4000 })).toBeVisible();
+    expect(button("Check history")).toBeEnabled();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it("does not tell a reader to sign in before it is known who they are", async () => {
+  reader(undefined);
+  vi.stubGlobal("fetch", graphFetch(async () => { throw new TypeError("offline"); }));
+  show();
+  await userEvent.click(button("run samples"));
+  const run = screen.getByRole("region", { name: "Run" });
+  expect(run).toHaveTextContent("Checking whether you’re signed in…");
+  expect(within(run).queryByRole("link", { name: /sign in/i })).toBeNull();
 });
 
 it("lets the reader submit again once the history says the first was never saved", async () => {

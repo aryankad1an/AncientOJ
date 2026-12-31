@@ -16,7 +16,7 @@ export function ResultsSheet({ open, onHeight, onClose, onOpen, judge, signedIn,
   onClose: () => void;
   onOpen: () => void;
   judge: Runner;
-  signedIn: boolean;
+  signedIn: boolean | undefined;
   /** goes up each time the current submission is asked for, to bring it back on screen */
   reveal: number;
   problem: FullProblem;
@@ -57,7 +57,7 @@ export function ResultsSheet({ open, onHeight, onClose, onOpen, judge, signedIn,
           <CollapseButton open onToggle={onClose} label="results" />
         </div>
         <div ref={body} className="res__body subs" tabIndex={-1}>
-          {signedIn ? <ProblemSubmissions judge={judge} visible={open} /> : <SignInToJudge problem={problem} />}
+          {signedIn ? <ProblemSubmissions judge={judge} visible={open} /> : <SignInToJudge problem={problem} known={signedIn === false} />}
         </div>
       </div>
     </div>

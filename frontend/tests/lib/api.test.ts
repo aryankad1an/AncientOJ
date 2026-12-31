@@ -68,6 +68,17 @@ it("asks a browser to outlive the page only for what it agrees to carry", async 
 });
 
 describe("what comes back", () => {
+  it("is a failure once the answer has taken too long", async () => {
+    const stop = new AbortController();
+    const wait = vi.spyOn(AbortSignal, "timeout").mockReturnValue(stop.signal);
+    vi.stubGlobal("fetch", (_: string, init: RequestInit) => new Promise((_, no) =>
+      init.signal!.addEventListener("abort", () => no(init.signal!.reason))));
+    const asked = failure(api.me());
+    stop.abort(new DOMException("timed out", "TimeoutError"));
+    expect(await asked).toMatchObject({ status: 0, message: "the server took too long to answer; try again" });
+    expect(wait.mock.calls[0][0]).toBeLessThanOrEqual(30_000);
+  });
+
   it("is the answer", async () => {
     answer(200, { data: { votePost: { up: 1, down: 0, vote: 1 } } });
     expect(await api.vote("/posts/x", 1)).toEqual({ up: 1, down: 0, vote: 1 });

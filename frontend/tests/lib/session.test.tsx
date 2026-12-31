@@ -50,6 +50,15 @@ describe("useMe", () => {
     expect(result.current?.username).toBe("ann");
   });
 
+  it("asks again by itself once there is a connection", async () => {
+    vi.spyOn(s.api, "me").mockRejectedValueOnce(new Error("down")).mockResolvedValue(profile());
+    const { result } = renderHook(() => s.useMe());
+    await act(async () => {});
+    expect(result.current).toBeUndefined();
+    act(() => void window.dispatchEvent(new Event("online")));
+    await waitFor(() => expect(result.current?.username).toBe("ann"));
+  });
+
   it("is not signed out by a failure, and asks again", async () => {
     const me = vi.spyOn(s.api, "me").mockRejectedValueOnce(new Error("down"));
     const { result } = renderHook(() => s.useMe());

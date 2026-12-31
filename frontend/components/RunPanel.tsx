@@ -12,7 +12,8 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
   kind: RunKind;
   judge: Runner;
   problem: FullProblem;
-  signedIn: boolean;
+  /** not known until the API has said who is here */
+  signedIn: boolean | undefined;
   onSend: (action: Action) => void;
   onClose: () => void;
 }) {
@@ -51,7 +52,7 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
         </span>
       </div>
       <div className="res__body">
-        {!signedIn ? <SignInToJudge problem={problem} /> : custom ? (
+        {!signedIn ? <SignInToJudge problem={problem} known={signedIn === false} /> : custom ? (
           <div className="run-io">
             <CustomInput value={judge.custom} onChange={judge.setCustom}
               sample={problem.samples[0]?.input} onSend={onSend} />
@@ -67,7 +68,12 @@ export function RunPanel({ kind, judge, problem, signedIn, onSend, onClose }: {
   );
 }
 
-export function SignInToJudge({ problem }: { problem: FullProblem }) {
+export function SignInToJudge({ problem, known }: {
+  problem: FullProblem;
+  /** nobody is signed in, rather than no answer yet to who is */
+  known: boolean;
+}) {
+  if (!known) return <p className="res__idle dim">Checking whether you’re signed in…</p>;
   return (
     <div className="run-options">
       Sign in to run or submit code. <BarLink href={signInHref(problemHref(problem.code))}>Sign in</BarLink>

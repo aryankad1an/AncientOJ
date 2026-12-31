@@ -103,6 +103,13 @@ export type Result = {
 };
 
 const offline = "could not reach the server; try again";
+const slow = "the server took too long to answer; try again";
+
+/** How long an answer may take. On a line that hangs none ever comes, and nothing else would say so. */
+const WAIT_MS = 30_000;
+/** Past the longest the site itself waits for Labs, or for a file to go up. */
+const LONG_WAIT_MS = 75_000;
+const LONG = /project|setAvatar/i;
 type Options = { keepalive?: boolean; origin?: string; cookie?: string; address?: string };
 
 export async function graph<K extends keyof Variables>(
@@ -124,10 +131,11 @@ export async function graph<K extends keyof Variables>(
         ...(options.address ? { "x-forwarded-for": options.address } : {}),
       },
       ...(keepalive && { keepalive: true }),
+      signal: AbortSignal.timeout(LONG.test(operationName) ? LONG_WAIT_MS : WAIT_MS),
       body,
     });
-  } catch {
-    throw new ApiError(0, offline);
+  } catch (e) {
+    throw new ApiError(0, (e as Error | null)?.name === "TimeoutError" ? slow : offline);
   }
   const payload = await res.json().catch(() => null);
   const error = payload?.errors?.[0];

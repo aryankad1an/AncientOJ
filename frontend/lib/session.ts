@@ -61,15 +61,21 @@ export async function refreshSession() {
   }
 }
 
+let again: ReturnType<typeof setTimeout> | undefined;
+let failed = 0;
+
 function ask() {
   if (asked || me !== undefined) return;
   asked = true;
+  clearTimeout(again);
   api.me().then(
     // somebody may have signed in while this was on its way
     (found) => me === undefined && setMe(found),
-    // unanswered, not signed out: the next component to mount asks again
+    // unanswered, not signed out: asked again in a while, or once there is a line
     () => {
       asked = false;
+      again = setTimeout(ask, Math.min(2000 * 2 ** failed++, 30_000));
+      window.addEventListener("online", ask, { once: true });
     },
   );
 }
