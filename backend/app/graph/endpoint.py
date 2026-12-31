@@ -2,7 +2,15 @@
 import logging
 
 from fastapi import APIRouter, Request, Response
-from graphql import GraphQLError, execute_sync, get_operation_ast, parse, validate
+from graphql import (
+    GraphQLError,
+    NoSchemaIntrospectionCustomRule,
+    execute_sync,
+    get_operation_ast,
+    parse,
+    specified_rules,
+    validate,
+)
 from graphql.language import FieldNode, FragmentDefinitionNode, FragmentSpreadNode, OperationType
 from pydantic import BaseModel, Field
 
@@ -15,6 +23,9 @@ router = APIRouter(tags=["graphql"])
 log = logging.getLogger(__name__)
 MAX_BODY = 2 * 1024 * 1024
 LARGE_WRITES = {"patchProject", "publishProject", "uploadProjectFile"}
+# these have limits of their own, and a full network is told to sign in
+WAYS_IN = {"signIn", "signUp"}
+RULES = [*specified_rules, NoSchemaIntrospectionCustomRule]
 
 
 class RequestBody(BaseModel):
@@ -88,7 +99,7 @@ def graphql(body: RequestBody, request: Request, response: Response, db: Db, use
             operation.operation == OperationType.MUTATION and roots[0] in LARGE_WRITES
         ):
             return failure(response, 413, "that is too long")
-        errors = validate(schema, document, max_errors=10)
+        errors = validate(schema, document, RULES, max_errors=10)
         if errors:
             response.status_code = 400
             return {"errors": [e.formatted for e in errors]}

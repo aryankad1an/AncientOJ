@@ -172,7 +172,9 @@ def test_selection_limits_and_validation(ann, gql):
     result = ask("{ viewer: me { username } }")
     assert result.json() == {"data": {"viewer": {"username": "ann"}}}
     assert "no-store" in result.headers["cache-control"]
-    assert "errors" not in ask(get_introspection_query()).json()
+    # what else there is to ask for is not listed
+    listed = ask(get_introspection_query())
+    assert listed.status_code == 400 and "data" not in listed.json()
     assert ask("{ me { password } }").status_code == 400
     assert ask('{ profile(handle: "ann") { operator } }').status_code == 400
     assert ask("mutation { signOut }", headers={"origin": "https://other.invalid"}).status_code == 403

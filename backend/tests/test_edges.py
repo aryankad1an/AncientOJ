@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.main import MAX_BODY, app
 from app.models.tables import PostVote, User
 
@@ -212,3 +212,19 @@ def test_writes_from_here(ann, origin):
 
 def test_health(anon):
     assert anon.get("/health").json() == {"status": "ok"}
+
+
+def test_what_the_api_can_do_is_not_listed_for_whoever_asks(anon):
+    assert {anon.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")} == {404}
+
+
+@pytest.mark.parametrize("live", [{"cookie_secure": True}, {"site_origins": "https://a.example"}])
+def test_a_live_site_does_not_start_on_the_secrets_everybody_knows(live):
+    url = "postgresql+psycopg://ancientoj:{}@db/ancientoj"
+    ours = {"database_url": url.format("ancientoj"), "labs_key": "dev-labs-key"}
+    real = {"database_url": url.format("s3cret"), "labs_key": "another"}
+    assert Settings(_env_file=None, **{"site_origins": "http://localhost:3000", "cookie_secure": False, **ours})
+    assert Settings(_env_file=None, **real, **live)
+    for name, setting in (("LABS_KEY", "labs_key"), ("POSTGRES_PASSWORD", "database_url")):
+        with pytest.raises(SystemExit, match=f"set {name} in"):
+            Settings(_env_file=None, **{**real, setting: ours[setting]}, **live)

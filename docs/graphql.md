@@ -32,6 +32,15 @@ data. Images and full test files keep direct URLs for viewing and downloading.
 Existing REST routes remain available for compatibility. The API calls the
 private judge and Labs services on their existing internal routes.
 
+The API does not list what it offers. Introspection is refused, and the REST
+routes have no `/docs` or `/openapi.json`. The schema in this repository is the
+reference.
+
+`run` returns at once with an `id`, the verdict `RUN` and how many runs are
+`ahead`. Ask `runResult(id)` until the verdict is another. Only the member who
+started a run can ask, for two minutes after it finishes. `submit` also returns
+at once, and `submission(id)` has the verdict when there is one.
+
 ## Select fields for a screen
 
 The generator creates a default operation for each root field. To select a

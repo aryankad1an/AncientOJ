@@ -2,9 +2,16 @@
 
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 BACKEND = Path(__file__).resolve().parents[2]
+
+
+# what compose.yaml gives where nothing is set: fine on one's own machine, and known to everybody
+DEV_LABS_KEY = "dev-labs-key"
+DEV_DATABASE_PASSWORD = "ancientoj"
 
 
 class Settings(BaseSettings):
@@ -27,7 +34,20 @@ class Settings(BaseSettings):
     # Labs (docs/labs), and the key it takes calls from the API with; in
     # compose it is http://labs:8081
     labs_url: str = "http://127.0.0.1:8091"
-    labs_key: str = "dev-labs-key"
+    labs_key: str = DEV_LABS_KEY
+
+    @model_validator(mode="after")
+    def secret_where_live(self):
+        """A site served over https does not start on the secrets this repository tells everybody."""
+        live = self.cookie_secure or any(o.startswith("https://") for o in self.origins)
+        known = [name for name, is_known in (
+            ("LABS_KEY", self.labs_key in ("", DEV_LABS_KEY)),
+            ("POSTGRES_PASSWORD", make_url(self.database_url).password in (None, "", DEV_DATABASE_PASSWORD)),
+        ) if is_known]
+        if live and known:
+            # not a ValueError, which would be shown with every setting beside it
+            raise SystemExit(f"this is a live site: set {' and '.join(known)} in .env to a secret of its own")
+        return self
 
     @property
     def origins(self) -> set[str]:
