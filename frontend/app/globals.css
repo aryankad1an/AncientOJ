@@ -4482,9 +4482,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lv[data-first] { padding-top: 10px !important; border-top: var(--edge); }
 .lv[data-last] { padding-bottom: 10px !important; border-bottom: var(--edge); }
 
-/* the room between two blocks: a blank line, no taller than the page leaves it */
-.lv[data-gap] { min-height: 0; line-height: 1; overflow: hidden; }
-
 /* the fence lines are marks too: dimmed, never hidden, since they hold the block open */
 .lv[data-k="fence"] { color: var(--ink-30); }
 

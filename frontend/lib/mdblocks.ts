@@ -89,11 +89,11 @@ export function enterAt(block: string, caret: number): Enter {
     // an empty item inside another comes out a level
     const out = nestItems(block, caret, caret, -1);
     if (out && out.text !== block.slice(out.from, out.to)) return { k: "edit", edit: out };
-    // an empty item: drop it and leave the list, on a line apart from what is left of it
+    // an empty item: drop it and leave the list, on the line it was on
     return {
       k: "split",
       before: block.slice(0, edit.from).replace(/\n$/, ""),
-      after: after.trim() && `\n\n${after.replace(/^\n/, "")}`,
+      after: after.trim() && `\n${after.replace(/^\n/, "")}`,
     };
   }
 
@@ -102,7 +102,7 @@ export function enterAt(block: string, caret: number): Enter {
 
   // In a paragraph Enter is a new line, as in any editor. Enter on a line left
   // empty is a blank line, which is how Markdown ends a paragraph: the block
-  // ends there and the next begins, with the gap a paragraph has.
+  // ends there and the next begins.
   if (line.trim() !== "") return { k: "newline" };
   return { k: "split", before: above.trimEnd(), after: below.trimStart() };
 }

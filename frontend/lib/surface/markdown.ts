@@ -3,6 +3,8 @@
  * is on is drawn as it is typed, with its marks dimmed beside the words, and
  * every other line as it reads, the way Obsidian's live preview does. A table,
  * a picture, code or display maths reads as one thing until the caret is in it.
+ * An empty line is a line, as tall as any other wherever the caret is: nothing
+ * is moved by a caret that comes or goes, or by the first letter put on one.
  */
 import { INLINE, MARK, codeFence, listDepth, pictureIn, resizePicture, safeHref, type Size } from "../markdown";
 import { breakAt, enterAt, kindOf, sourceOffset, type Kind } from "../mdblocks";
@@ -26,10 +28,10 @@ type Read = { lines: string[]; starts: number[]; kinds: LineKind[]; depths: numb
 const WHOLE = new Set<Kind>(["code", "math", "table"]);
 /** A block the caret can simply carry on in; after anything else a new one starts. */
 const CONTINUES = new Set<Kind>(["p", "list", "olist", "quote"]);
-/** Set apart from what is around them by a little more. */
-const APART = new Set<Kind>(["quote", "code", "math", "table"]);
 /** What closes with a line of its own, which text run onto it would break. */
 const CLOSED = new Set<LineKind>(["fence", "code", "math", "table"]);
+/** What is put after a block to begin the next: a line of its own, and only a table would take that in as its next row. */
+const ends = (kind: Kind) => (kind === "table" ? "\n\n" : "\n");
 const NAME: Partial<Record<Kind, string>> = { code: "code block", math: "formula", table: "table" };
 
 function read(src: string): Read {
@@ -56,37 +58,6 @@ function read(src: string): Read {
     return block;
   });
   return { lines, starts, kinds, depths, blocks, blockOf };
-}
-
-/** The room the page leaves between two blocks: its own rhythm (.rt). */
-function between(above: Kind, below: Kind): number {
-  if (above.startsWith("h")) return 10;
-  if (below === "h2") return 30;
-  if (below === "h3") return 24;
-  if (below === "h4") return 20;
-  return APART.has(above) || APART.has(below) ? 18 : 14;
-}
-
-/** The room each line has: over it, or, for a blank one, its whole height; null for a blank one that is a line of its own. */
-function room({ lines, blocks, blockOf }: Read): (number | null)[] {
-  let above: Kind | null = null;
-  let passed = 0;
-  return lines.map((_, i) => {
-    const block = blockOf[i];
-    const first = !!blockOf[i - 1];
-    if (!block) {
-      const next = blocks.at(passed);
-      // after the last block, the first of several is the gap before what is being begun
-      if (!above || !(next || (first && i + 1 < lines.length))) return null;
-      return first ? between(above, next?.kind ?? "p") : 0;
-    }
-    if (i !== block.first) return 0;
-    // a block with no blank line before it still has its room
-    const over = first && above ? between(above, block.kind) : 0;
-    above = block.kind;
-    passed++;
-    return over;
-  });
 }
 
 export class MarkdownSurface extends Surface {
@@ -148,22 +119,9 @@ export class MarkdownSurface extends Surface {
     return !this.how.source && Math.min(this.sel.anchor, this.sel.head) >= from && Math.max(this.sel.anchor, this.sel.head) <= to;
   }
 
-  /**
-   * The text as it will read once something is on the blank line the caret is
-   * on. That line has its room from the start, so the first letter moves nothing.
-   */
-  private get begun(): Read {
-    const { now, shown } = this;
-    if (!shown || shown.anchor !== shown.head) return now;
-    const at = this.lineOf(shown.head);
-    return now.blockOf[at] ? now : read(now.lines.map((l, i) => (i === at ? `${l}x` : l)).join("\n"));
-  }
-
   protected rows(): Row[] {
     const { kinds, depths, blockOf } = this.now;
     const lines = this.text.split("\n");
-    const begun = this.how.source ? null : this.begun;
-    const rooms = begun && room(begun);
     const out: Row[] = [];
     let at = 0;
 
@@ -173,19 +131,16 @@ export class MarkdownSurface extends Surface {
       at += line.length + 1;
       const block = blockOf[i];
       if (!block) {
-        const gap = rooms && !this.touched(from, from + line.length) ? rooms[i] : null;
-        const over = begun?.blockOf[i] ? (rooms![i] ?? 0) : 0;
-        out.push({ sig: `gap ${gap} ${over} ${line}`, text: line, gap: gap !== null, make: () => blank(line, gap, over) });
+        out.push({ sig: `blank ${line}`, text: line, make: () => blank(line) });
         continue;
       }
 
-      const over = rooms?.[i] ?? 0;
       const src = lines.slice(block.first, block.last + 1).join("\n");
       const picture = i === block.first && block.first === block.last && !!pictureIn(src);
       const open = this.touched(from, from + line.length);
 
       if (i === block.first && (WHOLE.has(block.kind) || picture) && !this.touched(from, from + src.length)) {
-        out.push({ sig: `whole ${over} ${src}`, text: src, whole: true, make: () => whole(block.kind, over) });
+        out.push({ sig: `whole ${src}`, text: src, whole: true, make: () => whole(block.kind) });
         at = from + src.length + 1;
         i = block.last;
         continue;
@@ -193,7 +148,7 @@ export class MarkdownSurface extends Surface {
       const kind = kinds[i];
       const shown = WHOLE.has(block.kind) || open;
       const edge = WHOLE.has(block.kind) ? { first: i === block.first, last: i === block.last } : {};
-      out.push({ sig: `${kind} ${edge.first} ${edge.last} ${depths[i]} ${shown} ${over} ${line}`, text: line, make: () => draw(line, kind, depths[i], shown, over, edge) });
+      out.push({ sig: `${kind} ${edge.first} ${edge.last} ${depths[i]} ${shown} ${line}`, text: line, make: () => draw(line, kind, depths[i], shown, edge) });
       if (picture && this.within(from, from + line.length)) out.push({ sig: "picture", text: null, make: panel });
     }
     return out;
@@ -369,7 +324,7 @@ export class MarkdownSurface extends Surface {
       const { from, to, text, select } = act.edit;
       return { from: b.from + from, to: b.from + to, text, select: [b.from + select[0], b.from + select[1]] };
     }
-    const before = act.before ? `${act.before}\n\n` : "";
+    const before = act.before ? act.before + ends(b.kind) : "";
     return { from: b.from, to: b.to, text: before + act.after, select: [b.from + before.length, b.from + before.length] };
   }
 
@@ -404,7 +359,10 @@ export class MarkdownSurface extends Surface {
   carryOn() {
     const last = this.now.blocks.at(-1);
     const end = this.text.length;
-    if (last?.to === end && (!CONTINUES.has(last.kind) || pictureIn(this.text.slice(last.from)))) this.edit({ from: end, to: end, text: "\n\n", select: [end + 2, end + 2] });
+    if (last?.to === end && (!CONTINUES.has(last.kind) || pictureIn(this.text.slice(last.from)))) {
+      const text = ends(last.kind);
+      this.edit({ from: end, to: end, text, select: [end + text.length, end + text.length] });
+    }
     else this.select(end);
     this.focus();
   }
@@ -491,17 +449,16 @@ function inline(into: HTMLElement, text: string, shown: boolean) {
   if (at < text.length) into.append(text.slice(at));
 }
 
-/** What a line or a block is drawn in, `over` pixels further down than it would be. */
-function row(kind: string, over = 0) {
+/** What a line or a block is drawn in. */
+function row(kind: string) {
   const el = make("div", "lv");
   el.dataset.k = kind;
-  if (over) el.style.marginTop = `${over}px`;
   return el;
 }
 
 /** A line of text, as it is typed (`shown`) or as it reads. */
-function draw(line: string, kind: LineKind, depth: number, shown: boolean, over: number, edge: { first?: boolean; last?: boolean }) {
-  const el = row(kind, over);
+function draw(line: string, kind: LineKind, depth: number, shown: boolean, edge: { first?: boolean; last?: boolean }) {
+  const el = row(kind);
   el.toggleAttribute("data-on", shown);
   el.toggleAttribute("data-first", !!edge.first);
   el.toggleAttribute("data-last", !!edge.last);
@@ -538,19 +495,15 @@ function draw(line: string, kind: LineKind, depth: number, shown: boolean, over:
   return el;
 }
 
-/** A blank line: `gap` pixels of the page's own room between two blocks, or, where it is being written on, a whole line. */
-function blank(line: string, gap: number | null, over: number) {
-  const el = row("p", over);
-  if (gap !== null) {
-    el.dataset.gap = "";
-    el.style.height = `${gap}px`;
-  } else el.toggleAttribute("data-on", true);
+function blank(line: string) {
+  const el = row("p");
+  el.toggleAttribute("data-on", true);
   el.append(line || document.createElement("br"));
   return el;
 }
 
-function whole(kind: Kind, over: number) {
-  const el = row(kind, over);
+function whole(kind: Kind) {
+  const el = row(kind);
   el.dataset.whole = "";
   el.contentEditable = "false";
   return el;

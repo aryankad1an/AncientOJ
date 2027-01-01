@@ -22,8 +22,6 @@ export type Row = {
   text: string | null;
   /** drawn as it reads rather than as it is typed: no caret goes in until it is opened */
   whole?: boolean;
-  /** a gap rather than a line: up and down go past it */
-  gap?: boolean;
   make: () => HTMLElement;
 };
 
@@ -410,7 +408,7 @@ export abstract class Surface {
 
   /** What is under a point of the window: the nearest edge of the nearest character, on the nearest line. */
   protected hit(x: number, y: number): { at: number; side: 1 | -1 } {
-    const rows = this.drawnRows.filter((d) => d.text !== null && !d.gap);
+    const rows = this.drawnRows.filter((d) => d.text !== null);
     let lo = 0;
     let hi = rows.length - 1;
     while (lo < hi) {
@@ -541,8 +539,14 @@ export abstract class Surface {
       case "PageDown": {
         const box = scrollerOf(this.root)?.clientHeight || window.innerHeight;
         const by = e.key === "PageDown" ? 1 : -1;
-        const tall = Math.max(1, this.caretBox().bottom - this.caretBox().top) * 1.7;
-        for (let i = Math.max(1, Math.floor((box * 0.9) / tall)); i > 0; i--) this.vertical(by, e.shiftKey);
+        // measured down the text, which may scroll on the way
+        const down = () => this.caretBox().top - this.root.getBoundingClientRect().top;
+        const from = down();
+        let was: number;
+        do {
+          was = this.sel.head;
+          this.vertical(by, e.shiftKey);
+        } while (this.sel.head !== was && Math.abs(down() - from) < box * 0.9);
         break;
       }
       case "Enter":
@@ -609,7 +613,7 @@ export abstract class Surface {
     }
 
     let i = rows.indexOf(here) + by;
-    while (rows[i] && (rows[i].text === null || (rows[i].gap && rows[i + by]))) i += by;
+    while (rows[i]?.text === null) i += by;
     const row = rows[i];
     if (!row) return go(by > 0 ? this.text.length : 0, 1, null);
     if (row.whole) return go(by > 0 ? row.from : row.to, 1, goal);

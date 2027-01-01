@@ -29,11 +29,11 @@ function open(start: string, pictures?: Pictures) {
   }
   render(<Host />);
   const live = () => screen.getByRole("textbox", { name: "Entry body" });
-  const rows = () => [...live().querySelectorAll<HTMLElement>(":scope > .lv:not([data-gap])")];
+  const rows = () => [...live().querySelectorAll<HTMLElement>(":scope > .lv")];
   return {
     live,
     enter: (shiftKey = false) => fireEvent.keyDown(live(), { key: "Enter", shiftKey }),
-    /** the lines on the page, gaps between blocks aside */
+    /** the lines on the page */
     kinds: () => rows().map((l) => l.dataset.k),
     lines: () => rows().map((l) => `${l.dataset.k}:${l.textContent}`),
     source: () => kept,
@@ -47,7 +47,7 @@ describe("a quote in the editor", () => {
   it("is left by Enter on a line of only `>`", () => {
     const ed = open("> a\n>");
     ed.enter();
-    expect(ed.source()).toBe("> a");
+    expect(ed.source()).toBe("> a\n");
     expect(ed.kinds()).toEqual(["quote", "p"]);
   });
 });
@@ -164,7 +164,7 @@ it("cuts the Markdown itself, hidden indents and all", () => {
 describe("select all", () => {
   it("takes the whole text as it is written, and settles back into the page when left", () => {
     const ed = open("# One\n\ntwo\n\nthree");
-    expect(ed.lines()).toEqual(["h2:One", "p:two", "p:three"]);
+    expect(ed.lines()).toEqual(["h2:One", "p:", "p:two", "p:", "p:three"]);
     ed.key("a", { metaKey: true });
     expect([...ed.live().children].map((r) => r.textContent)).toEqual(["# One", "", "two", "", "three"]);
     ed.key("ArrowRight");
@@ -198,7 +198,7 @@ describe("a page pasted in", () => {
   it("is drawn as its blocks at once, with the caret where the paste ended", () => {
     const ed = open("");
     ed.paste("one\n\n## Two\n\nthree");
-    expect(ed.lines()).toEqual(["p:one", "h3:Two", "p:three"]);
+    expect(ed.lines()).toEqual(["p:one", "p:", "h3:Two", "p:", "p:three"]);
     expect(caret(ed.live())).toEqual([4, 5]);
     expect(ed.source()).toBe("one\n\n## Two\n\nthree");
   });
@@ -215,17 +215,16 @@ describe("a page pasted in", () => {
 });
 
 describe("the caret", () => {
-  it("goes up and down through every line, past the gaps, and never before an item's words", () => {
+  it("goes up and down through every line, empty ones too, and never before an item's words", () => {
     const ed = open("one\n\n- a\n    - b\n\n\nend");
     const stops = [caret(ed.live())];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       ed.key("ArrowUp");
       stops.push(caret(ed.live()));
     }
-    expect(stops).toEqual([[6, 3], [3, 6], [2, 3], [0, 3]]);
+    expect(stops).toEqual([[6, 3], [5, 0], [4, 0], [3, 6], [2, 3], [1, 0], [0, 3]]);
     ed.key("Home");
-    ed.key("ArrowDown");
-    ed.key("ArrowDown");
+    for (let i = 0; i < 3; i++) ed.key("ArrowDown");
     expect(caret(ed.live())).toEqual([3, 6]);
     // back over the marker is the line above
     ed.key("ArrowLeft");

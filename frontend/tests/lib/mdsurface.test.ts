@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Block, List } from "@/lib/content";
 import { parseMarkdown } from "@/lib/markdown";
 import type { Tool } from "@/lib/mdedit";
@@ -61,7 +61,7 @@ describe("a list, changed from inside its words", () => {
   it.each([
     ["Enter", "opens an item above from the first word", "- a\n- ¦b", "- a\n- \n- ¦b"],
     ["Enter", "counts on what is under a new item", "1. a¦\n2. b\n3. c", "1. a\n2. ¦\n3. b\n4. c"],
-    ["Enter", "leaves the middle of a list for a line of its own", "1. a\n2. ¦\n3. c", "1. a\n\n¦\n\n1. c"],
+    ["Enter", "leaves the middle of a list for a line of its own", "1. a\n2. ¦\n3. c", "1. a\n¦\n1. c"],
     ["Enter", "takes a selection out, and still goes on with the list", "- a¦b¦c", "- a\n- ¦c"],
     ["Backspace", "takes whole items out, and counts again", "¦1. a\n¦2. b\n3. c", "1. ¦b\n2. c"],
     ["Backspace", "joins two items without the second's marker", "- a¦b\n¦- c", "- a¦c"],
@@ -108,23 +108,35 @@ describe("a heading, a quote and a block", () => {
   });
 });
 
-describe("an empty line about to be written on", () => {
-  /** the room every row has, over it or as its height */
-  const rooms = (s: MarkdownSurface) => [...s.root.children].map((el) => (el as HTMLElement).style.cssText);
+it("has an empty line as a line: nothing is another size for where the caret is, or for a first letter", () => {
+  const src = "a\n\n\n\n## b\n\n- c\n\n\n";
+  const { s } = open(`¦${src}`);
+  const sizes = () => [...s.root.children].map((el) => `${(el as HTMLElement).style.cssText} ${Object.keys((el as HTMLElement).dataset)}`.replace(/,?on/, ""));
+  const all = sizes();
+  for (let at = 0; at <= src.length; at++) {
+    s.select(at);
+    expect(sizes()).toEqual(all);
+  }
+  s.select(4);
+  s.edit(s.put("T"), "type");
+  expect(sizes()).toEqual(all);
+});
 
-  it.each([
-    ["between two paragraphs", "a\n\n¦\n\nb"],
-    ["straight under a paragraph", "a\n¦\n\nb"],
-    ["over a heading", "a\n\n¦\n\n## b"],
-    ["straight over a heading", "a\n\n¦\n## b"],
-    ["straight under a heading", "## a\n¦\n\nb"],
-    ["at the top", "¦\n\na"],
-  ])("has its room already %s, so the first letter moves nothing", (_, from) => {
-    const { s } = open(from);
-    const before = rooms(s);
-    s.edit(s.put("T"), "type");
-    expect(rooms(s)).toEqual(before);
-  });
+it.each([
+  ["a heading", "## a¦", "## a\n¦"],
+  ["code", "```\nx\n```¦", "```\nx\n```\n¦"],
+  ["a table, which would take it in as a row", "| a |\n| - |\n| b |\n ¦", "| a |\n| - |\n| b |\n \n¦"],
+])("goes one line down for one Enter after %s", (_, from, to) => expect(after(from, "Enter")).toBe(to));
+
+it("goes a page by how far it is, however many empty lines are on the way", () => {
+  const { s } = open(`¦${"a\n\n".repeat(100)}`);
+  const line = () => s.text.slice(0, s.sel.head).split("\n").length - 1;
+  // nothing is laid out here: every line is 20 tall
+  vi.spyOn(s as unknown as { caretBox: () => object }, "caretBox").mockImplementation(() => ({ left: 0, top: line() * 20, bottom: line() * 20 + 20 }));
+  press(s, "PageDown");
+  expect(line()).toBe(Math.ceil((window.innerHeight * 0.9) / 20));
+  press(s, "PageUp");
+  expect(line()).toBe(0);
 });
 
 it("has the caret where it was pressed before it takes the focus, which Safari scrolls to", () => {
