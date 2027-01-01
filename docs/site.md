@@ -76,9 +76,9 @@ leave the page. A run lives only in the API's memory, for two minutes after it
 finishes, and is lost if the API restarts.
 
 The problem list marks the problems you solved and the ones you tried, and finds
-one by its title or code. A problem's page lists the blog entries that link to
-it. Its tags stay hidden until you ask for them, since they can give the idea
-away.
+one by its title or code. A problem's page lists up to ten blog entries that
+link to it, the most liked first. Problems have no tags for now: Labs has no
+field for them.
 
 ## Publishing a problem
 

@@ -79,8 +79,8 @@
         {
           "id": "read",
           "title": "Read the problem",
-          "also": "statement sample limits tags hint discussion editorial hints solution",
-          "body": "- The time and memory limits are under the title.\n- The input format gives the range of every number. Those ranges tell you [how fast your code has to be](/help/solving#speed).\n- Each sample has a **copy** button. Work through one by hand before you write any code.\n\nIf you are stuck:\n\n- **show tags** names the topics a problem is about.\n- **Discussion**, below the statement, lists the blog entries that link to the problem."
+          "also": "statement sample limits hint discussion editorial hints solution",
+          "body": "- The time and memory limits are under the title.\n- The input format gives the range of every number. Those ranges tell you [how fast your code has to be](/help/solving#speed).\n- Each sample has a **copy** button. Work through one by hand before you write any code.\n\nIf you are stuck, look for **Discussion** below the statement. It lists the blog entries that link to the problem, when there are any."
         },
         {
           "id": "speed",
