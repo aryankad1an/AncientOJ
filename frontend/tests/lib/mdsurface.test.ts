@@ -108,6 +108,35 @@ describe("a heading, a quote and a block", () => {
   });
 });
 
+describe("an empty line about to be written on", () => {
+  /** the room every row has, over it or as its height */
+  const rooms = (s: MarkdownSurface) => [...s.root.children].map((el) => (el as HTMLElement).style.cssText);
+
+  it.each([
+    ["between two paragraphs", "a\n\n¦\n\nb"],
+    ["straight under a paragraph", "a\n¦\n\nb"],
+    ["over a heading", "a\n\n¦\n\n## b"],
+    ["straight over a heading", "a\n\n¦\n## b"],
+    ["straight under a heading", "## a\n¦\n\nb"],
+    ["at the top", "¦\n\na"],
+  ])("has its room already %s, so the first letter moves nothing", (_, from) => {
+    const { s } = open(from);
+    const before = rooms(s);
+    s.edit(s.put("T"), "type");
+    expect(rooms(s)).toEqual(before);
+  });
+});
+
+it("has the caret where it was pressed before it takes the focus, which Safari scrolls to", () => {
+  const { s } = surface();
+  s.load("top\n\nend");
+  let at = -1;
+  s.root.addEventListener("focusin", () => { at = s.sel.head; });
+  // nothing is laid out here, so a press is always at the end
+  s.root.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  expect(at).toBe(s.text.length);
+});
+
 describe("a tool", () => {
   const used = (shown: string, tool: Tool) => {
     const ed = open(shown);

@@ -67,6 +67,28 @@ function between(above: Kind, below: Kind): number {
   return APART.has(above) || APART.has(below) ? 18 : 14;
 }
 
+/** The room each line has: over it, or, for a blank one, its whole height; null for a blank one that is a line of its own. */
+function room({ lines, blocks, blockOf }: Read): (number | null)[] {
+  let above: Kind | null = null;
+  let passed = 0;
+  return lines.map((_, i) => {
+    const block = blockOf[i];
+    const first = !!blockOf[i - 1];
+    if (!block) {
+      const next = blocks.at(passed);
+      // after the last block, the first of several is the gap before what is being begun
+      if (!above || !(next || (first && i + 1 < lines.length))) return null;
+      return first ? between(above, next?.kind ?? "p") : 0;
+    }
+    if (i !== block.first) return 0;
+    // a block with no blank line before it still has its room
+    const over = first && above ? between(above, block.kind) : 0;
+    above = block.kind;
+    passed++;
+    return over;
+  });
+}
+
 export class MarkdownSurface extends Surface {
   private last: { src: string; read: Read } | null = null;
   /** where a dollar's partner has just been written, not the writer's until something is between them */
@@ -126,13 +148,24 @@ export class MarkdownSurface extends Surface {
     return !this.how.source && Math.min(this.sel.anchor, this.sel.head) >= from && Math.max(this.sel.anchor, this.sel.head) <= to;
   }
 
+  /**
+   * The text as it will read once something is on the blank line the caret is
+   * on. That line has its room from the start, so the first letter moves nothing.
+   */
+  private get begun(): Read {
+    const { now, shown } = this;
+    if (!shown || shown.anchor !== shown.head) return now;
+    const at = this.lineOf(shown.head);
+    return now.blockOf[at] ? now : read(now.lines.map((l, i) => (i === at ? `${l}x` : l)).join("\n"));
+  }
+
   protected rows(): Row[] {
-    const { kinds, depths, blocks, blockOf } = this.now;
+    const { kinds, depths, blockOf } = this.now;
     const lines = this.text.split("\n");
+    const begun = this.how.source ? null : this.begun;
+    const rooms = begun && room(begun);
     const out: Row[] = [];
     let at = 0;
-    let above: Kind | null = null;
-    let passed = 0;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
@@ -140,21 +173,13 @@ export class MarkdownSurface extends Surface {
       at += line.length + 1;
       const block = blockOf[i];
       if (!block) {
-        const next = blocks.at(passed);
-        const first = !!blockOf[i - 1];
-        // after the last block, the first of several is the gap before what is being begun
-        const parts = above && (next || (first && i + 1 < lines.length));
-        const gap = !this.how.source && parts && !this.touched(from, from + line.length) ? (first ? between(above!, next?.kind ?? "p") : 0) : null;
-        out.push({ sig: `gap ${gap} ${line}`, text: line, gap: gap !== null, make: () => blank(line, gap) });
+        const gap = rooms && !this.touched(from, from + line.length) ? rooms[i] : null;
+        const over = begun?.blockOf[i] ? (rooms![i] ?? 0) : 0;
+        out.push({ sig: `gap ${gap} ${over} ${line}`, text: line, gap: gap !== null, make: () => blank(line, gap, over) });
         continue;
       }
 
-      // a block with no blank line before it still has its room
-      const over = !this.how.source && i === block.first && i > 0 && blockOf[i - 1] && above ? between(above, block.kind) : 0;
-      if (i === block.first) {
-        above = block.kind;
-        passed++;
-      }
+      const over = rooms?.[i] ?? 0;
       const src = lines.slice(block.first, block.last + 1).join("\n");
       const picture = i === block.first && block.first === block.last && !!pictureIn(src);
       const open = this.touched(from, from + line.length);
@@ -514,8 +539,8 @@ function draw(line: string, kind: LineKind, depth: number, shown: boolean, over:
 }
 
 /** A blank line: `gap` pixels of the page's own room between two blocks, or, where it is being written on, a whole line. */
-function blank(line: string, gap: number | null) {
-  const el = row("p");
+function blank(line: string, gap: number | null, over: number) {
+  const el = row("p", over);
   if (gap !== null) {
     el.dataset.gap = "";
     el.style.height = `${gap}px`;

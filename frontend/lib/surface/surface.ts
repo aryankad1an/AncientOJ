@@ -444,6 +444,9 @@ export abstract class Surface {
     const first = this.hit(x, y);
     this.held = true;
     this.entered = true;
+    // the caret is there before the focus is: as it gives the focus, Safari scrolls to wherever
+    // the selection is, whatever it is told
+    this.sel = { anchor: e.shiftKey ? this.sel.anchor : first.at, head: first.at };
     this.focus();
     if (under && !e.shiftKey && e.detail < 2) {
       this.held = false;
