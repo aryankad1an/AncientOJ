@@ -1,13 +1,13 @@
 /** What each page does with what the API answers: something, nothing there, or no answer. */
 import { isValidElement, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import Home from "@/app/page";
-import Blog from "@/app/blog/page";
+import Home from "@/app/(feeds)/page";
+import Blog from "@/app/(feeds)/blog/page";
 import EntryPage from "@/app/blog/[code]/page";
 import { SinglePost } from "@/components/SinglePost";
 import EditEntry from "@/app/blog/[code]/edit/page";
 import NewEntry from "@/app/blog/new/page";
-import Own from "@/app/profile/page";
+import Own from "@/app/(feeds)/profile/page";
 import Person, { generateMetadata } from "@/app/profile/[handle]/page";
 import SignIn from "@/app/signin/page";
 import SignUp from "@/app/signup/page";

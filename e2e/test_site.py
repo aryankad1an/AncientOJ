@@ -152,6 +152,8 @@ def test_a_page_comes_whole(anon, problem, path, says):
 def test_what_is_not_there_says_so(anon):
     assert anon.get("/no-such-page").status_code == 404
     assert anon.get("/problemset/p999").status_code == 404
+    assert anon.get("/blog/b999999999").status_code == 404
+    assert anon.get("/profile/no-such-member").status_code == 404
     assert anon.get("/help/nothing").status_code == 404
 
 
