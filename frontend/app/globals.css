@@ -1693,15 +1693,22 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .row--post .post > .rt p { line-height: 1.6; text-wrap: pretty; }
 .row--post .post > .rt .link-u { box-shadow: inset 0 -1px 0 var(--ink-70); }
 
-.row--post .post > .rt .rt__h {
+/* an entry's headings, where it is read and where it is written */
+.row--post .post > .rt .rt__h,
+.mde[data-variant="post"] .rt .rt__h,
+.mde[data-variant="post"] .lv:is([data-k="h2"], [data-k="h3"], [data-k="h4"]) {
   font-family: var(--font-brand), Georgia, serif;
   font-size: 21px;
   font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
 }
-.row--post .post > .rt .rt__h[data-lvl="2"] { font-size: 24px; }
-.row--post .post > .rt .rt__h[data-lvl="4"] { font-size: 18px; }
+.row--post .post > .rt .rt__h[data-lvl="2"],
+.mde[data-variant="post"] .rt .rt__h[data-lvl="2"],
+.mde[data-variant="post"] .lv[data-k="h2"] { font-size: 24px; }
+.row--post .post > .rt .rt__h[data-lvl="4"],
+.mde[data-variant="post"] .rt .rt__h[data-lvl="4"],
+.mde[data-variant="post"] .lv[data-k="h4"] { font-size: 18px; }
 
 /* as wide as the place it is in */
 :is(.pst, .composer__preview, .lv, .mde__pic, .ref__out) .rt { max-width: none; }
@@ -4323,7 +4330,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 }
 
 .mde[data-variant="comment"] .mde__doc { min-height: 104px; }
-.mde[data-variant="entry"] .mde__doc { min-height: clamp(260px, 46dvh, 540px); }
+.mde:is([data-variant="entry"], [data-variant="post"]) .mde__doc { min-height: clamp(260px, 46dvh, 540px); }
 
 /* a block drawn as it reads among the text: the page's own, less the room it leaves round itself */
 .lv[data-whole] { cursor: text; }

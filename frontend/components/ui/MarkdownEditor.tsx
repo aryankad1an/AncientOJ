@@ -67,8 +67,8 @@ export function MarkdownEditor({
   /** what the field is, for a screen reader: "Comment", "Entry body" */
   label: string;
   placeholder?: string;
-  /** a comment is a short box; an entry is a page */
-  variant?: "comment" | "entry";
+  /** a comment is a short box; an entry is a page; a post is a page with the blog's headings */
+  variant?: "comment" | "entry" | "post";
   autoFocus?: boolean;
   /** the keys the host owns — send, cancel — after the editor has had its turn */
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;

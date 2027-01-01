@@ -242,7 +242,7 @@ function Editor({ handle, entry }: EditorProps) {
           <Block>
             <ReadOnly why={busy || saved ? "entry submitted" : ""}>
               <MarkdownEditor
-                variant="entry"
+                variant="post"
                 label="Entry body"
                 value={draft.body}
                 onChange={(v) => { if (!busy && !saved) patch({ body: v }); }}
