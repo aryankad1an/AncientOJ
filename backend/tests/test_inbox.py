@@ -43,6 +43,15 @@ def test_handles_are_offered_as_they_are_typed(join, anon):
     assert anon.get("/users?q=arya").json()[0]["handle"] == "arya"
 
 
+def test_user_search_can_request_more_than_mentions(join, anon, gql):
+    for i in range(21):
+        join(f"search{i:02}")
+    assert len(gql(anon, "users", q="search")) == inbox.SUGGESTED
+    assert len(gql(anon, "users", q="search", limit=20)) == 20
+    for limit in (0, 21):
+        gql(anon, "users", q="search", limit=limit, error=422)
+
+
 def test_a_suggestion_says_who(join, anon):
     join("aryan")
     assert anon.get("/users?q=ary").json() == [

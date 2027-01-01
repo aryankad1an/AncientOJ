@@ -2,7 +2,7 @@
 
 import re
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFound, Refusal
@@ -77,6 +77,44 @@ def thread(db: Session, viewer: User | None, code: str) -> list[CommentOut]:
     return roots[::-1]
 
 
+def page_of(db: Session, viewer: User | None, code: str, parent: int | None, after: int | None, per: int):
+    """Only one level, with a cursor that remains stable when other readers post."""
+    post = find_post(db, code)
+    if parent is not None:
+        p = db.get(Comment, parent)
+        if p is None or p.post_id != post.id:
+            raise NotFound("no such comment")
+    # A deleted comment is retained exactly when it connects a live descendant to the thread.
+    live = select(Comment.id, Comment.parent_id).where(
+        Comment.post_id == post.id, Comment.deleted_at.is_(None)
+    ).cte(recursive=True)
+    live = live.union(select(Comment.id, Comment.parent_id).join(live, Comment.id == live.c.parent_id))
+    query = _select_comments(viewer).where(
+        Comment.post_id == post.id, Comment.parent_id == parent,
+        Comment.id.in_(select(live.c.id))
+    )
+    if after is not None:
+        anchor = db.get(Comment, after)
+        if anchor is None or anchor.post_id != post.id or anchor.parent_id != parent:
+            raise NotFound("no such comment page")
+        key = tuple_(Comment.created_at, Comment.id)
+        position = tuple_(anchor.created_at, anchor.id)
+        query = query.where(key < position if parent is None else key > position)
+    order = (Comment.created_at.desc(), Comment.id.desc()) if parent is None else (Comment.created_at, Comment.id)
+    rows = list(db.execute(query.order_by(*order).limit(per + 1)))
+    more = len(rows) > per
+    rows = rows[:per]
+    items = _comments_out(db, rows)
+    counts = dict(db.execute(select(live.c.parent_id, func.count()).where(
+        live.c.parent_id.in_([r.Comment.id for r in rows])
+    ).group_by(live.c.parent_id)).all())
+    total = db.scalar(select(func.count()).select_from(Comment).where(
+        Comment.post_id == post.id, Comment.deleted_at.is_(None)
+    )) or 0
+    return {"items": [{**c.model_dump(mode="json", by_alias=True), "replyCount": counts.get(int(c.id), 0)}
+                      for c in items], "next": items[-1].id if more else None, "total": total}
+
+
 def find_comment(db: Session, id: int) -> Comment:
     comment = db.get(Comment, id)
     if comment is None or comment.deleted_at is not None:
@@ -87,7 +125,12 @@ def find_comment(db: Session, id: int) -> Comment:
     return comment
 
 
-def _read_comment(db: Session, viewer: User, id: int) -> CommentOut:
+def detail(db: Session, viewer: User | None, id: int) -> CommentOut:
+    find_comment(db, id)
+    return _read_comment(db, viewer, id)
+
+
+def _read_comment(db: Session, viewer: User | None, id: int) -> CommentOut:
     return _comments_out(db, db.execute(_select_comments(viewer).where(Comment.id == id)))[0]
 
 

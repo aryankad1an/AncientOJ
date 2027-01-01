@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { BarButton } from "./BarButton";
 import { Popover } from "./Popover";
 import type { Why } from "./Tip";
@@ -41,6 +41,7 @@ export type MenuProps = {
   /** show the filter field; defaults to on once the list is long enough to need it */
   searchable?: boolean;
   searchLabel?: string;
+  searchOptions?: (q: string) => Promise<MenuOption[]>;
   width?: number;
   /** why the choice cannot be changed */
   disabled?: Why;
@@ -55,6 +56,7 @@ export function Menu({
   allowNone = true,
   searchable,
   searchLabel,
+  searchOptions,
   width = 240,
   disabled,
 }: MenuProps) {
@@ -82,6 +84,7 @@ export function Menu({
           options={all}
           searchable={searchable ?? options.length > 7}
           searchLabel={searchLabel}
+          searchOptions={searchOptions}
           onChoose={(v) => {
             onChange(v);
             close();
@@ -99,14 +102,28 @@ export function MenuPanel({
   onChoose,
   searchable: withSearch = false,
   searchLabel = "search",
+  searchOptions,
 }: {
   value: string;
   options: readonly MenuOption[];
   onChoose: (v: string) => void;
   searchable?: boolean;
   searchLabel?: string;
+  searchOptions?: (q: string) => Promise<MenuOption[]>;
 }) {
   const [q, setQ] = useState("");
+  const [remote, setRemote] = useState<{ q: string; options: MenuOption[]; failed?: boolean } | null>(null);
+  useEffect(() => {
+    if (!searchOptions || !q.trim()) return;
+    let left = false;
+    const timer = setTimeout(() => {
+      searchOptions(q.trim()).then(
+        options => { if (!left) setRemote({ q, options }); },
+        () => { if (!left) setRemote({ q, options: [], failed: true }); },
+      );
+    }, 180);
+    return () => { left = true; clearTimeout(timer); };
+  }, [q, searchOptions]);
   const [active, setActive] = useState(() => Math.max(all.findIndex((o) => o.value === value), 0));
   const listRef = useRef<HTMLDivElement>(null);
   /* a row that scrolls in under a pointer at rest was not pointed at: the highlight stays, and nothing is redrawn */
@@ -120,13 +137,14 @@ export function MenuPanel({
   const listId = useId();
 
   const shown = useMemo(() => {
+    if (searchOptions && q.trim()) return remote?.q === q ? remote.options : [];
     // each word on its own, in whatever order they come to mind
     const words = q.toLowerCase().split(/\s+/);
     return all.filter((o) => {
       const said = `${o.label} ${o.also ?? ""}`.toLowerCase();
       return words.every((w) => said.includes(w));
     });
-  }, [all, q]);
+  }, [all, q, remote, searchOptions]);
 
   const reveal = (i: number) => {
     listRef.current?.querySelectorAll<HTMLElement>(".menu__opt")[i]?.scrollIntoView({
@@ -195,6 +213,7 @@ export function MenuPanel({
         />
       )}
 
+      {searchOptions && q.trim() && (remote?.q !== q ? <span role="status">Searching…</span> : remote.failed ? <span role="alert">Search failed. Change the query to retry.</span> : null)}
       <div className="menu__list" id={listId} ref={listRef} role="listbox">
         {shown.map((o, i) => (
           <button

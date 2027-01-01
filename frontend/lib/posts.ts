@@ -36,6 +36,9 @@ const AGAIN_AFTER = 4000, AGAIN_AT_MOST = 60_000;
  */
 const LOCAL = "post-draft";
 type Unsent = PostDraft & { at?: number };
+
+/** Only a browser with an unsent draft needs the full draft read to migrate it. */
+export const hasLocalPostDraft = () => readStored(ownKey(LOCAL)) !== null;
 const keepHere = (d: PostDraft) => {
   const here = JSON.stringify({ ...d, at: Date.now() } satisfies Unsent);
   writeStored(ownKey(LOCAL), here);

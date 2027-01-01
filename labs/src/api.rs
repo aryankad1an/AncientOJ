@@ -252,7 +252,31 @@ async fn project_json(app: &App, who: &Caller, row: &ProjectRow) -> Answer<Value
 
 /* ------------------------------------------------------------ projects */
 
-async fn list(State(app): State<Shared>, who: Caller) -> Answer<Json<Value>> {
+#[derive(Deserialize)]
+struct ShelfQuery {
+    page: Option<i64>,
+    per: Option<i64>,
+    q: Option<String>,
+    status: Option<String>,
+    sort: Option<String>,
+}
+
+async fn list(State(app): State<Shared>, who: Caller, Query(args): Query<ShelfQuery>) -> Answer<Json<Value>> {
+    if let Some(page) = args.page {
+        let per = args.per.unwrap_or(20);
+        let q = args.q.unwrap_or_default().trim().to_lowercase();
+        let status = args.status.as_deref().unwrap_or("all");
+        let sort = args.sort.as_deref().unwrap_or("recent");
+        if !(1..=1_000_000).contains(&page) || !(1..=100).contains(&per) || q.chars().count() > 120 ||
+            !matches!(status, "all" | "drafts" | "published" | "withdrawn") || !matches!(sort, "recent" | "name") {
+            return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "invalid project filters or page"));
+        }
+        let (rows, total, page, (drafts, published, withdrawn)) =
+            store::list_page(&app.db, who.user, &q, status, sort, page, per).await?;
+        return Ok(Json(json!({"items": summaries(&app, &who, &rows, false).await?,
+            "total": total, "page": page, "pages": ((total + per - 1) / per).max(1),
+            "drafts": drafts, "published": published, "withdrawn": withdrawn})));
+    }
     let rows = store::list(&app.db, who.user).await?;
     Ok(Json(json!(summaries(&app, &who, &rows, false).await?)))
 }
@@ -289,8 +313,17 @@ async fn create(State(app): State<Shared>, who: Caller, Json(body): Json<NewProj
     Ok((StatusCode::CREATED, Json(project_json(&app, &who, &row).await?)))
 }
 
-async fn read(State(app): State<Shared>, who: Caller, Path(id): Path<String>) -> Answer<Json<Value>> {
+#[derive(Deserialize)]
+struct OpenQuery {
+    #[serde(rename = "maxBytes")]
+    max_bytes: Option<usize>,
+}
+
+async fn read(State(app): State<Shared>, who: Caller, Path(id): Path<String>, Query(args): Query<OpenQuery>) -> Answer<Json<Value>> {
     let (row, role) = looking(&app, &id, &who).await?;
+    if args.max_bytes.is_some_and(|max| row.doc.to_string().len() > max) {
+        return Err(refuse(StatusCode::PAYLOAD_TOO_LARGE, "This project has a large document. Open it explicitly to load the full editor."));
+    }
     let mut out = project_json(&app, &who, &row).await?;
     if role.is_none() {
         out["role"] = json!("viewer");

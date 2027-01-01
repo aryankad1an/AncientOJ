@@ -57,7 +57,7 @@ afterEach(() => {
 
 it("keeps the filtered shelf in project links and recovers from empty results", async () => {
   const user = userEvent.setup();
-  vi.spyOn(labs, "list").mockResolvedValue([
+  const shelf = [
     draft(),
     {
       ...draft(),
@@ -67,23 +67,28 @@ it("keeps the filtered shelf in project links and recovers from empty results", 
       role: "coauthor",
       published: { code: "AOJ-P123", approved: true, waiting: false, withdrawn: false, edited: false },
     },
-  ]);
+  ] as Stored[];
+  vi.spyOn(labs, "page").mockImplementation(async (page, q, filter) => {
+    const items = shelf.filter(p => (filter === "all" || filter === (p.published ? "published" : "drafts")) &&
+      [p.name, p.title, "@" + p.owner, p.published?.code].some(v => v?.toLowerCase().includes(q)));
+    return { items, total: items.length, page, pages: 1, drafts: 1, published: 1, withdrawn: 0 };
+  });
   render(<ProjectList />);
   const find = await screen.findByRole("searchbox");
   // the blocks are in the header of a shelf with projects on it, as they are on an empty one
   expect(document.querySelector("main .backdrop")).toBeInTheDocument();
   await user.type(find, "@zoe");
-  expect(screen.getByRole("link", { name: "Shortest paths" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "Shortest paths" })).toHaveAttribute(
     "href",
     "/labs?q=%40zoe&project=g",
   );
   expect(screen.queryByRole("button", { name: "remove" })).toBeNull();
   await user.click(screen.getByRole("button", { name: /drafts/ }));
-  await user.click(screen.getByRole("button", { name: "clear filters" }));
+  await user.click(await screen.findByRole("button", { name: "clear filters" }));
   expect(find).toHaveValue("");
-  expect(screen.getByRole("link", { name: "Histogram" })).toBeVisible();
+  expect(await screen.findByRole("link", { name: "Histogram" })).toBeVisible();
   await user.type(find, "p123");
-  expect(screen.queryByRole("link", { name: "Histogram" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("link", { name: "Histogram" })).toBeNull());
   await user.keyboard("{Escape}");
   expect(find).toHaveValue("");
 });
@@ -999,4 +1004,17 @@ it("puts the caret in the program of a section or a script as it is switched to,
   act(() => visit("/labs?project=h&tab=solution"));
   expect(screen.getByRole("textbox", { name: "Reference solution" })).toBeVisible();
   expect(name).toHaveFocus();
+});
+
+it("asks before loading an oversized editable project and never substitutes truncated fields", async () => {
+  reader(profile());
+  visit("/labs?project=h");
+  const read = vi.spyOn(labs, "read")
+    .mockRejectedValueOnce(new ApiError(413, "This project has a large document."))
+    .mockResolvedValueOnce(draft());
+  render(<Labs />);
+  const open = await screen.findByRole("button", { name: "Open full project" });
+  expect(read).toHaveBeenCalledExactlyOnceWith("h", 512 * 1024);
+  await userEvent.click(open);
+  await waitFor(() => expect(read).toHaveBeenLastCalledWith("h", undefined));
 });

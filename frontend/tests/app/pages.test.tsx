@@ -3,6 +3,8 @@ import { isValidElement, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import Blog from "@/app/blog/page";
+import EntryPage from "@/app/blog/[code]/page";
+import { SinglePost } from "@/components/SinglePost";
 import EditEntry from "@/app/blog/[code]/edit/page";
 import NewEntry from "@/app/blog/new/page";
 import Own from "@/app/profile/page";
@@ -44,7 +46,7 @@ vi.mock("@/lib/server", () => {
     read,
     refusal: () => undefined,
     readViewer: () => read("viewer"),
-    readWriting: (handle: string) => read("posts", { author: handle }),
+    readWriting: (handle: string) => read("posts", { author: handle, preview: true }),
   };
 });
 
@@ -68,7 +70,7 @@ describe("home", () => {
     const posts = pageOf([post()]);
     api.said["posts"] = posts;
     expect(await home({ page: "2" })).toMatchObject({ type: FeaturedFeed, props: { posts } });
-    expect(api.vars.posts).toMatchObject({ featured: true, page: 2 });
+    expect(api.vars.posts).toMatchObject({ featured: true, page: 2, preview: true });
   });
 
   it("says when nothing answered", async () => expect((await home()).type).toBe(Unreachable));
@@ -80,13 +82,32 @@ describe("the blog", () => {
   it("asks for what the address says", async () => {
     api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ author: "a.b-c", sort: "top", page: "3" });
-    expect(api.vars.blogPage).toEqual({ codes: [], per: 20, page: 3, author: "a.b-c", sort: "top" });
+    expect(api.vars.blogPage).toEqual({ codes: [], per: 10, page: 3, author: "a.b-c", sort: "top" });
+  });
+
+  it.each([
+    [{}, { codes: [], per: 10, page: 1 }],
+    [{ author: "ann" }, { codes: [], per: 10, page: 1, author: "ann" }],
+    [{ sort: "oldest" }, { codes: [], per: 10, page: 1, sort: "oldest" }],
+    [{ sort: "top" }, { codes: [], per: 10, page: 1, sort: "top" }],
+    [{ author: "bob", sort: "oldest" }, { codes: [], per: 10, page: 1, author: "bob", sort: "oldest" }],
+    [{ author: "bob", sort: "top", page: "2" }, { codes: [], per: 10, page: 2, author: "bob", sort: "top" }],
+  ])("asks the server for the blog list %j", async (address, vars) => {
+    const posts = { ...pageOf([post({ author: "bob" })]), linked: [] };
+    api.said.blogPage = posts;
+    const shown = await blog(address);
+    expect(shown.type).toBe(PostList);
+    expect((shown.props.posts as { items: { author: string; title: string }[] }).items).toMatchObject([
+      { author: "bob", title: "A title" },
+    ]);
+    expect(api.asked).toEqual(["blogPage"]);
+    expect(api.vars.blogPage).toEqual(vars);
   });
 
   it("asks for none of what makes no sense", async () => {
     api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ author: "../x&y", sort: "sideways", page: "-1" });
-    expect(api.vars.blogPage).toEqual({ codes: [], per: 20, page: 1 });
+    expect(api.vars.blogPage).toEqual({ codes: [], per: 10, page: 1 });
   });
 
   it("finds an entry the address opens, wherever it has moved to", async () => {
@@ -122,7 +143,7 @@ describe("the blog", () => {
     api.said.blogPage = { ...pageOf([]), linked: [] };
     await blog({ read: Array.from({ length: 50 }, (_, i) => `b${i + 1}`) });
     expect(api.asked).toEqual(["blogPage"]);
-    expect(api.vars.blogPage).toMatchObject({ codes: Array.from({ length: 25 }, (_, i) => `b${i + 1}`) });
+    expect(api.vars.blogPage).toMatchObject({ codes: Array.from({ length: 15 }, (_, i) => `b${i + 1}`) });
   });
 
   it("says when nothing answered", async () => {
@@ -187,8 +208,10 @@ describe("your own profile", () => {
     expect(type).toBe(ProfileView);
     expect(props).toEqual({
       profile: profile(),
+      startEditing: false,
       writing: { ...pageOf([]), items: [head({ author: "ann" })], total: 1 },
     });
+    expect(api.vars.posts).toEqual({ author: "ann", preview: true });
   });
 });
 
@@ -254,15 +277,16 @@ describe("somebody's profile", () => {
   });
 
   it("has the section its address asks for, and takes you to the same one of your own", async () => {
-    const sums = [{ code: "AOJ-P001", title: "Sum" }];
+    const sums = { items: [{ code: "AOJ-P001", title: "Sum" }], page: 1, pages: 1, total: 1 };
     const at = (query: object) => page(Person({ params: given({ handle: "bob" }), searchParams: given({ ...query }) }));
-    api.said = { "profile:bob": bob, "posts": pageOf([]), "problems": sums };
+    api.said = { "profile:bob": bob, "posts": pageOf([]), "authoredProblems": sums };
     expect((await at({ page: "2" })).props).toEqual({ profile: bob, page: 2 });
     expect((await at({ tab: "problems" })).props).toEqual({ profile: bob, authored: sums });
-    expect(api.vars.problems).toEqual({ author: "bob" });
+    expect(api.vars.authoredProblems).toEqual({ author: "bob", page: 1, per: 20 });
     expect((await at({ tab: "blog" })).props).toMatchObject({ profile: bob, writing: { total: 0 } });
+    expect(api.vars.posts).toEqual({ author: "bob", preview: true });
     // nothing answered: the section says so, and the page stands
-    delete api.said["problems"];
+    delete api.said["authoredProblems"];
     expect((await at({ tab: "problems" })).props).toEqual({ profile: bob, authored: null });
     api.said["profile:bob"] = { ...bob, isSelf: true };
     await expect(at({ tab: "problems" })).rejects.toThrow("redirect /profile?tab=problems");
@@ -328,10 +352,80 @@ describe("the problemset", () => {
   const problem = (code: string, version?: string) =>
     page(ProblemPage({ params: given({ code }), searchParams: given({ version }) }));
   const sum = { code: "AOJ-P001", title: "Sum" };
+  const shelf = (q = {}) => page(Problemset({ searchParams: given(q) }));
+  const listed = {
+    items: [sum], page: 1, pages: 1, total: 1,
+    authors: [{ handle: "ann", count: 1 }],
+    orgs: [{ name: "none", count: 1 }, { name: "first", count: 1 }],
+    waiting: true,
+  };
 
-  it("lists every problem", async () => {
-    api.said["problems"] = [sum];
-    expect(await page(Problemset())).toMatchObject({ type: ProblemTable, props: { problems: [sum] } });
+  it("lists a page of problems, asking for what the address says", async () => {
+    api.said["problemset"] = listed;
+    expect(await shelf({ q: "sum", org: "none", author: "ann", show: "waiting", sort: "solved", dir: "asc", page: "2" }))
+      .toMatchObject({ type: ProblemTable, props: { problems: listed } });
+    expect(api.asked).toEqual(["problemset"]);
+    expect(api.vars.problemset).toEqual({
+      page: 2, per: 20, q: "sum", org: "none", author: "ann", show: "waiting", sort: "solved", dir: "asc",
+    });
+  });
+
+  it.each([
+    [{}, { page: 1, per: 20 }],
+    [{ q: "piles" }, { page: 1, per: 20, q: "piles" }],
+    [{ org: "none" }, { page: 1, per: 20, org: "none" }],
+    [{ org: "first" }, { page: 1, per: 20, org: "first" }],
+    [{ author: "ann" }, { page: 1, per: 20, author: "ann" }],
+    [{ show: "waiting" }, { page: 1, per: 20, show: "waiting" }],
+    [{ sort: "title" }, { page: 1, per: 20, sort: "title" }],
+    [{ sort: "author" }, { page: 1, per: 20, sort: "author" }],
+    [{ sort: "solved" }, { page: 1, per: 20, sort: "solved" }],
+    [{ sort: "ac" }, { page: 1, per: 20, sort: "ac" }],
+    [{ sort: "added" }, { page: 1, per: 20, sort: "added" }],
+    [{ sort: "code", dir: "desc" }, { page: 1, per: 20, sort: "code", dir: "desc" }],
+    [{ dir: "asc" }, { page: 1, per: 20, dir: "asc" }],
+    [{ q: "piles", org: "first" }, { page: 1, per: 20, q: "piles", org: "first" }],
+    [{ author: "ann", org: "none" }, { page: 1, per: 20, author: "ann", org: "none" }],
+    [{ q: "sum", author: "ann", org: "first" }, { page: 1, per: 20, q: "sum", author: "ann", org: "first" }],
+    [{ show: "waiting", q: "piles", org: "first", author: "ann" }, { page: 1, per: 20, q: "piles", org: "first", author: "ann", show: "waiting" }],
+    [{ q: "piles", sort: "title", dir: "desc", page: "2" }, { page: 2, per: 20, q: "piles", sort: "title", dir: "desc" }],
+  ])("asks the server for the problemset %j", async (address, vars) => {
+    api.said["problemset"] = listed;
+    expect(await shelf(address)).toMatchObject({ type: ProblemTable, props: { problems: listed } });
+    expect(api.asked).toEqual(["problemset"]);
+    expect(api.vars.problemset).toEqual(vars);
+  });
+
+  it("asks for none of what makes no sense", async () => {
+    api.said["problemset"] = listed;
+    await expect(shelf({ author: "../x", sort: "sideways", dir: "up", show: "all", page: "-1" }))
+      .rejects.toThrow("redirect /problemset");
+    expect(api.vars.problemset).toEqual({ page: 1, per: 20 });
+  });
+
+  it.each([
+    [{ author: "missing", org: "gone", q: "sum", sort: "title", page: "5" }, "/problemset?q=sum&sort=title"],
+    [{ author: "ann", org: "gone", dir: "desc", page: "2" }, "/problemset?author=ann&dir=desc"],
+    [{ org: "first", author: "missing", show: "waiting" }, "/problemset?org=first&show=waiting"],
+    [{ author: "missing" }, "/problemset"],
+  ])("removes stale filters while preserving valid ones: %j", async (address, href) => {
+    api.said["problemset"] = { ...listed, total: 0, items: [] };
+    await expect(shelf(address)).rejects.toThrow(`redirect ${href}`);
+  });
+
+  it("does not send or present an unfiltered page as the answer to an overlong search", async () => {
+    api.said["problemset"] = { ...listed, pages: 3, total: 50 };
+    expect(await shelf({ q: "x".repeat(121) })).toMatchObject({
+      type: ProblemTable, props: { problems: { ...listed, items: [], total: 0, page: 1, pages: 1 } },
+    });
+    expect(api.vars.problemset).toEqual({ page: 1, per: 20 });
+  });
+
+  it("accepts 120 Unicode characters, as the API does", async () => {
+    api.said["problemset"] = listed;
+    const q = "😀".repeat(120);
+    expect(await shelf({ q })).toMatchObject({ type: ProblemTable, props: { problems: listed } });
+    expect(api.vars.problemset).toEqual({ page: 1, per: 20, q });
   });
 
   it("shows a problem, asking for the code and nothing more", async () => {
@@ -347,7 +441,7 @@ describe("the problemset", () => {
   });
 
   it("says when nothing answered", async () => {
-    expect((await page(Problemset())).type).toBe(Unreachable);
+    expect((await shelf()).type).toBe(Unreachable);
     expect((await problem("p001")).type).toBe(Unreachable);
   });
 
@@ -368,4 +462,24 @@ it.each([["Edu", Edu], ["Organisations", Orgs]])(
 it("Labs is the same page for everybody: who is signed in is read in the browser", () => {
   expect(Labs()).toMatchObject({ type: Suspense, props: { children: { type: LabsApp } } });
   expect(api.asked).toEqual([]);
+});
+
+describe("standalone blog entries", () => {
+  it("fetches only the requested full entry", async () => {
+    const entry = post();
+    api.said["post:b029"] = entry;
+    expect(await page(EntryPage({ params: given({ code: "b029" }) }))).toMatchObject({
+      type: SinglePost, props: { post: entry },
+    });
+    expect(api.asked).toEqual(["post:b029"]);
+  });
+
+  it("restores an expanded long entry from the list URL with only its preview", async () => {
+    const entry = post({ body: "Long preview...", truncated: true });
+    api.said.blogPage = { ...pageOf([entry]), linked: [] };
+    expect(await page(Blog({ searchParams: given({ read: "b029" }) }))).toMatchObject({
+      type: PostList, props: { posts: { items: [entry] }, linked: [] },
+    });
+    expect(api.asked).toEqual(["blogPage"]);
+  });
 });

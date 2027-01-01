@@ -74,6 +74,8 @@ export type Comment = Tally &
     author: string | null;
     deleted: boolean;
     replies: Comment[];
+    replyCount?: number;
+    nextReplies?: string | null;
   };
 
 export type Post = Tally &
@@ -88,6 +90,8 @@ export type Post = Tally &
     pinned: boolean;
     /** how many are in the thread, which is fetched when it is opened */
     comments: number;
+    /** True only when the server supplied a capped feed preview. */
+    truncated?: boolean | null;
   };
 
 /** An entry as a list has it: its opening words, with the rest fetched when it is opened. */
@@ -127,6 +131,18 @@ export type Problem = {
   waiting?: boolean;
   /** unpublished by its setter: its page stays, out of the list and not judged */
   withdrawn?: boolean;
+};
+
+export type ProblemPage = {
+  items: Problem[];
+  page: number;
+  pages: number;
+  total: number;
+  /** everybody who set a problem the reader can see, whatever the page was filtered to */
+  authors: { handle: string; count: number }[];
+  orgs: { name: string; count: number }[];
+  /** whether this reader has any problem that waits for approval */
+  waiting: boolean;
 };
 
 /** Sample input/output shown on the problem page and run against by "run". */
@@ -186,8 +202,8 @@ export type Language = {
   snippets: Snippet[];
 };
 
-/** `RUN` is a submission that is saved and has no verdict yet; `SK` a test left out after one that failed. */
-export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RJ" | "RUN" | "SK";
+/** `QU` is a submission that is saved and has no verdict yet; `SK` a test left out after one that failed. */
+export type VerdictCode = "AC" | "WA" | "TLE" | "MLE" | "RE" | "CE" | "EX" | "RJ" | "QU" | "SK";
 
 export type Profile = {
   username: string;

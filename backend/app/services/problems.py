@@ -7,12 +7,14 @@ from collections import defaultdict
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from sqlalchemy import delete, false, func, insert, literal, or_, select, true, update
+from sqlalchemy import case, delete, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.orm import Session, defer
 
 from app.core.config import BACKEND
 from app.core.errors import Conflict, Forbidden, NotFound, Unprocessable
-from app.models.schemas import ApprovalOut, FullProblemOut, LimitsOut, ProblemOut, ProblemState, SampleOut
+from app.models.schemas import (
+    ApprovalOut, AuthorCount, FullProblemOut, LimitsOut, OrgCount, ProblemOut, ProblemPage, ProblemState, SampleOut,
+)
 from app.models.tables import (
     Problem, ProblemCoauthor, ProblemFile, ProblemTest, ProblemVersion, Submission, User, VersionFile, VersionTest,
 )
@@ -118,7 +120,7 @@ def _rows(db: Session, problems: list[tuple[Problem, str]], reader: User | None)
         totals = db.execute(
             select(Submission.problem_id, func.count(Submission.user_id.distinct()).filter(accepted),
                    func.count().filter(accepted), func.count())
-            .where(Submission.problem_id.in_(ids), Submission.verdict.not_in(("RUN", "RJ")))
+            .where(Submission.problem_id.in_(ids), Submission.verdict.not_in(("QU", "RJ")))
             .group_by(Submission.problem_id)
         )
         stats = {pid: (solved, (100 * ac + total // 2) // total) for pid, solved, ac, total in totals}
@@ -145,7 +147,7 @@ def _with_author(query):
     return query.add_columns(User.handle).join(User, User.id == Problem.author_id)
 
 
-def listing(db: Session, reader: User | None, author: str | None = None) -> list[ProblemOut]:
+def listing(db: Session, reader: User | None, author: str | None = None, *, page: int | None = None, per: int = 20):
     """The problemset, with the reader's own that wait for approval, and all of those for an operator.
     With `author`, only what that member set, alone or as a coauthor."""
     rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
@@ -153,12 +155,163 @@ def listing(db: Session, reader: User | None, author: str | None = None) -> list
     if author is not None:
         setter = accounts.by_handle(db, author)
         if setter is None:
-            return []
+            return [] if page is None else {"items": [], "page": 1, "pages": 1, "total": 0}
         shared = select(ProblemCoauthor).where(
             ProblemCoauthor.problem_id == Problem.id, ProblemCoauthor.user_id == setter.id
         )
         query = query.where(or_(Problem.author_id == setter.id, shared.exists()))
-    return _rows(db, list(db.execute(query.order_by(func.length(Problem.code), Problem.code))), reader)
+    query = query.order_by(func.length(Problem.code), Problem.code)
+    if page is None:
+        return _rows(db, list(db.execute(query)), reader)
+    total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
+    pages = max(1, -(-total // per))
+    page = min(page, pages)
+    return {"items": _rows(db, list(db.execute(query.limit(per).offset((page - 1) * per))), reader),
+            "page": page, "pages": pages, "total": total}
+
+
+# a column of words opens A→Z; a column of numbers opens with the largest
+_WORDS = {"code", "title", "author"}
+
+
+def _newer(reader: User | None):
+    """A version of this problem that waits, which this reader may see."""
+    return (
+        select(ProblemVersion.problem_id)
+        .where(ProblemVersion.problem_id == Problem.id, _previewed_by(reader))
+        .correlate(Problem)
+        .exists()
+    )
+
+
+def _labs_stats():
+    """Solve counts for Labs problems, from the submissions the site itself has judged."""
+    accepted = Submission.verdict == "AC"
+    return (
+        select(
+            Submission.problem_id.label("problem_id"),
+            func.count(Submission.user_id.distinct()).filter(accepted).label("solved"),
+            func.count().filter(accepted).label("ac"),
+            func.count().label("n"),
+        )
+        .where(Submission.verdict.not_in(("QU", "RJ")))
+        .group_by(Submission.problem_id)
+        .subquery()
+    )
+
+
+def _shown_solved(stats):
+    labs = Problem.source == "labs"
+    return case((labs, func.coalesce(stats.c.solved, Problem.solved)), else_=Problem.solved)
+
+
+def _shown_acceptance(stats):
+    # the same rounding `_rows` uses: (100 * ac + n // 2) // n
+    rate = (100 * stats.c.ac + stats.c.n.op("/")(2)).op("/")(stats.c.n)
+    labs = Problem.source == "labs"
+    return case((labs, func.coalesce(rate, Problem.acceptance)), else_=Problem.acceptance)
+
+
+FACET_LIMIT = 50
+
+
+def facets(db: Session, reader: User | None, kind: str, q: str = "", selected: str | None = None):
+    """A bounded menu, searchable over the entire visible catalog; keep a valid selected value."""
+    name = User.handle if kind == "author" else func.coalesce(Problem.org, "none")
+    query = select(name, func.count()).select_from(Problem)
+    if kind == "author":
+        query = query.join(User, User.id == Problem.author_id)
+    query = query.where(Problem.withdrawn.is_(False), seen_by(reader))
+    searchable = case((name == "none", "none no organisation"), else_=name) if kind == "org" else name
+    for word in q.lower().split():
+        query = query.where(func.lower(searchable).contains(word, autoescape=True))
+    query = query.group_by(name).order_by(
+        case((name == selected, 0), (func.lower(name) == q.lower(), 1), else_=2), name
+    ).limit(FACET_LIMIT)
+    rows = sorted(db.execute(query), key=lambda row: row[0])
+    return [(AuthorCount(handle=n, count=c) if kind == "author" else OrgCount(name=n, count=c))
+            for n, c in rows]
+
+
+def page_of(
+    db: Session,
+    reader: User | None,
+    *,
+    q: str | None = None,
+    org: str | None = None,
+    author: str | None = None,
+    show: str = "approved",
+    sort: str = "code",
+    direction: str | None = None,
+    page: int = 1,
+    per: int = 20,
+) -> ProblemPage:
+    """The problemset a page at a time, after the same search, filters and sort the list has always used."""
+    visible = (Problem.withdrawn.is_(False), seen_by(reader))
+    newer = _newer(reader)
+    waiting = db.scalar(
+        select(Problem.id).where(*visible, or_(Problem.approved.is_(False), newer)).limit(1)
+    ) is not None
+    authors = facets(db, reader, "author", selected=author)
+    orgs = facets(db, reader, "org", selected=org)
+
+    stats = _labs_stats()
+    said = func.lower(Problem.title + " " + Problem.code)
+    listed = [
+        *visible,
+        or_(Problem.approved.is_(False), newer) if waiting and show == "waiting" else Problem.approved.is_(True),
+    ]
+    if q:
+        listed.extend(said.contains(word, autoescape=True) for word in q.lower().split())
+    if org == "none":
+        listed.append(Problem.org.is_(None))
+    elif org:
+        listed.append(Problem.org == org)
+    if author:
+        listed.append(User.handle == author)
+
+    counted = (
+        select(func.count())
+        .select_from(Problem)
+        .join(User, User.id == Problem.author_id)
+        .where(*listed)
+    )
+    total = db.scalar(counted) or 0
+    pages = max(1, -(-total // per))
+    page = min(page, pages)
+
+    reverse = (direction or ("asc" if sort in _WORDS else "desc")) == "desc"
+    solved, acceptance = _shown_solved(stats), _shown_acceptance(stats)
+    order = {
+        "code": (func.length(Problem.code), Problem.code),
+        "title": (Problem.title, func.length(Problem.code), Problem.code),
+        "author": (User.handle, func.length(Problem.code), Problem.code),
+        "solved": (solved, func.length(Problem.code), Problem.code),
+        "ac": (acceptance, func.length(Problem.code), Problem.code),
+        "added": (Problem.added, func.length(Problem.code), Problem.code),
+    }[sort]
+    if reverse:
+        # ties keep code order, as a stable sort of the old list did
+        order = tuple(key.desc() for key in order) if sort == "code" else (order[0].desc(), *order[1:])
+
+    rows = select(Problem).options(defer(Problem.doc), defer(Problem.checker), defer(Problem.judged_by))
+    page_rows = db.execute(
+        _with_author(rows)
+        .outerjoin(stats, stats.c.problem_id == Problem.id)
+        .where(*listed)
+        .order_by(*order)
+        .limit(per)
+        .offset((page - 1) * per)
+    )
+    return ProblemPage(
+        items=_rows(db, list(page_rows), reader),
+        page=page,
+        pages=pages,
+        total=total,
+        authors=authors,
+        orgs=orgs,
+        waiting=waiting,
+    )
 
 
 def _waits():
@@ -166,12 +319,12 @@ def _waits():
     return Problem.withdrawn.is_(False) & (Problem.approved.is_(False) | ProblemVersion.problem_id.is_not(None))
 
 
-def approvals(db: Session, me: User) -> list[ApprovalOut]:
+def approvals(db: Session, me: User, *, page: int | None = None, per: int = 20):
     """What waits for an operator, the longest waiting first."""
     if not me.operator:
         raise Forbidden("only an operator can approve problems")
     since = func.coalesce(func.date(ProblemVersion.made_at), Problem.added)
-    rows = db.execute(
+    query = (
         select(
             Problem.code,
             func.coalesce(ProblemVersion.title, Problem.title).label("title"),
@@ -185,7 +338,13 @@ def approvals(db: Session, me: User) -> list[ApprovalOut]:
         .where(_waits())
         .order_by(since, Problem.id)
     )
-    return [ApprovalOut(**r._mapping) for r in rows]
+    if page is None:
+        return [ApprovalOut(**r._mapping) for r in db.execute(query)]
+    total = to_approve(db, me)
+    pages = max(1, -(-total // per))
+    page = min(page, pages)
+    return {"items": [ApprovalOut(**r._mapping) for r in db.execute(query.limit(per).offset((page - 1) * per))],
+            "page": page, "pages": pages, "total": total}
 
 
 def to_approve(db: Session, me: User) -> int:
@@ -239,15 +398,36 @@ def _put_in_place(db: Session, p: Problem, v: ProblemVersion) -> None:
     db.flush()
 
 
-def states(db: Session, me: User) -> list[ProblemState]:
+def states(db: Session, me: User, codes: list[str] | None = None) -> list[ProblemState]:
     """What the member has had judged. One still waiting, or refused by the judge, says nothing yet."""
-    rows = db.execute(
+    query = (
         select(Problem.code, func.bool_or(Submission.verdict == "AC"))
         .join(Problem, Problem.id == Submission.problem_id)
-        .where(Submission.user_id == me.id, Submission.verdict.not_in(("RUN", "RJ")))
+        .where(Submission.user_id == me.id, Submission.verdict.not_in(("QU", "RJ")))
         .group_by(Problem.code)
     )
-    return [ProblemState(code=code, solved=solved) for code, solved in rows]
+    if codes is not None:
+        query = query.where(Problem.code.in_(codes))
+    return [ProblemState(code=code, solved=solved) for code, solved in db.execute(query)]
+
+
+def home_summary(db: Session, me: User) -> dict:
+    shared = select(ProblemCoauthor.problem_id).where(
+        ProblemCoauthor.problem_id == Problem.id, ProblemCoauthor.user_id == me.id
+    ).exists()
+    authored = (Problem.withdrawn.is_(False), or_(Problem.author_id == me.id, shared))
+    any_authored = db.scalar(select(select(Problem.id).where(*authored).exists()))
+    pending = db.scalar(select(select(Problem.id).where(
+        *authored, or_(Problem.approved.is_(False), _newer(me))
+    ).exists()))
+    unsolved = db.scalar(
+        select(Problem.code).join(Submission, Submission.problem_id == Problem.id)
+        .where(Submission.user_id == me.id, Submission.verdict.not_in(("QU", "RJ")),
+               Problem.withdrawn.is_(False), seen_by(me))
+        .group_by(Problem.code).having(~func.bool_or(Submission.verdict == "AC"))
+        .order_by(Problem.code).limit(1)
+    )
+    return {"authored": bool(any_authored), "pending": bool(pending), "unsolved": unsolved}
 
 
 def project_of(db: Session, me: User, code: str) -> str:

@@ -68,7 +68,8 @@ export function EditorSurface<S extends Surface>({
     surfaceRef.current = s;
     s.lock(locked);
     s.load(known.current);
-    if (autoFocus) s.focus();
+    // a remount can leave the box focused, and focus() then fires no focusin
+    if (autoFocus || document.activeElement === root.current) s.focus();
     return () => {
       s.destroy();
       surfaceRef.current = null;

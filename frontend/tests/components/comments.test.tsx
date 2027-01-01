@@ -361,3 +361,29 @@ it("keeps the box somebody is writing in when another entry goes", async () => {
   rerender([row(`${entry}a`)]);
   expect(screen.getByLabelText("Comment")).toBeInTheDocument();
 });
+
+it("loads a large thread one level and one page at a time", async () => {
+  const roots = Array.from({ length: 20 }, (_, i) => comment({
+    id: String(2000 - i), body: `Root ${i}`, replyCount: i === 0 ? 1000 : 0,
+  }));
+  const replies = Array.from({ length: 20 }, (_, i) => comment({
+    id: String(3000 + i), parent: "2000", body: `Reply ${i}`, replyCount: 0,
+  }));
+  const thread = vi.spyOn(api, "thread").mockImplementation(async (_code, parent, after) =>
+    parent ? Object.assign(replies, { total: 2500, next: "3019" }) :
+      after ? Object.assign([comment({ id: "1980", body: "Another root" })], { next: null, total: 2500 }) :
+        Object.assign(roots, { next: "1981", total: 2500 }));
+  render(<Comments entry={entry} count={2500} />);
+  await press("2500 comments");
+  await screen.findByText("Root 0");
+  expect(said()).toHaveLength(20);
+  expect(thread).toHaveBeenCalledExactlyOnceWith(entry);
+  await press("Load replies (1000)");
+  await screen.findByText("Reply 0");
+  expect(said()).toHaveLength(40);
+  expect(thread).toHaveBeenLastCalledWith(entry, "2000", undefined);
+  await press("Load more comments");
+  await screen.findByText("Another root");
+  expect(thread).toHaveBeenLastCalledWith(entry, undefined, "1981");
+  expect(button("2500 comments")).toBeVisible();
+});

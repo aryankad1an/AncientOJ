@@ -50,7 +50,7 @@ function Preview({ draft, handle, entry }: { draft: PostDraft; handle: string; e
     <Feed>
       <FeedRowPanel
         className="row--post"
-        lead={<span>{entry ? entryNo(entry.code) : "new"}</span>}
+        lead={entry && <span>{entryNo(entry.code)}</span>}
         title={draft.title.trim() || "Untitled"}
         sub={
           <>
@@ -264,7 +264,7 @@ function Editor({ handle, entry }: EditorProps) {
           note={
             (error ?? kept.error) ??
             (unready ||
-              (entry ? "ready · ⌘↵ saves" : `ready · published as ${handle} · ⌘↵ publishes`))
+              (entry ? "ready · ⌘↵ saves" : `ready · publishing as ${handle} · ⌘↵ publishes`))
           }
         >
           {entry ? (

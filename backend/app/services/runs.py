@@ -12,7 +12,7 @@ from app.core.limits import LIMITS
 from app.models.schemas import Progress, RunOut
 from app.services.turns import turns
 
-WAITING = "RUN"
+WAITING = "QU"
 # seconds a finished one is kept
 KEPT_S = 120
 
@@ -72,6 +72,36 @@ class Runs:
         return self.read(member, run.id)
 
     def read(self, member: int, id: str) -> RunOut:
+        result = self._whole(member, id)
+        cases = []
+        for n, c in enumerate(result.cases, 1):
+            patch = {}
+            links = {}
+            for field, part in (("input", "input"), ("expected", "answer"), ("output", "output")):
+                content = getattr(c, field)
+                if content is None:
+                    continue
+                data = content.encode()
+                if len(data) > 1024:
+                    patch[field] = data[:1024].decode(errors="ignore")
+                    patch[field + "_bytes"] = max(len(data), getattr(c, field + "_bytes") or 0)
+                    links[part] = f"/api/runs/{id}/cases/{n}/{part}"
+            if links:
+                patch["downloads"] = links
+            cases.append(c.model_copy(update=patch))
+        return result.model_copy(update={"cases": cases})
+
+    def file(self, member: int, id: str, n: int, part: str) -> str:
+        result = self._whole(member, id)
+        field = {"input": "input", "answer": "expected", "output": "output"}.get(part)
+        if field is None or not 1 <= n <= len(result.cases):
+            raise NotFound("no such run file")
+        text = getattr(result.cases[n - 1], field)
+        if text is None:
+            raise NotFound("no such run file")
+        return text
+
+    def _whole(self, member: int, id: str) -> RunOut:
         """What came of a run, or that it is still to come and how many are before it."""
         with self._lock:
             self._sweep()

@@ -47,15 +47,19 @@ describe("a vote", () => {
     expect(shown()).toBe("15 3");
     await userEvent.click(up());
     expect(shown()).toBe("16* 3");
+    await waitFor(() => expect(vote).toHaveBeenLastCalledWith(path, 1));
     await userEvent.click(down());
     expect(shown()).toBe("15 4*");
+    await waitFor(() => expect(vote).toHaveBeenLastCalledWith(path, -1));
     await userEvent.click(down());
     expect(shown()).toBe("15 3");
-    expect(vote.mock.calls).toEqual([
-      [path, 1],
-      [path, -1],
-      [path, 0],
-    ]);
+    await waitFor(() =>
+      expect(vote.mock.calls).toEqual([
+        [path, 1],
+        [path, -1],
+        [path, 0],
+      ]),
+    );
   });
 
   it("shows before the API has answered", async () => {
@@ -64,6 +68,7 @@ describe("a vote", () => {
     render(<Item item={{ up: 1, down: 0, vote: 0 }} path={path} />);
     await userEvent.click(up());
     expect(shown()).toBe("2* 0");
+    await waitFor(() => expect(api.vote).toHaveBeenCalled());
     // others voted meanwhile
     await act(async () => answer.answer({ up: 9, down: 4, vote: 1 }));
     expect(shown()).toBe("9* 4");
@@ -73,9 +78,29 @@ describe("a vote", () => {
     const vote = counting({ up: 1, down: 0, vote: 0 });
     render(<Item item={{ up: 1, down: 0, vote: 0 }} path={path} />);
     await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
+    await vote.mock.results[0]!.value;
     vote.mockRejectedValue(new ApiError(0, "down"));
     await userEvent.click(down());
     await waitFor(() => expect(shown()).toBe("2* 0"));
+  });
+
+  it("rebases on an earlier answer before rolling back a failed later press", async () => {
+    const first = later<Tally>();
+    const second = later<Tally>();
+    const vote = vi.spyOn(api, "vote").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      .mockResolvedValueOnce({ up: 8, down: 4, vote: 0 });
+    render(<Item item={{ up: 1, down: 0, vote: 0 }} path={path} />);
+    await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
+    await userEvent.click(down());
+    await act(async () => first.answer({ up: 9, down: 4, vote: 1 }));
+    expect(shown()).toBe("8 5*");
+    await waitFor(() => expect(vote).toHaveBeenCalledTimes(2));
+    await act(async () => second.refuse(new ApiError(0, "offline")));
+    expect(shown()).toBe("9* 4");
+    await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenLastCalledWith(path, 0));
   });
 
   it("sends the last of several quick presses, and not those passed over", async () => {
@@ -86,12 +111,25 @@ describe("a vote", () => {
       .mockResolvedValueOnce({ up: 1, down: 1, vote: -1 });
     render(<Item item={{ up: 1, down: 0, vote: 0 }} path={path} />);
     await userEvent.click(up()); // 1, on its way
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
     await userEvent.click(up()); // 0
     await userEvent.click(down()); // -1
     expect(shown()).toBe("1 1*");
     await act(async () => first.answer({ up: 2, down: 0, vote: 1 }));
-    expect(vote.mock.calls.map((c) => c[1])).toEqual([1, -1]);
+    await waitFor(() => expect(vote.mock.calls.map((c) => c[1])).toEqual([1, -1]));
     expect(shown()).toBe("1 1*");
+  });
+
+  it("sends only the last vote of a burst of presses", async () => {
+    const vote = counting({ up: 15, down: 3, vote: 0 });
+    render(<Item item={{ up: 15, down: 3, vote: 0 }} path={path} />);
+    await userEvent.click(up());
+    await userEvent.click(down());
+    await userEvent.click(up());
+    expect(shown()).toBe("16* 3");
+    expect(vote).not.toHaveBeenCalled();
+    await waitFor(() => expect(vote.mock.calls).toEqual([[path, 1]]));
+    expect(shown()).toBe("16* 3");
   });
 });
 
@@ -126,24 +164,68 @@ describe("a page that says something else", () => {
     expect(shown()).toBe("20* 6");
   });
 
+  it("keeps an unsent vote when a refresh changes the tally", async () => {
+    const vote = vi.spyOn(api, "vote").mockResolvedValue({ up: 21, down: 6, vote: 1 });
+    const { rerender } = render(<Item item={was} path={path} />);
+    await userEvent.click(up());
+    expect(vote).not.toHaveBeenCalled();
+    rerender(<Item item={{ up: 20, down: 6, vote: 0 }} path={path} />);
+    expect(shown()).toBe("21* 6");
+    await waitFor(() => expect(vote).toHaveBeenCalledExactlyOnceWith(path, 1));
+    expect(shown()).toBe("21* 6");
+  });
+
+  it("keeps a pending reversal when the first request is still in flight during a refresh", async () => {
+    const first = later<Tally>();
+    const vote = vi.spyOn(api, "vote").mockReturnValueOnce(first.promise).mockResolvedValueOnce({ up: 20, down: 6, vote: 0 });
+    const { rerender } = render(<Item item={was} path={path} />);
+    await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
+    await userEvent.click(up());
+    rerender(<Item item={{ up: 20, down: 6, vote: 0 }} path={path} />);
+    expect(shown()).toBe("20 6");
+    await act(async () => first.answer({ up: 21, down: 6, vote: 1 }));
+    await waitFor(() => expect(vote.mock.calls).toEqual([[path, 1], [path, 0]]));
+    expect(shown()).toBe("20 6");
+  });
+
+  it("does not send queued work or display a late answer after the reader changes", async () => {
+    const first = later<Tally>();
+    const vote = vi.spyOn(api, "vote").mockReturnValueOnce(first.promise);
+    render(<Item item={was} path={path} />);
+    await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
+    await userEvent.click(down());
+    reader(profile({ username: "bob" }));
+    await act(async () => first.answer(voted));
+    expect(shown()).toBe("15 3");
+    expect(vote).toHaveBeenCalledTimes(1);
+  });
+
   it("is not when it is the old one, come back to", async () => {
-    counting(was);
+    const vote = counting(was);
     const { unmount } = render(<Item item={was} path={path} />);
     await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalled());
+    await vote.mock.results[0]!.value;
     unmount();
     render(<Item item={was} path={path} />);
     expect(shown()).toBe("16* 3");
   });
 
   it("is, when the vote was taken back since", async () => {
-    counting(was);
+    const vote = counting(was);
     const first = render(<Item item={was} path={path} />);
     await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalledOnce());
+    await vote.mock.results[0]!.value;
     first.unmount();
     // fetched again, and taken back
     const second = render(<Item item={voted} path={path} />);
     await userEvent.click(up());
     expect(shown()).toBe("15 3");
+    await waitFor(() => expect(vote).toHaveBeenCalledTimes(2));
+    await vote.mock.results[1]!.value;
     second.unmount();
     // fetched once more: it says what it said at the very start, and it is true
     const third = render(<Item item={was} path={path} />);
@@ -155,9 +237,11 @@ describe("a page that says something else", () => {
   });
 
   it("is nothing to do with another reader, or another entry", async () => {
-    counting(was);
+    const vote = counting(was);
     const { unmount } = render(<Item item={was} path={path} />);
     await userEvent.click(up());
+    await waitFor(() => expect(vote).toHaveBeenCalled());
+    await vote.mock.results[0]!.value;
     unmount();
     reader(profile({ username: "somebody_else" }));
     const other = render(<Item item={was} path={path} />);

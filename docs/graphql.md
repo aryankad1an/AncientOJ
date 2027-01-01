@@ -36,7 +36,7 @@ The API does not list what it offers. Introspection is refused, and the REST
 routes have no `/docs` or `/openapi.json`. The schema in this repository is the
 reference.
 
-`run` returns at once with an `id`, the verdict `RUN` and how many runs are
+`run` returns at once with an `id`, the verdict `QU` and how many runs are
 `ahead`. Ask `runResult(id)` until the verdict is another. While the judge is at
 work, `progress` has how many tests there are and the verdicts so far, on a run
 and on a submission in a list. Only the member who

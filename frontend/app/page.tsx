@@ -6,7 +6,7 @@ import { read } from "@/lib/server";
 
 async function homePage(page: number) {
   const requestedAt = Date.now();
-  const posts = await read("posts", { featured: true, page, per: SITE.home.perPage });
+  const posts = await read("posts", { featured: true, page, per: SITE.home.perPage, preview: true });
   return { posts, requestedAt };
 }
 

@@ -7,7 +7,7 @@ import type { Submission, SubmissionReport, SubmissionSummary } from "./judge";
 type Page = Result["mySubmissions"];
 
 /** Saved, and still to be judged. */
-export const isWaiting = (s: Pick<SubmissionSummary, "verdict">) => s.verdict === "RUN";
+export const isWaiting = (s: Pick<SubmissionSummary, "verdict">) => s.verdict === "QU";
 /** How soon a list is read again while something in it waits for its verdict: sooner while that is
  * new, and sooner still once the judge is at work on it, so that its tests are seen being done. */
 const WAIT_MS = 3000, NEW_WAIT_MS = 1000, WORK_MS = 500, NEW_MS = 30_000;

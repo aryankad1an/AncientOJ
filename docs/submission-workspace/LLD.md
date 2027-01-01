@@ -10,13 +10,13 @@
 >   latest run of each is kept.
 > - The notice that code and verdicts are public is gone from the page.
 > - A submission is saved as it arrives, before it is judged, with the verdict
->   `RUN` and an empty report, and the request returns it at once. It then waits
+>   `QU` and an empty report, and the request returns it at once. It then waits
 >   for its member's turn in the [queue](../site.md#judging).
 >   `judging.keep_up`, a thread of the API, looks every 3 seconds for a saved one
 >   that is not lined up, which is what a restart of the API or the judge leaves
 >   behind. One the judge took without giving a verdict is tried again after 5
 >   seconds, then twice as long each time, up to 10 minutes. While a submission in
->   its lists is `RUN`, the page reads them again every second for the first 30
+>   its lists is `QU`, the page reads them again every second for the first 30
 >   seconds, then every 3.
 
 Implements the [HLD](HLD.md) with the [UX reuse map](UX.md#component-reuse-map).

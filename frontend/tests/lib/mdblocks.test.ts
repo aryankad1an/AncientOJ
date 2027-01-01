@@ -16,4 +16,11 @@ describe("from the set text back to the source", () => {
     expect(sourceOffset(src, 0)).toBe(2);
     expect(sourceOffset(src, 2)).toBe(7);
   });
+
+  it("steps over a link's address inside italic", () => {
+    const src = "*by [me](/u) now*";
+    // set, it reads "by me now"
+    expect(src.slice(sourceOffset(src, 3)).startsWith("me]")).toBe(true);
+    expect(src.slice(sourceOffset(src, 6))).toBe("now*");
+  });
 });

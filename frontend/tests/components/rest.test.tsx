@@ -22,6 +22,12 @@ describe("RichText", () => {
     ]);
   });
 
+  it("links, and marks a mention, inside italics", () => {
+    const page = show("*by [me](https://x.test), with @ann*", ["ann"]);
+    expect([...page.querySelectorAll("em a")].map((a) => a.textContent)).toEqual(["me", "@ann"]);
+    expect(page).toHaveTextContent("by me, with @ann");
+  });
+
   it("opens a link to elsewhere without handing it this page", () => {
     show("[out](https://x.test) [in](/blog)");
     expect(screen.getByText("out")).toHaveAttribute("rel", "noreferrer");
@@ -56,6 +62,8 @@ describe("Pagination", () => {
 
   it("stops at either end", async () => {
     const first = show(1, 3);
+    expect(button("← prev")).toBeDisabled();
+    expect(button("next →")).toBeEnabled();
     await userEvent.click(button("← prev"));
     expect(first.onPage).not.toHaveBeenCalled();
     await userEvent.click(button("next →"));
@@ -63,6 +71,8 @@ describe("Pagination", () => {
     expect(first.onPage.mock.calls).toEqual([[2], [3]]);
     cleanup();
     const last = show(3, 3);
+    expect(button("next →")).toBeDisabled();
+    expect(button("← prev")).toBeEnabled();
     await userEvent.click(button("next →"));
     expect(last.onPage).not.toHaveBeenCalled();
   });

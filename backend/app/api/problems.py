@@ -85,6 +85,15 @@ def ran(id: str, me: Member, response: Response) -> RunOut:
     return runs.read(me.id, id)
 
 
+@router.get("/runs/{id}/cases/{n}/{part}")
+def run_file(id: str, n: CaseNumber, part: Literal["input", "answer", "output"], me: Member) -> Response:
+    return Response(runs.file(me.id, id, n, part), media_type="text/plain", headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": f'attachment; filename="{part}.txt"',
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @router.post("/submissions")
 def submit(form: SubmitIn, db: Db, me: Member) -> SubmissionOut:
     return judging.submit(db, me, form)

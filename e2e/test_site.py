@@ -85,7 +85,7 @@ def send(who, code, source):
 def submit(who, code, source):
     """The submission once it is judged."""
     sent = send(who, code, source)
-    return wait_for(lambda: (s := who.ask("submission", id=sent["id"]))["verdict"] != "RUN" and s)
+    return wait_for(lambda: (s := who.ask("submission", id=sent["id"]))["verdict"] != "QU" and s)
 
 
 def publish(who, project, title, text, solution, tests):
@@ -287,7 +287,7 @@ def test_a_submission_outlives_the_judge_going_down(anon, problem):
         wait_for(lambda: anon.ask("status") == {"judge": False, "labs": True})
         assert problem in anon.page(f"/problemset/{problem.removeprefix('AOJ-').lower()}")
         held = send(eve, problem, "print(0)")
-        assert held["verdict"] == "RUN"
+        assert held["verdict"] == "QU"
     finally:
         compose("up", "-d", "--no-build", "--wait", "judge")
 

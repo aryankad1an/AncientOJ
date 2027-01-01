@@ -127,12 +127,16 @@ export function SearchField({
   onChange,
   placeholder,
   label,
+  invalid,
+  describedBy,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   /** what is being searched, for assistive technology */
   label: string;
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   return (
     <span className="bsearch">
@@ -141,6 +145,8 @@ export function SearchField({
         type="search"
         value={value}
         aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

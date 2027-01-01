@@ -31,7 +31,7 @@ import {
 } from "./ui";
 import { api, type Alert, type AlertPage, type Chat, type ChatPage, type Message } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
-import { chatHref, entryHref, fullName, type Comment, type Post } from "@/lib/content";
+import { chatHref, entryHref, entryPageHref, fullName, type Comment, type Post } from "@/lib/content";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
 import { useMe, useSend } from "@/lib/session";
@@ -79,14 +79,6 @@ const SAID: Record<Alert["kind"], string> = {
 /** What an alert is about, whole: the entry a mention is in, or the comment. */
 type Said = { post: Post } | { comment: Comment };
 
-const find = (thread: Comment[], id: string): Comment | null => {
-  for (const c of thread) {
-    const found = c.id === id ? c : find(c.replies, id);
-    if (found) return found;
-  }
-  return null;
-};
-
 /**
  * Fetches what an alert is about the first time it is wanted. `null` when it
  * could not be: gone since, or nothing answered.
@@ -100,11 +92,8 @@ function useSaid(a: Alert, wanted: boolean) {
     let left = false;
     const settle = (s: Said | null) => !left && setGot(s);
     const asked: Promise<Said | null> = id
-      ? api.thread(code).then((t) => {
-          const c = find(t, id);
-          return c && !c.deleted ? { comment: c } : null;
-        })
-      : api.post(code).then((post) => ({ post }));
+      ? api.commentDetail(id).then(comment => comment.deleted ? null : { comment })
+      : api.post(code, true).then((post) => ({ post }));
     asked.then(settle, () => settle(null));
     return () => {
       left = true;
@@ -121,7 +110,8 @@ function Opened({ alert: a, said, retry }: { alert: Alert; said: Said | null | u
   if (said === undefined) return <Loading label="Opening" />;
   if (said === null)
     return <FeedFailed onRetry={retry}>It could not be fetched. It may have been deleted.</FeedFailed>;
-  if ("post" in said) return <PostBody post={said.post} blocks={blocks} />;
+  if ("post" in said) return <PostBody post={said.post} blocks={blocks}
+    continuation={said.post.truncated && <BarLink href={entryPageHref(said.post.code)} newTab>read more</BarLink>} />;
   return (
     <div className="post">
       <RichText blocks={blocks} known={said.comment.mentions} />

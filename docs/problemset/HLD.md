@@ -23,7 +23,7 @@ browser ──/api──▶ api (FastAPI) ──HTTP──▶ judge (Rust, docs/
   3. polls the judge until it is done.
 
   It answers at once in the site's existing `RunResult` and `Submission` shapes,
-  with the verdict `RUN`. The browser asks again until there is another.
+  with the verdict `QU`. The browser asks again until there is another.
 - **Judge address.** `JUDGE_URL` is `http://127.0.0.1:8090` for local
   development and `http://judge:8080` in compose. When nothing answers there,
   the API returns 503 for a run, and keeps a submission to judge later.

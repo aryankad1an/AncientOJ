@@ -11,5 +11,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const me = await read("me", {});
   if (me === null) return <SignInFirst next="/profile">Sign in to see your profile.</SignInFirst>;
   if (!me) return <Unreachable />;
-  return <ProfileView profile={me} {...await profileTab(await searchParams, me.username)} />;
+  const query = await searchParams;
+  const edit = query.edit === "1";
+  return (
+    <ProfileView key={edit ? "edit" : "view"} startEditing={edit} profile={me}
+      {...await profileTab(query, me.username)} />
+  );
 }

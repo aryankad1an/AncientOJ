@@ -205,12 +205,21 @@ describe("the alerts", () => {
     await userEvent.click(row);
     await userEvent.click(row);
     expect(api.post).toHaveBeenCalledTimes(1);
-    expect(api.post).toHaveBeenCalledWith("AOJ-B007");
+    expect(api.post).toHaveBeenCalledWith("AOJ-B007", true);
+  });
+
+  it("opens a long mentioned entry in a new tab via read more", async () => {
+    vi.spyOn(api, "post").mockResolvedValue(post({ code: "AOJ-B007", body: "Long preview...", truncated: true }));
+    const row = one({ kind: "mention", comment: null });
+    await userEvent.click(row);
+    const link = await screen.findByRole("link", { name: "read more" });
+    expect(link).toHaveAttribute("href", "/blog/b007");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
   it("open onto the whole comment, found in its thread, with the way to its entry", async () => {
     const reply = comment({ id: "9", body: "Nice round.\n\nThe second part, too." });
-    vi.spyOn(api, "thread").mockResolvedValue([comment({ id: "4", replies: [reply] })]);
+    vi.spyOn(api, "commentDetail").mockResolvedValue(reply);
     const row = one({ kind: "reply", comment: "9" });
     await userEvent.click(row);
     const panel = row.querySelector<HTMLElement>(".row__panel")!;
@@ -219,7 +228,7 @@ describe("the alerts", () => {
   });
 
   it("say so when what they are about has gone, and try again", async () => {
-    vi.spyOn(api, "thread").mockResolvedValueOnce([]).mockResolvedValue([comment({ id: "9", body: "Back." })]);
+    vi.spyOn(api, "commentDetail").mockRejectedValueOnce(new Error("gone")).mockResolvedValue(comment({ id: "9", body: "Back." }));
     const row = one({ comment: "9" });
     await userEvent.click(row);
     await screen.findByText(/could not be fetched/);

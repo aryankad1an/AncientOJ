@@ -22,7 +22,10 @@ export type CaseResult = {
   /** how much it printed, where `output` may be only the start */
   outputBytes?: number | null;
   expected?: string | null;
+  expectedBytes?: number | null;
   input?: string | null;
+  inputBytes?: number | null;
+  downloads?: CaseData["downloads"] | null;
   message?: string | null;
   /** in a submission's report: a printed sample rather than one of the tests */
   sample?: boolean | null;
@@ -52,7 +55,7 @@ export type RunResult = {
   language?: string;
   /** distinct per run, so the results panel can tell one from the next */
   id: string;
-  /** `RUN` until it is done */
+  /** `QU` until it is done */
   verdict: VerdictCode;
   cases: CaseResult[];
   message?: string | null;
@@ -97,7 +100,7 @@ const TRIES = 5;
 /** The run once it is done. `waiting` hears of each time it is not. */
 async function finished(run: RunResult, waiting: (run: RunResult) => void): Promise<RunResult> {
   let failed = 0;
-  for (let ms = ASK_MS; run.verdict === "RUN"; ms = Math.min(ms * 1.4, ASK_MOST_MS)) {
+  for (let ms = ASK_MS; run.verdict === "QU"; ms = Math.min(ms * 1.4, ASK_MOST_MS)) {
     waiting(run);
     await new Promise(r => setTimeout(r, ms));
     try {

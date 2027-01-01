@@ -444,10 +444,16 @@ function inline(into: HTMLElement, text: string, shown: boolean) {
     at = m.index + tok.length;
     const wrap = (n: number, tag: string, cls?: string) =>
       into.append(mark(tok.slice(0, n), shown), make(tag, cls, tok.slice(n, -n)), mark(tok.slice(-n), shown));
+    // what bold or italic is put round has marks of its own, as on the page
+    const around = (n: number, tag: string) => {
+      const el = make(tag);
+      inline(el, tok.slice(n, -n), shown);
+      into.append(mark(tok.slice(0, n), shown), el, mark(tok.slice(-n), shown));
+    };
 
     if (tok.startsWith("`")) wrap(codeFence(tok).length, "code", "code-in");
-    else if (tok.startsWith("**") || tok.startsWith("__")) wrap(2, "strong");
-    else if (tok.startsWith("*")) wrap(1, "em");
+    else if (tok.startsWith("**") || tok.startsWith("__")) around(2, "strong");
+    else if (tok.startsWith("*")) around(1, "em");
     else if (tok.startsWith("$")) {
       if (shown) wrap(1, "span", "lv-mx");
       else into.append(set(tok.slice(1, -1), tok.length));

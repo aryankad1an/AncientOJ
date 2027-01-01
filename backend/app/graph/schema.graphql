@@ -7,22 +7,40 @@ type Query {
   handleCheck(handle: String!): HandleCheck!
   """What a link that was mailed is for, before it is used."""
   mailLink(token: String!): MailLink!
-  users(q: String = ""): [Person!]!
-  posts(author: String, featured: Boolean, sort: PostSort = newest, page: Int = 1, per: Int = 20): PostPage!
-  post(code: String!): Post!
+  users(q: String = "", limit: Int = 8): [Person!]!
+  posts(author: String, featured: Boolean, sort: PostSort = newest, page: Int = 1, per: Int = 20, preview: Boolean = false): PostPage!
+  post(code: String!, preview: Boolean = false): Post!
   draft: Draft!
   comments(code: String!): [Comment!]!
+  commentDetail(id: ID!): Comment!
+  commentPage(code: String!, parent: ID, after: ID, per: Int! = 20): CommentPage!
   alerts(before: ID): AlertPage!
   unread: Unread!
   chats(before: ID): [Chat!]!
   """`author`: what one member set, alone or as a coauthor."""
   problems(author: String): [ProblemSummary!]!
+  """The problemset, a page at a time. Search, filters and sort live in the address."""
+  problemFacets(kind: String!, q: String!): [Facet!]!
+  problemset(
+    q: String
+    org: String
+    author: String
+    show: ProblemShow = approved
+    sort: ProblemSort = code
+    dir: SortDir
+    page: Int = 1
+    per: Int = 20
+  ): ProblemPage!
   """`waiting`: the version of it that waits for approval, for those who may see that one."""
   problem(code: String!, waiting: Boolean): Problem!
   """The problems, and the newer versions of them, that wait for an operator to approve them, the longest waiting first."""
   approvals: [Approval!]!
+  approvalPage(page: Int! = 1, per: Int! = 20): ApprovalPage!
+  authoredProblems(author: String!, page: Int! = 1, per: Int! = 20): AuthoredPage!
   """The problems the reader has had judged, and whether any of it was accepted."""
   myProblems: [ProblemState!]!
+  problemStates(codes: [String!]!): [ProblemState!]!
+  homeSummary: HomeSummary!
   """Entries that link to a problem, the most liked first."""
   problemPosts(code: String!): [PostLink!]!
   """What an operator opens to look a problem over: its Labs project, or its own code where it came with the site."""
@@ -35,10 +53,11 @@ type Query {
   submissionReport(id: ID!): Report!
   submissionSource(id: ID!): String!
   submissionCase(id: ID!, n: Int!): CaseData!
-  """What came of a run: its verdict is RUN until it is done."""
+  """What came of a run: its verdict is QU until it is done."""
   runResult(id: ID!): Run!
   projects: [ProjectSummary!]!
-  project(id: ID!): Project!
+  project(id: ID!, maxBytes: Int): Project!
+  projectPage(page: Int!, per: Int!, q: String!, status: String!, sort: String!): ProjectPage!
   projectBuild(id: ID!): Build!
   """What may have happened to a project while its page stood open, without the project itself."""
   projectStanding(id: ID!): ProjectStanding!
@@ -118,6 +137,9 @@ type HandleCheck { handle: String!, available: Boolean!, reason: String }
 type Person { handle: String!, firstName: String!, lastName: String!, avatar: String }
 
 enum PostSort { newest oldest top }
+enum ProblemShow { approved waiting }
+enum ProblemSort { code title author solved ac added }
+enum SortDir { asc desc }
 input PostInput { title: String!, body: String! }
 input PlacementInput { home: Boolean!, pinned: Boolean = false }
 input DraftInput { title: String = "", body: String = "" }
@@ -127,12 +149,19 @@ type AuthorCount { handle: String!, count: Int! }
 type PostPage {
   items: [Post!]!, page: Int!, pages: Int!, total: Int!, authors: [AuthorCount!]!
   """Up to five entries opened by a link that are outside this page, in link order."""
-  linked(codes: [String!]!): [Post!]!
+  linked(codes: [String!]!, preview: Boolean = false): [Post!]!
 }
 type Post {
   code: String!, title: String!, author: String!, date: String!, edited: String
   featured: Boolean!, pinned: Boolean!, body: String!, mentions: [String!]!, comments: Int!
+  """True when the body is a feed preview, not the whole entry."""
+  truncated: Boolean
   up: Int!, down: Int!, vote: Int!
+}
+type CommentPage { items: [CommentHead!]!, next: ID, total: Int! }
+type CommentHead {
+  id: ID!, parent: ID, author: String, date: String!, edited: String, deleted: Boolean!
+  body: String!, mentions: [String!]!, replyCount: Int!, up: Int!, down: Int!, vote: Int!
 }
 type Comment {
   id: ID!, parent: ID, author: String, date: String!, edited: String, deleted: Boolean!
@@ -149,7 +178,10 @@ type Chat { peer: Person!, last: Message!, unread: Int! }
 type ChatPage { peer: Person!, items: [Message!]!, more: Boolean! }
 
 """`newer`: a version of a problem that is approved as it was before."""
+type ApprovalPage { items: [Approval!]!, page: Int!, pages: Int!, total: Int! }
+type AuthoredPage { items: [ProblemSummary!]!, page: Int!, pages: Int!, total: Int! }
 type Approval { code: String!, title: String!, author: String!, edition: Int!, newer: Boolean!, date: String! }
+type HomeSummary { authored: Boolean!, pending: Boolean!, unsolved: String, draft: Boolean! }
 type ProblemState { code: String!, solved: Boolean! }
 type PostLink { code: String!, title: String!, author: String!, date: String! }
 type Status { judge: Boolean!, labs: Boolean! }
@@ -157,6 +189,14 @@ type ProblemSummary {
   code: String!, title: String!, tags: [String!]!, author: String!
   coauthors: [String!]!, org: String, added: String!, solved: Int!, acceptance: Int!
   approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!
+}
+type Facet { name: String!, count: Int! }
+type OrgCount { name: String!, count: Int! }
+type ProblemPage {
+  items: [ProblemSummary!]!, page: Int!, pages: Int!, total: Int!
+  authors: [AuthorCount!]!, orgs: [OrgCount!]!
+  """Whether this reader has any problem that waits for approval."""
+  waiting: Boolean!
 }
 type Problem {
   edition: Int!
@@ -175,7 +215,7 @@ input RunInput { problem: String!, language: String!, source: String!, cases: [C
 input SubmitInput { problem: String!, language: String!, source: String!, requestId: ID }
 type Case {
   id: ID!, verdict: String!, ms: Int!, memoryKb: Int!, sample: Boolean
-  input: String, expected: String, output: String, outputBytes: Int, message: String
+  input: String, inputBytes: Int, expected: String, expectedBytes: Int, output: String, outputBytes: Int, downloads: CaseDownloads, message: String
 }
 """Links to whole files: the test's while the judged version still exists, and what the code printed."""
 type CaseDownloads { input: String, answer: String, output: String }
@@ -200,6 +240,7 @@ type Submission {
 
 type Publication { code: String!, approved: Boolean!, waiting: Boolean!, withdrawn: Boolean!, edited: Boolean! }
 type ProjectStanding { revision: Int!, built: String, published: Publication }
+type ProjectPage { items: [ProjectSummary!]!, page: Int!, pages: Int!, total: Int!, drafts: Int!, published: Int!, withdrawn: Int! }
 type ProjectSummary {
   id: ID!, name: String!, kind: String!, created: String!, updated: String!, title: String!
   owner: String!, role: String!, done: Int!, of: Int!, published: Publication

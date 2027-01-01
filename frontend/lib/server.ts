@@ -33,4 +33,4 @@ export async function read<K extends keyof Variables>(
 }
 
 export const readViewer = () => read("viewer", {});
-export const readWriting = (handle: string) => read("posts", { author: handle, per: 10 });
+export const readWriting = (handle: string) => read("posts", { author: handle, per: 10, preview: true });

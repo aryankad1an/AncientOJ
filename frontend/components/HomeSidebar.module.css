@@ -1,0 +1,135 @@
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 364px);
+  align-items: start;
+  column-gap: clamp(24px, 2.5vw, 40px);
+  padding-right: var(--gut);
+}
+.home :global(.row--post) { scroll-margin-top: 78px; }
+.sidebar {
+  position: sticky;
+  top: 76px;
+  margin-block: 20px;
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.toggle { display: none; }
+.content { display: flex; flex-direction: column; gap: 28px; max-height: inherit; }
+.sidebar h2 {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line-2);
+  padding-top: 12px;
+  margin-bottom: 14px;
+  color: var(--ink-70);
+  font-weight: 400;
+}
+.sidebar a:hover, .index a[aria-current] small { color: var(--accent); }
+.window {
+  --row: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+  position: relative;
+}
+.marker {
+  grid-area: 1 / 1;
+  align-self: center;
+  height: 22px;
+  width: 2px;
+  background: var(--accent);
+}
+.track { grid-area: 1 / 1 / -1 / -1; min-height: 0; }
+.index a {
+  height: var(--row);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px 2px;
+  color: var(--ink-70);
+  line-height: 1.35;
+}
+.index a[aria-hidden] { pointer-events: none; }
+.index a[aria-current] { color: var(--ink); }
+.index small { font: 11px var(--font-mono); color: var(--ink-50); }
+.index a span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track, .marker { transition: transform var(--t-slide) var(--ease); }
+  .index a, .index small { transition: color var(--t-2) var(--ease); }
+}
+.status, .results small { font-size: 13px; color: var(--ink-70); }
+.actions h2 { margin-bottom: 6px; }
+.actions a {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 37px;
+  padding-right: 5px;
+  transition: color var(--t-1) var(--ease);
+}
+.actions svg { color: var(--ink-70); transition: color var(--t-1) var(--ease), transform var(--t-2) var(--ease); }
+.actions svg:last-child { color: var(--ink-50); }
+.actions a:is(:hover, :focus-visible), .actions a:is(:hover, :focus-visible) svg { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .actions a:is(:hover, :focus-visible) svg:last-child { transform: translateX(4px); }
+}
+.find, .lookup { display: flex; flex-direction: column; min-height: 0; }
+.find { min-height: 140px; }
+.find h2 span { color: var(--ink-50); }
+.search { display: flex; flex-shrink: 0; gap: 8px; }
+.search input { min-width: 0; flex: 1; }
+.results {
+  position: relative;
+  min-height: 0;
+  margin-top: 8px;
+  border-block: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.results li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.results li span { overflow-wrap: anywhere; }
+.results small { margin-left: auto; text-align: right; }
+.results li[aria-selected="true"], .results li:hover { background: var(--paper-2); color: var(--accent); }
+.status:not(:empty) { padding: 10px 0; }
+@media (min-width: 951px) and (max-height: 900px) {
+  .content { gap: 18px; }
+  .sidebar h2 { padding-top: 9px; margin-bottom: 8px; }
+  .actions h2 { margin-bottom: 2px; }
+  .actions a { min-height: 33px; }
+  .window { --row: 40px; }
+  .index a { font-size: 14px; }
+}
+@media (max-width: 950px) {
+  .home { display: flex; flex-direction: column; align-items: stretch; padding: 0; }
+  .sidebar {
+    order: -1;
+    position: static;
+    max-height: none;
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+    padding-inline: var(--gut);
+  }
+  .toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding-block: 10px; }
+  .content:not([data-open]) { display: none; }
+  .content { padding-bottom: 18px; gap: 18px; }
+  .actions a { min-height: 44px; }
+  .find { min-height: 0; }
+  .results { max-height: min(45dvh, 360px); }
+  .results li { min-height: 44px; }
+}

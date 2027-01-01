@@ -7,6 +7,7 @@ import { RunView } from "@/components/JudgeResults";
 import { ProblemStatement } from "@/components/ProblemStatement";
 import { ProblemView } from "@/components/ProblemView";
 import { ProblemTable } from "@/components/ProblemTable";
+import type { ProblemPage } from "@/lib/content";
 import { visit } from "../navigation";
 import { JUDGE, languageById, type FullProblem } from "@/lib/content";
 import { useJudgeRunner } from "@/lib/runner";
@@ -50,6 +51,21 @@ const problem = (over: Partial<FullProblem> = {}): FullProblem => ({
 
 const show = (data = problem()) => render(<ProblemView problem={data} />, { wrapper: cached() });
 
+const listed = (items: FullProblem[], over: Partial<ProblemPage> = {}): ProblemPage => {
+  const authors = [...new Set(items.map((p) => p.author))].sort();
+  const orgs = [...new Set(items.map((p) => p.org ?? "none"))].sort();
+  return {
+    items,
+    page: 1,
+    pages: 1,
+    total: items.length,
+    authors: authors.map((handle) => ({ handle, count: items.filter((p) => p.author === handle).length })),
+    orgs: orgs.map((name) => ({ name, count: items.filter((p) => (p.org ?? "none") === name).length })),
+    waiting: items.some((p) => p.approved === false || !!p.waiting),
+    ...over,
+  };
+};
+
 beforeEach(() => {
   media(() => true);
   reader(null);
@@ -66,28 +82,30 @@ it("numbers samples by their place, not by the id a Labs test carries, and sets 
 
 it("keeps the surviving problem reachable from stale filter links", () => {
   visit("/problemset?tag=gone&sort=gone&author=missing&org=none");
-  render(<ProblemTable problems={[problem({ org: "first" })]} />, { wrapper: cached() });
+  render(<ProblemTable problems={listed([problem({ org: "first" })])} />, { wrapper: cached() });
   expect(screen.getByRole("link", { name: /Sum/ })).toHaveAttribute("href", "/problemset/p001");
 });
 
 it("lists what waits for approval apart, each opening on what waits, and only to a reader who has some", async () => {
   visit("/problemset");
-  const list = [
-    problem(), problem({ code: "AOJ-P002", title: "Fresh", approved: false }),
+  const approved = [problem(), problem({ code: "AOJ-P003", title: "Edited", waiting: true })];
+  const waiting = [
+    problem({ code: "AOJ-P002", title: "Fresh", approved: false }),
     problem({ code: "AOJ-P003", title: "Edited", waiting: true }),
   ];
-  const page = render(<ProblemTable problems={list} />, { wrapper: cached() });
+  const page = render(<ProblemTable problems={listed(approved, { waiting: true })} />, { wrapper: cached() });
   expect(screen.queryByRole("link", { name: /Fresh/ })).toBeNull();
   expect(screen.getByRole("link", { name: /Edited/ })).toHaveAttribute("href", "/problemset/p003");
 
   await userEvent.click(screen.getByRole("button", { name: "waiting" }));
   expect(window.location.search).toBe("?show=waiting");
+  page.rerender(<ProblemTable problems={listed(waiting, { waiting: true })} />);
   expect(await screen.findByRole("link", { name: /Fresh/ })).toHaveAttribute("href", "/problemset/p002");
   expect(screen.getByRole("link", { name: /Edited/ })).toHaveAttribute("href", "/problemset/p003?version=waiting");
   expect(screen.queryByRole("link", { name: /Sum/ })).toBeNull();
 
   // a link to it says nothing to somebody with nothing there
-  page.rerender(<ProblemTable problems={[problem()]} />);
+  page.rerender(<ProblemTable problems={listed([problem()])} />);
   expect(screen.getByRole("link", { name: /Sum/ })).toBeVisible();
   expect(screen.queryByRole("button", { name: "waiting" })).toBeNull();
 });
@@ -104,27 +122,81 @@ it("puts the version that waits beside the approved one, and neither runs nor su
   expect(screen.getByText("this version is judged once it is approved")).toBeVisible();
 });
 
-it("finds a problem by any words of its title or its code, and keeps the search in the address", async () => {
-  visit("/problemset");
+it("keeps the search in the address, and starts a new search from the first page", async () => {
+  visit("/problemset?page=2");
   const list = [problem({ title: "Three Piles" }), problem({ code: "AOJ-P012", title: "Even Rearrangement" })];
-  render(<ProblemTable problems={list} />, { wrapper: cached() });
+  render(<ProblemTable problems={listed(list, { page: 2, pages: 2, total: 22 })} />, { wrapper: cached() });
   const search = screen.getByRole("searchbox", { name: "Search by title or code" });
-  const shown = () => screen.queryAllByRole("link", { name: /Piles|Even/ }).map((a) => a.getAttribute("href"));
   // there is nothing to put back until something is asked for
   expect(screen.queryByRole("button", { name: "reset" })).toBeNull();
   await userEvent.type(search, "piles THR");
-  expect(shown()).toEqual(["/problemset/p001"]);
   expect(new URLSearchParams(window.location.search).get("q")).toBe("piles THR");
+  expect(new URLSearchParams(window.location.search).get("page")).toBeNull();
   await userEvent.click(button("reset"));
   expect([search, window.location.search]).toEqual([expect.objectContaining({ value: "" }), ""]);
-  await userEvent.type(search, "p012");
-  expect(shown()).toEqual(["/problemset/p012"]);
+});
+
+it("explains an overlong search without displaying rows or pagination from the old query", async () => {
+  const q = "x".repeat(121);
+  visit(`/problemset?org=first&q=${q}&page=2`);
+  render(<ProblemTable problems={listed([problem({ org: "first" })], { page: 2, pages: 3, total: 50 })} />, { wrapper: cached() });
+  const search = screen.getByRole("searchbox", { name: "Search by title or code" });
+  expect(search).toHaveValue(q);
+  expect(search).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("alert")).toHaveTextContent("Search must be 120 characters or fewer.");
+  expect(screen.queryByRole("link", { name: /Sum/ })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
+  await userEvent.click(button("clear search"));
+  expect(window.location.search).toBe("?org=first");
+  expect(search).not.toHaveAttribute("aria-invalid");
+});
+
+it("puts org, author and sort in the address, and lists the page the server sent", async () => {
+  visit("/problemset?page=2");
+  const rows = [
+    problem({ org: "first" }),
+    problem({ code: "AOJ-P002", title: "Piles", author: "bob", org: null }),
+  ];
+  const page = render(<ProblemTable problems={listed(rows, { page: 2, pages: 2, total: 22 })} />, { wrapper: cached() });
+  const field = (name: string) => within(screen.getByText(name).closest(".bar__field")!);
+
+  await userEvent.click(field("Org").getByRole("button"));
+  await userEvent.click(screen.getByRole("option", { name: /first/ }));
+  expect(window.location.search).toBe("?org=first");
+
+  visit("/problemset");
+  page.rerender(<ProblemTable problems={listed(rows)} />);
+  await userEvent.click(field("Author").getByRole("button"));
+  await userEvent.click(screen.getByRole("option", { name: /bob/ }));
+  expect(window.location.search).toBe("?author=bob");
+
+  visit("/problemset");
+  page.rerender(<ProblemTable problems={listed(rows)} />);
+  await userEvent.click(screen.getByRole("button", { name: "Sort by title" }));
+  expect(window.location.search).toBe("?sort=title");
+
+  visit("/problemset?org=first");
+  page.rerender(<ProblemTable problems={listed([rows[0]], { authors: [{ handle: "ann", count: 1 }], orgs: [{ name: "first", count: 1 }, { name: "none", count: 1 }] })} />);
+  expect(screen.getByRole("link", { name: /Sum/ })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Piles/ })).toBeNull();
+});
+
+it("turns pages from the address, and hides the pager when there is only one", async () => {
+  visit("/problemset?author=ann");
+  const page = render(
+    <ProblemTable problems={listed([problem()], { page: 1, pages: 3, total: 50 })} />,
+    { wrapper: cached() },
+  );
+  await userEvent.click(screen.getByRole("button", { name: "2" }));
+  expect(window.location.search).toBe("?author=ann&page=2");
+  page.rerender(<ProblemTable problems={listed([problem()])} />);
+  expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
 });
 
 it("on a phone has the reset left of the filters, in reach while they are folded", async () => {
   phone();
   visit("/problemset?q=piles");
-  render(<ProblemTable problems={[problem({ title: "Three Piles" })]} />, { wrapper: cached() });
+  render(<ProblemTable problems={listed([problem({ title: "Three Piles" })])} />, { wrapper: cached() });
   const filters = screen.getByRole("button", { name: /^filters/ });
   expect(filters).toHaveAttribute("aria-expanded", "false");
   expect(within(filters.closest<HTMLElement>(".bar__more")!).getAllByRole("button")).toEqual([button("reset"), filters]);
@@ -138,8 +210,8 @@ it("marks what the reader solved and what they only tried, and nothing for a vis
   }));
   visit("/problemset");
   const list = ["One", "Two", "Three"].map((title, i) => problem({ code: `AOJ-P00${i + 1}`, title }));
-  render(<ProblemTable problems={list} />, { wrapper: cached() });
-  expect(asked).not.toHaveBeenCalledWith("myProblems");
+  render(<ProblemTable problems={listed(list)} />, { wrapper: cached() });
+  expect(asked).not.toHaveBeenCalledWith("problemStates");
   reader(profile());
   const row = (name: RegExp) => screen.getByRole("link", { name });
   await waitFor(() => expect(row(/One/)).toHaveTextContent("Onesolved"));
@@ -496,7 +568,7 @@ it("says how many runs go before one that waits its turn", async () => {
   reader(profile());
   const answer = later<Response>();
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
-    name === "run" ? Response.json({ id: "r", verdict: "RUN", cases: [], ahead: 2 })
+    name === "run" ? Response.json({ id: "r", verdict: "QU", cases: [], ahead: 2 })
       : name === "runResult" ? answer.promise : Response.json({ items: [], next: null })));
   show();
   await userEvent.click(button("run samples"));
@@ -507,13 +579,13 @@ it("says how many runs go before one that waits its turn", async () => {
 
 it("fills a test's box when the judge says that test is done, and no other", async () => {
   reader(profile());
-  let row: SubmissionSummary = { ...sub("1", { verdict: "RUN" }), progress: null };
+  let row: SubmissionSummary = { ...sub("1", { verdict: "QU" }), progress: null };
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) =>
     Response.json(name === "submissionReport" ? sub("1") : { items: [row], next: null })));
   show();
   await userEvent.click(button(/^Results/));
   const now = screen.getByRole("region", { name: "Current submission" });
-  await waitFor(() => expect(now).toHaveTextContent("Waiting for the judge…"));
+  await waitFor(() => expect(now).toHaveTextContent("Waiting for judge"));
   expect(within(now).queryByRole("progressbar")).toBeNull();
 
   row = { ...row, progress: { tests: 4, verdicts: ["AC", "AC"] } };
@@ -714,7 +786,7 @@ it("retries history, test report and source independently without losing results
 
 it("shows a submission whose judging was held up as saved, and its verdict once there is one", async () => {
   reader(profile());
-  let row = sub("1", { verdict: "RUN", cases: [], failedOn: null });
+  let row = sub("1", { verdict: "QU", cases: [], failedOn: null });
   const asked: string[] = [];
   vi.stubGlobal("fetch", graphFetch(async ({ operationName: name }) => {
     asked.push(name);
@@ -725,7 +797,7 @@ it("shows a submission whose judging was held up as saved, and its verdict once 
   await userEvent.click(button("submit"));
   await slide("submit");
   const current = screen.getByRole("region", { name: "Current submission" });
-  await waitFor(() => expect(current).toHaveTextContent("JudgingC++20"));
+  await waitFor(() => expect(current).toHaveTextContent("In queueC++20"));
   expect(current).toHaveTextContent("Saved. The verdict shows here once it has been judged.");
   await userEvent.click(button("View code"));
   expect(await screen.findByText(row.source)).toBeVisible();
@@ -889,4 +961,19 @@ describe("the editor on a phone", () => {
     await userEvent.click(button("Starter"));
     expect(covered()).toBe(false);
   });
+});
+
+it("asks for solve history only for the current page's problem codes", async () => {
+  reader(profile());
+  const requested = vi.fn();
+  vi.stubGlobal("fetch", graphFetch(request => {
+    requested(request);
+    return Response.json([{ code: "AOJ-P002", solved: true }]);
+  }));
+  const items = [problem(), problem({ code: "AOJ-P002", title: "Dummy" })];
+  render(<ProblemTable problems={listed(items, { total: 50000, pages: 2500 })} />, { wrapper: cached() });
+  await waitFor(() => expect(requested).toHaveBeenCalledWith(expect.objectContaining({
+    operationName: "problemStates", variables: { codes: ["AOJ-P001", "AOJ-P002"] },
+  })));
+  expect(requested.mock.calls.every(([request]) => request.operationName !== "myProblems")).toBe(true);
 });

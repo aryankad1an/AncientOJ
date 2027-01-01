@@ -34,17 +34,20 @@ type Props = {
   /** their latest entries */
   writing?: PostPage<Post | PostHead> | null;
   /** the problems they set, alone or with others: of those that wait, the ones the reader may see */
-  authored?: Problem[] | null;
+  authored?: { items: Problem[]; page: number; pages: number; total: number } | null;
   /** the page of their submissions the address asks for, from 1 */
   page?: number;
 };
 
 /** Your own account: the card with an edit button, then everything below it. */
-export function ProfileView({ profile, ...section }: Props) {
+export function ProfileView({ profile, startEditing, ...section }: Props & { startEditing?: boolean }) {
   /** what the card has given way to, if anything */
-  const [editing, setEditing] = useState<"profile" | "email" | "password" | null>(null);
-  const done = () => setEditing(null);
+  const [editing, setEditing] = useState<"profile" | "email" | "password" | null>(startEditing ? "profile" : null);
   const router = useRouter();
+  const done = () => {
+    setEditing(null);
+    if (startEditing) router.replace("/profile", { scroll: false });
+  };
   const { busy, error, send, leave } = useSend();
 
   const signOut = () =>
@@ -133,8 +136,8 @@ function ProfileSections({ profile: p, writing, authored, page = 1, own = false 
   return (
     <>
       <FilterBar
-        end={authored?.length ? (
-          <span className="mono dim">{counted(authored.length, "problem")}</span>
+        end={authored?.total ? (
+          <span className="mono dim">{counted(authored.total, "problem")}</span>
         ) : writing && writing.total > 0 && (
           <>
             <span className="mono dim">{counted(writing.total, "entry", "entries")}</span>
@@ -182,8 +185,14 @@ function ProfileHistory({ handle, own, page, path }: { handle: string; own: bool
 }
 
 /** The problems they set, as the problemset lists them; one that waits for approval says so. */
-function Authored({ handle, own, problems }: { handle: string; own: boolean; problems: Problem[] }) {
-  if (problems.length > 0) return <ProblemList problems={problems} />;
+function Authored({ handle, own, problems }: { handle: string; own: boolean; problems: NonNullable<Props["authored"]> }) {
+  const router = useRouter();
+  const path = own ? "/profile" : profileHref(handle);
+  if (problems.items.length > 0) return <>
+    <ProblemList problems={problems.items} />
+    <Pagination page={problems.page} pages={problems.pages}
+      onPage={p => router.push(`${path}?tab=problems&page=${p}`, { scroll: false })} />
+  </>;
   return (
     <FeedEmpty action={own && <BarLink href="/labs">write a problem</BarLink>}>
       {own ? "No problems published yet." : `${handle} has not published any problems yet.`}

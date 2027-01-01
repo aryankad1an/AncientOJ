@@ -7,7 +7,7 @@ import { read } from "@/lib/server";
 
 export const metadata = { title: "Blog — AncientOJ" };
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;

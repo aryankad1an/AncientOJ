@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NewProject } from "./NewProject";
 import { standing } from "./PublishState";
 import { Start } from "./Start";
@@ -18,6 +18,7 @@ import {
   IconButton,
   Loading,
   PageHead,
+  Pagination,
   SearchField,
   Segmented,
   SelectField,
@@ -29,16 +30,15 @@ import {
 } from "../ui";
 import { usePhone } from "@/lib/media";
 import { useUrlState } from "@/lib/urlstate";
-import { duplicateProject, removeProject, useProjects, type OnShelf, type Stored, type Summary } from "@/lib/projects";
+import { duplicateProject, removeProject, labs, type OnShelf, type Stored } from "@/lib/projects";
+import { hasDraft } from "@/lib/projects/drafts";
 import { reason as why } from "@/lib/api";
 
 const STATES = ["all", "drafts", "published", "withdrawn"] as const;
-const status = (p: Summary) => (!p.published ? "drafts" : p.published.withdrawn ? "withdrawn" : "published");
 
 /** The shelf keeps its filters when the author opens a project and comes back. */
 export function ProjectList() {
-  const { items: projects, state, reason, reload } = useProjects();
-  const { get, set, setAll } = useUrlState();
+  const { get, set } = useUrlState();
   const params = useSearchParams();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -46,18 +46,28 @@ export function ProjectList() {
   const needle = query.trim().toLowerCase();
   const filter = STATES.find((s) => s === get("status")) ?? "all";
   const sort = get("sort") === "name" ? "name" : "recent";
-  const reset = () => set({ q: null, status: null, sort: null });
-  const matches = projects
-    .filter(
-      (p) =>
-        (filter === "all" || status(p) === filter) &&
-        [p.name, p.title, "@" + p.owner, p.published?.code].some((v) => v?.toLowerCase().includes(needle)),
-    )
-    .sort((a, b) =>
-      sort === "name"
-        ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-        : Date.parse(b.updated) - Date.parse(a.updated),
-    );
+  const page = /^[1-9]\d{0,5}$/.test(get("page")) ? Number(get("page")) : 1;
+  const [result, setResult] = useState<Awaited<ReturnType<typeof labs.page>> | null>(null);
+  const [asked, setAsked] = useState("");
+  const [failed, setFailed] = useState("");
+  const [retry, setRetry] = useState(0);
+  const key = JSON.stringify([page, needle, filter, sort, retry]);
+  useEffect(() => {
+    let left = false;
+    const timer = setTimeout(() => {
+      labs.page(page, needle, filter, sort).then(got => {
+        if (!left) { setResult(got); setAsked(key); setFailed(""); }
+      }, e => { if (!left) { setFailed(why(e)); setAsked(key); } });
+    }, needle ? 150 : 0);
+    return () => { left = true; clearTimeout(timer); };
+  }, [key, page, needle, filter, sort]);
+  const reload = () => setRetry(n => n + 1);
+  const pending = asked !== key;
+  const projects = result?.items ?? [];
+  const matches = pending || failed ? [] : projects.map(p => ({ ...p, unsaved: hasDraft(p.id) }));
+  const totals = result ? { all: result.drafts + result.published + result.withdrawn, drafts: result.drafts,
+    published: result.published, withdrawn: result.withdrawn } : { all: 0, drafts: 0, published: 0, withdrawn: 0 };
+  const reset = () => set({ q: null, status: null, sort: null, page: null });
 
   const href = (id: string) => {
     const next = new URLSearchParams(params);
@@ -78,8 +88,8 @@ export function ProjectList() {
     }
   };
 
-  if (state === "loading" && !projects.length) return <Loading label="Loading your projects" />;
-  if (state === "failed" && !projects.length)
+  if (pending && !result) return <Loading label="Loading your projects" />;
+  if (!pending && failed && !result)
     return (
       <FeedEmpty
         action={
@@ -88,11 +98,11 @@ export function ProjectList() {
           </BarButton>
         }
       >
-        {`Your projects could not be loaded. ${reason}`}
+        {`Your projects could not be loaded. ${failed}`}
       </FeedEmpty>
     );
 
-  if (!projects.length) return <Start action={<NewProject align="start" onCreated={opened} />} />;
+  if (!pending && !failed && !totals.all) return <Start action={<NewProject align="start" onCreated={opened} />} />;
 
   return (
     <main className="shelf">
@@ -109,7 +119,7 @@ export function ProjectList() {
                 value={sort}
                 allowNone={false}
                 labels={{ recent: "last saved", name: "name A–Z" }}
-                onChange={(v) => set({ sort: v === "recent" ? null : v })}
+                onChange={(v) => set({ sort: v === "recent" ? null : v, page: null })}
               />
             </Field>
           }
@@ -117,34 +127,34 @@ export function ProjectList() {
         >
           <Segmented
             options={STATES.filter(
-              (s) => s !== "withdrawn" || filter === s || projects.some((p) => status(p) === s),
+              (s) => s !== "withdrawn" || filter === s || totals.withdrawn > 0,
             )}
             value={filter}
-            onChange={(s) => set({ status: s === "all" ? null : s })}
+            onChange={(s) => set({ status: s === "all" ? null : s, page: null })}
             label={(s) =>
-              `${s} · ${s === "all" ? projects.length : projects.filter((p) => status(p) === s).length}`
+              `${s} · ${totals[s]}`
             }
           />
           <SearchField
             value={query}
-            onChange={(v) => setAll("q", v ? [v] : [], true)}
+            onChange={(v) => set({ q: v || null, page: null })}
             label="Search by project, title, owner or code"
             placeholder="Name, @owner or code"
           />
         </FilterBar>
       </div>
       <span className="sr-only" role="status">
-        {matches.length} projects found
+        {pending ? "Searching" : `${result?.total ?? 0} projects found`}
       </span>
-      {state === "failed" && (
-        <FeedFailed onRetry={reload}>{`Showing the last project list. ${reason}`}</FeedFailed>
+      {!pending && failed && (
+        <FeedFailed onRetry={reload}>{`Could not load projects. ${failed}`}</FeedFailed>
       )}
       <Feed>
         {matches.map((p, i) => (
           <ProjectRow
             key={p.id}
             project={p}
-            n={i + 1}
+            n={((result?.page ?? 1) - 1) * 20 + i + 1}
             href={href(p.id)}
             busy={busy}
             onDuplicate={() =>
@@ -153,13 +163,16 @@ export function ProjectList() {
             onRemove={() =>
               attempt(async () => {
                 await removeProject(p.id);
+                reload();
                 toast(`Removed ${p.name}`);
               })
             }
           />
         ))}
       </Feed>
-      {!matches.length && (
+      {pending && <Loading label="Loading projects" />}
+      {!pending && !failed && result && <Pagination page={result.page} pages={result.pages} onPage={p => set({ page: String(p) })} />}
+      {!pending && !failed && !matches.length && (
         <FeedEmpty action={<BarButton onClick={reset}>clear filters</BarButton>}>
           No projects match these filters.
         </FeedEmpty>

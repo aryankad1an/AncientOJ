@@ -224,7 +224,9 @@ export abstract class Surface {
 
   focus() {
     this.root.focus({ preventScroll: true });
-    this.mark();
+    // focus() on a box that already has the focus does not fire focusin
+    if (!this.focused && document.activeElement === this.root) this.enter();
+    else this.mark();
   }
 
   /** The selection is somewhere new: kept where a caret may stand, drawn, and brought into view. */
@@ -329,7 +331,8 @@ export abstract class Surface {
   /** Draws the caret, whole and lit, wherever it has got to. */
   paint() {
     if (!this.drawnRows.length || !this.caret.parentElement) return;
-    const on = this.focused && document.activeElement === this.root && document.hasFocus() && !this.locked && (this.collapsed || this.composing);
+    const here = document.activeElement;
+    const on = this.focused && !!here && (here === this.root || this.root.contains(here)) && document.hasFocus() && !this.locked && (this.collapsed || this.composing);
     this.caret.toggleAttribute("data-on", on);
     const s = this.composing ? window.getSelection() : null;
     let box = this.caretBox();
@@ -379,7 +382,8 @@ export abstract class Surface {
 
   /** The page's selection was moved by something else: a screen reader, a phone's handles, the system's own keys. */
   private follow() {
-    if (this.held || this.composing || document.activeElement !== this.root) return;
+    const here = document.activeElement;
+    if (this.held || this.composing || !here || (here !== this.root && !this.root.contains(here))) return;
     if (this.arriving) {
       this.arriving = false;
       return this.mark();

@@ -272,7 +272,7 @@ describe("the guides", () => {
     expect(writeText).toHaveBeenCalledWith(`${location.origin}/help/solving?lang=python3#io`);
   });
 
-  it("keeps the language from one guide to the next, by the bar, the end of the page and the text", () => {
+  it("keeps the language from one guide to the next, by the bar and the text", () => {
     visit("/help/validators?lang=python3");
     const { container } = guide("validators");
     const out = [...container.querySelectorAll('a[href^="/help/"]')].map((a) => a.getAttribute("href")!);

@@ -3,13 +3,16 @@
 import json
 import logging
 from base64 import b64encode
+from datetime import date
 from uuid import uuid4
 
 import pytest
 from graphql import GraphQLInputObjectType, GraphQLList, GraphQLNonNull, get_introspection_query, get_named_type, is_leaf_type
+from sqlalchemy import select
 
 from app.graph import resolvers
 from app.main import app
+from app.models.tables import Problem, User
 from app.services import accounts, labs
 from app.services.profiles import MAX_AVATAR
 from scripts.generate_graphql import OUTPUT, generate
@@ -17,7 +20,8 @@ from scripts.generate_graphql import OUTPUT, generate
 OPERATIONS = [(kind, name) for kind, roots in (("Query", resolvers.QUERIES), ("Mutation", resolvers.MUTATIONS)) for name in roots]
 # what a visitor may ask for. An operation missing here is a member's, and so is one yet to be written
 PUBLIC = {
-    "me", "profile", "handleCheck", "users", "posts", "post", "comments", "problems", "problem", "problemPosts",
+    "me", "profile", "handleCheck", "users", "posts", "post", "comments", "problems", "problemset", "problem", "problemPosts",
+    "commentDetail", "commentPage", "problemFacets", "authoredProblems",
     "profileSubmissions", "submission", "submissionReport", "submissionSource", "submissionCase", "status",
     "signUp", "signIn", "signOut", "mailLink", "confirmEmail", "askReset", "resetPassword",
 }
@@ -37,9 +41,14 @@ def filled(kind, name):
         if isinstance(of, GraphQLInputObjectType):
             return {k: value(k, f.type) for k, f in of.fields.items()}
         if of.name in ("String", "ID"):
+            if name == "sort" and operation == "projectPage":
+                return "recent"
+            if name == "status" and operation == "projectPage":
+                return "all"
             return str(uuid4()) if name == "requestId" else TAKEN.get(name, "1")
         return {"Int": 1, "Float": 1.0, "Boolean": True}.get(of.name, {})
 
+    operation = name
     field = resolvers.schema.get_type(kind).fields[name]
     takes = ", ".join(f"${a}: {arg.type}" for a, arg in field.args.items())
     gives = ", ".join(f"{a}: ${a}" for a in field.args)
@@ -67,6 +76,33 @@ def test_everything_not_public_is_refused_signed_out(anon, kind, name):
     assert [e["extensions"]["status"] for e in body["errors"]] == [401], body
 
 
+def test_public_paged_reads_keep_the_existing_visibility_rules(ann, anon, db, entry, gql):
+    comment = gql(ann, "addComment", code=entry["code"], body="Public comment")
+    assert gql(anon, "commentDetail", id=comment["id"])["body"] == "Public comment"
+    assert gql(anon, "commentPage", code=entry["code"], per=20)["items"][0]["id"] == comment["id"]
+
+    author = db.scalar(select(User).where(User.handle == "ann"))
+    for i, org, approved, withdrawn in ((1, "public-org", True, False),
+                                        (2, "pending-org", False, False),
+                                        (3, "withdrawn-org", True, True)):
+        db.add(Problem(code=f"AOJ-P90{i}", title=org, author_id=author.id, org=org,
+                       approved=approved, withdrawn=withdrawn, added=date.today(), time_ms=1000,
+                       memory_mb=64, checker={"kind": "tokens"}, doc={}))
+    db.commit()
+    assert gql(anon, "problemFacets", kind="org", q="") == [{"name": "public-org", "count": 1}]
+    assert {p["code"] for p in gql(anon, "authoredProblems", author="ann", page=1, per=20)["items"]} == {"AOJ-P901"}
+    assert {p["code"] for p in gql(ann, "authoredProblems", author="ann", page=1, per=20)["items"]} == {"AOJ-P901", "AOJ-P902"}
+
+
+def test_project_shelf_authenticates_before_validating_filters(anon, ann, gql, monkeypatch):
+    monkeypatch.setattr(labs, "forward", lambda *a: pytest.fail("Invalid project page reached Labs"))
+    valid = {"page": 1, "per": 20, "q": "", "status": "all", "sort": "recent"}
+    gql(anon, "projectPage", **valid, error=401)
+    invalid = {**valid, "status": "invalid"}
+    gql(anon, "projectPage", **invalid, error=401)
+    gql(ann, "projectPage", **invalid, error=422)
+
+
 def test_every_route_that_changes_something_is_refused_signed_out(anon):
     open_to_all = {"/auth/signup", "/auth/login", "/auth/logout", "/graphql",
                    "/auth/link", "/auth/email/confirm", "/auth/forgot", "/auth/reset"}
@@ -91,6 +127,19 @@ def test_text_that_cannot_be_kept_is_refused_wherever_it_is_put(ann, monkeypatch
             if not 400 <= status < 500:
                 passed.append((name, bad, status))
     assert passed == []
+
+
+@pytest.mark.parametrize("bad", ["a\ud83d", "a\x00"], ids=["surrogate", "nul"])
+def test_invalid_text_in_code_lists_is_refused_before_querying(ann, monkeypatch, bad):
+    monkeypatch.setattr(resolvers.archive, "states", lambda *a: pytest.fail("Invalid problem code reached the database"))
+    monkeypatch.setattr(resolvers.blog, "linked_posts", lambda *a, **kw: pytest.fail("Invalid linked code reached the database"))
+    for query in (
+        "query ($codes: [String!]!) { problemStates(codes: $codes) { code } }",
+        "query ($codes: [String!]!) { posts { linked(codes: $codes) { code } } }",
+    ):
+        result = ann.post("/graphql", content=json.dumps({"query": query, "variables": {"codes": ["b001", bad]}}),
+                          headers={"content-type": "application/json"}).json()
+        assert [e["extensions"]["status"] for e in result["errors"]] == [422], result
 
 
 def test_a_failure_of_the_server_s_own_is_told_to_nobody_but_its_log(ann, gql, monkeypatch, caplog):

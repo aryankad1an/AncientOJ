@@ -54,9 +54,10 @@ export function spans(text: string): Span[] {
     at = m.index + token.length;
 
     if (token.startsWith("`")) push({ t: codeText(token), c: true });
+    // what bold or italic is put round is read for marks of its own: a link in italics is a link
     else if (token.startsWith("**") || token.startsWith("__"))
-      push({ t: token.slice(2, -2), b: true });
-    else if (token.startsWith("*")) push({ t: token.slice(1, -1), i: true });
+      for (const s of spans(token.slice(2, -2))) push({ ...s, b: true });
+    else if (token.startsWith("*")) for (const s of spans(token.slice(1, -1))) push({ ...s, i: true });
     else if (token.startsWith("$")) push({ t: token.slice(1, -1), x: true });
     else if (token.startsWith("[")) {
       const [, label, href] = LINK.exec(token) ?? [];

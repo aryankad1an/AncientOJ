@@ -36,7 +36,7 @@ describe("what is asked for", () => {
     ["publishPost", () => api.publish(words), { input: words }],
     ["editPost", () => api.savePost(code, words), { code, input: words }],
     ["deletePost", () => api.deletePost(code), { code }],
-    ["comments", () => api.thread(code), { code }],
+    ["commentPage", () => api.thread(code), { code, per: 20 }],
     ["addComment", () => api.comment(code, "hi"), { code, body: "hi" }],
     ["addComment", () => api.comment(code, "hi", id), { code, body: "hi", parent: id }],
     ["editComment", () => api.saveComment(id, "hi"), { id, body: "hi" }],
@@ -44,7 +44,7 @@ describe("what is asked for", () => {
     ["votePost", () => api.vote(postPath(code), -1), { code, value: -1 }],
     ["voteComment", () => api.vote(commentPath(id), 0), { id, value: 0 }],
   ])("%s", async (operationName, call, variables) => {
-    const f = answer(200, { data: { [operationName]: {} } });
+    const f = answer(200, { data: { [operationName]: operationName === "commentPage" ? { items: [], total: 0, next: null } : {} } });
     await call();
     const [url, init] = f.mock.calls[0];
     expect([url, init?.method]).toEqual(["/api/graphql", "POST"]);

@@ -86,8 +86,6 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
-/* what lies under the end of a page comes out by itself (`PullUp`), with no bounce of the browser's */
-@media (pointer: fine) { html { overscroll-behavior-y: none; } }
 
 body {
   margin: 0;
@@ -1471,14 +1469,15 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* ---------- FOOTER ---------- */
 
-/* out of sight under the end of the page: `PullUp` gives it its height */
-.foot { flex: none; margin-top: auto; height: 0; overflow: clip; transition: height var(--t-2) var(--ease); }
-@media (prefers-reduced-motion: reduce) { .foot { transition: none; } }
+.foot {
+  flex: none;
+  margin-top: auto;
+  border-top: 1px solid var(--line-2);
+}
 /* a phone has what it says on the Info page, under More */
 @media (max-width: 539px) { .foot { display: none; } }
 
 .foot__in {
-  border-top: 1px solid var(--line-2);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1649,6 +1648,22 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 /* the byline sits one paragraph's gap above the text, the rhythm the text keeps */
 .post { padding: 14px 0 4px; }
 
+/* Keep the feed gutter and vote controls in place when an entry opens. */
+.row--post:is(.row--static, [data-open]) > :is(.row__main, .row__panel) {
+  font-size: 16px;
+  max-width: 102ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row--post:is(.row--static, [data-open]) .row__title {
+  font-size: clamp(24px, 3vw, 27px);
+  text-wrap: balance;
+}
+
+.row--post:not(:has(> .row__lead)) { grid-template-columns: minmax(0, 1fr); }
+.row--post:not(:has(> .row__lead)) > .row__panel { grid-column: 1; }
+
 /* a problem read in its row: the row's own edges are its margins, and its head is the row's */
 .row--approval { align-items: start; row-gap: 4px; }
 .row--approval .row__go { justify-self: end; text-align: left; }
@@ -1673,6 +1688,21 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 .rt { max-width: 74ch; }
 .post > .rt { max-width: var(--read); }
+
+.row--post .post > .rt { max-width: none; }
+.row--post .post > .rt p { line-height: 1.6; text-wrap: pretty; }
+.row--post .post > .rt .link-u { box-shadow: inset 0 -1px 0 var(--ink-70); }
+
+.row--post .post > .rt .rt__h {
+  font-family: var(--font-brand), Georgia, serif;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.row--post .post > .rt .rt__h[data-lvl="2"] { font-size: 24px; }
+.row--post .post > .rt .rt__h[data-lvl="4"] { font-size: 18px; }
+
 /* as wide as the place it is in */
 :is(.pst, .composer__preview, .lv, .mde__pic, .ref__out) .rt { max-width: none; }
 
@@ -2005,52 +2035,63 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* ---------- COMMENTS ---------- */
 
-.cmts { margin-top: 26px; }
+.cmts {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
 
 .cmts__head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
+.cmts ul:not(.cmt__replies) { margin: 8px 0 0; }
+
 .cmt {
-  padding: 10px 0;
+  padding: 14px 0 12px;
   border-top: 1px solid var(--line);
 }
 
 .cmt__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   flex-wrap: wrap;
 }
 
-.cmt__inner { padding-top: 2px; }
+.cmt__head .mono { letter-spacing: 0.02em; }
+
+.cmt__inner { padding-top: 4px; }
 
 /* the votes and the reply verb sit under the text, on its left edge; the
    first arrow's own inset is taken back so it lines up with the words */
 .cmt__acts {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 6px 0 0 27px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 10px 0 0 28px;
 }
 
 /* a comment is Markdown now, so it is prose blocks rather than one line */
 .cmt__body {
-  margin: 8px 0 0 31px;
-  max-width: 74ch;
-  color: var(--ink-70);
+  margin: 8px 0 0 28px;
+  max-width: 68ch;
+  color: var(--ink);
+  line-height: 1.55;
 }
 
 .cmt__replies {
-  margin: 6px 0 0 31px;
-  padding-left: 18px;
-  border-left: 1px solid var(--line);
+  margin: 10px 0 0 28px;
+  padding: 2px 0 0 16px;
+  border-left: 1px solid var(--line-2);
 }
 
-.cmt__replies .cmt:first-child { border-top: none; }
+.cmt__replies .cmt { padding: 12px 0 8px; }
+.cmt__replies .cmt:first-child { border-top: none; padding-top: 8px; }
 
 /*
  * On touch, each vote grows the 44px pad set under TOUCH. Pads centred on
@@ -2102,31 +2143,67 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 
 /* ---------- PAGINATION ---------- */
 
-/* the bar controls again, with their outlines stripped: centred, unboxed */
+/* Keep the page strip together; the two directions sit outside it. */
 .pager {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) auto;
   justify-content: center;
   align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-  padding: 26px var(--gut) 34px;
+  gap: clamp(6px, 1.4vw, 16px);
+  padding: 16px var(--gut) 18px;
 }
 
-/* the page asked for is on its way */
-.pager > .sweep { position: absolute; inset: auto calc(50% - 60px) 8px; }
-.pager .seg { gap: 4px; }
+.pager__numbers {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-inline: 6px;
+  border-inline: 1px solid var(--line);
+}
+
+.pager .seg { gap: 3px; padding: 0; justify-content: center; }
 
 .pager .seg > :is(button, a) {
-  margin-left: 0;
-  padding: 4px 7px;
+  margin: 0;
+  min-height: 34px;
+  padding: 4px 8px;
   border: none;
   color: var(--ink-50);
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.pager .seg > :is(button, a):hover { color: var(--accent); }
+.pager__numbers .seg > button { min-width: 34px; letter-spacing: 0; }
+.pager__step .seg > button { min-width: 72px; gap: 6px; color: var(--ink-70); }
+.pager__gap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  min-height: 34px;
+  color: var(--ink-50);
+  font: 11px var(--font-mono), monospace;
+}
 
-.pager .seg > :is(button, a)[data-on="true"] { color: var(--ink); }
+.pager .seg > :is(button, a)[data-on="true"] { color: var(--ink); font-weight: 600; }
+
+/* The pager has only an underline. Keep its text visible over the page on hover. */
+.pager .seg > :is(button, a):is(:hover, :focus-visible):not(:disabled) { color: var(--accent); }
+
+@media (max-width: 539px) {
+  .pager { padding-inline: 12px; gap: 4px; }
+  .pager__numbers { padding-inline: 4px; gap: 2px; }
+  .pager__step .seg > button { min-width: 34px; }
+  .pager__step-label { display: none; }
+}
+
+@media (pointer: coarse) {
+  .pager .seg > :is(button, a) { min-width: 44px; min-height: 44px; }
+}
 
 /* ---------- PROBLEM TABLE ---------- */
 
@@ -2287,7 +2364,7 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .backlink { white-space: nowrap; }
 .backlink:hover { color: var(--accent); }
 
-/* the foot of the window is taken by the results, so there is no footer to pull up */
+/* the foot of the window is taken by the results, so the problem page has no footer */
 .pv ~ .foot { display: none; }
 .pv .dim, .pv .tags, .pv .cpane__copy { color: var(--ink-70); }
 .pv .cpane__copy { opacity: 1; }
@@ -3151,7 +3228,6 @@ html:has(.toosmall, .safemode) { overflow: hidden; }
 .jdg__mark { --lap: 1200ms; flex: none; width: 26px; height: 26px; color: var(--ink-50); overflow: visible; }
 .jdg[data-waiting] .jdg__mark { --lap: 2400ms; }
 .jdg__count { font-variant-numeric: tabular-nums; animation: tick-up var(--t-2) var(--ease) both; }
-.jdg__time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .jdg__cells { display: flex; gap: 3px; height: 14px; }
 .jdg__cells[data-many] { gap: 0; }
 .jdg__cell {
@@ -4044,9 +4120,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 :is(.cmt__acts, .fnc__acts) .pop { display: flex; }
 .txtbtn:disabled { opacity: 0.4; cursor: default; color: var(--ink-50); }
 
-.cmt__composer { margin: 10px 0 0 31px; max-width: 74ch; }
+.cmt__composer { margin: 12px 0 4px 28px; max-width: 68ch; }
 
-.cmts__composer { margin: 10px 0 14px; max-width: 74ch; }
+.cmts__composer { margin: 12px 0 16px; max-width: 68ch; }
+
+.cmts .composer { background: var(--paper-2); }
 
 /* ---------- MARKDOWN EDITOR ---------- */
 
@@ -4867,7 +4945,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .lab-start__intro p { max-width: 48ch; font-size: clamp(16px, 1.5vw, 20px); color: var(--ink-70); }
 .lab-start .empty { padding: 6px 0 0; gap: 12px; }
 .lab-start .empty > .mono { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-size: 12px; }
-.shelf { flex: 1; padding-bottom: 60px; }
+.shelf { flex: 1; padding-bottom: 20px; }
 .lab-start .seg > :is(button, a) { min-height: var(--ctl); gap: 6px; padding-inline: 15px; }
 /* the page's own bar, and not one inside what it lists */
 .shelf > .subbar > .bar { gap: 10px 16px; }
@@ -6062,7 +6140,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
  */
 @media (min-width: 1001px) and (min-height: 600px) {
   .wrap:has(.tst) { height: 100dvh; min-height: 0; }
-  /* it would take its room from the frame at every scroll, as the page has no end to come to */
+  /* the frame is as tall as the window, so a footer under it would sit off the page */
   .wrap:has(.tst) > .foot { display: none; }
   .lab-project:has(.tst) { min-height: 0; }
   .lab-project:has(.tst) > :not(.wsp) { flex: none; }
@@ -7094,7 +7172,7 @@ html[data-shift]::after {
 }
 
 .pager .seg > :is(button, a)[data-on="true"]::after,
-.pager .seg > :is(button, a):hover::after { transform: scaleX(1); }
+.pager .seg > :is(button, a):is(:hover, :focus-visible):not(:disabled)::after { transform: scaleX(1); }
 
 /* its rule slides along to the page that was picked */
 .pager .seg--one > .seg__bar { background: linear-gradient(var(--accent), var(--accent)) bottom / 100% 1px no-repeat; }

@@ -78,14 +78,19 @@ export function BarLink({
   href,
   children,
   on = false,
+  prefetch,
+  newTab = false,
 }: {
   href: string;
   children: ReactNode;
   on?: boolean;
+  prefetch?: boolean;
+  newTab?: boolean;
 }) {
   return (
     <div className="seg">
-      <Link href={href} data-on={on}>
+      <Link href={href} data-on={on} prefetch={newTab ? false : prefetch}
+        target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}>
         {children}
         <LinkLap />
       </Link>

@@ -122,7 +122,7 @@ it("uses newer server data on remount but preserves a later client update", () =
   const now = Date.now();
   render(view("First title", now - 500)).unmount();
   render(view("Revised title", now - 250));
-  expect(screen.getByText("Revised title")).toBeVisible();
+  expect(screen.getByText("Revised title", { selector: ".row__title" })).toBeVisible();
   expect(screen.queryByText("First title")).toBeNull();
   const local = pageOf([post({ title: "Local update" })]);
   client.setQueryData(homeKey(local.page), local);

@@ -62,7 +62,7 @@ def _excerpt(text: str, you: str | None = None) -> str:
 # ------------------------------------------------------------------- mentions
 
 
-def suggest(db: Session, viewer: User | None, typed: str) -> list[Who]:
+def suggest(db: Session, viewer: User | None, typed: str, *, limit: int = SUGGESTED) -> list[Who]:
     """Who a half-typed `@typed` could be: handles that start so, in order,
     the exact one first. Nothing typed yet, that is everybody, from the top.
     Yourself is left out; there is no point naming you."""
@@ -72,7 +72,7 @@ def suggest(db: Session, viewer: User | None, typed: str) -> list[Who]:
     q = select(User).where(handle.like(prefix, escape="\\"), User.banned_at.is_(None))
     if viewer:
         q = q.where(User.id != viewer.id)
-    return [who(u) for u in db.scalars(q.order_by(handle).limit(SUGGESTED))]
+    return [who(u) for u in db.scalars(q.order_by(handle).limit(limit))]
 
 
 # --------------------------------------------------------------------- alerts

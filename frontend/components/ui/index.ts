@@ -83,5 +83,4 @@ export { StateBox } from "./StateBox";
 export { StepMeter } from "./StepMeter";
 export { Sweep } from "./Sweep";
 export { StatusAction, StatusBar } from "./StatusBar";
-export { PullUp } from "./PullUp";
 export { TabBar, TabButton, TabLink, type TabIcon } from "./TabBar";

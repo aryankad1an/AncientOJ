@@ -6,7 +6,7 @@ export function brief({ body, ...head }: Post): PostHead {
   return { ...head, excerpt: excerpt(parseMarkdown(body)) };
 }
 
-/** A page of them, whole only where `open` says so. */
+/** A page of them, with the available body only where `open` says so. */
 export const briefPage = (
   posts: PostPage,
   open: (p: Post) => boolean = () => false,

@@ -2,7 +2,7 @@
 import { longerThan } from "../bytes";
 import { documents, type Variables } from "./documents";
 import type { AlertPage, Chat, ChatPage, Draft, HandleCheck, MailLink, Message, Unread, Waiting, Who } from "../api";
-import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemState, Profile, Tally } from "../content";
+import type { Comment, FullProblem, Post, PostLink, PostPage, Problem, ProblemPage, ProblemState, Profile, Tally } from "../content";
 import type { CaseData, RunResult, Submission, SubmissionReport, SubmissionSummary } from "../judge";
 import type { Build, Readiness, Standing, Stored, Summary } from "../projects/api";
 import type { ProjectFile } from "../files";
@@ -25,6 +25,9 @@ export type Result = {
   me: Profile | null;
   viewer: Pick<Profile, "username"> | null;
   profile: Profile & { isSelf: boolean };
+  homeIndex: { items: Pick<Post, "code" | "title">[] };
+  homeSummary: { authored: boolean; pending: boolean; unsolved: string | null; draft: boolean };
+  problemStates: ProblemState[];
   blogPage: PostPage & { linked: Post[] };
   buildProgress: Omit<Build, "tests">;
   handleCheck: HandleCheck;
@@ -34,12 +37,18 @@ export type Result = {
   post: Post;
   draft: Draft;
   comments: Comment[];
+  commentDetail: Comment;
+  commentPage: { items: Omit<Comment, "replies">[]; next: string | null; total: number };
   alerts: AlertPage;
   unread: Unread;
   chats: Chat[];
   problems: Problem[];
+  problemset: ProblemPage;
+  problemFacets: { name: string; count: number }[];
   problem: FullProblem;
   approvals: Waiting[];
+  approvalPage: { items: Waiting[]; page: number; pages: number; total: number };
+  authoredProblems: { items: Problem[]; page: number; pages: number; total: number };
   myProblems: ProblemState[];
   problemPosts: PostLink[];
   status: { judge: boolean; labs: boolean };
@@ -53,6 +62,7 @@ export type Result = {
   submissionCase: CaseData;
   runResult: RunResult;
   projects: Summary[];
+  projectPage: { items: Summary[]; page: number; pages: number; total: number; drafts: number; published: number; withdrawn: number };
   project: Stored;
   projectBuild: Build;
   projectStanding: Standing;

@@ -1,7 +1,8 @@
 {
   "entry": {
     "title": 120,
-    "body": 100000
+    "body": 100000,
+    "preview": 10000
   },
   "comment": 10000,
   "message": 4000,

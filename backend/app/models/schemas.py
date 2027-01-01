@@ -246,6 +246,11 @@ class PostOut(Tally):
     comments: int
 
 
+class PostPreviewOut(PostOut):
+    """The feed has the complete body only when it fits its preview limit."""
+    truncated: bool
+
+
 class CommentOut(Tally):
     id: str
     parent: str | None
@@ -269,6 +274,10 @@ class PostPage(Wire):
     pages: int
     total: int
     authors: list[AuthorCount]
+
+
+class PostPreviewPage(PostPage):
+    items: list[PostPreviewOut]
 
 
 # --------------------------------------------------------------------- inbox
@@ -342,6 +351,11 @@ class ChatPage(Wire):
 # ------------------------------------------------------------------ problems
 
 
+class OrgCount(Wire):
+    name: str
+    count: int
+
+
 class ProblemOut(Wire):
     code: str
     title: str
@@ -358,6 +372,16 @@ class ProblemOut(Wire):
     waiting: bool = False
     # unpublished: reachable by its link, out of the list, not judged
     withdrawn: bool = False
+
+
+class ProblemPage(Wire):
+    items: list[ProblemOut]
+    page: int
+    pages: int
+    total: int
+    authors: list[AuthorCount]
+    orgs: list[OrgCount]
+    waiting: bool
 
 
 class ApprovalOut(Wire):
@@ -489,7 +513,10 @@ class CaseOut(Sparse):
     # how much was printed, where `output` may be only the start of it
     output_bytes: int | None = None
     expected: str | None = None
+    expected_bytes: int | None = None
     input: str | None = None
+    input_bytes: int | None = None
+    downloads: dict[str, str] | None = None
     message: str | None = None
 
 
@@ -502,7 +529,7 @@ class Progress(Wire):
 
 class RunOut(Sparse):
     id: str
-    # RUN until it is done
+    # QU until it is done
     verdict: str
     cases: list[CaseOut]
     message: str | None = None

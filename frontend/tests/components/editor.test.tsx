@@ -60,7 +60,7 @@ describe("a new entry", () => {
     await userEvent.type(body(), "B");
     expect(screen.getByText("title missing")).toBeInTheDocument();
     await userEvent.type(title(), "T");
-    expect(screen.getByText(/^ready · published as ann/)).toBeInTheDocument();
+    expect(screen.getByText(/^ready · publishing as ann/)).toBeInTheDocument();
     expect(button("publish entry")).toBeEnabled();
   });
 
@@ -270,6 +270,7 @@ describe("a new entry", () => {
     await userEvent.click(button("preview"));
     expect(screen.queryByLabelText("Entry body")).toBeNull();
     expect(document.querySelector(".row__title")).toHaveTextContent("Sums");
+    expect(document.querySelector(".row__lead")).toBeNull();
     expect(screen.getByText("Gauss:")).toBeInTheDocument();
     const set = document.querySelector(".rt__math .katex-display");
     expect(set?.querySelector("math annotation")).toHaveTextContent("\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}");

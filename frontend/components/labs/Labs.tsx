@@ -27,7 +27,7 @@ export function Labs() {
 
 function OpenProject({ id }: { id: string }) {
   const { set } = useUrlState();
-  const { project, state, reason, reload } = useProject(id);
+  const { project, state, reason, reload, openFull } = useProject(id);
   const me = useMe()?.username;
   useEffect(
     () =>
@@ -42,6 +42,7 @@ function OpenProject({ id }: { id: string }) {
   const back = <BarButton onClick={() => set({ project: null, tab: null, view: null })}>back to projects</BarButton>;
 
   if (project) return <ProjectView project={project} />;
+  if (state === "large") return <FeedEmpty action={<><BarButton on onClick={openFull}>Open full project</BarButton>{back}</>}>{reason}</FeedEmpty>;
   if (state === "loading") return <Loading label="Opening the project" />;
   if (reason === "No project with that id.") return <FeedEmpty action={back}>{reason}</FeedEmpty>;
   return (

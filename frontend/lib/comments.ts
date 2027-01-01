@@ -25,8 +25,9 @@ export function without(list: Comment[], id: string): Comment[] {
   return list.flatMap((c) => {
     const replies = without(c.replies, id);
     const gone = c.deleted || c.id === id;
-    if (gone && replies.length === 0) return [];
-    return [gone ? { ...c, deleted: true, author: null, body: "", replies } : { ...c, replies }];
+    const replyCount = c.replyCount === undefined ? undefined : Math.max(0, c.replyCount - (c.replies.length - replies.length));
+    if (gone && replies.length === 0 && !replyCount) return [];
+    return [gone ? { ...c, deleted: true, author: null, body: "", replies, replyCount } : { ...c, replies, replyCount }];
   });
 }
 

@@ -10,16 +10,18 @@ import { tinted } from "@/lib/snippet";
 /** The handles a text mentions that belong to somebody. Without it nobody has been asked, as in a preview. */
 type Known = { known?: readonly string[] };
 
-function Inline({ s, known }: { s: Span } & Known) {
-  if (s.m) {
-    // marked, but not a link until it is known to lead somewhere
-    if (!known) return <span className="mention">@{s.m}</span>;
-    // a handle nobody holds is only text: a link to a missing page is worse than none
-    return known.includes(s.m) ? <UserLink className="mention" handle={s.m} at /> : <>@{s.m}</>;
-  }
-  if (s.a) return <WrittenLink href={s.a}>{s.t}</WrittenLink>;
+/** A mention, as far as it is known to lead somewhere. */
+function Mention({ handle, known }: { handle: string } & Known) {
+  // marked, but not a link until it is known to lead somewhere
+  if (!known) return <span className="mention">@{handle}</span>;
+  // a handle nobody holds is only text: a link to a missing page is worse than none
+  return known.includes(handle) ? <UserLink className="mention" handle={handle} at /> : <>@{handle}</>;
+}
 
+function Inline({ s, known }: { s: Span } & Known) {
   let node: React.ReactNode = s.t;
+  if (s.m) node = <Mention handle={s.m} known={known} />;
+  if (s.a) node = <WrittenLink href={s.a}>{s.t}</WrittenLink>;
   if (s.x) node = <Math src={s.t} />;
   if (s.c) node = <code className="code-in">{node}</code>;
   if (s.hl) node = <mark className="hl">{node}</mark>;

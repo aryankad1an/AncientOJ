@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   BarButton,
   BarLink,
@@ -22,7 +23,7 @@ import {
   useVote,
 } from "./ui";
 import { api, postPath } from "@/lib/api";
-import { entryNo, entrySlug, type Post, type PostHead } from "@/lib/content";
+import { entryNo, entryPageHref, entrySlug, type Post, type PostHead } from "@/lib/content";
 import { useHold } from "@/lib/hold";
 import { excerpt, parseMarkdown } from "@/lib/markdown";
 import { useRefresh, wholePage } from "@/lib/refresh";
@@ -35,30 +36,30 @@ export const entryAnchor = (slug: string) => `entry-${slug}`;
 type Got = { as: string | null; post: Post | null };
 
 /**
- * The whole of an entry the list may only have the head of. Asked for the first
+ * The preview (or complete short entry) the list may only have the head of. Asked for the first
  * time it is wanted, and again if the list says it has been edited since. Its
  * comments are not: they are fetched by themselves, once they are opened.
  */
-function useWhole(post: Post | PostHead, wanted: boolean) {
+function useBody(post: Post | PostHead, wanted: boolean) {
   const [got, setGot] = useState<Got | null>(null);
   const mine = got && got.as === post.edited ? got : null;
-  const whole = "body" in post ? post : (mine?.post ?? null);
-  const ask = wanted && !whole && !mine;
+  const body = "body" in post ? post : mine?.post ?? null;
+  const ask = wanted && !body && !mine;
   const { code, edited } = post;
 
   useEffect(() => {
     if (!ask) return;
     let left = false;
     const settle = (found: Post | null) => !left && setGot({ as: edited, post: found });
-    api.post(code).then(settle, () => settle(null));
+    api.post(code, true).then(settle, () => settle(null));
     return () => {
       left = true;
     };
   }, [ask, code, edited]);
 
   return {
-    whole,
-    failed: !whole && mine !== null,
+    body,
+    failed: !body && mine !== null,
     retry: () => setGot(null),
   };
 }
@@ -98,9 +99,11 @@ export function PostRow({
   // once opened it stays, so a draft under it survives the fold
   const seen = useEver(shown);
 
-  const { whole, failed, retry } = useWhole(post, seen);
-  const unfolded = useUnfolded(open, seen && (whole !== null || failed));
-  const text = whole?.body;
+  const destination = entryPageHref(post.code);
+  // A row always opens inline, but only its capped body is fetched.
+  const { body: shownPost, failed, retry } = useBody(post, seen);
+  const unfolded = useUnfolded(open, seen && (shownPost !== null || failed));
+  const text = shownPost?.body;
   const blocks = useMemo(() => (text === undefined ? [] : parseMarkdown(text)), [text]);
   // deleted: gone at once, not when the list fetched again without it arrives
   const [gone, setGone] = useState(false);
@@ -115,7 +118,7 @@ export function PostRow({
         <Votes tally={tally} onVote={cast} own={own} stacked />
       </>
     ),
-    title: post.title,
+    title: !collapsible && shownPost?.truncated ? <Link href={destination} prefetch={false} target="_blank" rel="noopener noreferrer">{post.title}</Link> : post.title,
   };
 
   const byline = (
@@ -127,10 +130,13 @@ export function PostRow({
     </>
   );
 
-  const body = whole ? (
+  const body = shownPost ? (
     <PostBody
-      post={whole}
+      post={shownPost}
       blocks={blocks}
+      continuation={shownPost.truncated && (
+        <BarLink href={destination} newTab on>read more</BarLink>
+      )}
       actions={
         (own || me?.operator) && (
           <>
@@ -157,7 +163,7 @@ export function PostRow({
 
   if (!collapsible) {
     return (
-      <FeedRowPanel {...cells} sub={byline}>
+      <FeedRowPanel {...cells} id={entryAnchor(entrySlug(post.code))} sub={byline}>
         {body}
       </FeedRowPanel>
     );

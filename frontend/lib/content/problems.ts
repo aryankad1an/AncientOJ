@@ -5,6 +5,11 @@ import type { Problem } from "./model";
 /** What a filter calls belonging to no organisation, i.e. published in the open. */
 export const NO_ORG = "none";
 
+/** The GraphQL problemset search accepts at most this many characters. */
+export const PROBLEM_SEARCH_LIMIT = 120;
+export const problemSearchTooLong = (q: string) =>
+  q.length > PROBLEM_SEARCH_LIMIT && [...q].length > PROBLEM_SEARCH_LIMIT;
+
 /** What the problemset's filters offer, and how many problems each choice has. */
 export function problemFacets(problems: Problem[]) {
   const set = (xs: string[]) => Array.from(new Set(xs)).sort();

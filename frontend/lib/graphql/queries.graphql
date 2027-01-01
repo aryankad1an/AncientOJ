@@ -8,14 +8,21 @@ query buildProgress($id: ID!) {
   buildProgress: projectBuild(id: $id) { state step done of message }
 }
 
+# The homepage index needs only the titles.
+query homeIndex($page: Int!, $per: Int!) {
+  homeIndex: posts(featured: true, page: $page, per: $per, preview: true) {
+    items { code title }
+  }
+}
+
 fragment BlogEntry on Post {
-  code title author date edited featured pinned body mentions comments up down vote
+  code title author date edited featured pinned body mentions comments up down vote truncated
 }
 
 query blogPage($author: String, $sort: PostSort, $page: Int!, $per: Int!, $codes: [String!]!) {
-  blogPage: posts(author: $author, sort: $sort, page: $page, per: $per) {
+  blogPage: posts(author: $author, sort: $sort, page: $page, per: $per, preview: true) {
     items { ...BlogEntry }
-    linked(codes: $codes) { ...BlogEntry }
+    linked(codes: $codes, preview: true) { ...BlogEntry }
     page pages total authors { handle count }
   }
 }

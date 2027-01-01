@@ -27,6 +27,7 @@ type Acts = {
   reply: (parent: string, text: string) => Promise<void>;
   save: (id: string, text: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  more: (parent: string, after?: string) => Promise<void>;
 };
 
 /** What a comment says, and everything a reader or its writer does with it. */
@@ -132,7 +133,9 @@ function Said({ comment, entry, acts }: { comment: Comment; entry: string; acts:
 function Thread({ comment, entry, acts }: { comment: Comment; entry: string; acts: Acts }) {
   const [open, setOpen] = useState(true);
   const id = useId();
-  const hidden = countComments(comment.replies);
+  const hidden = comment.replyCount ?? countComments(comment.replies);
+  const more = comment.nextReplies !== null && (comment.nextReplies !== undefined || hidden > comment.replies.length);
+  const { busy, error, send } = useSend();
 
   return (
     <li className="cmt">
@@ -162,6 +165,10 @@ function Thread({ comment, entry, acts }: { comment: Comment; entry: string; act
           <div className="cmt__inner">
             {!comment.deleted && <Said comment={comment} entry={entry} acts={acts} />}
 
+            {more && <TextButton onClick={() => send(() => acts.more(comment.id, comment.nextReplies ?? undefined))}>
+              {busy ? "Loading replies…" : comment.nextReplies ? "Load more replies" : `Load replies (${hidden})`}
+            </TextButton>}
+            {error && <span role="alert">{error}</span>}
             {comment.replies.length > 0 && (
               <ul className="cmt__replies">
                 {comment.replies.map((r) => (
@@ -194,7 +201,11 @@ export function Comments({
   const { gate } = useGate();
   const { busy, error, send } = useSend();
   const id = useId();
-  const count = list ? countComments(list) : told;
+  const [total, setTotal] = useState<number | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const count = total ?? (list ? countComments(list) : told);
   const pending = !box.open && draft.text.trim() !== "";
 
   // asked for once it is open; folding it again does not call the
@@ -205,7 +216,9 @@ export function Comments({
     if (!wanted) return;
     let left = false;
     api.thread(entry).then(
-      (found) => !left && setList(found),
+      (found) => { if (!left) {
+        setList(found); setTotal(found.total ?? null); setNext(found.next ?? null);
+      } },
       () => !left && setFailed(true),
     );
     return () => {
@@ -216,22 +229,33 @@ export function Comments({
   const change = (id: string, to: (c: Comment) => Comment) =>
     setList((l) => l && withComment(l, id, to));
 
+  const merge = (old: Comment[], added: Comment[]) => {
+    const ids = new Set(old.map(c => c.id));
+    return [...old, ...added.filter(c => !ids.has(c.id))];
+  };
   const acts: Acts = {
+    more: async (parent, after) => {
+      const found = await api.thread(entry, parent, after);
+      change(parent, c => ({ ...c, replies: merge(c.replies, found).sort((a, b) => a.date.localeCompare(b.date) || a.id.length - b.id.length || a.id.localeCompare(b.id)), nextReplies: found.next ?? null }));
+    },
     // replies keep the order of the conversation under what they answer
     reply: async (parent, text) => {
       const made = await api.comment(entry, text, parent);
       // the API flattens a very deep thread, so it says where this one went
-      change(made.parent ?? parent, (c) => ({ ...c, replies: [...c.replies, made] }));
+      change(made.parent ?? parent, (c) => ({ ...c, replies: [...c.replies, made],
+        replyCount: c.replyCount === undefined ? undefined : c.replyCount + 1 }));
+      setTotal(n => n === null ? null : n + 1);
       toast("Reply posted");
     },
     save: async (id, text) => {
       const saved = await api.saveComment(id, text);
-      change(id, (c) => ({ ...saved, replies: c.replies }));
+      change(id, (c) => ({ ...c, ...saved, replies: c.replies }));
       toast("Comment saved");
     },
     remove: async (id) => {
       await api.deleteComment(id);
       setList((l) => l && without(l, id));
+      setTotal(n => n === null ? null : Math.max(0, n - 1));
       toast("Comment deleted");
     },
   };
@@ -241,13 +265,15 @@ export function Comments({
     const made = await api.comment(entry, text);
     toast("Comment posted");
     if (list) {
-      setList((l) => l && [made, ...l]);
+      setList((l) => l && [made, ...l.filter(c => c.id !== made.id)]);
+      setTotal(n => n === null ? null : n + 1);
       return;
     }
     // what it joins has not been fetched yet; it comes back with the rest. If it
     // does not, the comment was still made, so this is no reason to send it again
     try {
-      setList(await api.thread(entry));
+      const found = await api.thread(entry);
+      setList(found); setTotal(found.total ?? null); setNext(found.next ?? null);
       setFailed(false);
     } catch {
       if (told === 0) setList([made]);
@@ -312,11 +338,22 @@ export function Comments({
       <div id={id}>
         <Disclosure open={open && (list ? list.length > 0 : told > 0)}>
           {list ? (
+            <>
             <ul>
               {list.map((c) => (
                 <Thread key={c.id} comment={c} entry={entry} acts={acts} />
               ))}
             </ul>
+            {next && <TextButton onClick={async () => {
+              if (loadingMore) return;
+              setLoadingMore(true); setMoreFailed(false);
+              try {
+                const found = await api.thread(entry, undefined, next);
+                setList(l => merge(l ?? [], found)); setNext(found.next ?? null);
+              } catch { setMoreFailed(true); }
+              finally { setLoadingMore(false); }
+            }}>{loadingMore ? "Loading comments…" : moreFailed ? "Retry loading comments" : "Load more comments"}</TextButton>}
+            </>
           ) : failed ? (
             <FeedFailed onRetry={() => setFailed(false)}>The comments could not be fetched.</FeedFailed>
           ) : (

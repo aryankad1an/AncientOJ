@@ -28,6 +28,22 @@ describe("spans", () => {
       { t: "." },
     ]));
 
+  it("reads the marks inside bold and italic", () => {
+    expect(spans("*by [me](https://x.y/z) on X*")).toEqual([
+      { t: "by ", i: true },
+      { t: "me", a: "https://x.y/z", i: true },
+      { t: " on X", i: true },
+    ]);
+    expect(spans("**[t](/u)** __`c`__ *@who*")).toEqual([
+      { t: "t", a: "/u", b: true },
+      { t: " " },
+      { t: "c", c: true, b: true },
+      { t: " " },
+      { t: "@who", m: "who", i: true },
+    ]);
+    expect(spans("*[t](javascript:x)*").some((s) => s.a)).toBe(false);
+  });
+
   it("reads code that holds a backtick, inside a longer run of them", () => {
     expect(spans("`` `x` `` and ``a`b``")).toEqual([
       { t: "`x`", c: true },

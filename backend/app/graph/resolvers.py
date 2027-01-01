@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
+from urllib.parse import urlencode
 
 from fastapi import Response
 from graphql import GraphQLError, build_schema, get_named_type
@@ -14,10 +15,12 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api import auth, comments, deps, inbox, posts, problems, profiles, templates
-from app.core.errors import Refusal, Unavailable, Unprocessable, first_wrong
+from app.core.errors import Refusal, TooLarge, Unavailable, Unprocessable, first_wrong
 from app.models import schemas as s
 from app.models.tables import User
 from app.services import blog, health, labs, publishing, seeded
+from app.services import comments as threads
+from app.services import inbox as people
 from app.services import problems as archive
 
 
@@ -49,16 +52,84 @@ def kept(value: str) -> str:
         raise Unprocessable(str(e)) from None
 
 
+def kept_arguments(value):
+    """Validate text in lists and input objects as well as scalar arguments."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            kept(item)
+        elif isinstance(item, dict):
+            pending.extend(item.keys())
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+
+
 def cursor(before):
     return positive(before) if before is not None else None
 
 
-def listing(c, author=None, featured=None, sort="newest", page=1, per=20):
+def problemset(c, q=None, org=None, author=None, show="approved", sort="code", dir=None, page=1, per=20):
+    if q is not None and len(q) > 120:
+        raise Unprocessable("search is too long")
+    if org is not None and not 1 <= len(org) <= 64:
+        raise Unprocessable("invalid organisation")
+    if author is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,24}", author):
+        raise Unprocessable("invalid author")
+    if show not in ("approved", "waiting") or sort not in ("code", "title", "author", "solved", "ac", "added"):
+        raise Unprocessable("invalid show or sort")
+    if dir is not None and dir not in ("asc", "desc"):
+        raise Unprocessable("invalid direction")
+    if not page or not 1 <= page <= 1_000_000 or not per or not 1 <= per <= 100:
+        raise Unprocessable("invalid sort or page size")
+    return archive.page_of(
+        c.db, c.reader, q=q or None, org=org, author=author, show=show or "approved",
+        sort=sort or "code", direction=dir, page=page, per=per,
+    )
+
+
+def comment_page(c, code, parent, after, per):
+    page_size(1, per)
+    return threads.page_of(c.db, c.reader, code, cursor(parent), cursor(after), per)
+
+
+def page_size(page, per):
+    if not 1 <= page <= 1_000_000 or not 1 <= per <= 100:
+        raise Unprocessable("invalid page or page size")
+
+
+def authored_page(c, author, page=1, per=20):
+    page_size(page, per)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,24}", author):
+        raise Unprocessable("invalid author")
+    return archive.listing(c.db, c.reader, author, page=page, per=per)
+
+
+def approval_page(c, page=1, per=20):
+    page_size(page, per)
+    return archive.approvals(c.db, c.member, page=page, per=per)
+
+
+def problem_facets(c, kind, q):
+    if kind not in ("author", "org") or len(q) > 64:
+        raise Unprocessable("invalid facet search")
+    rows = archive.facets(c.db, c.reader, kind, q)
+    return [{"name": row.handle if kind == "author" else row.name, "count": row.count} for row in rows]
+
+
+def problem_states(c, codes):
+    if len(codes) > 100 or any(not 1 <= len(code) <= 64 for code in codes):
+        raise Unprocessable("expected at most 100 problem codes")
+    return archive.states(c.db, c.member, codes)
+
+
+def listing(c, author=None, featured=None, sort="newest", page=1, per=20, preview=False):
     if author is not None and not re.fullmatch(r"[A-Za-z0-9_.-]{1,24}", author):
         raise Unprocessable("invalid author")
     if not page or not 1 <= page <= 1_000_000 or not per or not 1 <= per <= 100 or not sort:
         raise Unprocessable("invalid sort or page size")
-    return posts.list_posts(c.db, c.reader, author, featured, sort, page, per)
+    return blog.page_of_posts(c.db, c.reader, author=author, featured=featured, sort=sort, page=page, per=per, preview=bool(preview))
 
 
 def handles(c, handle):
@@ -67,10 +138,12 @@ def handles(c, handle):
     return auth.handle_check(handle, c.db, c.reader)
 
 
-def users(c, q=""):
+def users(c, q="", limit=people.SUGGESTED):
     if q is None or not re.fullmatch(r"[A-Za-z0-9_.-]{0,24}", q):
         raise Unprocessable("invalid handle prefix")
-    return inbox.suggest(c.db, c.reader, q)
+    if limit is None or not 1 <= limit <= 20:
+        raise Unprocessable("expected between 1 and 20 users")
+    return people.suggest(c.db, c.reader, q, limit=limit)
 
 
 def history(c, handle, page=1):
@@ -122,6 +195,26 @@ def project(c, method, id=None, suffix="", body=None, *, query=""):
     return result
 
 
+def project_page(c, page, per, q, status, sort):
+    # The project shelf is private, even when the filters are invalid.
+    deps.signed_in(c.reader)
+    page_size(page, per)
+    if len(q) > 120 or status not in ("all", "drafts", "published", "withdrawn") or sort not in ("recent", "name"):
+        raise Unprocessable("invalid project filters")
+    return project(c, "GET", query=urlencode({"page": page, "per": per, "q": q, "status": status, "sort": sort}))
+
+
+def open_project(c, id, maxBytes=None):
+    if maxBytes is not None and not 1 <= maxBytes <= 8 * 1024 * 1024:
+        raise Unprocessable("invalid document size")
+    if seeded.CODE.fullmatch(id):
+        result = seeded.project(c.db, c.member, id)
+        if maxBytes is not None and len(json.dumps(wire(result), ensure_ascii=False).encode()) > maxBytes:
+            raise TooLarge("This project has a large document. Open it explicitly to load the full editor.")
+        return result
+    return project(c, "GET", id, query="" if maxBytes is None else urlencode({"maxBytes": maxBytes}))
+
+
 def project_build(c, id, *, info):
     if seeded.CODE.fullmatch(id):
         return seeded.build(c.db, c.member, id)
@@ -133,12 +226,16 @@ def project_build(c, id, *, info):
     return project(c, "GET", id, "/build", query="" if tests else "progress=true")
 
 
-def linked(page, info, codes):
+def linked(page, info, codes, preview=False):
     # Room for the largest page plus the five off-page links.
     if len(codes) > 100 + 5:
         raise GraphQLError("too many linked entries", extensions={"status": 422})
+    try:
+        kept_arguments(codes)
+    except Refusal as e:
+        raise GraphQLError(e.detail, extensions={"status": e.status}) from None
     c = info.context
-    return wire(blog.linked_posts(c.db, c.reader, codes, [p["code"] for p in page["items"]]))
+    return wire(blog.linked_posts(c.db, c.reader, codes, [p["code"] for p in page["items"]], preview=bool(preview)))
 
 
 def is_self(profile, info):
@@ -153,15 +250,23 @@ QUERIES = {
     "mailLink": lambda c, token: auth.look_at_link(s.LinkIn(token=token), c.db),
     "users": users,
     "posts": listing,
-    "post": lambda c, code: posts.read_post(code, c.db, c.reader),
+    "post": lambda c, code, preview=False: blog.read_post(c.db, c.reader, code, preview=bool(preview)),
     "draft": lambda c: posts.my_draft(c.db, c.member),
+    "commentDetail": lambda c, id: threads.detail(c.db, c.reader, positive(id)),
+    "commentPage": lambda c, code, parent=None, after=None, per=20: comment_page(c, code, parent, after, per),
     "comments": lambda c, code: posts.thread(code, c.db, c.reader),
     "alerts": lambda c, before=None: inbox.alerts(c.db, c.member, cursor(before)),
     "unread": lambda c: inbox.unread(c.db, c.member),
     "chats": lambda c, before=None: inbox.chats(c.db, c.member, cursor(before)),
     "problems": lambda c, author=None: problems.listing(c.db, c.reader, author),
+    "problemset": problemset,
+    "problemFacets": problem_facets,
     "problem": lambda c, code, waiting=False: problems.read(code, c.db, c.reader, "waiting" if waiting else None),
+    "authoredProblems": authored_page,
+    "approvalPage": approval_page,
     "approvals": lambda c: problems.approvals(c.db, c.member, c.response),
+    "homeSummary": lambda c: {**archive.home_summary(c.db, c.member), "draft": blog.has_draft(c.db, c.member)},
+    "problemStates": problem_states,
     "myProblems": lambda c: problems.states(c.db, c.member, c.response),
     "problemPosts": lambda c, code: problems.discussed(code, c.db, c.reader),
     "problemProject": lambda c, code: archive.project_of(c.db, c.member, code),
@@ -177,9 +282,8 @@ QUERIES = {
     "submissionCase": case,
     "runResult": lambda c, id: problems.ran(id, c.member, c.response),
     "projects": lambda c: project(c, "GET"),
-    "project": lambda c, id: (
-        seeded.project(c.db, c.member, id) if seeded.CODE.fullmatch(id) else project(c, "GET", id)
-    ),
+    "project": open_project,
+    "projectPage": project_page,
     "projectBuild": project_build,
     "projectStanding": lambda c, id: (
         seeded.standing(c.db, c.member, id) if seeded.CODE.fullmatch(id)
@@ -244,15 +348,15 @@ def wire(value):
         return value.model_dump(mode="json", by_alias=True)
     if isinstance(value, list):
         return [wire(v) for v in value]
+    if isinstance(value, dict):
+        return {k: wire(v) for k, v in value.items()}
     return value
 
 
 def resolve(_, info, **kwargs):
     roots = QUERIES if info.parent_type.name == "Query" else MUTATIONS
     try:
-        for value in kwargs.values():
-            if isinstance(value, str):
-                kept(value)
+        kept_arguments(kwargs)
         resolver = roots[info.field_name]
         if resolver is project_build:
             kwargs["info"] = info

@@ -26,7 +26,7 @@ LISTED = ("id", "verdict", "ms", "memoryKb")
 # how many bytes of a file a submission shows; the whole of it is a download
 SHOWN = 256
 # the verdict of a submission that has none yet, and its report until then
-WAITING = "RUN"
+WAITING = "QU"
 UNJUDGED = {"failedOn": None, "ms": 0, "memoryKb": 0, "cases": [], "message": None}
 # how far the judge is with each submission it is at work on; only this process needs to know
 at_work: dict[int, Progress] = {}

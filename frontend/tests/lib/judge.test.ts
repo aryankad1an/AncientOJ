@@ -48,7 +48,7 @@ const says = (...answers: (Partial<RunResult> | number)[]) => {
 
 it("asks after a run until it is done, saying how many go before it, through a connection that comes and goes", async () => {
   vi.useFakeTimers();
-  const asked = says({ id: "r", verdict: "RUN", ahead: 2 }, 0, 429, 502, 504, { id: "r", verdict: "RUN", ahead: 0 }, 0, { id: "r", verdict: "AC" });
+  const asked = says({ id: "r", verdict: "QU", ahead: 2 }, 0, 429, 502, 504, { id: "r", verdict: "QU", ahead: 0 }, 0, { id: "r", verdict: "AC" });
   const ahead: unknown[] = [];
   const done = runCustom(req, "5", run => ahead.push(run.ahead));
   await vi.runAllTimersAsync();
@@ -59,7 +59,7 @@ it("asks after a run until it is done, saying how many go before it, through a c
 
 it.each([[404, 1], [503, 1], [0, 5]])("gives up on a run answered with %i after asking %i times", async (status, times) => {
   vi.useFakeTimers();
-  const asked = says({ id: "r", verdict: "RUN" }, status);
+  const asked = says({ id: "r", verdict: "QU" }, status);
   const failed = expect(runCustom(req, "5", () => {})).rejects.toMatchObject({ status });
   await vi.runAllTimersAsync();
   await failed;

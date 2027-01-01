@@ -142,36 +142,41 @@ function visibleOffsets(block: string): number[] {
     const text = line.slice(marker.length);
     const base = start + marker.length;
 
-    let i = 0;
-    for (const m of text.matchAll(INLINE)) {
-      const idx = m.index;
-      for (; i < idx; i++) out.push(base + i);
-      const token = m[0];
-      if (token.startsWith("[")) {
-        const label = token.slice(1, token.indexOf("]"));
-        for (let j = 0; j < label.length; j++) out.push(base + idx + 1 + j);
-      } else if (token.startsWith("@")) {
-        // a mention is printed as typed, every character of it
-        for (let j = 0; j < token.length; j++) out.push(base + idx + j);
-      } else if (token.startsWith("$")) {
-        out.push(base + idx);
-      } else if (token.startsWith("`")) {
-        // the code inside its run of backticks, less a space each end when one was taken off
-        const shown = codeText(token);
-        const from = codeFence(token).length + (token.length - 2 * codeFence(token).length - shown.length) / 2;
-        for (let j = 0; j < shown.length; j++) out.push(base + idx + from + j);
-      } else {
-        const mark = token.startsWith("**") || token.startsWith("__") ? 2 : 1;
-        for (let j = mark; j < token.length - mark; j++) out.push(base + idx + j);
-      }
-      i = idx + token.length;
-    }
-    for (; i < text.length; i++) out.push(base + i);
+    seenIn(text, base, out);
 
     if (kind !== "list" && kind !== "olist" && n < lines.length - 1) out.push(start + line.length);
   });
 
   return out;
+}
+
+/** The same for one run of text that starts at `base`, and for what bold or italic in it is put round. */
+function seenIn(text: string, base: number, out: number[]) {
+  let i = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const idx = m.index;
+    for (; i < idx; i++) out.push(base + i);
+    const token = m[0];
+    if (token.startsWith("[")) {
+      const label = token.slice(1, token.indexOf("]"));
+      for (let j = 0; j < label.length; j++) out.push(base + idx + 1 + j);
+    } else if (token.startsWith("@")) {
+      // a mention is printed as typed, every character of it
+      for (let j = 0; j < token.length; j++) out.push(base + idx + j);
+    } else if (token.startsWith("$")) {
+      out.push(base + idx);
+    } else if (token.startsWith("`")) {
+      // the code inside its run of backticks, less a space each end when one was taken off
+      const shown = codeText(token);
+      const from = codeFence(token).length + (token.length - 2 * codeFence(token).length - shown.length) / 2;
+      for (let j = 0; j < shown.length; j++) out.push(base + idx + from + j);
+    } else {
+      const mark = token.startsWith("**") || token.startsWith("__") ? 2 : 1;
+      seenIn(token.slice(mark, -mark), base + idx + mark, out);
+    }
+    i = idx + token.length;
+  }
+  for (; i < text.length; i++) out.push(base + i);
 }
 
 /** The source offset under the `seen`-th character of the rendered block, or its end. */

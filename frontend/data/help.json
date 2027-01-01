@@ -143,7 +143,7 @@
           "id": "list",
           "title": "All the verdicts",
           "also": "ac wa tle mle re ce rj meaning code short accepted result",
-          "body": "| Verdict | What happened |\n| :-- | :-- |\n| **AC** Accepted | Every test passed. |\n| **WA** Wrong answer | Your program finished, and its output was wrong. [What to check](/help/verdicts#wa) |\n| **TLE** Time limit exceeded | It took too long. [What to check](/help/verdicts#tle) |\n| **MLE** Memory limit exceeded | It used too much memory. [What to check](/help/verdicts#mle) |\n| **RE** Runtime error | It crashed. [What to check](/help/verdicts#re) |\n| **CE** Compilation error | It could not be compiled, so no test was run. [What to check](/help/verdicts#ce) |\n| **RUN** Judging | It is waiting for a verdict. [More](/help/verdicts#waiting) |\n| **RJ** Judge refused submission | The judge would not run it. [More](/help/verdicts#waiting) |\n\nA submission gets the verdict of the first test it fails. The tests after that one are marked **Skipped**."
+          "body": "| Verdict | What happened |\n| :-- | :-- |\n| **AC** Accepted | Every test passed. |\n| **WA** Wrong answer | Your program finished, and its output was wrong. [What to check](/help/verdicts#wa) |\n| **TLE** Time limit exceeded | It took too long. [What to check](/help/verdicts#tle) |\n| **MLE** Memory limit exceeded | It used too much memory. [What to check](/help/verdicts#mle) |\n| **RE** Runtime error | It crashed. [What to check](/help/verdicts#re) |\n| **CE** Compilation error | It could not be compiled, so no test was run. [What to check](/help/verdicts#ce) |\n| **QU** In queue | It is waiting for a verdict. [More](/help/verdicts#waiting) |\n| **RJ** Judge refused submission | The judge would not run it. [More](/help/verdicts#waiting) |\n\nA submission gets the verdict of the first test it fails. The tests after that one are marked **Skipped**."
         },
         {
           "id": "judging",
@@ -194,9 +194,9 @@
         },
         {
           "id": "waiting",
-          "title": "Judging, or refused",
+          "title": "In queue, judging, or refused",
           "also": "rj run queue pending stuck waiting judging refused unavailable busy down status",
-          "body": "- **Judging** usually lasts a few seconds.\n  - Your submission is already saved, so you can leave the page.\n  - If the judge is down, the submission waits and is judged when it comes back.\n  - The [status page](/status) shows whether the judge is up.\n- **Judge refused submission** means it was never run. The reason is shown with the submission."
+          "body": "- **In queue** means the submission is saved and waiting for the judge.\n  - You can leave the page. The verdict will be there when you come back.\n  - If the judge is down, the submission stays in queue and is judged when the judge is back. While it is being judged, the submission shows **Judging**.\n  - The [status page](/status) shows whether the judge is up.\n- **Judge refused submission** means it was never run. The reason is shown with the submission."
         }
       ]
     },

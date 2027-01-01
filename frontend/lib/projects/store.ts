@@ -23,7 +23,7 @@ export const KEEP_AFTER = 400;
 /** How often an open project is asked after, while somebody looks at it. */
 export const LOOK_EVERY = 30_000;
 
-type Loading = "loading" | "ready" | "failed";
+type Loading = "loading" | "ready" | "failed" | "large";
 export type SaveState = "saved" | "unsaved" | "saving" | { failed: string };
 
 type Open = {
@@ -207,19 +207,19 @@ async function reread(id: string, start: number) {
 /** Brings the page up to what others have saved. */
 export const sync = (id: string) => enqueue(id, (start) => reread(id, start));
 
-export async function loadProject(id: string) {
+export async function loadProject(id: string, full = false) {
   if (open.get(id)?.project) return sync(id).catch(() => {});
   const reading = Symbol();
   put(id, { reading, state: "loading" });
   const waits = () => open.get(id)?.reading === reading && !open.get(id)?.project;
   try {
-    const project = await labs.read(id);
+    const project = await labs.read(id, full ? undefined : 512 * 1024);
     if (!waits()) return;
     const typed = entry(id);
     const draft = !typed.pending && project.role !== "viewer" && readDraft(id);
     adopt(id, project, draft ? { ...unfold(draft, project), clashes: draft.clashes } : typed);
   } catch (e) {
-    if (waits()) put(id, { state: "failed", reason: isGone(e) ? "No project with that id." : reason(e) });
+    if (waits()) put(id, { state: statusOf(e) === 413 ? "large" : "failed", reason: isGone(e) ? "No project with that id." : reason(e) });
   } finally {
     if (open.get(id)?.reading === reading) put(id, { reading: undefined });
   }
@@ -332,7 +332,7 @@ export function useProject(id: string | null) {
     if (!id) return;
     const kept = open.get(id);
     if (kept?.project) void look(id);
-    else if (!kept?.reading && kept?.state !== "failed") void loadProject(id);
+    else if (!kept?.reading && kept?.state !== "failed" && kept?.state !== "large") void loadProject(id);
     const back = () => {
       if (document.visibilityState === "visible") void look(id);
     };
@@ -362,7 +362,7 @@ export function useProject(id: string | null) {
       shelfAsked = false;
     };
   }, [id]);
-  return { project: o.project, state: o.state, reason: o.reason, reload: () => id && loadProject(id) };
+  return { project: o.project, state: o.state, reason: o.reason, reload: () => id && loadProject(id), openFull: () => id && loadProject(id, true) };
 }
 
 /** Where the edits to an open project are: saved, only in this browser, or not even there. */

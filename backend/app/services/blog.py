@@ -6,9 +6,10 @@ from typing import Literal
 
 from sqlalchemy import case, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.core.errors import Forbidden, NotFound
+from app.core.limits import LIMITS
 from app.models.schemas import (
     AuthorCount,
     DraftIn,
@@ -18,6 +19,8 @@ from app.models.schemas import (
     PostLink,
     PostOut,
     PostPage,
+    PostPreviewOut,
+    PostPreviewPage,
     Tally,
     Vote,
 )
@@ -33,7 +36,10 @@ Sort = Literal["newest", "oldest", "top"]
 # -------------------------------------------------------------------- entries
 
 
-def _select_posts(viewer: User | None):
+PREVIEW_CHARS = LIMITS["entry"]["preview"]
+
+
+def _select_posts(viewer: User | None, *, preview: bool = False):
     up, down, vote, join = counted(Post, PostVote, viewer)
     comments = (
         select(func.count())
@@ -47,14 +53,24 @@ def _select_posts(viewer: User | None):
         .select_from(Post)
         .join(User, User.id == Post.author_id)
     ).where(Post.deleted_at.is_(None))
+    if preview:
+        # Fetch just one extra character so the service can tell whether anything was left.
+        # A deferred column must not accidentally cause a second query for the full body.
+        q = q.options(defer(Post.body, raiseload=True)).add_columns(
+            func.left(Post.body, PREVIEW_CHARS + 1).label("preview_body")
+        )
     return q, up, down
 
 
-def _posts_out(db: Session, rows) -> list[PostOut]:
+def _posts_out(db: Session, rows, *, preview: bool = False) -> list[PostOut]:
     rows = list(rows)
-    names = mentioned(db, (r.Post.body for r in rows))
+    bodies = [r.preview_body if preview else r.Post.body for r in rows]
+    truncated = [preview and len(body) > PREVIEW_CHARS for body in bodies]
+    texts = [body[:PREVIEW_CHARS] + "..." if cut else body for body, cut in zip(bodies, truncated)]
+    names = mentioned(db, texts)
+    model = PostPreviewOut if preview else PostOut
     return [
-        PostOut(
+        model(
             code=r.Post.code,
             title=r.Post.title,
             author=r.handle,
@@ -62,14 +78,15 @@ def _posts_out(db: Session, rows) -> list[PostOut]:
             edited=r.Post.edited_at,
             featured=r.Post.featured,
             pinned=r.Post.pinned_at is not None,
-            body=r.Post.body,
+            body=body,
             mentions=m,
             up=r.up,
             down=r.down,
             vote=r.vote or 0,
             comments=r.comments,
+            **({"truncated": cut} if preview else {}),
         )
-        for r, m in zip(rows, names)
+        for r, m, body, cut in zip(rows, names, texts, truncated)
     ]
 
 
@@ -82,8 +99,9 @@ def page_of_posts(
     sort: Sort,
     page: int,
     per: int,
+    preview: bool = False,
 ) -> PostPage:
-    q, up, down = _select_posts(viewer)
+    q, up, down = _select_posts(viewer, preview=preview)
     # counted without the votes and comments each row carries
     counted = select(func.count()).select_from(Post).where(Post.deleted_at.is_(None))
     if author:
@@ -108,8 +126,9 @@ def page_of_posts(
         order = (Post.pinned_at.desc().nulls_last(), *order)
     rows = db.execute(q.order_by(*order).limit(per).offset((page - 1) * per))
 
-    return PostPage(
-        items=_posts_out(db, rows),
+    model = PostPreviewPage if preview else PostPage
+    return model(
+        items=_posts_out(db, rows, preview=preview),
         page=page,
         pages=pages,
         total=total,
@@ -173,7 +192,7 @@ def find_post(db: Session, code: str) -> Post:
     return post
 
 
-def linked_posts(db: Session, viewer: User | None, codes: list[str], on_page: list[str]) -> list[PostOut]:
+def linked_posts(db: Session, viewer: User | None, codes: list[str], on_page: list[str], *, preview: bool = False) -> list[PostOut]:
     """Fetch the off-page entries in one batch, treating b2 and AOJ-B002 as the same link."""
     if not codes:
         return []
@@ -186,15 +205,20 @@ def linked_posts(db: Session, viewer: User | None, codes: list[str], on_page: li
     if not order:
         return []
     # Apply the limit after excluding missing and deleted entries.
-    q, *_ = _select_posts(viewer)
+    q, *_ = _select_posts(viewer, preview=preview)
     rows = db.execute(q.where(Post.id.in_(order.keys())).order_by(case(order, value=Post.id)).limit(5))
-    return _posts_out(db, rows)
+    return _posts_out(db, rows, preview=preview)
 
 
-def read_post(db: Session, viewer: User | None, code: str) -> PostOut:
-    post = find_post(db, code)
-    q, *_ = _select_posts(viewer)
-    return _posts_out(db, db.execute(q.where(Post.id == post.id)))[0]
+def read_post(db: Session, viewer: User | None, code: str, *, preview: bool = False) -> PostOut:
+    match = CODE.fullmatch(code)
+    if not match or int(match[1]) >= 2**31:
+        raise NotFound("no such entry")
+    q, *_ = _select_posts(viewer, preview=preview)
+    rows = _posts_out(db, db.execute(q.where(Post.id == int(match[1]))), preview=preview)
+    if not rows:
+        raise NotFound("no such entry")
+    return rows[0]
 
 
 # as many as are worth listing under a problem
@@ -228,6 +252,10 @@ def write_post(db: Session, viewer: User, form: PostIn) -> PostOut:
 
 
 # --------------------------------------------------------------------- drafts
+
+
+def has_draft(db: Session, viewer: User) -> bool:
+    return bool(db.scalar(select(select(PostDraft.user_id).where(PostDraft.user_id == viewer.id).exists())))
 
 
 def read_draft(db: Session, viewer: User) -> DraftOut:

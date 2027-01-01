@@ -1,16 +1,19 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeaturedFeed } from "@/components/FeaturedFeed";
 import { PostList } from "@/components/PostList";
 import { PostRow } from "@/components/PostRow";
+import { SinglePost } from "@/components/SinglePost";
 import { Toaster, forgetToasts } from "@/components/ui/Toast";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
 import type { PostPage } from "@/lib/content";
 import { makeQueryClient } from "@/lib/query";
+import { ownKey } from "@/lib/drafts";
 import { wholePage } from "@/lib/refresh";
 import { refreshes, router, visit } from "../navigation";
+import { graphFetch } from "../graph";
 import { button, cached, comment, head, later, pageOf, post, profile, reader, slide } from "../things";
 
 beforeEach(() => {
@@ -89,7 +92,7 @@ describe("PostRow", () => {
       const ask = vi.spyOn(api, "post").mockReturnValue(whole.promise);
       render(<PostRow post={head()} />);
       await title();
-      expect(ask).toHaveBeenCalledExactlyOnceWith("AOJ-B029");
+      expect(ask).toHaveBeenCalledExactlyOnceWith("AOJ-B029", true);
       expect(await screen.findByRole("status")).toHaveTextContent("Opening");
       whole.answer(post({ body: "All of it.", comments: 1 }));
       await screen.findByText("All of it.");
@@ -485,6 +488,115 @@ function feed(page: PostPage) {
 }
 
 describe("FeaturedFeed", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "draft").mockResolvedValue({ title: "", body: "", saved: null });
+    vi.stubGlobal("fetch", graphFetch(request => Response.json(request.operationName === "homeSummary" ? { authored: false, pending: false, unsolved: null, draft: false } : [])));
+  });
+
+  it("keeps featured titles in order and centers the current one where possible", async () => {
+    const entries = Array.from({ length: 7 }, (_, i) =>
+      post({ code: `AOJ-B00${i + 1}`, title: `Entry ${i + 1}` }));
+    const second = pageOf(entries.slice(5), { total: 7, page: 2, pages: 2 });
+    const fetch = vi.spyOn(api, "homeIndex").mockResolvedValue(second);
+    feed(pageOf(entries.slice(0, 5), { total: 7, pages: 2 }));
+    const index = within(screen.getByRole("navigation", { name: "Featured posts" }));
+    const links = () => index.getAllByRole("link").map(a => a.getAttribute("href"));
+    expect(index.queryByRole("button")).toBeNull();
+    const firstFive = entries.slice(0, 5).map((_, i) => `#entry-b00${i + 1}`);
+    const current = () => index.getByRole("link", { current: "location" });
+    expect(links()).toEqual(firstFive);
+    expect(current()).toBe(index.getAllByRole("link")[0]);
+
+    vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(5000);
+    document.querySelectorAll(".row--post").forEach((row, i) =>
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 78 + i * 800 - window.scrollY, 800, 800))
+    );
+    const scrollToPost = (i: number) => {
+      vi.spyOn(window, "scrollY", "get").mockReturnValue(i * 800);
+      fireEvent.scroll(window);
+    };
+    scrollToPost(2);
+    expect(links()).toEqual(firstFive);
+    expect(current()).toBe(index.getAllByRole("link")[2]);
+    scrollToPost(4);
+    await index.findByRole("link", { name: "Entry 7" });
+    expect(links()).toEqual(["#entry-b003", "#entry-b004", "#entry-b005", "/?page=2#entry-b006", "/?page=2#entry-b007"]);
+    expect(current()).toHaveAttribute("href", "#entry-b005");
+    scrollToPost(1);
+    expect(links()).toEqual(firstFive);
+    expect(current()).toHaveAttribute("href", "#entry-b002");
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(2);
+    expect(document.getElementById("entry-b001")).toBeInTheDocument();
+  });
+
+  it("keeps the last post at the bottom on a short final page", async () => {
+    const entries = Array.from({ length: 6 }, (_, i) =>
+      post({ code: `AOJ-B00${i + 1}`, title: `Entry ${i + 1}` }));
+    vi.spyOn(api, "homeIndex").mockResolvedValue(pageOf(entries.slice(0, 5), { total: 6, pages: 2 }));
+    feed(pageOf(entries.slice(5), { total: 6, page: 2, pages: 2 }));
+    const index = within(screen.getByRole("navigation", { name: "Featured posts" }));
+    expect(await index.findByRole("link", { name: "Entry 2" })).toHaveAttribute("href", "/#entry-b002");
+    const links = index.getAllByRole("link");
+    expect(links).toHaveLength(5);
+    expect(links[4]).toHaveAttribute("aria-current", "location");
+    expect(links[4]).toHaveAttribute("href", "#entry-b006");
+  });
+
+  it("suggests actions for the viewer and offers to continue an existing draft", async () => {
+    vi.stubGlobal("fetch", graphFetch(() => Response.json({ authored: false, pending: false, unsolved: null, draft: true })));
+    feed(pageOf([]));
+    const actions = within(screen.getByRole("navigation", { name: "Suggested actions" }));
+    expect(actions.getByRole("link", { name: "Set a profile picture" })).toHaveAttribute("href", "/profile?edit=1");
+    expect(await actions.findByRole("link", { name: "Problemsetting walkthrough" })).toHaveAttribute("href", "/help/problems#walkthrough");
+    expect(await actions.findByRole("link", { name: "Continue your draft" })).toHaveAttribute("href", "/blog/new");
+  });
+
+  it("replaces completed suggestions and keeps walkthrough progress separate by account", async () => {
+    localStorage.setItem(ownKey("seen-problem-walkthrough", "ann"), "1");
+    reader(profile({ avatar: "/avatar.png" }));
+    feed(pageOf([]));
+    const actions = within(screen.getByRole("navigation", { name: "Suggested actions" }));
+    expect(actions.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual([
+      "/problemset?sort=solved", "/labs", "/blog/new",
+    ]);
+    reader(profile({ username: "bob" }));
+    expect(await actions.findByRole("link", { name: "Problemsetting walkthrough" })).toBeVisible();
+    expect(actions.getByRole("link", { name: "Set a profile picture" })).toBeVisible();
+  });
+
+  it("uses authored problems and unsolved attempts even in a fresh browser", async () => {
+    reader(profile({ username: "ann", avatar: "/avatar.png" }));
+    vi.stubGlobal("fetch", graphFetch(request => {
+      expect(request.operationName).toBe("homeSummary");
+      return Response.json({ authored: true, pending: false, unsolved: "AOJ-P003", draft: false });
+    }));
+    feed(pageOf([]));
+    const actions = within(screen.getByRole("navigation", { name: "Suggested actions" }));
+    expect(await actions.findByRole("link", { name: "View your problems" })).toHaveAttribute("href", "/profile?tab=problems");
+    expect(await actions.findByRole("link", { name: "Try P003 again" })).toHaveAttribute("href", "/problemset/p003");
+    expect(actions.queryByText("Problemsetting walkthrough")).toBeNull();
+    expect(actions.queryByText("Try P002 again")).toBeNull();
+  });
+
+  it("points a setter to pending work instead of the walkthrough", async () => {
+    vi.stubGlobal("fetch", graphFetch(request => Response.json(request.operationName === "homeSummary"
+      ? { authored: true, pending: true, unsolved: null, draft: false } : [])));
+    feed(pageOf([]));
+    const actions = within(screen.getByRole("navigation", { name: "Suggested actions" }));
+    expect(await actions.findByRole("link", { name: "Check problems awaiting approval" })).toHaveAttribute("href", "/profile?tab=problems");
+    expect(actions.queryByText("Problemsetting walkthrough")).toBeNull();
+  });
+
+  it("suggests public destinations for guests without requesting a draft", () => {
+    reader(null);
+    feed(pageOf([]));
+    const actions = within(screen.getByRole("navigation", { name: "Suggested actions" }));
+    expect(actions.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual([
+      "/help/problems#walkthrough", "/problemset?sort=solved", "/blog?sort=top",
+    ]);
+    expect(api.draft).not.toHaveBeenCalled();
+  });
+
   it("shows entries in full, with their comments folded", () => {
     feed(pageOf([post({ comments: 4 })]));
     expect(screen.getByText("First words.")).toBeInTheDocument();
@@ -492,10 +604,41 @@ describe("FeaturedFeed", () => {
     expect(api.thread).not.toHaveBeenCalled();
   });
 
-  it("turns pages in the address", async () => {
-    feed(pageOf([post()], { pages: 2, total: 9 }));
+  it("finds another member by handle without a profile section", async () => {
+    reader(profile({ username: "opal" }));
+    const users = vi.spyOn(api, "users").mockResolvedValue([
+      { handle: "alice", firstName: "Alice", lastName: "", avatar: null },
+      { handle: "alex", firstName: "Alex", lastName: "", avatar: null },
+    ]);
+    feed(pageOf([]));
+    expect(screen.queryByText("Your profile")).toBeNull();
+    await userEvent.type(screen.getByRole("combobox"), "@AL");
+    await screen.findByText("@alice");
+    expect(users).toHaveBeenCalledWith("al", 20);
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(router.push).toHaveBeenCalledWith("/profile/alex");
+  });
+
+  it("lets guests search, including when Enter precedes the response", async () => {
+    reader(null);
+    vi.spyOn(api, "users").mockResolvedValue([{ handle: "cat", firstName: "", lastName: "", avatar: null }]);
+    feed(pageOf([]));
+    expect(screen.queryByText("Your profile")).toBeNull();
+    await userEvent.type(screen.getByRole("combobox"), "cat{Enter}");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/profile/cat"));
+  });
+
+  it("starts a new page at the top once its posts arrive", async () => {
+    const scroll = vi.spyOn(window, "scrollTo");
+    const entries = Array.from({ length: 6 }, (_, i) => post({ code: `AOJ-B00${i + 1}` }));
+    const next = pageOf(entries.slice(5), { page: 2, pages: 2, total: 6 });
+    vi.spyOn(api, "homeIndex").mockResolvedValue(next);
+    const { rerender } = feed(pageOf(entries.slice(0, 5), { pages: 2, total: 6 }));
     await userEvent.click(button("next →"));
     expect(here()).toBe("/?page=2");
+    expect(scroll).not.toHaveBeenCalled();
+    rerender(next);
+    expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
   });
 
   it("marks what is pinned, and nothing else", () => {
@@ -513,7 +656,9 @@ describe("FeaturedFeed", () => {
   it("takes in the page the server renders again", () => {
     const { rerender } = feed(pageOf([post({ title: "Before" })]));
     rerender(pageOf([post({ title: "After" })]));
-    expect(screen.getByText("After")).toBeInTheDocument();
+    expect(screen.getByText("After", { selector: ".row__title" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "After" })).toHaveAttribute("href", "#entry-b029");
+    expect(screen.queryByText("Before")).toBeNull();
   });
 
   describe("as entries are pinned, unpinned and deleted", () => {
@@ -583,4 +728,62 @@ describe("FeaturedFeed", () => {
     feed(pageOf([]));
     expect(screen.getByText("Nothing is featured yet.")).toBeInTheDocument();
   });
+});
+
+describe("long entry previews", () => {
+  it("shows a capped featured preview with a non-prefetched link to the standalone page", () => {
+    const request = vi.spyOn(api, "post");
+    render(<PostRow post={post({ body: "First ten thousand characters...", truncated: true })} collapsible={false} />);
+    expect(screen.getByText("First ten thousand characters...")).toBeVisible();
+    expect(screen.getByRole("link", { name: "read more" })).toHaveAttribute("href", "/blog/b029");
+    expect(screen.getByRole("link", { name: "A title" })).toHaveAttribute("href", "/blog/b029");
+    for (const name of ["read more", "A title"]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("expands a long list entry inline with only its capped body, and keeps it when folded", async () => {
+    const request = vi.spyOn(api, "post").mockResolvedValue(post({ body: "Long preview...", truncated: true }));
+    render(<PostRow post={head({ truncated: true })} />);
+    const row = document.getElementById("entry-b029")!;
+    const title = () => userEvent.click(screen.getByText("A title"));
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(request).not.toHaveBeenCalled();
+    await title();
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("link", { name: "read more" })).toHaveAttribute("href", "/blog/b029");
+    expect(screen.getByRole("link", { name: "read more" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Long preview...")).toBeVisible();
+    await title();
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    await title();
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    expect(request).toHaveBeenCalledExactlyOnceWith("AOJ-B029", true);
+  });
+
+  it("uses the capped preview already supplied to a pre-opened long row", () => {
+    const request = vi.spyOn(api, "post");
+    render(<PostRow post={post({ body: "Long preview...", truncated: true })} open />);
+    expect(within(document.querySelector<HTMLElement>(".post")!).getByText("Long preview...")).toBeVisible();
+    expect(screen.getByRole("link", { name: "read more" })).toHaveAttribute("target", "_blank");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("displays the standalone entry without a back to blog button", () => {
+    render(<SinglePost post={post({ body: "Complete entry." })} />);
+    expect(screen.getByText("Complete entry.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /back to blog/i })).not.toBeInTheDocument();
+  });
+});
+
+it("opens only a capped preview if the entry grew past the limit after the list was rendered", async () => {
+  const request = vi.spyOn(api, "post").mockResolvedValue(post({ body: "Now a long preview...", truncated: true }));
+  render(<PostRow post={head()} />);
+  await userEvent.click(screen.getByText("A title"));
+  expect(await screen.findByRole("link", { name: "read more" })).toHaveAttribute("href", "/blog/b029");
+  expect(screen.getByText("Now a long preview...")).toBeVisible();
+  expect(request).toHaveBeenCalledExactlyOnceWith("AOJ-B029", true);
 });

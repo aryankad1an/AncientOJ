@@ -135,6 +135,37 @@ pub async fn list(db: &Db, user: i64) -> Result<Vec<ProjectRow>, sqlx::Error> {
     .await
 }
 
+/// A bounded shelf. Filtering and ordering happen before document rows are read.
+pub async fn list_page(db: &Db, user: i64, q: &str, status: &str, sort: &str, page: i64, per: i64)
+    -> Result<(Vec<ProjectRow>, i64, i64, (i64, i64, i64)), sqlx::Error>
+{
+    let from = "FROM labs.projects p JOIN public.users u ON u.id = p.owner_id
+        LEFT JOIN public.problems problem ON problem.code = p.published_code
+        WHERE (p.owner_id = $1 OR EXISTS
+            (SELECT 1 FROM labs.coauthors c WHERE c.project_id = p.id AND c.user_id = $1))";
+    let filters = " AND ($2 = '' OR strpos(lower(p.name), $2) > 0
+        OR strpos(lower(coalesce(p.doc->'meta'->>'title', '')), $2) > 0
+        OR strpos(lower('@' || u.handle), $2) > 0
+        OR strpos(lower(coalesce(p.published_code, '')), $2) > 0)
+        AND ($3 = 'all' OR ($3 = 'drafts' AND problem.code IS NULL)
+          OR ($3 = 'published' AND problem.code IS NOT NULL AND NOT problem.withdrawn)
+          OR ($3 = 'withdrawn' AND problem.withdrawn))";
+    let counts: (i64, i64, i64) = sqlx::query_as(&format!(
+        "SELECT count(*) FILTER (WHERE problem.code IS NULL),
+         count(*) FILTER (WHERE problem.code IS NOT NULL AND NOT problem.withdrawn),
+         count(*) FILTER (WHERE problem.withdrawn) {from}"
+    )).bind(user).fetch_one(db).await?;
+    let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) {from}{filters}"))
+        .bind(user).bind(q).bind(status).fetch_one(db).await?;
+    let pages = ((total + per - 1) / per).max(1);
+    let page = page.min(pages);
+    let order = if sort == "name" { "lower(p.name), p.id" } else { "p.updated_at DESC, p.id" };
+    let rows = sqlx::query_as(&format!(
+        "SELECT {PROJECT_COLS} {from}{filters} ORDER BY {order} LIMIT $4 OFFSET $5"
+    )).bind(user).bind(q).bind(status).bind(per).bind((page - 1) * per).fetch_all(db).await?;
+    Ok((rows, total, page, counts))
+}
+
 /// Whether an account has room for one more project. Two asked for at once take turns.
 async fn has_room(tx: &mut sqlx::PgConnection, owner: i64) -> Result<bool, sqlx::Error> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('labs-projects:' || $1::text, 0))")

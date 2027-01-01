@@ -2,7 +2,7 @@
 "use client";
 
 import { readDataUrl } from "./bytes";
-import { SITE, type Vote } from "./content";
+import { SITE, type Vote, type Comment } from "./content";
 import { ApiError, command, graph, statusOf } from "./graphql/client";
 import type {
   EmailInput,
@@ -88,7 +88,7 @@ export const api = {
   ban: (handle: string, erase: boolean) => graph("banUser", { handle, erase }),
   liftBan: (handle: string) => graph("liftBan", { handle }),
 
-  post: (code: string) => graph("post", { code }),
+  post: (code: string, preview?: boolean) => graph("post", { code, preview }),
   publish: (input: Words) => graph("publishPost", { input }),
   savePost: (code: string, input: Words) => graph("editPost", { code, input }),
   deletePost: (code: string) => command("deletePost", { code }),
@@ -97,13 +97,18 @@ export const api = {
   dropDraft: () => command("dropDraft", {}),
   approveProblem: (code: string, approved: boolean, edition: number) => graph("approveProblem", { code, approved, edition }),
   placePost: (code: string, input: PlacementInput) => graph("placePost", { code, input }),
-  homePage: (page: number) => graph("posts", { featured: true, page, per: SITE.home.perPage }),
+  homeIndex: (page: number) => graph("homeIndex", { page, per: SITE.home.perPage }),
+  homePage: (page: number) => graph("posts", { featured: true, page, per: SITE.home.perPage, preview: true }),
 
-  thread: (code: string) => graph("comments", { code }),
+  commentDetail: (id: string) => graph("commentDetail", { id }),
+  thread: async (code: string, parent?: string, after?: string): Promise<Comment[] & { next?: string | null; total?: number }> => {
+    const page = await graph("commentPage", { code, parent, after, per: 20 });
+    return Object.assign(page.items.map(c => ({ ...c, replies: [] })), { next: page.next, total: page.total });
+  },
   comment: (code: string, body: string, parent?: string) => graph("addComment", { code, body, parent }),
   saveComment: (id: string, body: string) => graph("editComment", { id, body }),
   deleteComment: (id: string) => command("deleteComment", { id }),
-  users: (q: string) => graph("users", { q }),
+  users: (q: string, limit?: number) => graph("users", { q, limit }),
   alerts: (before?: string) => graph("alerts", { before }),
   unread: () => graph("unread", {}),
   readAlerts: (upTo: string) => command("readAlerts", { upTo }),

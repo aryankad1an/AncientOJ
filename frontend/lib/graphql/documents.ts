@@ -29,18 +29,26 @@ export type Variables = {
   profile: { handle: string };
   handleCheck: { handle: string };
   mailLink: { token: string };
-  users: { q?: string };
-  posts: { author?: string; featured?: boolean; sort?: "newest" | "oldest" | "top"; page?: number; per?: number };
-  post: { code: string };
+  users: { q?: string; limit?: number };
+  posts: { author?: string; featured?: boolean; sort?: "newest" | "oldest" | "top"; page?: number; per?: number; preview?: boolean };
+  post: { code: string; preview?: boolean };
   draft: Record<string, never>;
   comments: { code: string };
+  commentDetail: { id: string };
+  commentPage: { code: string; parent?: string; after?: string; per: number };
   alerts: { before?: string };
   unread: Record<string, never>;
   chats: { before?: string };
   problems: { author?: string };
+  problemFacets: { kind: string; q: string };
+  problemset: { q?: string; org?: string; author?: string; show?: "approved" | "waiting"; sort?: "code" | "title" | "author" | "solved" | "ac" | "added"; dir?: "asc" | "desc"; page?: number; per?: number };
   problem: { code: string; waiting?: boolean };
   approvals: Record<string, never>;
+  approvalPage: { page: number; per: number };
+  authoredProblems: { author: string; page: number; per: number };
   myProblems: Record<string, never>;
+  problemStates: { codes: Array<string> };
+  homeSummary: Record<string, never>;
   problemPosts: { code: string };
   problemProject: { code: string };
   templates: { labs?: boolean };
@@ -53,7 +61,8 @@ export type Variables = {
   submissionCase: { id: string; n: number };
   runResult: { id: string };
   projects: Record<string, never>;
-  project: { id: string };
+  project: { id: string; maxBytes?: number };
+  projectPage: { page: number; per: number; q: string; status: string; sort: string };
   projectBuild: { id: string };
   projectStanding: { id: string };
   projectReadiness: { id: string };
@@ -102,6 +111,7 @@ export type Variables = {
   unpublishProject: { id: string };
   viewer: Record<string, never>;
   buildProgress: { id: string };
+  homeIndex: { page: number; per: number };
   blogPage: { author?: string; sort?: "newest" | "oldest" | "top"; page: number; per: number; codes: Array<string> };
 };
 
@@ -110,31 +120,40 @@ export const documents = {
   profile: "query profile($handle: String!) { profile(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
   handleCheck: "query handleCheck($handle: String!) { handleCheck(handle: $handle) { handle available reason } }",
   mailLink: "query mailLink($token: String!) { mailLink(token: $token) { kind handle email } }",
-  users: "query users($q: String) { users(q: $q) { handle firstName lastName avatar } }",
-  posts: "query posts($author: String, $featured: Boolean, $sort: PostSort, $page: Int, $per: Int) { posts(author: $author, featured: $featured, sort: $sort, page: $page, per: $per) { items { code title author date edited featured pinned body mentions comments up down vote } page pages total authors { handle count } } }",
-  post: "query post($code: String!) { post(code: $code) { code title author date edited featured pinned body mentions comments up down vote } }",
+  users: "query users($q: String, $limit: Int) { users(q: $q, limit: $limit) { handle firstName lastName avatar } }",
+  posts: "query posts($author: String, $featured: Boolean, $sort: PostSort, $page: Int, $per: Int, $preview: Boolean) { posts(author: $author, featured: $featured, sort: $sort, page: $page, per: $per, preview: $preview) { items { code title author date edited featured pinned body mentions comments truncated up down vote } page pages total authors { handle count } } }",
+  post: "query post($code: String!, $preview: Boolean) { post(code: $code, preview: $preview) { code title author date edited featured pinned body mentions comments truncated up down vote } }",
   draft: "query draft { draft { title body saved } }",
   comments: "query comments($code: String!) { comments(code: $code) { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } }",
+  commentDetail: "query commentDetail($id: ID!) { commentDetail(id: $id) { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id parent author date edited deleted body mentions replies { id } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } up down vote } }",
+  commentPage: "query commentPage($code: String!, $parent: ID, $after: ID, $per: Int!) { commentPage(code: $code, parent: $parent, after: $after, per: $per) { items { id parent author date edited deleted body mentions replyCount up down vote } next total } }",
   alerts: "query alerts($before: ID) { alerts(before: $before) { items { id kind actor { handle firstName lastName avatar } post title comment excerpt date read } more } }",
   unread: "query unread { unread { alerts messages approvals } }",
   chats: "query chats($before: ID) { chats(before: $before) { peer { handle firstName lastName avatar } last { id mine body date } unread } }",
   problems: "query problems($author: String) { problems(author: $author) { code title tags author coauthors org added solved acceptance approved waiting withdrawn } }",
+  problemFacets: "query problemFacets($kind: String!, $q: String!) { problemFacets(kind: $kind, q: $q) { name count } }",
+  problemset: "query problemset($q: String, $org: String, $author: String, $show: ProblemShow, $sort: ProblemSort, $dir: SortDir, $page: Int, $per: Int) { problemset(q: $q, org: $org, author: $author, show: $show, sort: $sort, dir: $dir, page: $page, per: $per) { items { code title tags author coauthors org added solved acceptance approved waiting withdrawn } page pages total authors { handle count } orgs { name count } waiting } }",
   problem: "query problem($code: String!, $waiting: Boolean) { problem(code: $code, waiting: $waiting) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   approvals: "query approvals { approvals { code title author edition newer date } }",
+  approvalPage: "query approvalPage($page: Int!, $per: Int!) { approvalPage(page: $page, per: $per) { items { code title author edition newer date } page pages total } }",
+  authoredProblems: "query authoredProblems($author: String!, $page: Int!, $per: Int!) { authoredProblems(author: $author, page: $page, per: $per) { items { code title tags author coauthors org added solved acceptance approved waiting withdrawn } page pages total } }",
   myProblems: "query myProblems { myProblems { code solved } }",
+  problemStates: "query problemStates($codes: [String!]!) { problemStates(codes: $codes) { code solved } }",
+  homeSummary: "query homeSummary { homeSummary { authored pending unsolved draft } }",
   problemPosts: "query problemPosts($code: String!) { problemPosts(code: $code) { code title author date } }",
   problemProject: "query problemProject($code: String!) { problemProject(code: $code) }",
   templates: "query templates($labs: Boolean) { templates(labs: $labs) { id kind about name language source made } }",
   profileSubmissions: "query profileSubmissions($handle: String!, $page: Int) { profileSubmissions(handle: $handle, page: $page) { items { title at id problem language verdict progress { tests verdicts } } page pages total } }",
   mySubmissions: "query mySubmissions($code: String!, $before: ID) { mySubmissions(code: $code, before: $before) { items { title at id problem language verdict progress { tests verdicts } } next } }",
-  submission: "query submission($id: ID!) { submission(id: $id) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
-  submissionByRequest: "query submissionByRequest($requestId: ID!) { submissionByRequest(requestId: $requestId) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
-  submissionReport: "query submissionReport($id: ID!) { submissionReport(id: $id) { failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message } }",
+  submission: "query submission($id: ID!) { submission(id: $id) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message source } }",
+  submissionByRequest: "query submissionByRequest($requestId: ID!) { submissionByRequest(requestId: $requestId) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message source } }",
+  submissionReport: "query submissionReport($id: ID!) { submissionReport(id: $id) { failedOn ms memoryKb cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message } }",
   submissionSource: "query submissionSource($id: ID!) { submissionSource(id: $id) }",
   submissionCase: "query submissionCase($id: ID!, $n: Int!) { submissionCase(id: $id, n: $n) { downloads { input answer output } input inputBytes expected expectedBytes output outputBytes message changed } }",
-  runResult: "query runResult($id: ID!) { runResult(id: $id) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message ahead progress { tests verdicts } } }",
+  runResult: "query runResult($id: ID!) { runResult(id: $id) { id verdict cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message ahead progress { tests verdicts } } }",
   projects: "query projects { projects { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } } }",
-  project: "query project($id: ID!) { project(id: $id) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
+  project: "query project($id: ID!, $maxBytes: Int) { project(id: $id, maxBytes: $maxBytes) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
+  projectPage: "query projectPage($page: Int!, $per: Int!, $q: String!, $status: String!, $sort: String!) { projectPage(page: $page, per: $per, q: $q, status: $status, sort: $sort) { items { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } } page pages total drafts published withdrawn } }",
   projectBuild: "query projectBuild($id: ID!) { projectBuild(id: $id) { state step done of message tests { id stale staleValid staleVerdict input inputBytes answer answerBytes output outputBytes valid fault verdict message ms memoryKb } } }",
   projectStanding: "query projectStanding($id: ID!) { projectStanding(id: $id) { revision built published { code approved waiting withdrawn edited } } }",
   projectReadiness: "query projectReadiness($id: ID!) { projectReadiness(id: $id) { ready issues { level code testId section where text } } }",
@@ -151,12 +170,12 @@ export const documents = {
   saveProfile: "mutation saveProfile($input: ProfileInput!) { saveProfile(input: $input) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
   setAvatar: "mutation setAvatar($data: String!) { setAvatar(data: $data) { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
   dropAvatar: "mutation dropAvatar { dropAvatar { username firstName lastName joined lastVisit avatar bio archive banned operator email newEmail } }",
-  publishPost: "mutation publishPost($input: PostInput!) { publishPost(input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",
+  publishPost: "mutation publishPost($input: PostInput!) { publishPost(input: $input) { code title author date edited featured pinned body mentions comments truncated up down vote } }",
   banUser: "mutation banUser($handle: String!, $erase: Boolean!) { banUser(handle: $handle, erase: $erase) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
   liftBan: "mutation liftBan($handle: String!) { liftBan(handle: $handle) { isSelf username firstName lastName joined lastVisit avatar bio archive banned } }",
-  editPost: "mutation editPost($code: String!, $input: PostInput!) { editPost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",
+  editPost: "mutation editPost($code: String!, $input: PostInput!) { editPost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments truncated up down vote } }",
   deletePost: "mutation deletePost($code: String!) { deletePost(code: $code) }",
-  placePost: "mutation placePost($code: String!, $input: PlacementInput!) { placePost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments up down vote } }",
+  placePost: "mutation placePost($code: String!, $input: PlacementInput!) { placePost(code: $code, input: $input) { code title author date edited featured pinned body mentions comments truncated up down vote } }",
   votePost: "mutation votePost($code: String!, $value: Int!) { votePost(code: $code, value: $value) { up down vote } }",
   saveDraft: "mutation saveDraft($input: DraftInput!) { saveDraft(input: $input) { title body saved } }",
   dropDraft: "mutation dropDraft { dropDraft }",
@@ -170,8 +189,8 @@ export const documents = {
   approveProblem: "mutation approveProblem($code: String!, $approved: Boolean!, $edition: Int!) { approveProblem(code: $code, approved: $approved, edition: $edition) { edition code title tags author coauthors org added solved acceptance approved waiting withdrawn judgeable limits { timeMs memoryMb } checker origin statement input output samples { id input output note } notes } }",
   addTemplate: "mutation addTemplate($input: TemplateInput!) { addTemplate(input: $input) { id kind about name language source made } }",
   removeTemplate: "mutation removeTemplate($id: ID!) { removeTemplate(id: $id) }",
-  run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input expected output outputBytes message } message ahead progress { tests verdicts } } }",
-  submit: "mutation submit($input: SubmitInput!) { submit(input: $input) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input expected output outputBytes message } message source } }",
+  run: "mutation run($input: RunInput!) { run(input: $input) { id verdict cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message ahead progress { tests verdicts } } }",
+  submit: "mutation submit($input: SubmitInput!) { submit(input: $input) { title at id problem language verdict failedOn ms memoryKb cases { id verdict ms memoryKb sample input inputBytes expected expectedBytes output outputBytes downloads { input answer output } message } message source } }",
   createProject: "mutation createProject($name: String!, $kind: String) { createProject(name: $name, kind: $kind) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
   patchProject: "mutation patchProject($id: ID!, $revision: Int!, $patch: ProjectPatch!) { patchProject(id: $id, revision: $revision, patch: $patch) { revision updated } }",
   duplicateProject: "mutation duplicateProject($id: ID!) { duplicateProject(id: $id) { id name kind created updated title owner role done of published { code approved waiting withdrawn edited } revision savedBy meta { title origin timeMs memoryMb coauthors } doc { statement input output notes } files { revision id name type bytes w h added url } format { id kind names count cols of alphabet } validator { lang code reads on } solution { lang code } tests { id origin sample input answer expected note lang code seed } checker { mode builtin eps lang code reads } } }",
@@ -183,5 +202,6 @@ export const documents = {
   unpublishProject: "mutation unpublishProject($id: ID!) { unpublishProject(id: $id) }",
   viewer: "query viewer{viewer:me{username}}",
   buildProgress: "query buildProgress($id:ID!){buildProgress:projectBuild(id:$id){state step done of message}}",
-  blogPage: "fragment BlogEntry on Post{code title author date edited featured pinned body mentions comments up down vote}query blogPage($author:String$sort:PostSort$page:Int!$per:Int!$codes:[String!]!){blogPage:posts(author:$author sort:$sort page:$page per:$per){items{...BlogEntry}linked(codes:$codes){...BlogEntry}page pages total authors{handle count}}}",
+  homeIndex: "query homeIndex($page:Int!$per:Int!){homeIndex:posts(featured:true page:$page per:$per preview:true){items{code title}}}",
+  blogPage: "fragment BlogEntry on Post{code title author date edited featured pinned body mentions comments up down vote truncated}query blogPage($author:String$sort:PostSort$page:Int!$per:Int!$codes:[String!]!){blogPage:posts(author:$author sort:$sort page:$page per:$per preview:true){items{...BlogEntry}linked(codes:$codes preview:true){...BlogEntry}page pages total authors{handle count}}}",
 } satisfies Record<keyof Variables, string>;

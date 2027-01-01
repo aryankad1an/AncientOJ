@@ -15,7 +15,7 @@ from app import cli
 from app.core.config import settings
 from app.core.errors import Refusal
 from app.main import app
-from app.models.tables import ProblemTest, Submission, User
+from app.models.tables import Problem, ProblemTest, ProblemVersion, Submission, User
 from app.services import judging, problems, seeded, setters, submissions, testgen
 from app.services.runs import runs
 from app.services.turns import Turns, turns
@@ -149,6 +149,167 @@ def test_the_list_is_every_problem_in_code_order(seed, anon):
     assert [p["code"] for p in got] == ["AOJ-P001", "AOJ-P002", "AOJ-P003"]
     # what was in the problemset before Labs is approved by being there
     assert got[0] == {**row("AOJ-P001"), "approved": True, "waiting": False, "withdrawn": False}
+
+
+def test_the_problemset_is_a_page_at_a_time(seed, anon, gql):
+    first = gql(anon, "problemset", page=1, per=2)
+    assert [p["code"] for p in first["items"]] == ["AOJ-P001", "AOJ-P002"]
+    assert (first["page"], first["pages"], first["total"], first["waiting"]) == (1, 2, 3, False)
+    assert first["authors"] == [{"handle": "cy", "count": 3}]
+    assert first["orgs"] == [{"name": "none", "count": 3}]
+    second = gql(anon, "problemset", page=2, per=2)
+    assert [p["code"] for p in second["items"]] == ["AOJ-P003"]
+    assert gql(anon, "problemset", page=9, per=2)["page"] == 2
+    found = gql(anon, "problemset", q="P002", page=1, per=20)
+    assert [p["code"] for p in found["items"]] == ["AOJ-P002"]
+    titled = gql(anon, "problemset", sort="title", dir="desc", page=1, per=20)
+    assert [p["title"] for p in titled["items"]] == ["Problem AOJ-P003", "Problem AOJ-P002", "Problem AOJ-P001"]
+    gql(anon, "problemset", per=101, error=422)
+
+
+def codes(page):
+    return [p["code"] for p in page["items"]]
+
+
+def catalog(seed):
+    """Four approved problems: two authors, two orgs, distinct titles, counts and dates."""
+    rows = [
+        row("AOJ-P001", title="Sum", author="cy", org=None, solved=3, acceptance=50, added="2026-01-20"),
+        row("AOJ-P002", title="Three Piles", author="cy", org="first", solved=10, acceptance=80, added="2026-02-01"),
+        row("AOJ-P003", title="Even Rearrangement", author="di", org=None, solved=1, acceptance=20, added="2026-01-10"),
+        row("AOJ-P004", title="Zebra Paths", author="di", org="first", solved=7, acceptance=40, added="2026-03-01"),
+    ]
+    seed(rows, **{r["code"]: doc(r["code"]) for r in rows})
+    return rows
+
+
+@pytest.mark.parametrize(
+    ("asked", "found"),
+    [
+        ({"q": "piles"}, ["AOJ-P002"]),
+        ({"q": "P003"}, ["AOJ-P003"]),
+        ({"q": "three piles"}, ["AOJ-P002"]),
+        ({"q": "ZEBRA"}, ["AOJ-P004"]),
+        ({"q": "missing"}, []),
+        ({"org": "none"}, ["AOJ-P001", "AOJ-P003"]),
+        ({"org": "first"}, ["AOJ-P002", "AOJ-P004"]),
+        ({"org": "gone"}, []),
+        ({"author": "cy"}, ["AOJ-P001", "AOJ-P002"]),
+        ({"author": "di"}, ["AOJ-P003", "AOJ-P004"]),
+        ({"author": "nobody"}, []),
+        ({"q": "piles", "org": "first"}, ["AOJ-P002"]),
+        ({"author": "di", "org": "none"}, ["AOJ-P003"]),
+        ({"q": "piles", "author": "cy", "org": "first"}, ["AOJ-P002"]),
+        ({"q": "sum", "author": "di"}, []),
+        ({"org": "first", "sort": "title"}, ["AOJ-P002", "AOJ-P004"]),
+        ({"author": "di", "sort": "solved"}, ["AOJ-P004", "AOJ-P003"]),
+        ({"q": "a", "org": "none", "author": "cy", "sort": "added", "dir": "asc"}, ["AOJ-P001"]),
+    ],
+)
+def test_the_problemset_answers_each_filter_the_list_offers(seed, anon, gql, asked, found):
+    catalog(seed)
+    page = gql(anon, "problemset", page=1, per=20, **asked)
+    assert codes(page) == found
+    assert page["total"] == len(found)
+    # facets stay those of every problem the reader can see, not of this page
+    assert page["authors"] == [{"handle": "cy", "count": 2}, {"handle": "di", "count": 2}]
+    assert page["orgs"] == [{"name": "first", "count": 2}, {"name": "none", "count": 2}]
+
+
+@pytest.mark.parametrize(
+    ("sort", "direction", "found"),
+    [
+        ("code", "asc", ["AOJ-P001", "AOJ-P002", "AOJ-P003", "AOJ-P004"]),
+        ("code", "desc", ["AOJ-P004", "AOJ-P003", "AOJ-P002", "AOJ-P001"]),
+        ("title", "asc", ["AOJ-P003", "AOJ-P001", "AOJ-P002", "AOJ-P004"]),
+        ("title", "desc", ["AOJ-P004", "AOJ-P002", "AOJ-P001", "AOJ-P003"]),
+        ("author", "asc", ["AOJ-P001", "AOJ-P002", "AOJ-P003", "AOJ-P004"]),
+        ("author", "desc", ["AOJ-P003", "AOJ-P004", "AOJ-P001", "AOJ-P002"]),
+        ("solved", "desc", ["AOJ-P002", "AOJ-P004", "AOJ-P001", "AOJ-P003"]),
+        ("solved", "asc", ["AOJ-P003", "AOJ-P001", "AOJ-P004", "AOJ-P002"]),
+        ("ac", "desc", ["AOJ-P002", "AOJ-P001", "AOJ-P004", "AOJ-P003"]),
+        ("ac", "asc", ["AOJ-P003", "AOJ-P004", "AOJ-P001", "AOJ-P002"]),
+        ("added", "desc", ["AOJ-P004", "AOJ-P002", "AOJ-P001", "AOJ-P003"]),
+        ("added", "asc", ["AOJ-P003", "AOJ-P001", "AOJ-P002", "AOJ-P004"]),
+    ],
+)
+def test_the_problemset_sorts_by_each_column(seed, anon, gql, sort, direction, found):
+    catalog(seed)
+    assert codes(gql(anon, "problemset", sort=sort, dir=direction, page=1, per=20)) == found
+
+
+def test_a_filtered_problemset_is_still_a_page_at_a_time(seed, anon, gql):
+    catalog(seed)
+    first = gql(anon, "problemset", org="first", page=1, per=1)
+    second = gql(anon, "problemset", org="first", page=2, per=1)
+    assert (codes(first), first["pages"], first["total"]) == (["AOJ-P002"], 2, 2)
+    assert codes(second) == ["AOJ-P004"]
+    both = gql(anon, "problemset", author="cy", org="first", q="piles", page=1, per=1)
+    assert (codes(both), both["total"], both["pages"]) == (["AOJ-P002"], 1, 1)
+
+
+def test_the_problemset_author_filter_is_the_setter_not_a_coauthor(seed, anon, gql):
+    seed(
+        [
+            row("AOJ-P001", author="cy"),
+            row("AOJ-P002", author="di", coauthors=["cy"]),
+            row("AOJ-P003", author="di"),
+        ],
+        **{"AOJ-P001": doc("AOJ-P001"), "AOJ-P002": doc("AOJ-P002"), "AOJ-P003": doc("AOJ-P003")},
+    )
+    assert codes(gql(anon, "problemset", author="cy")) == ["AOJ-P001"]
+    assert [p["code"] for p in gql(anon, "problems", author="cy")] == ["AOJ-P001", "AOJ-P002"]
+    assert [p["code"] for p in gql(anon, "problems", author="di")] == ["AOJ-P002", "AOJ-P003"]
+
+
+def test_waiting_problems_are_listed_apart_for_those_who_may_see_them(seed, db, anon, join, gql):
+    catalog(seed)
+    ann = join("ann")
+    opal = join("opal")
+    db.execute(update(User).where(User.handle == "opal").values(operator=True))
+    setter = db.scalar(select(User).where(User.handle == "ann"))
+    db.execute(update(Problem).where(Problem.code == "AOJ-P002").values(approved=False, author_id=setter.id, org="first"))
+    held = db.scalar(select(Problem).where(Problem.code == "AOJ-P004"))
+    db.add(ProblemVersion(
+        problem_id=held.id, edition=held.edition + 1, title="Newer",
+        time_ms=held.time_ms, memory_mb=held.memory_mb, checker=held.checker, doc=held.doc,
+    ))
+    db.commit()
+
+    visitor = gql(anon, "problemset")
+    assert codes(visitor) == ["AOJ-P001", "AOJ-P003", "AOJ-P004"]
+    assert visitor["waiting"] is False
+    assert codes(gql(anon, "problemset", show="waiting")) == ["AOJ-P001", "AOJ-P003", "AOJ-P004"]
+
+    mine = gql(ann, "problemset")
+    assert codes(mine) == ["AOJ-P001", "AOJ-P003", "AOJ-P004"]
+    assert mine["waiting"] is True
+    assert codes(gql(ann, "problemset", show="waiting")) == ["AOJ-P002"]
+    assert codes(gql(ann, "problemset", show="waiting", org="first")) == ["AOJ-P002"]
+    assert codes(gql(ann, "problemset", show="waiting", q="piles")) == ["AOJ-P002"]
+    assert codes(gql(ann, "problemset", show="waiting", author="di")) == []
+
+    seen = gql(opal, "problemset")
+    assert seen["waiting"] is True
+    assert codes(gql(opal, "problemset", show="waiting")) == ["AOJ-P002", "AOJ-P004"]
+    assert codes(gql(opal, "problemset", show="waiting", org="first", author="di")) == ["AOJ-P004"]
+    assert codes(gql(opal, "problemset", show="approved")) == ["AOJ-P001", "AOJ-P003", "AOJ-P004"]
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"q": "x" * 121},
+        {"org": ""},
+        {"org": "x" * 65},
+        {"author": "../x"},
+        {"page": 0},
+        {"per": 0},
+        {"per": 101},
+    ],
+)
+def test_the_problemset_refuses_a_filter_it_cannot_use(anon, gql, asked):
+    gql(anon, "problemset", error=422, **asked)
 
 
 def setter(db, handle):
@@ -584,7 +745,7 @@ def test_a_run_waits_its_turn_and_only_its_member_may_ask_after_it(seed, ann, bo
     ann.waits = bob.waits = False
     body = run_body(("1", "1 2", "3"))
     mine = [ann.post("/run", json=body).json() for _ in range(3)]
-    assert [(r["verdict"], r["cases"], r["ahead"]) for r in mine] == [("RUN", [], n) for n in range(3)]
+    assert [(r["verdict"], r["cases"], r["ahead"]) for r in mine] == [("QU", [], n) for n in range(3)]
     r = ann.post("/run", json=body)
     assert (r.status_code, r.json()["detail"]) == (429, "you have 3 runs going already; wait for one to finish")
     # nobody else is kept from theirs
@@ -636,7 +797,7 @@ def test_a_submission_is_saved_and_given_back_before_it_is_judged(seed, ann, fak
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     ann.waits = False
     saved = ann.post("/submissions", json=submission()).json()
-    assert saved["verdict"] == "RUN" and judge.sent is None
+    assert saved["verdict"] == "QU" and judge.sent is None
     turns.drain()
     assert ann.get("/submissions/" + saved["id"]).json()["verdict"] == "AC"
 
@@ -754,8 +915,8 @@ def test_a_submission_outlives_a_judge_that_is_down_and_is_judged_once_it_is_bac
     judge.outputs = ["", "7" * 3000]
     body = submission()
     saved = ann.post("/submissions", json=body).json()
-    assert (saved["verdict"], saved["cases"], saved["source"]) == ("RUN", [], body["source"])
-    assert anon.get("/profiles/ann/submissions").json()["items"][0]["verdict"] == "RUN"
+    assert (saved["verdict"], saved["cases"], saved["source"]) == ("QU", [], body["source"])
+    assert anon.get("/profiles/ann/submissions").json()["items"][0]["verdict"] == "QU"
     # still down, it goes on waiting, and asking again does not make another
     catch_up(db)
     assert ann.post("/submissions", json=body).json() == saved
@@ -937,7 +1098,7 @@ def test_a_malformed_judgement_is_no_verdict(seed, ann, fake, bad):
     judge = fake(FakeJudge([{"verdict": "AC"}] * 2, "AC"))
     judge.more.update(bad)
     saved = ann.post("/submissions", json=submission()).json()
-    assert (saved["verdict"], saved["cases"], saved["message"]) == ("RUN", [], None)
+    assert (saved["verdict"], saved["cases"], saved["message"]) == ("QU", [], None)
 
 
 def test_concurrent_retries_only_result_in_one_public_record(seed, ann, db, monkeypatch):
@@ -1140,7 +1301,7 @@ def test_a_verdict_that_makes_no_sense_is_not_asked_after_again(seed, ann, db, f
     fake(FakeJudge([{"verdict": "AC"}] * 2, "WA"))
     sid = int(ann.post("/submissions", json=submission()).json()["id"])
     saved = db.get(Submission, sid)
-    assert saved.verdict == "RUN" and saved.judge_job is None
+    assert saved.verdict == "QU" and saved.judge_job is None
 
 
 def test_one_stuck_output_leaves_time_for_the_rest(monkeypatch):

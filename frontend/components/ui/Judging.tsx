@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { verdictLabel, type VerdictCode } from "@/lib/content";
 import { tip } from "./Tip";
 
@@ -41,7 +41,6 @@ export function Judging({ label, tests, verdicts, waiting = false }: {
         </svg>
         <span className="jdg__label">{label}</span>
         {known && verdicts && <span key={done} className="jdg__count mono">{done} of {tests}</span>}
-        <Elapsed />
       </p>
       {known ? (
         <span className="jdg__cells" data-many={tests > MANY || undefined} role="progressbar" aria-label="Tests judged"
@@ -61,16 +60,4 @@ export function Judging({ label, tests, verdicts, waiting = false }: {
       )}
     </div>
   );
-}
-
-/** How long it has been on the screen, said once it is long enough to wonder. */
-function Elapsed() {
-  const [s, setS] = useState(0);
-  useEffect(() => {
-    const from = Date.now();
-    const timer = setInterval(() => setS(Math.floor((Date.now() - from) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  if (s < 2) return null;
-  return <span className="jdg__time mono dim" aria-hidden>{s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`}</span>;
 }

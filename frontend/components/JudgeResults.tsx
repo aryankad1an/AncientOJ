@@ -5,7 +5,7 @@ import { BarButton, BarLink, CodePane, DataPane, Disclosure, Feed, FeedEmpty, Fe
 import { languageById, ms, problemHref, verdictLabel, type VerdictCode } from "@/lib/content";
 import { counted } from "@/lib/counted";
 import { verdictHelp } from "@/lib/helplinks";
-import type { CaseData, CaseResult, Progress, SubmissionReport, SubmissionSummary } from "@/lib/judge";
+import type { CaseResult, Progress, SubmissionReport, SubmissionSummary } from "@/lib/judge";
 import type { Action, Practice, Runner } from "@/lib/runner";
 import { isWaiting, useCase, useSubmission } from "@/lib/submissions";
 import { useEver } from "@/lib/unfold";
@@ -91,7 +91,7 @@ function SkippedRow({ name }: { name: string }) {
 /** What a case was given, what it should print, what it printed, and what went wrong. Of a
  * submission's case the server says how long each file is and where the whole of it is. */
 function CaseDetail({ c, compared = true }: {
-  c: CaseResult & Partial<Pick<CaseData, "inputBytes" | "expectedBytes" | "downloads">>;
+  c: CaseResult;
   compared?: boolean;
 }) {
   // a submission's files come already cut
@@ -326,7 +326,7 @@ function SubmissionCases({ row, s, profile }: {
 
 /** What the judge is doing with a submission, or that it has not come to it. */
 const workOn = (p: Progress | null | undefined) =>
-  !p ? "Waiting for the judge…" : p.verdicts.length ? "Judging…" : "Compiling, then the first test…";
+  !p ? "Waiting for judge" : p.verdicts.length ? "Judging…" : "Compiling, then the first test…";
 
 function SavedDetail({ row, profile }: { row: SubmissionSummary; profile: boolean }) {
   return isWaiting(row) ? (
@@ -362,7 +362,7 @@ type HistoryList = {
 export function ProblemSubmissions({ judge, visible }: { judge: Runner; visible: boolean }) {
   const { query } = judge.history;
   // the one being sent is saved already, and has the notice in its place
-  const items = judge.history.items.slice(judge.busy === "submit" && judge.history.items[0]?.verdict === "RUN" ? 1 : 0);
+  const items = judge.history.items.slice(judge.busy === "submit" && judge.history.items[0]?.verdict === "QU" ? 1 : 0);
   const past = useRef<HTMLElement>(null);
   // its report is asked for once the sheet is first opened
   const seen = useEver(visible);

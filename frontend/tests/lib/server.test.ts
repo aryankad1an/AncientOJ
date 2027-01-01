@@ -81,7 +81,7 @@ it("reads somebody's latest entries", async () => {
   await readWriting("a&per=99");
   expect(JSON.parse(String(asked[0][1].body))).toMatchObject({
     operationName: "posts",
-    variables: { author: "a&per=99", per: 10 },
+    variables: { author: "a&per=99", per: 10, preview: true },
   });
 });
 

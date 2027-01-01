@@ -59,6 +59,23 @@ def test_listing(ann, bob, join, anon):
     assert anon.get("/posts?featured=true").json()["total"] == 0
 
 
+def test_graphql_pages_answer_author_and_sort(ann, bob, anon, gql):
+    for i in range(5):
+        (ann if i % 2 else bob).post("/posts", json={"title": f"e{i}", "body": "b"})
+    bob.put("/posts/AOJ-B002/vote", json={"value": 1})
+
+    newest = gql(anon, "posts", page=1, per=20)
+    assert [p["title"] for p in newest["items"]] == ["e4", "e3", "e2", "e1", "e0"]
+    assert [p["title"] for p in gql(anon, "posts", sort="oldest")["items"]] == ["e0", "e1", "e2", "e3", "e4"]
+    assert gql(anon, "posts", sort="top")["items"][0]["title"] == "e1"
+    assert [p["title"] for p in gql(anon, "posts", author="ann")["items"]] == ["e3", "e1"]
+    assert [p["title"] for p in gql(anon, "posts", author="bob")["items"]] == ["e4", "e2", "e0"]
+    assert [p["title"] for p in gql(anon, "posts", author="bob", sort="oldest")["items"]] == ["e0", "e2", "e4"]
+    assert gql(anon, "posts", author="nobody")["items"] == []
+    assert gql(anon, "blogPage", author="ann", sort="top", page=1, per=10, codes=[])["total"] == 2
+    gql(anon, "posts", author="../x", error=422)
+
+
 def test_a_reply_stays_under_its_own_entry(ann, entry):
     other = ann.post("/posts", json={"title": "Other", "body": "b"}).json()
     c = ann.post(f"/posts/{other['code']}/comments", json={"body": "x"}).json()
@@ -118,3 +135,23 @@ def test_publishing_clears_the_draft(ann):
     ann.put("/posts/draft", json={"title": "Soon", "body": "out"})
     ann.post("/posts", json={"title": "Soon", "body": "out"})
     assert ann.get("/posts/draft").json()["saved"] is None
+
+
+def test_preview_is_capped_without_changing_the_saved_entry(ann, anon, gql):
+    # Count Unicode characters, not UTF-8 bytes, and never alter the original Markdown.
+    exact = "é" * 10000
+    long = exact + "the final words"
+    first = ann.post("/posts", json={"title": "Exactly the limit", "body": exact}).json()
+    second = ann.post("/posts", json={"title": "Long entry", "body": long}).json()
+    page = gql(anon, "posts", preview=True)
+    by_code = {item["code"]: item for item in page["items"]}
+    assert by_code[first["code"]]["body"] == exact
+    assert by_code[first["code"]]["truncated"] is False
+    assert by_code[second["code"]]["body"] == exact + "..."
+    assert by_code[second["code"]]["truncated"] is True
+    assert gql(anon, "post", code=second["code"], preview=True)["body"] == exact + "..."
+    assert gql(anon, "post", code=second["code"])["body"] == long
+    assert anon.get(f"/posts/{second['code']}").json()["body"] == long
+    blog = gql(anon, "blogPage", page=1, per=1, codes=[first["code"]])
+    assert blog["items"][0]["body"] == exact + "..."
+    assert blog["linked"][0]["body"] == exact

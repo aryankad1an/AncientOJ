@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { api, statusOf } from "@/lib/api";
 import type { Tally, Vote } from "@/lib/content";
-import { useGate, useMe } from "@/lib/session";
+import { sessionId, useGate, useMe } from "@/lib/session";
 import { spot } from "./Spot";
 import { tip } from "./Tip";
 
@@ -31,44 +31,116 @@ function remember(key: string, said: string, held: Tally) {
   answered.set(key, { held, outdated });
 }
 
+/** How long presses have to pause before the last vote is sent. */
+const SEND_AFTER = 300;
+
+type VoteWork = {
+  identity: string;
+  key: string;
+  given: string;
+  said: string;
+  path: string;
+  session: number;
+  held: Tally;
+  wanted: Vote;
+  busy: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+};
+
+const pending = (work: VoteWork) => work.busy || work.wanted !== work.held.vote;
+
 /**
- * A vote on one entry or comment, at `path`. It shows at once and goes back
- * if the API refuses it.
+ * A vote on one entry or comment, at `path`. It shows at once, waits a moment
+ * in case another press follows, and goes back if the API refuses it.
  */
 export function useVote(item: Tally, path: string) {
   const { gate, signIn } = useGate();
   const key = `${useMe()?.username ?? ""} ${path}`;
+  const session = sessionId();
+  const identity = `${session} ${key}`;
   const said = saying(item);
-  const given = `${key} ${said}`;
+  const given = `${identity} ${said}`;
   const held0 = standing(key, item);
-  /** `held` is what the API last said; `vote` is what was last pressed */
-  const [state, setState] = useState({ given, held: held0, vote: held0.vote });
-  const line = useRef(Promise.resolve());
-  const latest = useRef(0);
+  const newWork = (): VoteWork => ({
+    identity, key, given, said, path, session, held: held0, wanted: held0.vote, busy: false,
+  });
+  const current = useRef(newWork());
+  const send = useRef<(work: VoteWork) => void>(() => {});
+  const [state, setState] = useState({ identity, given, held: held0, vote: held0.vote, pending: false });
 
-  // the page fetched the item again, so what it says now is what stands
-  if (state.given !== given) setState({ given, held: held0, vote: held0.vote });
+  // A refresh supplies a new baseline, not a new intention. Only changing the
+  // reader or the item discards a pending vote.
+  if (state.given !== given) {
+    const keep = state.identity === identity && state.pending;
+    setState({ identity, given, held: held0, vote: keep ? state.vote : held0.vote, pending: keep });
+  }
+
+  const publish = (work: VoteWork) => {
+    if (current.current !== work || sessionId() !== work.session) return;
+    const next = { identity: work.identity, given: work.given, held: work.held, vote: work.wanted, pending: pending(work) };
+    setState((s) => s.given === next.given ? next : s);
+  };
+
+  useLayoutEffect(() => {
+    const work = current.current;
+    if (work.identity !== identity) {
+      clearTimeout(work.timer);
+      current.current = newWork();
+    } else if (work.given !== given) {
+      const keep = pending(work);
+      work.given = given;
+      work.said = said;
+      work.held = held0;
+      if (!keep) work.wanted = held0.vote;
+    }
+
+    send.current = (work) => {
+      clearTimeout(work.timer);
+      work.timer = undefined;
+      // Never send a previous reader's deferred work with a new session.
+      if (current.current !== work || sessionId() !== work.session || work.busy) return;
+      const vote = work.wanted;
+      // a burst that ends where the API already is needs nothing sent
+      if (vote === work.held.vote) return publish(work);
+      const sentFrom = work.said;
+      work.busy = true;
+      void (async () => {
+        try {
+          const held = await api.vote(work.path, vote);
+          // Even a superseded answer is the last confirmed tally. Rebase the
+          // optimistic vote on it, and use it if the next request fails.
+          work.held = held;
+          remember(work.key, sentFrom, held);
+          if (work.said !== sentFrom) remember(work.key, work.said, held);
+          if (work.wanted === vote) work.wanted = held.vote;
+        } catch (e) {
+          if (work.wanted === vote) work.wanted = work.held.vote;
+          if (statusOf(e) === 401 && current.current === work && sessionId() === work.session) signIn();
+        } finally {
+          work.busy = false;
+          publish(work);
+          // Wait for any remaining debounce, or send the latest vote if its
+          // timer already elapsed while this request was in flight.
+          if (work.timer === undefined && pending(work)) send.current(work);
+        }
+      })();
+    };
+  });
+
+  // a pause not yet over when the page goes still still sends the last vote
+  useEffect(() => () => {
+    send.current(current.current);
+  }, []);
 
   /** casting the same way twice takes the vote back */
   const cast = (dir: 1 | -1) => {
     if (!gate()) return;
-    const vote: Vote = state.vote === dir ? 0 : dir;
-    setState((s) => ({ ...s, vote }));
-
-    // one request at a time, in the order they were pressed, skipping any already pressed past
-    const n = ++latest.current;
-    line.current = line.current.then(async () => {
-      if (n !== latest.current) return;
-      try {
-        const held = await api.vote(path, vote);
-        remember(key, said, held);
-        setState((s) => ({ ...s, held, vote: n === latest.current ? held.vote : s.vote }));
-      } catch (e) {
-        if (n !== latest.current) return;
-        setState((s) => ({ ...s, vote: s.held.vote }));
-        if (statusOf(e) === 401) signIn();
-      }
-    });
+    const work = current.current;
+    work.wanted = work.wanted === dir ? 0 : dir;
+    publish(work);
+    // another press during the pause starts it again, so only the last vote goes
+    clearTimeout(work.timer);
+    work.timer = setTimeout(() => send.current(work), SEND_AFTER);
   };
 
   const { held, vote } = state;
@@ -137,9 +209,11 @@ export function Votes({
             data-on={on}
             {...spot(on && "voted")}
             aria-pressed={on}
-            aria-label={`${dir === 1 ? "Upvote" : "Downvote"} · ${n}`}
+            aria-label={own
+              ? `${dir === 1 ? "Upvote" : "Downvote"} · ${n} · you cannot upvote or downvote your own writing`
+              : `${dir === 1 ? "Upvote" : "Downvote"} · ${n}`}
             disabled={own}
-            {...tip(own && "you wrote this, so you cannot vote on it")}
+            {...tip(own && "You cannot upvote or downvote your own writing.")}
             onClick={() => onVote(dir)}
           >
             <Chevron up={dir === 1} />

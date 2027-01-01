@@ -19,10 +19,14 @@ const PATHS = {
 
 export type TabIcon = keyof typeof PATHS;
 
+export function TabGlyph({ icon, size = 20 }: { icon: TabIcon; size?: number }) {
+  return <Glyph size={size} weight={1.2} strokeLinejoin="round">{PATHS[icon]}</Glyph>;
+}
+
 function Face({ icon, label }: { icon: TabIcon; label: string }) {
   return (
     <>
-      <Glyph size={20} weight={1.2} strokeLinejoin="round">{PATHS[icon]}</Glyph>
+      <TabGlyph icon={icon} />
       <span>{label}</span>
     </>
   );

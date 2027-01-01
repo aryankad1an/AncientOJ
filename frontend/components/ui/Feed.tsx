@@ -84,18 +84,18 @@ export function FeedRowExpandable({
 }
 
 /** A plain row: three cells and nothing else. */
-export function FeedRow({ className, marked = false, ...cells }: RowProps) {
+export function FeedRow({ id, className, marked = false, ...cells }: RowProps & { id?: string }) {
   return (
-    <div className={cx("row row--static", className)} data-marked={marked || undefined}>
+    <div id={id} className={cx("row row--static", className)} data-marked={marked || undefined}>
       <RowInner {...cells} />
     </div>
   );
 }
 
 /** A row that is always open: same cells, no toggle, nothing to collapse. */
-export function FeedRowPanel({ className, children, ...cells }: RowProps & { children: ReactNode }) {
+export function FeedRowPanel({ id, className, children, ...cells }: RowProps & { id?: string; children: ReactNode }) {
   return (
-    <div className={cx("row row--static", className)}>
+    <div id={id} className={cx("row row--static", className)}>
       <RowInner {...cells} />
       <div className="row__panel">{children}</div>
     </div>

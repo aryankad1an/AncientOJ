@@ -40,6 +40,23 @@ const after = (shown: string, key: string) => {
   return ed.now();
 };
 
+describe("a link in italics", () => {
+  const SRC = "*by [me](https://x.y/z) on X*";
+
+  it("is drawn as a link where the caret is elsewhere", () => {
+    const { s } = surface();
+    s.load(SRC);
+    expect(s.root.querySelector("em .lv-a")?.textContent).toBe("me");
+    expect(s.root.textContent).toBe("by me on X");
+  });
+
+  it("has every character of it there on the line being typed", () => {
+    const { s } = open(`${SRC}¦`);
+    expect(s.root.querySelector("em .lv-a")?.textContent).toBe("me");
+    expect(s.root.textContent).toBe(SRC);
+  });
+});
+
 describe("a list, changed from inside its words", () => {
   it.each([
     ["Enter", "opens an item above from the first word", "- a\n- ¦b", "- a\n- \n- ¦b"],

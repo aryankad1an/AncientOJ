@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ProblemStatement } from "./ProblemStatement";
@@ -12,6 +13,7 @@ import {
   FeedFailed,
   FeedRowExpandable,
   Loading,
+  Pagination,
   ReviewMark,
   Spot,
   UserLink,
@@ -141,13 +143,15 @@ function WaitingRow({ waiting: w }: { waiting: Waiting }) {
 }
 
 /** What waits for an operator, the longest waiting first. A version published since is another row. */
-export function ApprovalsView({ waiting }: { waiting: Waiting[] }) {
+export function ApprovalsView({ waiting, page = 1, pages = 1 }: { waiting: Waiting[]; page?: number; pages?: number }) {
+  const router = useRouter();
   useEffect(() => {
     refreshUnread();
   }, []);
   return (
     <Feed>
       {waiting.map((w) => <WaitingRow key={`${w.code}:${w.edition}`} waiting={w} />)}
+      <Pagination page={page} pages={pages} onPage={p => router.push(`/inbox/approvals?page=${p}`, { scroll: false })} />
       {waiting.length === 0 && (
         <FeedEmpty>Nothing waits for you. A problem published from Labs shows here until it is approved.</FeedEmpty>
       )}
