@@ -2,6 +2,26 @@
 
 import { useEffect, useState } from "react";
 
+/** Whether the page the browser loaded was reloaded, or come back to from another site. */
+export function wasPutBack(): boolean {
+  const entry = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (!entry || (entry.type !== "reload" && entry.type !== "back_forward")) return false;
+  return new URL(entry.name).pathname === location.pathname;
+}
+
+let asked = false;
+
+/**
+ * Whether this page is to be left where it was scrolled to (`KeptPlace`), and
+ * not taken to the part its address names. It is so of the first page shown
+ * alone, and only once: what is gone to from there was gone to by a link.
+ */
+export function isPutBack(): boolean {
+  if (asked) return false;
+  asked = true;
+  return wasPutBack();
+}
+
 /** The id a link leads to on the page it is on, or nothing. */
 function namedBy(e: MouseEvent): string {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return "";

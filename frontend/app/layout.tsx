@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Footer } from "@/components/Footer";
+import { KeptPlace } from "@/components/KeptPlace";
 import { WindowGuard } from "@/components/WindowGuard";
 import { Offline } from "@/components/ui/Offline";
 import { SiteTips } from "@/components/ui/SiteTips";
@@ -83,6 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               {children}
               <Footer />
             </div>
+            <KeptPlace />
             <Offline />
             <Toaster />
             <Tips />

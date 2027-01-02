@@ -20,6 +20,7 @@ import {
   SubBar,
   toast,
 } from "./ui";
+import { isPutBack } from "@/lib/reading";
 import { useUrlState } from "@/lib/urlstate";
 import { reason } from "@/lib/api";
 import { useKeptDraft } from "@/lib/posts";
@@ -78,8 +79,9 @@ export function PostList({
       true,
     );
 
-  // arriving on a link to an entry brings it into view; later toggles leave the scroll alone
+  // arriving on a link to an entry brings it into view; a reload and later toggles leave the scroll alone
   useEffect(() => {
+    if (isPutBack()) return;
     const first = all("read")[0];
     if (first) document.getElementById(entryAnchor(first))?.scrollIntoView({ block: "start" });
     // eslint-disable-next-line react-hooks/exhaustive-deps

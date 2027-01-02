@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { FeedEmpty, TextButton, TextLink } from "../ui";
 import { helpHref, hrefIn } from "@/lib/helplinks";
-import { useNamedPart } from "@/lib/reading";
+import { isPutBack, useNamedPart } from "@/lib/reading";
 import { useUrlState } from "@/lib/urlstate";
 
 /** What is asked of a help page. The box for it is in the bar and the answer is in the page, so it is kept in the address. */
@@ -20,8 +20,19 @@ export function useQuestion() {
 export function useSoughtPart(q: string) {
   const named = useNamedPart();
   const shown = useRef<typeof named>(null);
+  // the part named on arrival, where the browser has put the page back itself
+  const kept = useRef("");
+  useEffect(() => {
+    if (isPutBack()) kept.current = location.hash.slice(1);
+  }, []);
   useEffect(() => {
     if (!named || shown.current === named) return;
+    const stay = kept.current === named.id;
+    kept.current = "";
+    if (stay) {
+      shown.current = named;
+      return;
+    }
     if (q) {
       const rest = new URLSearchParams(location.search);
       rest.delete("q");
