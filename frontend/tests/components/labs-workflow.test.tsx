@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/Toast";
 import { Labs } from "@/components/labs/Labs";
 import { visit } from "../navigation";
 import { blankProject, phone, profile, reader, slide } from "../things";
+import { fill, textIn } from "../typing";
 
 function draft(): Stored {
   return {
@@ -975,6 +976,32 @@ it("has no mark while there is nothing wrong, and does not open its list by itse
   asked.mockResolvedValue(wrong);
   rerender(<ProjectView project={{ ...draft(), revision: 91 }} />);
   expect(await screen.findByRole("button", { name: "1 error" })).toHaveAttribute("aria-expanded", "false");
+});
+
+it("goes on undoing a script after a preview, unless the script has changed since", async () => {
+  const user = userEvent.setup();
+  const script = newTest({ id: "b", origin: "script", code: "print(1)" });
+  open([newTest({ id: "a", sample: true, input: "3" }), script]);
+  render(<LiveProject />);
+  await user.click(await screen.findByRole("button", { name: /^T1, / }));
+  const code = () => screen.getByRole("textbox", { name: "Test script" });
+  const look = async (meanwhile = () => {}) => {
+    await user.click(screen.getByRole("button", { name: "preview" }));
+    expect(screen.queryByRole("textbox", { name: "Test script" })).toBeNull();
+    act(meanwhile);
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    act(() => code().focus());
+  };
+  fill(code(), "x");
+  await look();
+  fireEvent.keyDown(code(), { key: "z", ctrlKey: true });
+  expect(textIn(code())).toBe("print(1)");
+  fireEvent.keyDown(code(), { key: "y", ctrlKey: true });
+  expect(textIn(code())).toBe("x");
+
+  await look(() => patchProject("h", { tests: [{ ...script, code: "another" }] }));
+  fireEvent.keyDown(code(), { key: "z", ctrlKey: true });
+  expect(textIn(code())).toBe("another");
 });
 
 it("puts the caret in the program of a section or a script as it is switched to, and leaves a field being typed in", async () => {

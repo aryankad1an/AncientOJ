@@ -14,6 +14,7 @@ import {
 } from "@/lib/projects";
 import { counted } from "@/lib/counted";
 import { cx } from "@/lib/cx";
+import { ownKey } from "@/lib/drafts";
 import { FILES } from "@/lib/files";
 import { LAB_LIMITS } from "@/lib/labs";
 import { roomIn } from "@/lib/limits";
@@ -126,6 +127,7 @@ export function StatementTab({ project, piece = "statement" }: {
                   value={doc[p.field]}
                   onChange={(v) => set({ [p.field]: v })}
                   placeholder={p.placeholder}
+                  name={ownKey(`labs:text:${project.id}:${p.field}`)}
                   resolve={resolve}
                   pictures={pictures}
                 />

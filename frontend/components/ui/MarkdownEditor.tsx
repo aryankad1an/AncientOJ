@@ -58,6 +58,7 @@ export function MarkdownEditor({
   placeholder,
   variant = "comment",
   autoFocus = false,
+  name,
   onKeyDown,
   resolve,
   pictures,
@@ -70,6 +71,8 @@ export function MarkdownEditor({
   /** a comment is a short box; an entry is a page; a post is a page with the blog's headings */
   variant?: "comment" | "entry" | "post";
   autoFocus?: boolean;
+  /** what the text is, told apart from every other, so that undo outlasts the editor */
+  name?: string;
   /** the keys the host owns — send, cancel — after the editor has had its turn */
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
   /** finds a picture named in the text, where pictures are kept beside it; keep it stable */
@@ -192,6 +195,7 @@ export function MarkdownEditor({
             },
           }}
           autoFocus={autoFocus}
+          name={name}
           className="mde__live"
           aria-label={label}
           data-ph={placeholder}

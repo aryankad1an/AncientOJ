@@ -11,7 +11,7 @@
  * there is nothing unseen for a caret to stop in.
  */
 import { caretIn, charsBefore, linesIn, nearestIn, nearestLine, pointIn, type Box } from "./geometry";
-import { History, type How } from "./history";
+import { History, keepUndo, takeUndo, type How } from "./history";
 import { applied, difference, lineEnd, lineStart, mac, step, wordAt, wordStep, type Edit, type Sel } from "./text";
 
 /** One row of the page: a line of the text, or several drawn as one thing. */
@@ -169,6 +169,19 @@ export abstract class Surface {
     }
     this.goal = null;
     this.draw();
+  }
+
+  /** Leaves what there is to undo for the next editor of this name; `value` is the text as the host has it. */
+  keep(name: string, value: string) {
+    this.history.pause();
+    keepUndo(name, { value, text: this.text, history: this.history });
+  }
+
+  /** Loads the text, with what the last editor of this name left to undo in it. */
+  resume(name: string, value: string) {
+    const was = takeUndo(name, value);
+    this.load(was?.text ?? value);
+    if (was) this.history = was.history;
   }
 
   /** Makes a change, as one step to undo unless it carries on a run of letters. */

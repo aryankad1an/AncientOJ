@@ -20,6 +20,7 @@ export function EditorSurface<S extends Surface>({
   locked = "",
   autoFocus = false,
   keep = false,
+  name,
   className,
   onKey,
   ...rest
@@ -36,6 +37,8 @@ export function EditorSurface<S extends Surface>({
   autoFocus?: boolean;
   /** a value from outside is a step undo can take back, rather than another text */
   keep?: boolean;
+  /** what the text is, told apart from every other: undo then goes on where it was when this has been off the page */
+  name?: string;
   /** has a key before the surface does; true when it was used */
   onKey?: (e: KeyboardEvent<HTMLElement>) => boolean;
 } & Omit<ComponentProps<"div">, "onChange">) {
@@ -49,9 +52,9 @@ export function EditorSurface<S extends Surface>({
   /** why the key just pressed did nothing, for a screen reader; the caret shows that it did */
   const [why, setWhy] = useState("");
 
-  const latest = useRef({ onChange, hooks });
+  const latest = useRef({ onChange, hooks, name });
   useLayoutEffect(() => {
-    latest.current = { onChange, hooks };
+    latest.current = { onChange, hooks, name };
   });
 
   // the surface lives as long as the box does
@@ -67,10 +70,13 @@ export function EditorSurface<S extends Surface>({
     });
     surfaceRef.current = s;
     s.lock(locked);
-    s.load(known.current);
+    if (name) s.resume(name, known.current);
+    else s.load(known.current);
     // a remount can leave the box focused, and focus() then fires no focusin
     if (autoFocus || document.activeElement === root.current) s.focus();
     return () => {
+      const { name } = latest.current;
+      if (name) s.keep(name, known.current);
       s.destroy();
       surfaceRef.current = null;
     };

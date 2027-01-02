@@ -33,6 +33,7 @@ export function CodeEditor({
   describedBy,
   inPage = false,
   autoFocus = false,
+  name,
   drafted = false,
 }: {
   value: string;
@@ -48,6 +49,8 @@ export function CodeEditor({
   inPage?: boolean;
   /** it has the caret as it appears, for one that was just asked for */
   autoFocus?: boolean;
+  /** what the code is, told apart from every other, so that undo outlasts the editor */
+  name?: string;
   /** what is typed is saved as it is typed; elsewhere Cmd/Ctrl+S is the page's own */
   drafted?: boolean;
 }) {
@@ -312,6 +315,7 @@ export function CodeEditor({
                 hooks={{ drawn: track }}
                 locked={locked}
                 autoFocus={autoFocus}
+                name={name}
                 className="ed__text"
                 aria-label={ariaLabel}
                 aria-describedby={describedBy}

@@ -145,6 +145,7 @@ export function CodeField({
             language={languageById(lang)}
             ariaLabel={label}
             inPage={!pane}
+            name={cacheKey(slot, lang)}
             autoFocus={autoFocus && !locked}
           />
         </div>

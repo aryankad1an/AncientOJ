@@ -57,3 +57,23 @@ export class History {
     return { text: text.slice(0, c.from) + put + text.slice(c.from + out.length), sel: again ? c.after : c.before };
   }
 }
+
+/** What an editor that has gone from the page left: what its host had of the text, the text itself, and what undo has of it. */
+type Left = { value: string; text: string; history: History };
+
+const MOST_LEFT = 20;
+const left = new Map<string, Left>();
+
+/** Keeps what an editor had to undo, under its name, for when it is on the page again. */
+export function keepUndo(name: string, was: Left) {
+  left.delete(name);
+  left.set(name, was);
+  if (left.size > MOST_LEFT) left.delete(left.keys().next().value!);
+}
+
+/** What the editor of this name left, unless the text has changed since: its steps are of that text only. */
+export function takeUndo(name: string, value: string): Left | null {
+  const was = left.get(name);
+  left.delete(name);
+  return was?.value === value ? was : null;
+}
