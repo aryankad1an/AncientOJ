@@ -78,6 +78,7 @@ export abstract class Surface {
     const on = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void) =>
       root.addEventListener(type, (e) => this.own(e) && f(e), { signal: this.stop.signal });
     on("mousedown", (e) => this.press(e));
+    on("keypress", (e) => this.typed(e));
     on("beforeinput", (e) => this.before(e as InputEvent));
     on("input", () => this.composing ? this.paint() : this.readBack());
     on("compositionstart", () => { this.composing = true; });
@@ -643,6 +644,17 @@ export abstract class Surface {
 
   insert(text: string) {
     this.edit((this.collapsed && this.typing(text)) || this.put(text), "type");
+  }
+
+  /**
+   * A character is taken at its key, not at the `beforeinput` after it. Typed
+   * on a page too short to scroll and refused only there, it leaves Safari
+   * scrolling whatever the page shows next slowly, until the window is resized.
+   */
+  private typed(e: KeyboardEvent) {
+    if (this.composing || e.isComposing || e.ctrlKey || e.metaKey || [...e.key].length !== 1) return;
+    e.preventDefault();
+    this.insert(e.key);
   }
 
   /** What the browser is about to do: done here instead, except while letters are being composed. */

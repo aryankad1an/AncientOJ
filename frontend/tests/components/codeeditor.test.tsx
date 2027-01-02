@@ -60,6 +60,20 @@ describe("the caret's line", () => {
   });
 });
 
+describe("a typed character", () => {
+  it("is taken at its key, and every other key is left to the browser", () => {
+    editor("b");
+    put(source(), [0, 0]);
+    // true where the browser would go on to do it itself
+    const press = (key: string, held = {}) => fireEvent.keyPress(source(), { key, charCode: key.charCodeAt(0), ...held });
+    expect(press("a")).toBe(false);
+    expect(textIn(source())).toBe("ab");
+    expect(press("Enter")).toBe(true);
+    expect(press("c", { metaKey: true })).toBe(true);
+    expect(textIn(source())).toBe("ab");
+  });
+});
+
 describe("the editor's line keys", () => {
   function Live() {
     const [v, setV] = useState("a\nb\nc");
