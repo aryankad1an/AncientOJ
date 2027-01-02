@@ -210,6 +210,7 @@ export function Workbench({ problem, solution, judge, signedIn, panel, onPanel, 
               begin();
             }}
             language={language}
+            drafted
             onRun={() => act(runs)}
             onSubmit={() => act("submit")}
             describedBy={unjudged ? notice : undefined}

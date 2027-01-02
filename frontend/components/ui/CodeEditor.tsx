@@ -33,6 +33,7 @@ export function CodeEditor({
   describedBy,
   inPage = false,
   autoFocus = false,
+  drafted = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -47,6 +48,8 @@ export function CodeEditor({
   inPage?: boolean;
   /** it has the caret as it appears, for one that was just asked for */
   autoFocus?: boolean;
+  /** what is typed is saved as it is typed; elsewhere Cmd/Ctrl+S is the page's own */
+  drafted?: boolean;
 }) {
   const surface = useRef<CodeSurface>(null);
   const locked = useReadOnly();
@@ -227,8 +230,8 @@ export function CodeEditor({
       return used();
     }
     if (mod && e.key.toLowerCase() === "s") {
-      // the draft is already saved; don't offer the page
-      if (!locked) surface.current?.say("saved as you type");
+      // never the browser's offer to save the page
+      if (drafted && !locked) surface.current?.say("saved as you type");
       return used();
     }
 

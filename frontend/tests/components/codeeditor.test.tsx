@@ -7,9 +7,9 @@ import { caret, fill, put, textIn, type } from "../typing";
 
 const source = () => screen.getByLabelText("Solution source");
 
-const editor = (value = "int main() {}\n") => {
+const editor = (value = "int main() {}\n", drafted = false) => {
   const { container } = render(
-    <CodeEditor value={value} onChange={() => {}} language={languageById("cpp20")} />,
+    <CodeEditor value={value} onChange={() => {}} language={languageById("cpp20")} drafted={drafted} />,
   );
   return container.querySelector<HTMLElement>(".ed__scroll")!;
 };
@@ -210,10 +210,17 @@ describe("a key that does nothing in the code", () => {
     ["s", { ctrlKey: true }, "saved as you type"],
     ["Enter", { ctrlKey: true }, "nothing to run here"],
   ])("says why, for %s with %j", (key, more, why) => {
-    editor("a");
+    editor("a", true);
     act(() => source().focus());
     press(key, more);
     expect(said()).toBe(why);
+  });
+
+  it("leaves Ctrl+S to a page that saves by itself, and still keeps it from the browser", () => {
+    editor("a");
+    act(() => source().focus());
+    expect(press("s", { ctrlKey: true })).toBe(false);
+    expect(said()).toBe("");
   });
 
   it("says why nothing can be typed in code that is only to be read", () => {
