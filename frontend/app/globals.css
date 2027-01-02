@@ -4319,7 +4319,8 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   margin-left: -1px;
   visibility: hidden;
   pointer-events: none;
-  scroll-margin: 96px 24px 32px;
+  /* clear of the masthead and the bar, which are pinned over the text */
+  scroll-margin: calc(var(--mast) + var(--pbar) + 16px) 24px 32px;
 }
 .sf__caret::before {
   content: "";
@@ -5122,8 +5123,11 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .lab-jumps__ok { position: absolute; top: 2px; right: 4px; font-size: 8px; line-height: 1; color: var(--accepted); }
   [data-on="true"] > .lab-jumps__ok { color: inherit; }
 }
-/* the row of jumps is pinned over the pieces it jumps to */
-.lab-project .mdw { scroll-margin-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px) + 76px); }
+/* what is brought into view in a project clears all that is pinned over it: for the page
+   as a whole, as a program's own box scrolls too, and has nothing over it */
+:root:has(.lab-project) { scroll-padding-top: calc(var(--mast) + var(--pbar) + var(--strip, 0px)); }
+/* the row of jumps is pinned over the pieces it jumps to, and the caret in them */
+.lab-project .mdw, .lab-project .mdw .sf__caret { scroll-margin-top: 76px; }
 .lab-project .mdws { max-width: max(960px, var(--read)); }
 /* the page a solver gets, at the width they read it in */
 .lab-preview { container: statement / inline-size; }
@@ -5326,7 +5330,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .rail__mark[data-optional] { background: var(--ink-50); }
 }
 @media (max-width: 899px) and (min-height: 600px) {
-  .lab-project { --strip: 45px; }
+  :root:has(.lab-project) { --strip: 45px; }
   .rail { position: sticky; top: calc(var(--mast) + var(--pbar)); z-index: 6; }
 }
 
@@ -5386,7 +5390,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 .secs__gist:last-child { padding-right: 24px; }
 .secs__row > .rail__mark { flex: none; width: 12px; text-align: center; }
 @media (max-width: 539px) and (min-height: 600px) {
-  .lab-project { --strip: 53px; }
+  :root:has(.lab-project) { --strip: 53px; }
   .secs { position: sticky; top: calc(var(--mast) + var(--pbar)); }
 }
 

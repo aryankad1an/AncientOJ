@@ -477,11 +477,14 @@ export abstract class Surface {
     };
     reach(first);
 
-    // past the edge of what scrolls, the text comes to the pointer
+    // past the edge of what scrolls, the text comes to the pointer; the window's own foot may be
+    // the screen's, which no pointer gets past, so there it is enough to come near
     const scroller = scrollerOf(this.root);
     let frame = 0;
+    let dragged = false;
     const pull = () => {
-      const box = scroller?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const { left, top, right, bottom } = scroller?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth, bottom: Infinity };
+      const box = { left, top, right, bottom: Math.min(bottom, window.innerHeight - (dragged ? FOOT : 0)) };
       const by = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0) / 3;
       const [dx, dy] = [by(to.x, box.left, box.right), by(to.y, box.top, box.bottom)];
       if (dx || dy) {
@@ -502,6 +505,7 @@ export abstract class Surface {
       if (m.buttons === 0) return release();
       if (m.clientX === to.x && m.clientY === to.y) return;
       to = { x: m.clientX, y: m.clientY };
+      dragged = true;
       reach(this.hit(to.x, to.y));
     }, { signal: done.signal });
     window.addEventListener("mouseup", release, { signal: done.signal });
@@ -739,6 +743,9 @@ export abstract class Surface {
     if (cut) this.edit(this.cut(what));
   }
 }
+
+/** How near the window's foot a drag has to come for the text to move, in px. */
+const FOOT = 24;
 
 /** The nearest box round an element that scrolls, or null where the page does. */
 function scrollerOf(el: HTMLElement): HTMLElement | null {

@@ -251,3 +251,19 @@ it("holds together whatever is pressed", () => {
     }
   }
 });
+
+it("brings on more text while a selection is dragged along the window's foot, which the pointer cannot get past", () => {
+  let frame = () => {};
+  vi.stubGlobal("requestAnimationFrame", (f: () => void) => { frame = f; return 1; });
+  const scrolled = vi.spyOn(window, "scrollBy");
+  const { s } = surface();
+  s.load("one\n\ntwo");
+  const at = { bubbles: true, cancelable: true, buttons: 1, clientY: window.innerHeight - 1 };
+  s.root.dispatchEvent(new MouseEvent("mousedown", at));
+  frame();
+  expect(scrolled).not.toHaveBeenCalled();
+  window.dispatchEvent(new MouseEvent("mousemove", { ...at, clientX: 5 }));
+  frame();
+  expect(scrolled.mock.calls[0][1]).toBeGreaterThan(0);
+  window.dispatchEvent(new MouseEvent("mouseup"));
+});
