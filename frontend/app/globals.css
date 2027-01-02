@@ -83,6 +83,13 @@
   border-radius: 0;
 }
 
+/* A mouse makes macOS and Windows keep a wide, filled bar on the page's edge.
+   Every bar on the site is this one: thin, with only its thumb to be seen. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -3365,37 +3372,6 @@ button:hover > .result-chevron { color: var(--ink); }
    PROBLEM PAGE — RESPONSE
    ========================================================== */
 
-/* ---------- SCROLLERS ---------- */
-
-/* the panes scroll inside themselves; keep the bars quiet and stop a run of
-   scrolls from carrying on into the page behind them */
-.ed__scroll,
-.res__body,
-.cpane__body {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-2) transparent;
-}
-
-.res__body::-webkit-scrollbar,
-.cpane__body::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
-}
-
-.res__body::-webkit-scrollbar-track,
-.cpane__body::-webkit-scrollbar-track { background: transparent; }
-
-.res__body::-webkit-scrollbar-thumb,
-.cpane__body::-webkit-scrollbar-thumb {
-  background: var(--line-2);
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-
-.res__body::-webkit-scrollbar-thumb:hover,
-.cpane__body::-webkit-scrollbar-thumb:hover { background: var(--ink-50); background-clip: content-box; }
-
-
 /* ---------- FOCUS ---------- */
 
 .cpane__copy:focus-visible,
@@ -4032,16 +4008,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
 @media (pointer: coarse) {
   .menu__opt { align-items: center; }
 }
-
-/* its scrollbar is thin, and quiet until it is pointed at */
-.menu__list::-webkit-scrollbar { width: 9px; }
-.menu__list::-webkit-scrollbar-track { background: transparent; }
-.menu__list::-webkit-scrollbar-thumb {
-  background: var(--ink-30);
-  background-clip: content-box;
-  border: 3px solid transparent;
-}
-.menu__list::-webkit-scrollbar-thumb:hover { background: var(--ink-50); background-clip: content-box; }
 
 /* ---------- FEED MORE, CHAT ---------- */
 
@@ -5892,8 +5858,6 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   padding: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-2) transparent;
   user-select: none;
 }
 .tstrip__group { display: grid; gap: 4px; }
@@ -6155,7 +6119,7 @@ button.row--submission:hover, .row--submission[aria-expanded="true"] { backgroun
   .tst { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .tstrip { position: relative; top: 0; max-height: 100%; }
   .tst :is(.tst__open, .glide, .sp, .sp__main) { height: 100%; min-height: 0; }
-  .tst .sp__main { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .tst .sp__main { overflow: hidden auto; overscroll-behavior: contain; }
   .tst .sp[data-open="true"] .sp__side { position: relative; top: 0; height: 100%; }
   /* its grab strip reaches past its ends, which would give the page somewhere to scroll */
   .tst .sp__bar .rsz::after { inset-block: 0; }
