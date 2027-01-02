@@ -7,7 +7,8 @@
  *
  * `hold()` notes where the element is now. When `settled` next changes, after
  * the DOM has updated and before it paints, the page scrolls by however far
- * the element moved.
+ * the element moved. It is held a little longer, as a row may grow once what is
+ * asked for after it has come, and let go as soon as the reader does anything.
  */
 import { useLayoutEffect, useRef } from "react";
 
@@ -19,15 +20,36 @@ function topOf(el: Element | null): number | null {
   return null;
 }
 
+/** How long it is held for what comes late, in ms. */
+const LATE = 1500;
+
+/** What a reader does to move the page, or to go on to something else. */
+export const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
 export function useHold<T extends HTMLElement>(settled: unknown) {
   const ref = useRef<T>(null);
   const was = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    if (was.current === null) return;
-    const now = topOf(ref.current);
-    if (now !== null) window.scrollBy(0, now - was.current);
+    const at = was.current;
+    if (at === null) return;
     was.current = null;
+    const back = () => {
+      const now = topOf(ref.current);
+      if (now !== null && now !== at) window.scrollBy(0, now - at);
+    };
+    back();
+    const grown = new ResizeObserver(back);
+    grown.observe(document.body);
+    const done = new AbortController();
+    const stop = () => {
+      grown.disconnect();
+      clearTimeout(timer);
+      done.abort();
+    };
+    const timer = setTimeout(stop, LATE);
+    for (const move of MOVES) window.addEventListener(move, stop, { capture: true, passive: true, signal: done.signal });
+    return stop;
   }, [settled]);
 
   return {

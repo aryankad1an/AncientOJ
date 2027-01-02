@@ -32,6 +32,7 @@ import {
 import { api, type Alert, type AlertPage, type Chat, type ChatPage, type Message } from "@/lib/api";
 import { LIMITS } from "@/lib/limits";
 import { chatHref, entryHref, entryPageHref, fullName, type Comment, type Post } from "@/lib/content";
+import { useHold } from "@/lib/hold";
 import { refreshUnread, useUnread } from "@/lib/inbox";
 import { lineOf, parseMarkdown } from "@/lib/markdown";
 import { useMe, useSend } from "@/lib/session";
@@ -295,6 +296,9 @@ export function ThreadView({ page }: { page: ChatPage }) {
   const draftVersion = useRef(0);
   const writing = useSend();
   const going = useSend();
+  const last = lines.at(-1);
+  // older lines come in above, and the ones being read stay where they are
+  const { ref: end, hold } = useHold<HTMLLIElement>(lines[0]?.id);
 
   // the server read it on the way here; the badge is told
   useEffect(() => {
@@ -340,6 +344,7 @@ export function ThreadView({ page }: { page: ChatPage }) {
   const older = () =>
     going.send(async () => {
       const page = await api.chat(handle, lines[0].id);
+      if (page.items.length) hold();
       setLines((was) => mergeMessages(was, page.items));
       setMore(page.more);
     });
@@ -360,10 +365,10 @@ export function ThreadView({ page }: { page: ChatPage }) {
       />
       <Block>
         <FeedMore more={more} busy={going.busy} error={going.error} onMore={older} />
-        {lines.length === 0 ? (
+        {!last ? (
           <FeedEmpty>Nothing said yet. Say hello.</FeedEmpty>
         ) : (
-          <ChatLog count={lines.length}>
+          <ChatLog newest={last.id} mine={last.mine} end={end}>
             {lines.map((m) => (
               <ChatLine key={m.id} mine={m.mine} date={m.date}>
                 <RichText blocks={parseMarkdown(m.body)} />

@@ -42,9 +42,28 @@ describe("useHold", () => {
     const { rerender } = render(<Held settled={1} />);
     rerender(<Held settled={2} />);
     api.hold();
+    top += 10;
     rerender(<Held settled={3} />);
+    top += 10;
     rerender(<Held settled={4} />);
     expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds on while rows grow with what comes late, until the reader moves the page", () => {
+    const grown: (() => void)[] = [];
+    let live = true;
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { grown.push(f); } observe() {} disconnect() { live = false; } });
+    const scroll = vi.spyOn(window, "scrollBy");
+    top = 600;
+    const { rerender } = render(<Held settled={1} />);
+    api.hold();
+    rerender(<Held settled={2} />);
+    top = 756;
+    grown.at(-1)!();
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 156);
+    expect(live).toBe(true);
+    fireEvent.wheel(window);
+    expect(live).toBe(false);
   });
 
   it("forgets a hold that was let go", () => {

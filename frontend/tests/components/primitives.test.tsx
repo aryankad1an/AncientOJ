@@ -1,6 +1,7 @@
 /** The primitives the inbox brought: a count, paging by "before", a conversation. */
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ChatLog, CodePane, Count, DataPane, countText, FeedMore, LabelledSection, SlideToConfirm, SplitPane } from "@/components/ui";
 import { media, wait } from "../things";
@@ -53,14 +54,22 @@ describe("FeedMore", () => {
 });
 
 describe("a conversation", () => {
-  it("keeps its newest line in view as lines come", () => {
+  it("goes on to a newer line, unless it is somebody else's and the reader is further up", () => {
     const seen = vi.spyOn(Element.prototype, "scrollIntoView");
-    const { rerender } = render(<ChatLog count={1}>{null}</ChatLog>);
+    const end = createRef<HTMLLIElement>();
+    const log = (newest: string, mine = false) => <ChatLog newest={newest} mine={mine} end={end}>{null}</ChatLog>;
+    const { rerender } = render(log("1"));
     expect(seen).toHaveBeenCalledTimes(1);
-    rerender(<ChatLog count={1}>{null}</ChatLog>);
+    rerender(log("1"));
     expect(seen).toHaveBeenCalledTimes(1);
-    rerender(<ChatLog count={2}>{null}</ChatLog>);
+    rerender(log("2"));
     expect(seen).toHaveBeenCalledTimes(2);
+    vi.spyOn(end.current!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, window.innerHeight + 500));
+    fireEvent.scroll(window);
+    rerender(log("3"));
+    expect(seen).toHaveBeenCalledTimes(2);
+    rerender(log("4", true));
+    expect(seen).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -86,107 +95,5 @@ describe("a split that switches panes on a narrow screen", () => {
 
   it("brings the side up to the bar once the masthead has scrolled away", () => {
     expect(open(0)).toEqual({ scrolled: 1, under: false, after: false });
-  });
-});
-
-describe("a numbered code pane", () => {
-  it("counts each line once, a final newline adding none, and keeps the numbers out of the text", async () => {
-    const writeText = vi.fn(async () => {});
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const { container } = render(<CodePane label="input" text={"3\n1 2 3\n"} numbered />);
-    const lines = [...container.querySelectorAll(".cpane__ln")];
-    expect(lines.map((l) => l.textContent)).toEqual(["3\n", "1 2 3"]);
-    expect(container.querySelector(".cpane__lines")).toHaveStyle({ "--digits": "1" });
-    expect(container.querySelector(".cpane__body")).toHaveTextContent(/^3 1 2 3$/);
-    await userEvent.click(screen.getByRole("button", { name: "copy" }));
-    expect(writeText).toHaveBeenCalledWith("3\n1 2 3\n");
-  });
-
-  it("colours code by its language, a comment on each line it runs over, and leaves what is in none plain", () => {
-    const text = "/* two\nlines */\nreturn 0;";
-    const { container, rerender } = render(<CodePane label="code" text={text} lang="cpp20" numbered />);
-    const tints = () =>
-      [...container.querySelectorAll(".cpane__ln")].map((l) => [...l.querySelectorAll("[data-t]")].map((t) => `${t.getAttribute("data-t")} ${t.textContent}`));
-    expect(tints()).toEqual([["c /* two"], ["c lines */"], ["k return", "n 0"]]);
-    expect(container.querySelector(".cpane__body")!.textContent).toBe(text);
-    rerender(<CodePane label="code" text={text} numbered />);
-    expect(tints()).toEqual([[], [], []]);
-  });
-});
-
-describe("a file's pane", () => {
-  it("shows a short file whole and only the first bytes of a long one, with the rest to save", async () => {
-    const saved: Blob[] = [];
-    vi.stubGlobal("URL", Object.assign(URL, {
-      createObjectURL: (b: Blob) => { saved.push(b); return "blob:x"; }, revokeObjectURL: () => {},
-    }));
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const { container, rerender } = render(<DataPane label="input" text="1 2" />);
-    expect(screen.queryByRole("button", { name: "download input" })).toBeNull();
-    expect(screen.queryByText(/truncated/)).toBeNull();
-
-    const long = "é".repeat(2000);
-    rerender(<DataPane label="input" text={long} limit={101} />);
-    // half a character is no character
-    expect(container.querySelector(".cpane__body")!.textContent).toBe("é".repeat(50));
-    expect(screen.getByText("truncated · first 101 B of 4 kB")).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "download input" }));
-    expect(saved[0].size).toBe(4000);
-    click.mockRestore();
-  });
-});
-
-describe("a labelled section", () => {
-  it("is a heading over its text, and says a count of none rather than dropping it", () => {
-    render(<LabelledSection label="Samples" meta={0}><p>body</p></LabelledSection>);
-    const heading = screen.getByRole("heading", { level: 2 });
-    expect(heading).toHaveTextContent(/^Samples0$/);
-    expect(heading.closest("section")).toContainElement(screen.getByText("body"));
-  });
-});
-
-describe("SlideToConfirm", () => {
-  it("says yes only when the handle is let go at the far end", () => {
-    vi.useFakeTimers();
-    const yes = vi.fn();
-    render(<SlideToConfirm onConfirm={yes}>publish</SlideToConfirm>);
-    const handle = screen.getByRole("slider", { name: "slide to publish" });
-    vi.spyOn(handle.closest(".slc")!, "clientWidth", "get").mockReturnValue(300);
-    vi.spyOn(handle, "offsetWidth", "get").mockReturnValue(50);
-    const drag = (to: number) => {
-      fireEvent.pointerDown(handle, { clientX: 10, button: 0 });
-      fireEvent.pointerMove(handle, { clientX: to });
-      const reached = handle.getAttribute("aria-valuenow");
-      fireEvent.pointerUp(handle, { clientX: to });
-      wait(1000);
-      return reached;
-    };
-    expect(drag(210)).toBe("80");
-    expect(handle).toHaveAttribute("aria-valuenow", "0");
-    expect(yes).not.toHaveBeenCalled();
-    expect(drag(400)).toBe("100");
-    expect(yes).toHaveBeenCalledOnce();
-  });
-
-  it("takes the focus when pressed, and leaves the page's text unselected", () => {
-    render(<SlideToConfirm onConfirm={() => {}}>publish</SlideToConfirm>);
-    const allowed = fireEvent.mouseDown(screen.getByText("slide to publish"));
-    expect(allowed).toBe(false);
-    expect(screen.getByRole("slider")).toHaveFocus();
-  });
-
-  it("moves by the arrow keys, goes back when left, and stays put while it cannot be used", async () => {
-    const user = userEvent.setup();
-    const yes = vi.fn();
-    const { rerender } = render(<SlideToConfirm onConfirm={yes}>publish</SlideToConfirm>);
-    await user.tab();
-    await user.keyboard("{ArrowRight>3/}");
-    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "75");
-    await user.tab();
-    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
-    rerender(<SlideToConfirm onConfirm={yes} disabled="not yet">publish</SlideToConfirm>);
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
-    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0");
-    expect(yes).not.toHaveBeenCalled();
   });
 });

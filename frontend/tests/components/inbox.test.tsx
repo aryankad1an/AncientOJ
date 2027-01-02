@@ -541,9 +541,16 @@ describe("a conversation", () => {
     expect(screen.getByLabelText("Message to bob")).toHaveValue("again");
   });
 
-  it("fetches older lines above", async () => {
+  it("fetches older lines above, and stays at the ones being read", async () => {
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    // every line is 40 tall, so what is under them goes down by as much
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() =>
+      new DOMRect(0, 40 * document.querySelectorAll(".chat__line").length));
+    const held = vi.spyOn(window, "scrollBy");
+    const newest = vi.spyOn(Element.prototype, "scrollIntoView");
     const older = vi.spyOn(api, "chat").mockResolvedValue(page([line("1", "first")]));
     render(<ThreadView page={page([line("2", "second")], true)} />);
+    newest.mockClear();
     await userEvent.click(button("older"));
     expect(older).toHaveBeenCalledExactlyOnceWith("bob", "2");
     await waitFor(() =>
@@ -552,6 +559,8 @@ describe("a conversation", () => {
         expect.stringContaining("second"),
       ]),
     );
+    expect(held).toHaveBeenCalledExactlyOnceWith(0, 40);
+    expect(newest).not.toHaveBeenCalled();
   });
 
   it("looks for new lines while it is open, and adds only those", async () => {
