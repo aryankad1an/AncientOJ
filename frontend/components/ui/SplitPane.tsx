@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Resizer, clampPct } from "./Resizer";
 
 const MIN = 24;
@@ -13,6 +13,65 @@ const INITIAL = 54;
 
 /** Where the panes stop sitting side by side; the same width as `.sp` in globals.css. */
 const STACKED = "(max-width: 1000px)";
+
+/** What a reader is at: the blocks of the main pane that stay whole as its lines break anew. */
+const BLOCKS = "h1, h2, h3, p, li, pre, table, figure";
+
+/**
+ * Keeps the block being read where it is while the main pane takes another
+ * width, as the side opens or goes, or is dragged: what is above it grows or
+ * shrinks as its lines break anew. Not every browser sees to that, and the one
+ * that does drifts a little each time.
+ */
+function useKeptPlace(main: RefObject<HTMLElement | null>, side: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    let at: { block: Element; top: number } | null = null;
+    let width = el.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      at = null;
+      if (window.scrollY <= 0 || window.matchMedia(STACKED).matches) return;
+      // the side is pinned right under the bars, which is where the text comes out from
+      const bars = side.current ? parseFloat(getComputedStyle(side.current).top) || 0 : 0;
+      for (const block of el.querySelectorAll(BLOCKS)) {
+        const box = block.getBoundingClientRect();
+        if (box.height && box.top >= bars) {
+          at = { block, top: box.top };
+          return;
+        }
+      }
+    };
+    // once the page has come to rest
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(look, 100);
+    };
+    const moved = () => {
+      at = null;
+      later();
+    };
+    const ro = new ResizeObserver(() => {
+      const now = el.clientWidth;
+      if (now === width) return later();
+      width = now;
+      const by = at?.block.isConnected ? at.block.getBoundingClientRect().top - at.top : 0;
+      if (now && Math.abs(by) >= 1) window.scrollBy(0, by);
+    });
+    ro.observe(el);
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("wheel", moved, { passive: true });
+    window.addEventListener("touchmove", moved, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("wheel", moved);
+      window.removeEventListener("touchmove", moved);
+    };
+  }, [main, side]);
+}
 
 /** Two columns with a draggable divider; the second can be taken away. Switches panes on narrow screens, or stacks them. */
 export function SplitPane({
@@ -30,7 +89,9 @@ export function SplitPane({
   const box = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(INITIAL);
   const [dragging, setDragging] = useState(false);
+  const mainRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLDivElement>(null);
+  useKeptPlace(mainRef, sideRef);
   const wasOpen = useRef(open);
 
   useLayoutEffect(() => {
@@ -61,7 +122,7 @@ export function SplitPane({
       data-drag={dragging || undefined}
       style={{ "--side-share": pct } as CSSProperties}
     >
-      <div className="sp__main">{main}</div>
+      <div ref={mainRef} className="sp__main">{main}</div>
 
       <div
         className="sp__bar"
